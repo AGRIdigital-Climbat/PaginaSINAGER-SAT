@@ -1,0 +1,89 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+      meta: { requiresGuest: true }
+    },
+    {
+      path: '/registro',
+      name: 'registro',
+      component: () => import('../views/RegisterView.vue'),
+      meta: { requiresGuest: true }
+    },
+    {
+      path: '/',
+      component: () => import('../components/layout/AppLayout.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'dashboard',
+          component: () => import('../views/DashboardView.vue')
+        },
+        {
+          path: 'reportes',
+          name: 'reportes',
+          component: () => import('../views/ReportesHistorialView.vue')
+        },
+        {
+          path: 'reportes/nuevo',
+          name: 'reporte-nuevo',
+          component: () => import('../views/ReporteFormView.vue')
+        },
+        {
+          path: 'reportes/:id',
+          name: 'reporte-detalle',
+          component: () => import('../views/ReporteDetailView.vue'),
+          props: true
+        },
+        {
+          path: 'reportes/:id/preview',
+          name: 'reporte-preview',
+          component: () => import('../views/ReportePreviewView.vue'),
+          props: true
+        },
+        {
+          path: 'perfil',
+          name: 'perfil',
+          component: () => import('../views/PerfilView.vue')
+        },
+        {
+          path: 'mapa',
+          name: 'mapa',
+          component: () => import('../views/MapaView.vue')
+        },
+        {
+          path: 'admin/usuarios',
+          name: 'admin-usuarios',
+          component: () => import('../views/UsuariosAdminView.vue'),
+          meta: { requiresAdmin: true }
+        }
+      ]
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/'
+    }
+  ]
+})
+
+router.beforeEach((to, _from, next) => {
+  const auth = useAuthStore()
+  if (to.meta.requiresAuth && !auth.isAuthenticated) {
+    next({ name: 'login' })
+  } else if (to.meta.requiresAdmin && !(auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6)) {
+    next({ name: 'dashboard' })
+  } else if (to.meta.requiresGuest && auth.isAuthenticated) {
+    next({ name: 'dashboard' })
+  } else {
+    next()
+  }
+})
+
+export default router
