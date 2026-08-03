@@ -5,16 +5,12 @@
     </div>
     <div class="login-container">
       <div class="login-card">
-        <div class="login-header">
-          <div class="login-logo">
-            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
-              <rect width="48" height="48" rx="12" fill="var(--primary)"/>
-              <path d="M12 24C12 17.4 17.4 12 24 12s12 5.4 12 12-5.4 12-12 12" stroke="white" stroke-width="3" stroke-linecap="round"/>
-              <path d="M24 18v12M18 24h12" stroke="white" stroke-width="3" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <h1>REA</h1>
-          <p class="login-subtitle">Reporte de Eventos Adversos</p>
+          <div class="login-header">
+            <div class="login-logo">
+              <img :src="logoSinager" alt="SINAGER-SAT" class="login-logo-img" />
+            </div>
+            <h1>SINAGER-SAT</h1>
+            <p class="login-subtitle">Sistema de Reporte de Eventos Adversos</p>
           <!--<p class="login-org">SINAGER-SAT | BAT. INGENIEROS N40</p>-->
         </div>
 
@@ -74,6 +70,7 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import logoSinager from '/images/logo_sinager.png'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -149,9 +146,33 @@ async function handleLogin() {
   margin-bottom: 32px;
 }
 
+.login-header h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--gray-900);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-top: 4px;
+}
+
+.login-subtitle {
+  font-size: 13px;
+  color: var(--gray-500);
+  margin-top: 4px;
+  font-weight: 500;
+}
+
 .login-logo {
-  display: inline-block;
-  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.login-logo-img {
+  width: 200px;
+  height: auto;
+  object-fit: contain;
 }
 
 .login-header h1 {

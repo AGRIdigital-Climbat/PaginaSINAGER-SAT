@@ -59,6 +59,37 @@ const router = createRouter({
           component: () => import('../views/MapaView.vue')
         },
         {
+          path: 'edan',
+          name: 'edan',
+          component: () => import('../views/EdanHistorialView.vue')
+        },
+        {
+          path: 'edan/nuevo',
+          name: 'edan-nuevo',
+          component: () => import('../views/EdanFormView.vue')
+        },
+        {
+          path: 'edan/:id',
+          name: 'edan-detalle',
+          component: () => import('../views/EdanDetailView.vue'),
+          props: true
+        },
+        {
+          path: 'edan/preview',
+          name: 'edan-preview',
+          component: () => import('../views/EdanPreviewView.vue')
+        },
+        {
+          path: 'rida',
+          name: 'rida',
+          component: () => import('../views/RidaPlaceholderView.vue')
+        },
+        {
+          path: 'rida/nuevo',
+          name: 'rida-nuevo',
+          component: () => import('../views/RidaPlaceholderView.vue')
+        },
+        {
           path: 'admin/usuarios',
           name: 'admin-usuarios',
           component: () => import('../views/UsuariosAdminView.vue'),

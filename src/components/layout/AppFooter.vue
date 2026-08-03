@@ -14,7 +14,8 @@
       </div>
       <div class="footer-divider"></div>
       <div class="footer-info">
-       <p>REA - Reporte de Eventos Adversos | SINAGER-SAT</p>
+       <p>SINAGER-SAT | REA - EDAN - RIDA</p>
+       <p>Sistema Integrado de Gestion de Eventos Adversos</p>
        <!-- <p>BAT. INGENIEROS N40 - Fuerza Aerea Boliviana</p>-->
       </div>
     </div>

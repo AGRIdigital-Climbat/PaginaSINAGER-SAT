@@ -1,10 +1,10 @@
-# REA - Reporte de Eventos Adversos
+# SINAGER-SAT | REA · EDAN · RIDA
 
-Sistema web para el registro, monitoreo y gestión de Reportes de Eventos Adversos del programa SINAGER-SAT (Sistema Nacional de Gestión de Riesgos - Seguimiento de Accidentes de Tránsito).
+Sistema web integrado para el registro, evaluación y gestión de Eventos Adversos, Evaluación de Daños y Análisis de Necesidades, y Registro de Intervenciones del programa SINAGER-SAT (Sistema Nacional de Gestión de Riesgos).
 
 ## Descripción general
 
-REA permite a los funcionarios del sistema registrar incidentes viales y de seguridad vial en tiempo real, con geolocalización GPS, fotografías adjuntas y clasificación por tipo de evento. Los datos fluyen desde el nivel local hasta el nivel central de planificación, permitiendo una toma de decisiones basada en información oportuna.
+Plataforma SPA (Single Page Application) con login único y acceso dividido por roles. Permite a funcionarios registrar incidentes con geolocalización GPS y fotografías (REA), realizar evaluaciones de daños y necesidades post-evento (EDAN), y próximamente registrar intervenciones (RIDA).
 
 ## Arquitectura
 
@@ -13,176 +13,207 @@ REA permite a los funcionarios del sistema registrar incidentes viales y de segu
 | Frontend | Vue 3 + TypeScript + Vite |
 | Estado | Pinia |
 | Router | Vue Router 4 |
-| Mapas | Leaflet + OpenStreetMap / ArcGIS Satellite |
+| Mapas | Leaflet + ArcGIS Satellite |
 | API HTTP | Axios |
 | Backend | FastAPI (Python) |
 | Base de datos | PostgreSQL |
 
 ## Roles del sistema
 
-| Rol | Nivel de acceso |
-|-----|----------------|
-| **Superadmin** | Acceso total: usuarios, reportes de todo el sistema, configuración |
-| **Admin** | Gestión de usuarios y reportes de todo el sistema |
-| **VIDECI Regional** | Reportes y seguimiento a nivel regional |
-| **UGR Sectores** | Reportes y seguimiento por sectores |
-| **UGR Gobernación** | Reportes y seguimiento a nivel de gobernación |
-| **UGR Municipio** | Reportes de su municipio registrado. Crea y administra Responsables Locales |
-| **Responsable Local** | Registro de reportes en su comunidad asignada |
+| Rol | id_rol | Acceso |
+|-----|--------|--------|
+| **Superadmin** | 1 | Acceso total: REA, EDAN, RIDA, usuarios, configuración |
+| **Admin** | 2 | Gestión de usuarios y reportes del sistema |
+| **VIDECI Regional** | 3 | Reportes y seguimiento regional |
+| **UGR Sectores** | 4 | Reportes y seguimiento por sectores |
+| **UGR Gobernación** | 5 | Reportes y seguimiento departamental |
+| **UGR Municipio** | 6 | REA de su municipio + EDAN + creación de Responsables Locales |
+| **Responsable Local** | 7 | Solo registro de reportes REA en su comunidad |
 
 ## Módulos principales
 
-### Panel Principal (Dashboard)
-- Resumen de estadísticas: total de reportes, enviados, en revisión, aprobados, cerrados y rechazados
-- Gráfico de distribución por estado
-- Listado de reportes recientes
-- Accesos rápidos a crear reporte, historial y perfil
-- Sección administrativa con vista de todos los reportes del sistema (solo admin/superadmin)
-- Vista de reportes municipales (solo UGR Municipio)
-- Botón de sincronización para obtener datos actualizados del servidor
+### REA — Reporte de Eventos Adversos
 
-### Mapa de Reportes
-- Mapa interactivo con capa satelital (ArcGIS World Imagery) y etiquetas superpuestas
-- Marcadores con colores según estado del reporte
-- Tooltip al pasar el cursor mostrando el nombre de la comunidad
-- Popup al hacer clic con información resumida: estado, evento, fecha y hora
-- Pestañas de vista: Mapa y Listado
-- Filtro de reportes sin coordenadas GPS
-- Enlace directo a Google Maps desde cada marcador
-- Marcadores de tamaño aumentado para mejor visibilidad
+- **Formulario de reporte**: tipo de evento, fecha, hora, descripción, coordenadas GPS (auto/manual), fotografía, categorías de afectación
+- **Todos los campos son obligatorios** con validación en tiempo real
+- **Vista previa** antes de enviar
+- **Dashboard**: estadísticas por estado, reportes recientes, sincronización con el servidor
+- **Historial**: tabla filtrable por estado + **pestaña Mapa** con marcadores coloreados
+- **Popups de mapa**: info básica + "Ver reporte" (navega al detalle) + "Abrir en Google Maps"
+- **Detalle del reporte**: documento completo con ubicación, mapa miniatura, foto, categorías
 
-### Registro de Reportes
-- Formulario con selección geográfica en cascada: Departamento → Provincia → Municipio
-- Captura automática de coordenadas GPS (con opción manual)
-- Selección de tipo de evento y categorías asociadas
-- Adjuntar fotografía del evento
-- Vista previa antes de enviar
-- Estados del reporte: Enviado → En revisión → Aprobado / Rechazado → Cerrado
-
-### Historial de Reportes
-- Tabla con todos los reportes del usuario (o del municipio para UGR Municipio)
-- Filtros por estado: Todos, Enviados, En revisión, Aprobados, Cerrados, Rechazados
-- Búsqueda por comunidad, tipo de evento, descripción y ubicación
-- Navegación al detalle de cada reporte
-
-### Detalle del Reporte
-- Información completa: comunidad, tipo de evento, fecha, hora, descripción
-- Ubicación geográfica con mapa miniatura
-- Fotografía adjunta (si existe)
-- Coordenadas GPS exactas
-- Estado actual y fecha de registro
-- Opción de eliminar el reporte (si fue creado por el usuario actual)
-
-### Gestión de Usuarios (Admin / Superadmin / UGR Municipio)
-- Listado completo de usuarios del sistema (admin/superadmin) o del municipio (UGR Municipio)
-- Crear, editar y activar/desactivar usuarios
-- Asignación de roles con formulario completo: datos de acceso, datos personales y ubicación geográfica
-- UGR Municipio solo puede crear Responsables Locales dentro de su municipio
-- Campos geográficos prellenados y bloqueados para UGR Municipio
-
-### Perfil de Usuario
-- Visualización y edición de datos personales
-- Estadísticas propias: reportes enviados, aprobados y cerrados
-- Actualización de nombre, celular, comunidad y ubicación
-
-## Estados de un reporte
-
+#### Flujo de estados REA (UGR Municipio)
 ```
-Enviado → En revisión → Aprobado → Cerrado
-                       ↘ Rechazado
+Enviado → (auto) → En revisión → [Crear EDAN] → Aprobado
+                                → [Rechazado]  → Rechazado
 ```
+- Rol 6 al abrir reporte "Enviado" → cambia automáticamente a "En revisión"
+- En revisión aparecen botones **Crear EDAN** (aprueba y redirige a formulario EDAN con datos precargados) y **Rechazado**
+- Ambos botones muestran confirmación antes de ejecutar
 
-1. **Enviado** - Reporte registrado, pendiente de revisión
-2. **En revisión** - Siendo revisado por un administrador
-3. **Aprobado** - Reporte verificado y aprobado
-4. **Rechazado** - Reporte rechazado
-5. **Cerrado** - Caso cerrado o resuelto
+### EDAN — Evaluación de Daños y Análisis de Necesidades
 
-## Funcionalidades técnicas
+Formulario completo con 13 secciones colapsables y badges **Completado / Pendiente**:
 
-- **Autenticación JWT**: Sesión segura con token Bearer
-- **API REST**: Comunicación con el backend vía HTTP/HTTPS
-- **Geolocalización**: Captura GPS con Leaflet, marcadores personalizados por estado
-- **Diseño responsivo**: Sidebar colapsable, vista móvil adaptada
-- **Carga progresiva**: El mapa carga tiles primero, luego los marcadores
-- **Sincronización**: Botón para refrescar datos desde el servidor
-- **Manejo de errores**: Mensajes específicos por tipo de error de red o API
+| # | Sección | Campos destacados |
+|---|---------|-------------------|
+| 01 | Datos Generales | Alcalde, fono, departamento → provincia → municipio, fecha/hora, localidades afectadas |
+| 02 | Población Afectada | Total población, familias afectadas y damnificadas |
+| 03 | Municipio Afectado | Tipo de evento, impacto en población, necesidades primera respuesta |
+| 04 | Salud | Establecimientos de salud (según N° de localidades), necesidades |
+| 05 | Infraestructura | Vías/puentes (tabla), infraestructura pública (tabla) |
+| 06 | Servicios Básicos | Luz, agua, alcantarillado, gas, telecomunicaciones |
+| 07 | Educación | Unidades educativas (tabla), afectación a alumnos/profesores |
+| 08 | Vivienda | Comunidades con daño parcial/total (tabla) |
+| 09 | Agropecuario | Cultivos, animales, infraestructura productiva (tablas) |
+| 10 | Protección | Población vulnerable por grupo etario |
+| 11 | Necesidades Humanitarias | Alimentos, refugio, higiene, herramientas, etc. |
+| 12 | Comunidades Afectadas | Listado de comunidades/localidades/barrios |
+| 13 | Responsable | Nombre, cargo, fono, correo |
+| — | Declaración Jurada | Texto legal de responsabilidad |
 
-## Requisitos previos
+- **Contador automático**: N° secuencial por municipio/año (se reinicia cada 1° de enero)
+- **Precarga desde REA**: al hacer clic en "Crear EDAN" desde un reporte, tipo de evento, fecha, hora, coordenadas y ubicación se bloquean automáticamente
+- **Campos bloqueados** del reporte no pueden modificarse
+- **Vista previa** con todas las secciones antes de enviar
 
-- Node.js >= 18
-- npm o yarn
-- Conexión a internet (sistema online-only)
+### RIDA — Registro de Intervenciones (placeholder)
+Pendiente de definición de campos.
 
-## Instalación
+### Administración de Usuarios
+- CRUD completo de usuarios con asignación de roles
+- UGR Municipio solo puede crear Responsables Locales (rol 7) en su municipio
+- Ubicación geográfica con selects en cascada (departamento → provincia → municipio)
 
-```bash
-# Clonar el repositorio
-git clone <url-del-repositorio>
+## Estados del sistema
 
-# Entrar al directorio
-cd rea-web
+| id_estado | Nombre | Uso |
+|-----------|--------|-----|
+| 1 | Enviado | REA: reporte nuevo pendiente |
+| 2 | En revisión | REA: en proceso de revisión |
+| 3 | Aprobado | REA: verificado, EDAN creado |
+| 4 | Rechazado | REA: no procede |
+| 5 | Cerrado | Caso resuelto |
 
-# Instalar dependencias
-npm install
+## API Backend
 
-# Iniciar servidor de desarrollo
-npm run dev
-```
+API base: configuración en `src/api/config.ts`
 
-## Scripts disponibles
+### Autenticación
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| POST | `/auth/login` | Login con usuario/contrasena → devuelve JWT |
 
-| Script | Descripción |
-|--------|------------|
-| `npm run dev` | Servidor de desarrollo con hot reload |
-| `npm run build` | Build de producción (typecheck + vite build) |
-| `npm run preview` | Vista previa del build de producción |
+### REA
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/rea/reportes` | Listar reportes (filtros: id_municipio, id_estado) |
+| GET | `/rea/reportes/{id}` | Obtener un reporte por ID |
+| GET | `/rea/reportes/mis-reportes` | Reportes del usuario autenticado |
+| POST | `/rea/reportes` | Crear reporte |
+| POST | `/rea/reportes/con-foto` | Crear reporte con fotografía (multipart) |
+| PUT | `/rea/reportes/{id}/estado` | Cambiar estado del reporte `{ id_estado }` |
+| GET | `/rea/estados` | Listar estados |
 
-## Paleta de colores
+### EDAN
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/edan/evaluaciones` | Listar evaluaciones (filtro: id_municipio) |
+| GET | `/edan/evaluaciones/{id}` | Obtener evaluación por ID |
+| GET | `/edan/evaluaciones/mis-evaluaciones` | Evaluaciones del usuario autenticado |
+| POST | `/edan/evaluaciones` | Crear evaluación |
+| PUT | `/edan/evaluaciones/{id}` | Actualizar evaluación |
+| DELETE | `/edan/evaluaciones/{id}` | Eliminar evaluación |
 
-| Elemento | Color | Uso |
-|----------|-------|-----|
-| Header | `#C0392B` | Barra superior (texto blanco) |
-| Fondo | `#FEF2F2` | Fondo general (texto `#451a03`) |
-| Footer | `#7F1D1D` | Pie de página (texto `#FEE2E2`) |
-| Botones | `#991b1b` | Acciones principales (texto blanco) |
+### Usuarios
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/usuarios/` | Listar usuarios |
+| GET | `/usuarios/{id}` | Obtener usuario |
+| POST | `/usuarios/` | Crear usuario |
+| PUT | `/usuarios/{id}` | Actualizar usuario |
+
+### Catálogos
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| GET | `/catalogos/departamentos` | Lista de departamentos |
+| GET | `/catalogos/provincias/{id_depto}` | Provincias por departamento |
+| GET | `/catalogos/municipios/{id_prov}/{id_depto}` | Municipios por provincia |
 
 ## Estructura del proyecto
 
 ```
 rea-web/
-├── public/images/          # Logos de instituciones
+├── public/images/              # Logos institucionales
 ├── src/
-│   ├── api/                # Servicios HTTP (auth, reportes, catalogos, usuarios)
-│   ├── components/layout/  # AppLayout, AppFooter
-│   ├── router/             # Rutas y guards de autenticación
-│   ├── stores/             # Pinia stores (auth, reportes, catalogos)
-│   ├── styles/             # Estilos globales
-│   ├── types/              # Interfaces TypeScript
-│   ├── utils/              # Helpers compartidos (estados)
-│   └── views/              # Vistas del sistema
+│   ├── api/                    # Servicios HTTP
+│   │   ├── config.ts           # Axios instance + interceptors
+│   │   ├── auth.ts             # Login, register
+│   │   ├── reportes.ts         # REA CRUD + cambio de estado
+│   │   ├── edan.ts             # EDAN CRUD + case conversion
+│   │   ├── usuarios.ts         # Usuarios CRUD
+│   │   └── catalogos.ts        # Departamentos, provincias, municipios, etc.
+│   ├── components/layout/      # AppLayout (sidebar, header, footer)
+│   ├── composables/            # useGeolocation
+│   ├── router/                 # Vue Router + guards de autenticación
+│   ├── stores/                 # Pinia stores
+│   │   ├── auth.ts             # Auth state (token, user, roles)
+│   │   ├── reportes.ts         # REA state (CRUD, filtros, sync)
+│   │   ├── edan.ts             # EDAN state
+│   │   └── catalogos.ts        # Catálogos cacheados
+│   ├── styles/                 # Estilos globales CSS
+│   ├── types/                  # Interfaces TypeScript
+│   ├── utils/                  # Helpers
+│   │   ├── estados.ts          # Colores/badges por estado
+│   │   └── camelCase.ts        # camelCase ↔ snake_case
+│   └── views/                  # Componentes de página
+│       ├── LoginView.vue
+│       ├── RegisterView.vue
+│       ├── DashboardView.vue
+│       ├── MapaView.vue
+│       ├── ReporteFormView.vue
+│       ├── ReportePreviewView.vue
+│       ├── ReporteDetailView.vue
+│       ├── ReportesHistorialView.vue  # Tabla + pestaña Mapa
+│       ├── EdanFormView.vue
+│       ├── EdanPreviewView.vue
+│       ├── EdanDetailView.vue
+│       ├── EdanHistorialView.vue
+│       ├── PerfilView.vue
+│       ├── UsuariosAdminView.vue
+│       └── RidaPlaceholderView.vue
 ├── package.json
 ├── tsconfig.json
 └── vite.config.ts
 ```
 
-## API Backend
+## Instalación
 
-El frontend se conecta a una API REST con los siguientes endpoints principales:
+```bash
+git clone <url-del-repositorio>
+cd rea-web
+npm install
+npm run dev
+```
 
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| POST | `/auth/login` | Autenticación y obtención de token |
-| POST | `/auth/register` | Registro de nuevo usuario |
-| GET | `/rea/reportes` | Listar reportes (con filtros) |
-| GET | `/rea/reportes/mis-reportes` | Reportes del usuario actual |
-| POST | `/rea/reportes` | Crear nuevo reporte |
-| POST | `/rea/reportes/con-foto` | Crear reporte con fotografía |
-| GET | `/rea/estados` | Listar estados disponibles |
-| GET | `/usuarios/` | Listar usuarios |
-| POST | `/usuarios/` | Crear usuario |
-| PUT | `/usuarios/:id` | Actualizar usuario |
+## Scripts
+
+| Script | Descripción |
+|--------|------------|
+| `npm run dev` | Servidor de desarrollo con hot reload |
+| `npm run build` | Build de producción (vue-tsc + vite build) |
+| `npm run preview` | Vista previa del build |
+
+## Funcionalidades técnicas
+
+- **Conversión camelCase ↔ snake_case**: el frontend usa camelCase, el backend snake_case — conversión automática en el servicio EDAN
+- **Autenticación JWT**: token almacenado en `localStorage`, interceptor de Axios inyecta `Authorization: Bearer`
+- **Manejo de errores**: mensajes específicos de la API; redirección al login en 401
+- **Mapa Leaflet**: capa satelital ArcGIS + etiquetas, marcadores coloreados por estado, popups con navegación interna
+- **Geolocalización**: captura GPS automática con `navigator.geolocation` y opción manual
+- **Diseño responsivo**: sidebar colapsable, vistas adaptadas a móvil
+- **Fotografías**: carga vía Axios blob + `URL.createObjectURL` por requerir autenticación
 
 ## Licencia
 
-Proyecto interno - SINAGER-SAT
+Proyecto interno — SINAGER-SAT

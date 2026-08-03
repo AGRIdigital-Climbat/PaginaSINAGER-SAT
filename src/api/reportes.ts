@@ -2,6 +2,11 @@ import api from './config'
 import type { Reporte, ReporteResumen } from '../types'
 
 export const reportesService = {
+  async getById(id: number): Promise<ReporteResumen | null> {
+    const { data } = await api.get(`/rea/reportes/${id}`)
+    const item = data.data || data
+    return item?.id_reporte ? item : null
+  },
   async getReportesAll(): Promise<ReporteResumen[]> {
     const { data } = await api.get('/rea/reportes', { params: { skip: 0, limit: 100000 } })
     const items = data.data || data
@@ -62,5 +67,10 @@ export const reportesService = {
 
   async deleteReporte(id: number): Promise<void> {
     await api.delete(`/rea/reportes/${id}`)
+  },
+
+  async actualizarEstado(id: number, idEstado: number): Promise<Reporte> {
+    const { data } = await api.put(`/rea/reportes/${id}/estado`, { id_estado: idEstado })
+    return data.data || data
   }
 }

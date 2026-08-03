@@ -22,7 +22,7 @@ export const useReportesStore = defineStore('reportes', () => {
   const totalAllReportes = computed(() => allReportes.value.length)
   const isMunicipalUser = computed(() => {
     const auth = useAuthStore()
-    return auth.idRol === 6
+    return auth.idRol === 6 || auth.idRol === 1
   })
 
   const allReportesFiltrados = computed(() => {
@@ -71,6 +71,19 @@ export const useReportesStore = defineStore('reportes', () => {
   async function loadReportes() {
     const auth = useAuthStore()
     if (!auth.userId) return
+
+    if (auth.idRol === 1) {
+      isLoading.value = true
+      error.value = null
+      try {
+        reportes.value = await reportesService.getReportesAll()
+      } catch (e: any) {
+        error.value = e.response?.data?.detail || 'Error al cargar todos los reportes'
+      } finally {
+        isLoading.value = false
+      }
+      return
+    }
 
     if (auth.idRol === 6 && auth.idMunicipio) {
       isLoading.value = true
@@ -148,6 +161,25 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
+  async function cambiarEstado(id: number, idEstado: number): Promise<boolean> {
+    isLoading.value = true
+    error.value = null
+    try {
+      const updated = await reportesService.actualizarEstado(id, idEstado)
+      const idx = reportes.value.findIndex(r => r.id_reporte === id)
+      if (idx !== -1) {
+        reportes.value[idx] = { ...reportes.value[idx], estado: updated.estado, id_estado: idEstado }
+      }
+      return true
+    } catch (e: any) {
+      const detail = e.response?.data?.detail
+      error.value = Array.isArray(detail) ? detail.map((d: any) => d.msg).join(', ') : detail || e.response?.data?.message || 'Error al cambiar estado del reporte'
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   async function eliminarReporte(id: number) {
     isLoading.value = true
     error.value = null
@@ -169,7 +201,13 @@ export const useReportesStore = defineStore('reportes', () => {
     isLoading.value = true
     error.value = null
     try {
-      reportes.value = await reportesService.getMisReportes(auth.userId)
+      if (auth.idRol === 1) {
+        reportes.value = await reportesService.getReportesAll()
+      } else if (auth.idRol === 6 && auth.idMunicipio) {
+        reportes.value = await reportesService.getReportesMunicipio(auth.idMunicipio)
+      } else {
+        reportes.value = await reportesService.getMisReportes(auth.userId)
+      }
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al actualizar'
     } finally {
@@ -189,7 +227,9 @@ export const useReportesStore = defineStore('reportes', () => {
       const catalogos = (await import('./catalogos')).useCatalogosStore()
 
       let reportesData: ReporteResumen[]
-      if (auth.idRol === 6 && auth.idMunicipio) {
+      if (auth.idRol === 1) {
+        reportesData = await reportesService.getReportesAll()
+      } else if (auth.idRol === 6 && auth.idMunicipio) {
         reportesData = await reportesService.getReportesMunicipio(auth.idMunicipio)
       } else {
         reportesData = await reportesService.getMisReportes(auth.userId)
@@ -236,6 +276,6 @@ export const useReportesStore = defineStore('reportes', () => {
   return {
     reportes, allReportes, isLoading, isLoadingAll, isSubmitting, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
     totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado,
-    loadReportes, loadAllReportes, crearReporte, eliminarReporte, refreshAll, syncAll, setFiltro, setSearch
+    loadReportes, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, refreshAll, syncAll, setFiltro, setSearch
   }
 })

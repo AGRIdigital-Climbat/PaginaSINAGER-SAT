@@ -46,10 +46,11 @@
               </div>
             </div>
 
-            <div class="input-group" style="margin-top: 16px">
-              <label>Descripcion del Evento</label>
-              <textarea v-model="form.descripcion" class="input" rows="3" placeholder="Describa el evento adverso..."></textarea>
-            </div>
+              <div class="input-group" style="margin-top: 16px">
+                <label class="required">Descripcion del Evento</label>
+                <textarea v-model="form.descripcion" class="input" :class="{ error: errors.descripcion }" rows="3" placeholder="Describa el evento adverso..." required></textarea>
+                <span v-if="errors.descripcion" class="error-text">{{ errors.descripcion }}</span>
+              </div>
           </div>
         </div>
 
@@ -82,7 +83,7 @@
 
             <div class="gps-section" style="margin-top: 16px">
               <div class="gps-header">
-                <label>Coordenadas GPS</label>
+                <label class="required">Coordenadas GPS</label>
                 <button type="button" class="btn btn-sm" :class="gpsMode === 'auto' ? 'btn-primary' : 'btn-secondary'" @click="gpsMode = 'auto'">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/></svg>
                   GPS Automatico
@@ -111,6 +112,7 @@
                   <input v-model.number="form.coordenada_lon" type="number" step="any" class="input" placeholder="-68.1500" />
                 </div>
               </div>
+              <span v-if="errors.coordenadas" class="error-text" style="margin-top:8px;display:block">{{ errors.coordenadas }}</span>
 
               <div v-if="form.coordenada_lat && form.coordenada_lon" class="gps-preview">
                 <span class="gps-coords">Lat: {{ form.coordenada_lat.toFixed(6) }} | Lon: {{ form.coordenada_lon.toFixed(6) }}</span>
@@ -147,7 +149,7 @@
         <div class="card">
           <div class="card-header">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <h3>Categorias de Afectacion</h3>
+            <h3 class="required">Categorias de Afectacion</h3>
           </div>
           <div class="card-body">
             <div class="categories-list">
@@ -169,6 +171,7 @@
                 <span>{{ cat.nombre }}</span>
               </label>
             </div>
+            <span v-if="errors.categoria_ids" class="error-text" style="margin-top:8px;display:block">{{ errors.categoria_ids }}</span>
           </div>
         </div>
 
@@ -278,6 +281,9 @@ function validate(): boolean {
   const e: Record<string, string> = {}
   if (!form.id_tipo_evento) e.id_tipo_evento = 'Seleccione un tipo de evento'
   if (!form.fecha_evento) e.fecha_evento = 'La fecha es obligatoria'
+  if (!form.descripcion?.trim()) e.descripcion = 'La descripcion es obligatoria'
+  if (!form.coordenada_lat || !form.coordenada_lon) e.coordenadas = 'Debe ingresar las coordenadas GPS'
+  if (!form.categoria_ids.length) e.categoria_ids = 'Seleccione al menos una categoria'
   Object.keys(errors).forEach(k => delete errors[k])
   Object.assign(errors, e)
   return Object.keys(e).length === 0

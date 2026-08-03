@@ -16,18 +16,34 @@
       </div>
 
       <nav class="sidebar-nav">
-        <router-link
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="nav-item"
-          :class="{ active: isActive(item.to) }"
-          @click="mobileOpen = false"
-        >
-          <span class="nav-icon" v-html="item.icon"></span>
-          <span class="nav-label" v-if="!sidebarCollapsed">{{ item.label }}</span>
-          <span class="nav-badge" v-if="item.badge && !sidebarCollapsed">{{ item.badge }}</span>
-        </router-link>
+        <template v-for="section in menuSections" :key="section.title">
+          <div v-if="section.visible" class="nav-section">
+            <button
+              class="nav-section-header"
+              @click="toggleSection(section.title)"
+              :class="{ expanded: openSections[section.title] }"
+            >
+              <span class="section-title">{{ section.title }}</span>
+              <svg v-if="!sidebarCollapsed" class="section-chevron" :class="{ open: openSections[section.title] }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div v-show="openSections[section.title] || sidebarCollapsed" class="nav-section-items">
+              <router-link
+                v-for="item in section.items"
+                :key="item.to"
+                :to="item.to"
+                class="nav-item"
+                :class="{ active: isActive(item.to) }"
+                @click="mobileOpen = false"
+              >
+                <span class="nav-icon" v-html="item.icon"></span>
+                <span class="nav-label" v-if="!sidebarCollapsed">{{ item.label }}</span>
+                <span class="nav-badge" v-if="item.badge && !sidebarCollapsed">{{ item.badge }}</span>
+              </router-link>
+            </div>
+          </div>
+        </template>
       </nav>
 
       <div class="sidebar-footer">
@@ -127,6 +143,17 @@ const router = useRouter()
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
+const openSections = ref<Record<string, boolean>>({
+  REA: true,
+  EDAN: true,
+  RIDA: true,
+  Administración: true
+})
+
+function toggleSection(title: string) {
+  if (sidebarCollapsed.value) return
+  openSections.value[title] = !openSections.value[title]
+}
 
 async function handleSync() {
   syncFeedback.value = null
@@ -144,45 +171,110 @@ const userInitials = computed(() => {
   return (parts[0]?.[0] || '') + (parts[1]?.[0] || '') || 'U'
 })
 
-const navItems = computed(() => {
-  const items = [
+const menuSections = computed(() => {
+  const rol = auth.idRol
+  const canRea = rol === 1 || rol === 2 || rol === 6 || rol === 7
+  const canEdan = rol === 1 || rol === 2 || rol === 6
+  const canRida = rol === 1 || rol === 2
+  const canAdmin = rol === 1 || rol === 2 || rol === 6
+
+  return [
     {
-      to: '/',
-      label: 'Panel Principal',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+      title: 'REA',
+      visible: canRea,
+      items: [
+        {
+          to: '/reportes/nuevo',
+          label: 'Nuevo Reporte',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+        },
+        {
+          to: '/reportes',
+          label: 'Historial',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
+          badge: reportes.totalReportes > 0 ? String(reportes.totalReportes) : undefined
+        },
+        {
+          to: '/mapa',
+          label: 'Mapa',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+        },
+        {
+          to: '/',
+          label: 'Indicadores',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+        }
+      ]
     },
     {
-      to: '/mapa',
-      label: 'Mapa',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+      title: 'EDAN',
+      visible: canEdan,
+      items: [
+        {
+          to: '/edan/nuevo',
+          label: 'Nuevo EDAN',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+        },
+        {
+          to: '/edan',
+          label: 'Historial',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
+        },
+        {
+          to: '/mapa',
+          label: 'Mapa',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+        },
+        {
+          to: '/',
+          label: 'Indicadores',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+        }
+      ]
     },
     {
-      to: '/reportes/nuevo',
-      label: 'Nuevo Reporte',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+      title: 'RIDA',
+      visible: canRida,
+      items: [
+        {
+          to: '/rida/nuevo',
+          label: 'Nuevo Registro',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+        },
+        {
+          to: '/rida',
+          label: 'Historial',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
+        },
+        {
+          to: '/mapa',
+          label: 'Mapa',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+        },
+        {
+          to: '/',
+          label: 'Indicadores',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+        }
+      ]
     },
     {
-      to: '/reportes',
-      label: 'Historial',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
-      badge: reportes.totalReportes > 0 ? reportes.totalReportes : undefined
-    },
-    {
-      to: '/perfil',
-      label: 'Mi Perfil',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+      title: 'Administración',
+      visible: canAdmin,
+      items: [
+        {
+          to: '/admin/usuarios',
+          label: 'Usuarios',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
+        },
+        {
+          to: '/perfil',
+          label: 'Mi Perfil',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+        }
+      ]
     }
   ]
-
-  if (auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6) {
-    items.splice(4, 0, {
-      to: '/admin/usuarios',
-      label: 'Usuarios',
-      icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
-    })
-  }
-
-  return items
 })
 
 function isActive(path: string) {
@@ -292,11 +384,54 @@ onMounted(() => {
 
 .sidebar-nav {
   flex: 1;
-  padding: 12px 8px;
+  padding: 8px 8px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   overflow-y: auto;
+}
+
+.nav-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius);
+  transition: var(--transition);
+  color: var(--gray-400);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.nav-section-header:hover {
+  color: var(--gray-600);
+  background: var(--gray-50);
+}
+
+.section-chevron {
+  transition: transform 0.2s ease;
+}
+
+.section-chevron.open {
+  transform: rotate(180deg);
+}
+
+.nav-section-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: 4px;
 }
 
 .nav-item {

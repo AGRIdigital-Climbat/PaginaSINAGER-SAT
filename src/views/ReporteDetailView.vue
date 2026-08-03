@@ -5,7 +5,18 @@
         <h1 class="page-title">Detalle del Reporte #{{ reporte.id_reporte }}</h1>
         <p class="page-subtitle">{{ reporte.comunidad }} - {{ formatDate(reporte.fecha_evento) }}</p>
       </div>
-      <div style="display:flex; gap:8px">
+      <div style="display:flex; gap:8px; align-items:center">
+        <span v-if="loadingEstado" class="btn btn-sm btn-secondary" style="opacity:0.6;cursor:not-allowed">Procesando...</span>
+        <template v-if="!loadingEstado && auth.idRol === 6">
+          <button class="btn btn-sm btn-success" @click="handleCrearEdan">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Crear EDAN
+          </button>
+          <button class="btn btn-sm btn-danger" @click="handleRechazar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            Rechazado
+          </button>
+        </template>
         <router-link to="/reportes" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
@@ -15,6 +26,11 @@
           Eliminar
         </button>
       </div>
+    </div>
+
+    <div v-if="estadoError" class="alert-error">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      {{ estadoError }}
     </div>
 
     <div class="detail-layout">
@@ -72,7 +88,7 @@
           <div class="doc-section" v-if="reporte.fotografia">
             <h3><span class="section-num">04</span> Evidencia Fotografica</h3>
             <div class="photo-preview">
-              <img :src="imageUrl" alt="Evidencia" @error="imgError = true" v-if="!imgError" />
+              <img :src="imageBlobUrl" alt="Evidencia" @error="imgError = true" v-if="imageBlobUrl && !imgError" />
               <p v-else style="color:var(--gray-400);font-size:13px">Imagen no disponible</p>
             </div>
           </div>
@@ -137,29 +153,70 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
+import { useCatalogosStore } from '../stores/catalogos'
 import { reportesService } from '../api/reportes'
 import { getEstadoBadgeClass } from '../utils/estados'
 import type { ReporteResumen } from '../types'
+import api from '../api/config'
 
 const route = useRoute()
 const router = useRouter()
 const reportes = useReportesStore()
 const auth = useAuthStore()
+const catalogos = useCatalogosStore()
 const mapContainer = ref<HTMLElement | null>(null)
 const imgError = ref(false)
+const imageBlobUrl = ref('')
+const loadingEstado = ref(false)
+const estadoError = ref('')
 
 const reporte = ref<ReporteResumen | null>(null)
 const loadError = ref('')
 const isLoading = ref(true)
 
-const imageUrl = computed(() => {
-  if (!reporte.value?.fotografia) return ''
-  return `https://showed-hockey-tag-klein.trycloudflare.com/api/v1/upload/descargar/${encodeURIComponent(reporte.value.fotografia)}`
-})
+const loadImage = async () => {
+  if (!reporte.value?.fotografia) return
+  imgError.value = false
+  try {
+    const url = `/upload/descargar/${encodeURIComponent(reporte.value.fotografia)}`
+    const response = await api.get(url, { responseType: 'blob' })
+    if (imageBlobUrl.value) URL.revokeObjectURL(imageBlobUrl.value)
+    imageBlobUrl.value = URL.createObjectURL(response.data)
+  } catch {
+    imgError.value = true
+  }
+}
+
+async function autoChangeToRevision() {
+  if (auth.idRol !== 6) return
+  if (!reporte.value) return
+  const estadoActual = reporte.value.estado?.nombre?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (estadoActual !== 'enviado') return
+
+  await catalogos.fetchCatalogs()
+  const estadoRevision = catalogos.estados.find(e =>
+    e.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === 'en revision'
+  )
+  if (!estadoRevision) {
+    estadoError.value = 'No se encontro el estado En revision'
+    return
+  }
+
+  loadingEstado.value = true
+  const ok = await reportes.cambiarEstado(reporte.value.id_reporte, estadoRevision.id_estado)
+  loadingEstado.value = false
+
+  if (ok) {
+    reporte.value.estado = estadoRevision
+    reporte.value.id_estado = estadoRevision.id_estado
+  } else {
+    estadoError.value = 'No se pudo cambiar el estado a En revision'
+  }
+}
 
 onMounted(async () => {
   const id = Number(route.params.id)
@@ -167,6 +224,8 @@ onMounted(async () => {
   const fromStore = reportes.reportes.find(r => r.id_reporte === id)
   if (fromStore) {
     reporte.value = fromStore
+    loadImage()
+    await autoChangeToRevision()
     isLoading.value = false
     if (reporte.value.coordenada_lat && reporte.value.coordenada_lon) {
       await nextTick()
@@ -175,16 +234,13 @@ onMounted(async () => {
     return
   }
 
-  if (!auth.userId) {
-    loadError.value = 'Usuario no autenticado'
-    isLoading.value = false
-    return
-  }
-
   try {
-    const data = await reportesService.getMisReportes(auth.userId)
-    reporte.value = data.find(r => r.id_reporte === id) || null
-    if (!reporte.value) {
+    const data = await reportesService.getById(id)
+    if (data) {
+      reporte.value = data as ReporteResumen
+      loadImage()
+      await autoChangeToRevision()
+    } else {
       loadError.value = `Reporte #${id} no encontrado`
     }
   } catch (e: any) {
@@ -244,10 +300,87 @@ async function confirmDelete() {
     if (ok) router.push('/reportes')
   }
 }
+
+async function handleCrearEdan() {
+  if (!reporte.value?.id_reporte) return
+  if (!confirm('Se creara una evaluacion EDAN para este reporte. El estado cambiara a Aprobado. Desea continuar?')) return
+
+  await catalogos.fetchCatalogs()
+  const estadoAprobado = catalogos.estados.find(e => e.nombre.toLowerCase() === 'aprobado')
+  if (!estadoAprobado) {
+    estadoError.value = 'No se encontro el estado Aprobado'
+    return
+  }
+
+  loadingEstado.value = true
+  const ok = await reportes.cambiarEstado(reporte.value.id_reporte, estadoAprobado.id_estado)
+  loadingEstado.value = false
+
+  if (ok) {
+    reporte.value.estado = estadoAprobado
+    reporte.value.id_estado = estadoAprobado.id_estado
+    const query: Record<string, string> = { from: 'reporte' }
+    if (reporte.value.id_tipo_evento) query.tipo_evento = String(reporte.value.id_tipo_evento)
+    if (reporte.value.fecha_evento) query.fecha = reporte.value.fecha_evento
+    if (reporte.value.hora_evento) query.hora = reporte.value.hora_evento
+    if (reporte.value.coordenada_lat) query.lat = String(reporte.value.coordenada_lat)
+    if (reporte.value.coordenada_lon) query.lon = String(reporte.value.coordenada_lon)
+    if (reporte.value.comunidad) query.comunidad = reporte.value.comunidad
+    if (reporte.value.id_departamento) query.id_departamento = String(reporte.value.id_departamento)
+    if (reporte.value.id_provincia) query.id_provincia = String(reporte.value.id_provincia)
+    if (reporte.value.id_municipio) query.id_municipio = String(reporte.value.id_municipio)
+    router.push({ name: 'edan-nuevo', query })
+  } else {
+    estadoError.value = reportes.error || 'No se pudo cambiar el estado a Aprobado'
+  }
+}
+
+async function handleRechazar() {
+  if (!reporte.value?.id_reporte) return
+  if (!confirm('Se rechazara este reporte. Esta accion no se puede deshacer. Desea continuar?')) return
+
+  await catalogos.fetchCatalogs()
+  const estadoRechazado = catalogos.estados.find(e => e.nombre.toLowerCase() === 'rechazado')
+  if (!estadoRechazado) {
+    estadoError.value = 'No se encontro el estado Rechazado'
+    return
+  }
+
+  loadingEstado.value = true
+  const ok = await reportes.cambiarEstado(reporte.value.id_reporte, estadoRechazado.id_estado)
+  loadingEstado.value = false
+
+  if (ok) {
+    reporte.value.estado = estadoRechazado
+    reporte.value.id_estado = estadoRechazado.id_estado
+  } else {
+    estadoError.value = reportes.error || 'No se pudo cambiar el estado a Rechazado'
+  }
+}
 </script>
 
 <style scoped>
 .detail-page { max-width: 1100px; margin: 0 auto; }
+
+.alert-error {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 16px; border-radius: var(--radius);
+  background: #fef2f2; border: 1px solid #fecaca;
+  color: #dc2626; font-size: 13px; font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.btn-success {
+  background: #16a34a; color: white;
+}
+.btn-success:hover { background: #15803d; }
+
+.btn-sm {
+  padding: 6px 12px; font-size: 12px; font-weight: 600;
+  border-radius: var(--radius); border: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: var(--transition);
+}
 
 .detail-layout {
   display: grid;
