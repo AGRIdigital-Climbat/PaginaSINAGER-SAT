@@ -1,0 +1,98 @@
+import api from './config'
+import { toSnakeCase, toCamelCase } from '../utils/camelCase'
+
+export type EdanLocalidadPayload = Record<string, unknown>
+
+export const edanLocalidadesService = {
+  async getMine(skip = 0, limit = 50) {
+    const { data } = await api.get('/edan/localidades/mis-reportes', {
+      params: { skip, limit }
+    })
+    const rawItems = data.data ?? data
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+    return items.map(toCamelCase)
+  },
+
+  async getByMunicipio(idMunicipio: number, skip = 0, limit = 50) {
+    const { data } = await api.get(`/edan/localidades/municipio/${idMunicipio}`, {
+      params: { skip, limit }
+    })
+    const rawItems = data.data ?? data
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+    return items.map(toCamelCase)
+  },
+
+  async syncPush(localidades: EdanLocalidadPayload[]) {
+    const { data } = await api.post('/edan/localidades/sync', {
+      localidades: toSnakeCase(localidades)
+    })
+    const rawItems = data.data ?? data
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+    return items.map(toCamelCase)
+  },
+
+  async syncPull(idUsuario: number, fechaDesde?: string, skip = 0, limit = 100000) {
+    const { data } = await api.get('/edan/localidades/sync/pull', {
+      params: {
+        id_usuario: idUsuario,
+        fecha_desde: fechaDesde || undefined,
+        skip,
+        limit
+      }
+    })
+    const rawItems = data.data ?? data
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+    return items.map(toCamelCase)
+  },
+
+  async create(payload: EdanLocalidadPayload) {
+    const { data } = await api.post('/edan/0/localidades', toSnakeCase(payload))
+    return toCamelCase(data.data || data)
+  },
+
+  async addSection(idLocalidad: number, section: string, items: EdanLocalidadPayload[]) {
+    const { data } = await api.post(
+      `/edan/localidades/${idLocalidad}/${section}`,
+      toSnakeCase(items)
+    )
+    return toCamelCase(data.data || data)
+  },
+
+  async updateState(idLocalidad: number, idEstado: number) {
+    const { data } = await api.put(`/edan/localidades/${idLocalidad}/estado`, {
+      id_edan_localidad_estado: idEstado
+    })
+    return toCamelCase(data.data || data)
+  },
+
+  async update(idLocalidad: number, payload: EdanLocalidadPayload) {
+    const { data } = await api.put(
+      `/edan/localidades/${idLocalidad}`,
+      toSnakeCase(payload)
+    )
+    return toCamelCase(data.data || data)
+  },
+
+  async getSection(idLocalidad: number, section: string) {
+    const { data } = await api.get(`/edan/localidades/${idLocalidad}/${section}`, {
+      params: { con_foto: true, skip: 0, limit: 100000 }
+    })
+    const rawItems = data.data ?? data
+    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+    return items.map(toCamelCase)
+  },
+
+  async addSectionWithPhoto(idLocalidad: number, section: string, item: Record<string, unknown>, file: File) {
+    const fd = new FormData()
+    fd.append('file', file)
+    Object.entries(toSnakeCase(item)).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) fd.append(key, String(value))
+    })
+    const { data } = await api.post(
+      `/edan/localidades/${idLocalidad}/${section}/con-foto`,
+      fd,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 }
+    )
+    return toCamelCase(data.data || data)
+  }
+}

@@ -5,6 +5,12 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: '/',
+      name: 'landing',
+      component: () => import('../views/LandingView.vue'),
+      meta: { requiresGuest: true }
+    },
+    {
       path: '/login',
       name: 'login',
       component: () => import('../views/LoginView.vue'),
@@ -17,7 +23,12 @@ const router = createRouter({
       meta: { requiresGuest: true }
     },
     {
-      path: '/',
+      path: '/motor-ia',
+      name: 'motor-ia',
+      component: () => import('../views/MotorIaView.vue')
+    },
+    {
+      path: '/app',
       component: () => import('../components/layout/AppLayout.vue'),
       meta: { requiresAuth: true },
       children: [
@@ -37,15 +48,15 @@ const router = createRouter({
           component: () => import('../views/ReporteFormView.vue')
         },
         {
-          path: 'reportes/:id',
-          name: 'reporte-detalle',
-          component: () => import('../views/ReporteDetailView.vue'),
+          path: 'reportes/preview',
+          name: 'reporte-preview',
+          component: () => import('../views/ReportePreviewView.vue'),
           props: true
         },
         {
-          path: 'reportes/:id/preview',
-          name: 'reporte-preview',
-          component: () => import('../views/ReportePreviewView.vue'),
+          path: 'reportes/:id',
+          name: 'reporte-detalle',
+          component: () => import('../views/ReporteDetailView.vue'),
           props: true
         },
         {
@@ -57,6 +68,16 @@ const router = createRouter({
           path: 'mapa',
           name: 'mapa',
           component: () => import('../views/MapaView.vue')
+        },
+        {
+          path: 'edan/indicadores',
+          name: 'edan-indicadores',
+          component: () => import('../views/DashboardEdanView.vue')
+        },
+        {
+          path: 'edan/consolidar',
+          name: 'edan-consolidar',
+          component: () => import('../views/EdanConsolidarView.vue')
         },
         {
           path: 'edan',

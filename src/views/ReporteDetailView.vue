@@ -1,5 +1,5 @@
 <template>
-  <div class="detail-page" v-if="reporte">
+  <div class="detail-page rea-theme" v-if="reporte">
     <div class="page-header">
       <div>
         <h1 class="page-title">Detalle del Reporte #{{ reporte.id_reporte }}</h1>
@@ -17,7 +17,14 @@
             Rechazado
           </button>
         </template>
-        <router-link to="/reportes" class="btn btn-secondary">
+        <button
+          v-if="reporte.id_usuario === auth.userId"
+          class="btn btn-sm btn-primary"
+          @click="handleEdit"
+        >
+          Editar
+        </button>
+        <router-link to="/app/reportes" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </router-link>
@@ -45,7 +52,7 @@
               </svg>
               <div>
                 <h2>REPORTE DE EVENTO ADVERSO</h2>
-                <p>REA - SINAGER SAT</p>
+                <p>Eventos Adversos - SINAGER SAT</p>
               </div>
             </div>
             <div class="doc-badges">
@@ -90,6 +97,16 @@
             <div class="photo-preview">
               <img :src="imageBlobUrl" alt="Evidencia" @error="imgError = true" v-if="imageBlobUrl && !imgError" />
               <p v-else style="color:var(--gray-400);font-size:13px">Imagen no disponible</p>
+            </div>
+          </div>
+
+          <div class="doc-section" v-if="localityPhotos.length">
+            <h3><span class="section-num">04</span> Fotografías de las secciones</h3>
+            <div class="locality-photos">
+              <div v-for="(photo, index) in localityPhotos" :key="`${photo.url}-${index}`" class="locality-photo">
+                <img :src="photo.url" :alt="`Fotografía de ${photo.label}`" />
+                <span>{{ photo.label }}</span>
+              </div>
             </div>
           </div>
 
@@ -147,7 +164,7 @@
     <div style="text-align:center">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
       <p style="margin-top:12px;font-size:14px;color:var(--gray-500)">{{ loadError || 'Reporte no encontrado' }}</p>
-      <router-link to="/reportes" class="btn btn-secondary" style="margin-top:16px">Volver al historial</router-link>
+      <router-link to="/app/reportes" class="btn btn-secondary" style="margin-top:16px">Volver al historial</router-link>
     </div>
   </div>
 </template>
@@ -159,6 +176,7 @@ import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 import { reportesService } from '../api/reportes'
+import { edanLocalidadesService } from '../api/edanLocalidades'
 import { getEstadoBadgeClass } from '../utils/estados'
 import type { ReporteResumen } from '../types'
 import api from '../api/config'
@@ -171,6 +189,7 @@ const catalogos = useCatalogosStore()
 const mapContainer = ref<HTMLElement | null>(null)
 const imgError = ref(false)
 const imageBlobUrl = ref('')
+const localityPhotos = ref<Array<{ label: string; url: string }>>([])
 const loadingEstado = ref(false)
 const estadoError = ref('')
 
@@ -189,6 +208,41 @@ const loadImage = async () => {
   } catch {
     imgError.value = true
   }
+}
+
+async function loadLocalityPhotos() {
+  const idLocalidad = (reporte.value as any)?.idEdanLocalidad
+  if (!idLocalidad) return
+  const sections = [
+    ['Salud', 'salud-establecimientos'],
+    ['Viales', 'danos-viales'],
+    ['Infraestructura pública', 'danos-infra-publica'],
+    ['Servicios básicos', 'servicios-basicos'],
+    ['Educación', 'unidades-educativas'],
+    ['Vivienda', 'danos-vivienda'],
+    ['Agricultura', 'danos-agricultura'],
+    ['Pecuario', 'danos-pecuarios'],
+    ['Infraestructura productiva', 'infra-productiva']
+  ]
+  const photos: Array<{ label: string; url: string }> = []
+  const results = await Promise.all(sections.map(async ([label, section]) => {
+    try { return { label, items: await edanLocalidadesService.getSection(idLocalidad, section) } } catch { return { label, items: [] } }
+  }))
+  for (const result of results) {
+    for (const item of result.items as any[]) {
+      const photo = item.fotografia
+      if (!photo) continue
+      try {
+        if (String(photo).startsWith('data:') || String(photo).startsWith('http')) {
+          photos.push({ label: result.label, url: photo })
+        } else {
+          const response = await api.get(`/upload/descargar/${encodeURIComponent(photo)}`, { responseType: 'blob' })
+          photos.push({ label: result.label, url: URL.createObjectURL(response.data) })
+        }
+      } catch { /* unavailable photo */ }
+    }
+  }
+  localityPhotos.value = photos
 }
 
 async function autoChangeToRevision() {
@@ -221,10 +275,13 @@ async function autoChangeToRevision() {
 onMounted(async () => {
   const id = Number(route.params.id)
 
+  // Locality reports are stored in EDAN_LOCALIDADES, including drafts.
+  await reportes.loadReportes()
   const fromStore = reportes.reportes.find(r => r.id_reporte === id)
   if (fromStore) {
     reporte.value = fromStore
     loadImage()
+    loadLocalityPhotos()
     await autoChangeToRevision()
     isLoading.value = false
     if (reporte.value.coordenada_lat && reporte.value.coordenada_lon) {
@@ -239,6 +296,7 @@ onMounted(async () => {
     if (data) {
       reporte.value = data as ReporteResumen
       loadImage()
+      loadLocalityPhotos()
       await autoChangeToRevision()
     } else {
       loadError.value = `Reporte #${id} no encontrado`
@@ -297,8 +355,14 @@ async function confirmDelete() {
   if (!reporte.value?.id_reporte) return
   if (confirm('Esta seguro que desea eliminar este reporte?')) {
     const ok = await reportes.eliminarReporte(reporte.value.id_reporte)
-    if (ok) router.push('/reportes')
+    if (ok) router.push('/app/reportes')
   }
+}
+
+function handleEdit() {
+  if (!reporte.value?.id_reporte) return
+  sessionStorage.setItem('localidad_edit', JSON.stringify(reporte.value))
+  router.push({ name: 'reporte-nuevo', query: { editar: String(reporte.value.id_reporte) } })
 }
 
 async function handleCrearEdan() {
@@ -477,6 +541,10 @@ async function handleRechazar() {
 
 .photo-preview { border-radius: var(--radius); overflow: hidden; }
 .photo-preview img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+.locality-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.locality-photo { overflow: hidden; border: 1px solid var(--gray-200); border-radius: var(--radius); background: var(--gray-50); }
+.locality-photo img { width: 100%; height: 150px; object-fit: cover; display: block; }
+.locality-photo span { display: block; padding: 8px 10px; font-size: 11px; color: var(--gray-600); font-weight: 600; }
 
 .cat-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .cat-tag {
@@ -518,4 +586,5 @@ async function handleRechazar() {
   .detail-layout { grid-template-columns: 1fr; }
   .detail-sidebar { order: -1; }
 }
+.rea-theme { --primary: #991B1B; --primary-light: #C0392B; --primary-dark: #7F1D1D; --primary-50: #FEF2F2; --primary-100: #FEE2E2; --primary-200: #FECACA; }
 </style>

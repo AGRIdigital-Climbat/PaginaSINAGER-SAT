@@ -1,5 +1,5 @@
 <template>
-  <div class="preview-page">
+  <div class="preview-page rea-theme">
     <div class="page-header">
       <div>
         <h1 class="page-title">Vista Previa del Reporte</h1>
@@ -22,7 +22,7 @@
             </svg>
             <div>
               <h2>REPORTE DE EVENTO ADVERSO</h2>
-              <p>REA - SINAGER SAT</p>
+              <p>Eventos Adversos - SINAGER SAT</p>
             </div>
           </div>
           <div class="doc-date">{{ formattedDate }}</div>
@@ -89,11 +89,12 @@
         <div class="card">
           <div class="card-body">
             <h3 style="font-size:15px; font-weight:700; margin-bottom:16px; color:var(--gray-800)">Enviar Reporte</h3>
+            <div v-if="submitError" class="alert alert-error" style="margin-bottom:12px">{{ submitError }}</div>
             <p style="font-size:13px; color:var(--gray-500); margin-bottom:20px; line-height:1.6">
-              Los datos ingresados seran verificados por el equipo de SINAGER-SAT. Asegurese de que toda la informacion sea correcta.
+              La informacion se registrara como un EDAN localidad. Asegurese de que todos los datos sean correctos.
             </p>
-            <button class="btn btn-primary btn-lg" style="width:100%" @click="confirmSend" :disabled="reportes.isSubmitting">
-              <span v-if="reportes.isSubmitting" class="loading-spinner"></span>
+            <button class="btn btn-primary btn-lg" style="width:100%" @click="confirmSend" :disabled="isSubmitting">
+              <span v-if="isSubmitting" class="loading-spinner"></span>
               <template v-else>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 Confirmar y Enviar
@@ -112,19 +113,23 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useReportesStore } from '../stores/reportes'
 import { useCatalogosStore } from '../stores/catalogos'
+import { edanLocalidadesService } from '../api/edanLocalidades'
+import { useAuthStore } from '../stores/auth'
+import { getPendingPhotos, clearPendingPhotos } from '../stores/pendingPhotos'
 
 const router = useRouter()
 const route = useRoute()
-const reportes = useReportesStore()
 const catalogos = useCatalogosStore()
+const auth = useAuthStore()
 const mapContainer = ref<HTMLElement | null>(null)
+const isSubmitting = ref(false)
+const submitError = ref('')
 
 let mapData: any = null
 
 try {
-  const raw = route.params.data as string
+  const raw = (route.params.data as string) || sessionStorage.getItem('reporte_preview') || '{}'
   mapData = JSON.parse(raw || '{}')
 } catch { mapData = {} }
 
@@ -149,6 +154,147 @@ function formatTime(t: string) {
 
 function getCategoriaNombre(id: number) {
   return catalogos.categorias.find(c => c.id_categoria === id)?.nombre || `Cat ${id}`
+}
+
+function getImpactoPoblacion() {
+  const impactos = Array.isArray(data.value.impactoPoblacion)
+    ? data.value.impactoPoblacion
+    : data.value.impactoPoblacion ? [data.value.impactoPoblacion] : []
+  return impactos
+    .filter((impacto: any) => impacto.grupoEtario || impacto.fallecidos || impacto.heridos || impacto.desaparecidos)
+    .map((impacto: any) => ({
+      rango: impacto.grupoEtario || '',
+      fallecidos: impacto.fallecidos || 0,
+      heridos: impacto.heridos || 0,
+      desaparecidos: impacto.desaparecidos || 0,
+      observaciones: impacto.observaciones || ''
+    }))
+}
+
+function getServiciosBasicos() {
+  const servicios = data.value.serviciosBasicos
+  if (!servicios) return []
+  const serviciosSeleccionados: Array<[string, string]> = [
+    ['Luz electrica', 'luzElectrica'],
+    ['Agua potable', 'aguaPotable'],
+    ['Alcantarillado', 'alcantarillado'],
+    ['Gas domiciliario', 'gasDomiciliario'],
+    ['Telecomunicaciones', 'telecomunicaciones']
+  ]
+  return serviciosSeleccionados
+    .filter(([, key]) => servicios[key])
+    .map(([tipo]) => ({
+      tipo,
+      dano_parcial: !!servicios.danoParcial,
+      dano_total: !!servicios.danoTotal,
+      necesidades_inmediatas: servicios.necesidadesInmediatas || '',
+      observaciones: servicios.observaciones || ''
+    }))
+}
+
+function getProteccion() {
+  const proteccion = data.value.proteccion
+  if (!proteccion) return []
+  const grupos = [
+    ['ninos', 'Ninos'],
+    ['adolescentes', 'Adolescentes'],
+    ['mujeresLactantes', 'Mujeres lactantes'],
+    ['mujeresEmbarazadas', 'Mujeres embarazadas'],
+    ['adultosMayores', 'Adultos mayores'],
+    ['personasDiscapacidad', 'Personas con discapacidad'],
+    ['personasEnfermedad', 'Personas con enfermedad inhabilitante']
+  ] as const
+  const vulnerables: Record<string, unknown>[] = grupos
+    .filter(([key]) => (proteccion.vulnerables?.[key] || 0) > 0)
+    .map(([key, grupo]) => ({
+      grupo,
+      mujeres: 0,
+      hombres: 0,
+      total: proteccion.vulnerables[key] || 0,
+      apoyo_psicologico: false,
+      reposicion_documentos: false,
+      observaciones: ''
+    }))
+  if (proteccion.mujeres || proteccion.hombres) {
+    vulnerables.push({
+      grupo: 'Poblacion general',
+      mujeres: proteccion.mujeres || 0,
+      hombres: proteccion.hombres || 0,
+      total: (proteccion.mujeres || 0) + (proteccion.hombres || 0),
+      apoyo_psicologico: false,
+      reposicion_documentos: !!proteccion.reposicionDocumentos,
+      observaciones: proteccion.observaciones || ''
+    })
+  }
+  return vulnerables
+}
+
+function getDanosViales() {
+  return (data.value.danosViales || [])
+    .filter((item: any) => item.tipo || item.tramo || item.observaciones)
+    .map((item: any) => ({
+      via: item.tipo === 'via',
+      puente: item.tipo === 'puente',
+      tramo: item.tramo || '',
+      dano_parcial: !!item.danoParcial,
+      dano_total: !!item.danoTotal,
+      km_danio: item.kmDanio || 0,
+      necesidades_inmediatas: item.necesidadesInmediatas || '',
+      observaciones: item.observaciones || ''
+    }))
+}
+
+function getSectionPayloads() {
+  return [
+    ['impacto-poblacion', getImpactoPoblacion()],
+    ['salud-establecimientos', (data.value.establecimientosSalud || [])
+      .filter((item: any) => item.nombreEstablecimiento)
+      .map((item: any) => ({
+        nombre_establecimiento: item.nombreEstablecimiento,
+        comunidad: item.comunidad,
+        nivel_atencion: item.nivelAtencion,
+        dano_parcial: !!item.danoParcial,
+        dano_total: !!item.danoTotal,
+        medicos_afectados: item.medicosAfectados || 0,
+        enfermeras_afectadas: item.enfermerasAfectados || 0,
+        otros_afectados: item.otrosAfectados || 0,
+        coordenada_lat: item.coordenadaLat || null,
+        coordenada_lon: item.coordenadaLon || null
+      }))
+    ],
+    ['danos-viales', getDanosViales()],
+    ['danos-infra-publica', (data.value.danosInfraPublica || [])
+      .filter((item: any) => item.comunidad || item.tipoEstructura)
+    ],
+    ['servicios-basicos', getServiciosBasicos()],
+    ['unidades-educativas', (data.value.unidadesEducativas || [])
+      .filter((item: any) => item.nombreEstablecimiento)
+    ],
+    ['danos-vivienda', (data.value.danosVivienda || []).filter((item: any) => item.comunidad)],
+    ['danos-agricultura', (data.value.danosAgricultura || []).filter((item: any) => item.tipoCultivo)],
+    ['danos-pecuarios', (data.value.danosPecuarios || [])
+      .filter((item: any) => item.especie)
+      .map((item: any) => ({
+        especie: item.especie,
+        id_especie: item.idEspecie || null,
+        raza: item.raza || '',
+        animales_afectados: item.animalesAfectados || 0,
+        animales_muertos: item.animalesMuertos || 0,
+        necesidades_inmediatas: item.necesidadesInmediatas || ''
+      }))
+    ],
+    ['infra-productiva', (data.value.infraProductiva || [])
+      .filter((item: any) => item.tipo)
+      .map((item: any) => ({
+        tipo: item.tipo,
+        dano_parcial: item.danoParcial || 0,
+        dano_total: item.danoTotal || 0,
+        coordenada_lat: item.coordenadaLat || null,
+        coordenada_lon: item.coordenadaLon || null
+      }))
+    ],
+    ['proteccion', getProteccion()]
+  ] as [string, Record<string, unknown>[]][]
 }
 
 async function initMap() {
@@ -183,21 +329,85 @@ onMounted(() => {
 })
 
 async function confirmSend() {
-  const ok = await reportes.crearReporte({
-    id_departamento: data.value.id_departamento,
-    id_provincia: data.value.id_provincia,
-    id_municipio: data.value.id_municipio,
-    comunidad: data.value.comunidad,
-    fecha_evento: data.value.fecha_evento,
-    hora_evento: data.value.hora_evento,
-    id_tipo_evento: data.value.id_tipo_evento,
-    coordenada_lat: data.value.coordenada_lat,
-    coordenada_lon: data.value.coordenada_lon,
-    descripcion: data.value.descripcion,
-    id_estado: 1,
-    categoria_ids: data.value.categoria_ids || []
-  }, data.value.imagenFile)
-  if (ok) router.push('/')
+  isSubmitting.value = true
+  submitError.value = ''
+  try {
+    const idLocal = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+    const editing = !!data.value.idEdanLocalidad
+    const idLocalidad = data.value.idEdanLocalidad
+    if (editing && !idLocalidad) throw new Error('La localidad no tiene un identificador valido')
+    const basePayload = {
+      id_local: data.value.idLocal || idLocal,
+      id_tipo_localidad: data.value.idTipoLocalidad,
+      id_edan_localidad_estado: data.value.idEdanLocalidad ? undefined : 1,
+      id_usuario: auth.userId,
+      id_tipo_evento: data.value.id_tipo_evento,
+      id_departamento: data.value.id_departamento,
+      id_provincia: data.value.id_provincia,
+      id_municipio: data.value.id_municipio,
+      fecha_llenado: data.value.fecha_llenado || new Date().toISOString().split('T')[0],
+      fecha_evento: data.value.fecha_evento,
+      hora_evento: data.value.hora_evento,
+      localidad: data.value.localidad?.nombre || data.value.comunidad,
+      total_poblacion_afectada: data.value.totalPoblacionAfectada,
+      total_familias_afectadas: data.value.totalFamiliasAfectadas,
+      total_familias_damnificadas: data.value.totalFamiliasDamnificadas,
+      imp_poblacion: data.value.localidad?.impactos?.poblacion || false,
+      imp_salud: data.value.localidad?.impactos?.salud || false,
+      imp_infraestructura: data.value.localidad?.impactos?.infraestructura || false,
+      imp_servicios: data.value.localidad?.impactos?.servicios || false,
+      imp_educacion: data.value.localidad?.impactos?.educacion || false,
+      imp_vivienda: data.value.localidad?.impactos?.vivienda || false,
+      imp_agropecuario: data.value.localidad?.impactos?.agropecuario || false,
+      imp_proteccion: data.value.localidad?.impactos?.proteccion || false,
+      imp_necesidades: data.value.localidad?.impactos?.necesidades || false,
+      necesidad_primera_respuesta: data.value.necesidadPrimeraRespuesta,
+      necesidad_salud: data.value.necesidadSalud,
+      necesidad_humanitaria: data.value.necesidadHumanitaria
+    }
+    const sectionPayloads = getSectionPayloads()
+    if (editing) {
+      await edanLocalidadesService.update(idLocalidad, {
+        ...basePayload,
+        ...Object.fromEntries(sectionPayloads)
+      })
+    } else {
+      const created = await edanLocalidadesService.create(basePayload)
+      const createdId = created.idEdanLocalidad || created.id_localidad
+      if (!createdId) throw new Error('La API no devolvio el id de la localidad')
+      for (const [section, items] of sectionPayloads) {
+        if (items.length) {
+          const photoKey = section.replace(/-/g, '_')
+          const pendingPhotos = getPendingPhotos()
+          const photoFile = pendingPhotos[photoKey]
+          if (photoFile) {
+            await edanLocalidadesService.addSectionWithPhoto(createdId, section, items[0], photoFile)
+            if (items.length > 1) {
+              for (let i = 1; i < items.length; i++) {
+                await edanLocalidadesService.addSection(createdId, section, [items[i]])
+              }
+            }
+          } else {
+            await edanLocalidadesService.addSection(createdId, section, items)
+          }
+        }
+      }
+      await edanLocalidadesService.updateState(createdId, 2)
+    }
+    sessionStorage.removeItem('reporte_preview')
+    sessionStorage.removeItem('localidad_edit')
+    clearPendingPhotos()
+    router.push('/app')
+  } catch (e: any) {
+    const detail = e.response?.data?.detail
+    submitError.value = Array.isArray(detail)
+      ? detail.map((item: any) => item.msg).join(', ')
+      : detail || e.response?.data?.message || 'Error al crear EDAN localidad'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 function goBack() {
@@ -369,4 +579,5 @@ function goBack() {
   .preview-layout { grid-template-columns: 1fr; }
   .preview-actions { order: -1; }
 }
+.rea-theme { --primary: #991B1B; --primary-light: #C0392B; --primary-dark: #7F1D1D; --primary-50: #FEF2F2; --primary-100: #FEE2E2; --primary-200: #FECACA; }
 </style>

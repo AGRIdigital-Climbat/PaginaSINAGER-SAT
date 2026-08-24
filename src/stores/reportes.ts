@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import type { ReporteResumen, ReporteFormData, ReporteEstadoFiltro } from '../types'
 import { reportesService } from '../api/reportes'
 import { useAuthStore } from './auth'
+import { edanLocalidadesService } from '../api/edanLocalidades'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
 
 export const useReportesStore = defineStore('reportes', () => {
@@ -68,9 +69,57 @@ export const useReportesStore = defineStore('reportes', () => {
 
   const reportesPorEstado = computed(() => getEstadoCounts(reportes.value))
 
+  function localidadToReporte(localidad: any): ReporteResumen {
+    const estadoLocalidad = localidad.estadoLocalidad || localidad.estado
+    const estadoNombre = typeof estadoLocalidad === 'object'
+      ? estadoLocalidad.nombre
+      : estadoLocalidad
+    const nombresEstado: Record<string, string> = {
+      borrador: 'Borrador',
+      enviado_ugr: 'Enviado UGR',
+      aprobado: 'Aprobado',
+      rechazado_ugr: 'Rechazado UGR',
+      aprobado_ajuste_ugr: 'Aprobado con ajustes'
+    }
+    const estadoVisible = estadoNombre
+      ? nombresEstado[String(estadoNombre).toLowerCase()] || estadoNombre
+      : undefined
+    const estado = estadoNombre
+      ? {
+          id_estado: localidad.idEdanLocalidadEstado || 1,
+          nombre: estadoVisible
+        }
+      : undefined
+
+    return {
+      ...localidad,
+      id_reporte: localidad.idEdanLocalidad || localidad.id_localidad,
+      id_usuario: localidad.idUsuario,
+      comunidad: localidad.localidad,
+      fecha_reporte: localidad.fechaModificacion || localidad.fechaLlenado || localidad.fechaEvento || '',
+      fecha_evento: localidad.fechaEvento,
+      id_tipo_evento: localidad.idTipoEvento,
+      tipo_evento: localidad.tipoEvento,
+      estado
+    } as ReporteResumen
+  }
+
   async function loadReportes() {
     const auth = useAuthStore()
     if (!auth.userId) return
+
+    try {
+      let localidades: any[]
+      if (auth.idRol === 6 && auth.idMunicipio) {
+        localidades = await edanLocalidadesService.getByMunicipio(auth.idMunicipio)
+      } else {
+        localidades = await edanLocalidadesService.getMine()
+      }
+      reportes.value = localidades.map(localidadToReporte)
+      return
+    } catch {
+      // Fall back to legacy reports while the locality endpoint is unavailable.
+    }
 
     if (auth.idRol === 1) {
       isLoading.value = true
@@ -195,6 +244,25 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
+  async function actualizarLocalidad(idLocalidad: number, payload: Record<string, unknown>) {
+    const auth = useAuthStore()
+    const localidad = reportes.value.find(item => item.id_reporte === idLocalidad) as any
+    if (localidad?.idUsuario && localidad.idUsuario !== auth.userId) {
+      error.value = 'Solo el usuario propietario puede editar esta localidad'
+      return false
+    }
+
+    try {
+      const updated = await edanLocalidadesService.update(idLocalidad, payload)
+      const index = reportes.value.findIndex(item => item.id_reporte === idLocalidad)
+      if (index !== -1) reportes.value[index] = localidadToReporte(updated)
+      return true
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al actualizar la localidad'
+      return false
+    }
+  }
+
   async function refreshAll() {
     const auth = useAuthStore()
     if (!auth.userId) return
@@ -215,30 +283,21 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
-  async function syncAll(): Promise<{ success: boolean; reportesActualizados: number; mensaje: string }> {
-    const auth = useAuthStore()
-    if (!auth.userId) return { success: false, reportesActualizados: 0, mensaje: 'Usuario no autenticado' }
-
+  async function syncAll() {
     isSyncing.value = true
     syncMessage.value = null
     error.value = null
 
     try {
-      const catalogos = (await import('./catalogos')).useCatalogosStore()
-
-      let reportesData: ReporteResumen[]
-      if (auth.idRol === 1) {
-        reportesData = await reportesService.getReportesAll()
-      } else if (auth.idRol === 6 && auth.idMunicipio) {
-        reportesData = await reportesService.getReportesMunicipio(auth.idMunicipio)
+      const auth = useAuthStore()
+      let localidades: any[]
+      if (auth.idRol === 6 && auth.idMunicipio) {
+        localidades = await edanLocalidadesService.getByMunicipio(auth.idMunicipio)
       } else {
-        reportesData = await reportesService.getMisReportes(auth.userId)
+        localidades = await edanLocalidadesService.getMine()
       }
-
-      await catalogos.fetchCatalogs()
-
       const prevCount = reportes.value.length
-      reportes.value = reportesData
+      reportes.value = localidades.map(localidadToReporte)
       const newCount = reportes.value.length
 
       const now = new Date()
@@ -254,12 +313,6 @@ export const useReportesStore = defineStore('reportes', () => {
       else msg += ' Sin cambios.'
 
       syncMessage.value = msg
-      return { success: true, reportesActualizados: newCount, mensaje: msg }
-    } catch (e: any) {
-      const msg = e.response?.data?.detail || e.message || 'Error al sincronizar con el servidor'
-      error.value = msg
-      syncMessage.value = `Error: ${msg}`
-      return { success: false, reportesActualizados: 0, mensaje: msg }
     } finally {
       isSyncing.value = false
     }
@@ -276,6 +329,6 @@ export const useReportesStore = defineStore('reportes', () => {
   return {
     reportes, allReportes, isLoading, isLoadingAll, isSubmitting, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
     totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado,
-    loadReportes, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, refreshAll, syncAll, setFiltro, setSearch
+    loadReportes, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch
   }
 })

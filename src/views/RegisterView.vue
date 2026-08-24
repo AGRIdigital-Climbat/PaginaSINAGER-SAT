@@ -181,7 +181,7 @@ async function handleRegister() {
     id_provincia: form.id_provincia || undefined,
     id_municipio: form.id_municipio || undefined
   })
-  if (ok) router.push('/')
+  if (ok) router.push('/app')
 }
 </script>
 
@@ -191,7 +191,7 @@ async function handleRegister() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #7F1D1D 0%, #991b1b 40%, #C0392B 100%);
+  background: linear-gradient(135deg, #0F172A 0%, #1A365D 40%, #1e3a5f 100%);
   position: relative;
   overflow: hidden;
   padding: 20px;

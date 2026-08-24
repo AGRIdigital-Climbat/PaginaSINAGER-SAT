@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Departamento, Provincia, Municipio, TipoEvento, Estado, Categoria } from '../types'
+import type { Departamento, Provincia, Municipio, TipoEvento, Estado, Categoria, Rol } from '../types'
 import { catalogosService } from '../api/catalogos'
 
 export const useCatalogosStore = defineStore('catalogos', () => {
@@ -10,6 +10,7 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   const tiposEvento = ref<TipoEvento[]>([])
   const estados = ref<Estado[]>([])
   const categorias = ref<Categoria[]>([])
+  const roles = ref<Rol[]>([])
 
   const isLoadingDepartamentos = ref(false)
   const isLoadingProvincias = ref(false)
@@ -55,17 +56,27 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   async function fetchCatalogs() {
     isLoadingCatalogs.value = true
     try {
-      const [tipos, eds, cats] = await Promise.all([
+      const [tipos, eds, cats, rolesList] = await Promise.all([
         catalogosService.getTiposEvento(),
         catalogosService.getEstados(),
-        catalogosService.getCategorias()
+        catalogosService.getCategorias(),
+        catalogosService.getRoles()
       ])
       tiposEvento.value = tipos
       estados.value = eds
       categorias.value = cats
+      roles.value = rolesList
     } catch {
     } finally {
       isLoadingCatalogs.value = false
+    }
+  }
+
+  async function fetchRoles() {
+    try {
+      roles.value = await catalogosService.getRoles()
+    } catch {
+      roles.value = []
     }
   }
 
@@ -78,9 +89,9 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   }
 
   return {
-    departamentos, provincias, municipios, tiposEvento, estados, categorias,
+    departamentos, provincias, municipios, tiposEvento, estados, categorias, roles,
     isLoadingDepartamentos, isLoadingProvincias, isLoadingMunicipios, isLoadingCatalogs,
-    fetchDepartamentos, fetchProvincias, fetchMunicipios, fetchCatalogs,
+    fetchDepartamentos, fetchProvincias, fetchMunicipios, fetchCatalogs, fetchRoles,
     getEstadoNombre, getTipoEventoNombre
   }
 })

@@ -1,5 +1,5 @@
 <template>
-  <div class="mapa-page">
+  <div class="mapa-page rea-theme">
     <div class="mapa-header">
       <div class="mapa-header-left">
         <h1>Mapa de Reportes</h1>
@@ -172,16 +172,17 @@ function addMarkers(L: any) {
         className: 'community-tooltip'
       })
     marker.on('popupopen', () => {
-      const popupEl = marker.getPopup()?.getElement()
-      const link = popupEl?.querySelector<HTMLAnchorElement>('.popup-link-report')
-      if (link) {
-        link.addEventListener('click', function onClick(e) {
-          e.preventDefault()
-          e.stopPropagation()
-          router.push(`/reportes/${reporteId}`)
-          marker.closePopup()
-        })
-      }
+      setTimeout(() => {
+        const el = document.querySelector(`.popup-link-report[data-id="${reporteId}"]`) as HTMLAnchorElement | null
+        if (el) {
+          el.onclick = (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            router.push(`/app/reportes/${reporteId}`)
+            marker.closePopup()
+          }
+        }
+      }, 50)
     })
     markerLayer.addLayer(marker)
     bounds.push([lat, lon])
@@ -267,5 +268,6 @@ function formatDate(d: string) {
   .mapa-legend { display: none; }
   .leaflet-map { height: 320px; }
 }
+.rea-theme { --primary: #991B1B; --primary-light: #C0392B; --primary-dark: #7F1D1D; --primary-50: #FEF2F2; --primary-100: #FEE2E2; --primary-200: #FECACA; }
 </style>
 

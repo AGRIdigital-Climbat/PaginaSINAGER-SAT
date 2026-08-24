@@ -1,16 +1,17 @@
 <template>
-  <div class="rida-placeholder">
+  <div class="rida-placeholder rida-theme">
     <div class="placeholder-card">
-      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.2">
-        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-        <polyline points="14 2 14 8 20 8"/>
-        <line x1="12" y1="18" x2="12" y2="12"/>
-        <line x1="9" y1="15" x2="15" y2="15"/>
-      </svg>
+      <div class="placeholder-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/>
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+          <path d="M9 14l2 2 4-4"/>
+        </svg>
+      </div>
       <h2>Registro de Intervencion (RIDA)</h2>
       <p>Modulo en desarrollo. La estructura del formulario RIDA aun no ha sido definida.</p>
       <div class="placeholder-meta">
-        <span class="badge badge-warning">Proximamente</span>
+        <span class="badge badge-rida">Proximamente</span>
       </div>
     </div>
   </div>
@@ -32,11 +33,22 @@
   border: 1px solid var(--gray-100);
   max-width: 500px;
 }
+.placeholder-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  background: var(--primary-50);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
 .placeholder-card h2 {
   font-size: 20px;
   font-weight: 700;
   color: var(--gray-800);
-  margin: 20px 0 10px;
+  margin: 0 0 10px;
 }
 .placeholder-card p {
   font-size: 14px;
@@ -45,5 +57,19 @@
 }
 .placeholder-meta {
   margin-top: 24px;
+}
+.badge-rida {
+  background: var(--primary-50);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.rida-theme {
+  --primary: #0284C7;
+  --primary-light: #2980B9;
+  --primary-dark: #0C4A6E;
+  --primary-50: #F0F9FF;
+  --primary-100: #E0F2FE;
+  --primary-200: #BAE6FD;
 }
 </style>

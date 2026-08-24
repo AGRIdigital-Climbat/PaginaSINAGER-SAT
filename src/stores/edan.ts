@@ -57,6 +57,13 @@ export const useEdanStore = defineStore('edan', () => {
     }
   }
 
+  async function syncEvaluaciones() {
+    const auth = useAuthStore()
+    if (!auth.userId) return
+    const nuevas = await edanService.getByUsuario(auth.userId)
+    evaluaciones.value = nuevas
+  }
+
   async function crearEvaluacion(formData: EdanFormData) {
     isSubmitting.value = true
     error.value = null
@@ -93,6 +100,6 @@ export const useEdanStore = defineStore('edan', () => {
 
   return {
     evaluaciones, isLoading, isSubmitting, error, totalEvaluaciones, isMunicipalUser,
-    loadEvaluaciones, loadAllEvaluaciones, crearEvaluacion, eliminarEvaluacion
+    loadEvaluaciones, loadAllEvaluaciones, syncEvaluaciones, crearEvaluacion, eliminarEvaluacion
   }
 })

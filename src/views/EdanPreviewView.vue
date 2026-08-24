@@ -1,5 +1,5 @@
 <template>
-  <div class="preview-page">
+  <div class="preview-page edan-theme">
     <div class="page-header">
       <div>
         <h1 class="page-title">Vista Previa EDAN</h1>
@@ -157,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEdanStore } from '../stores/edan'
 import { useAuthStore } from '../stores/auth'
@@ -238,7 +238,7 @@ async function submitEdan() {
   submitting.value = false
   if (ok) {
     sessionStorage.removeItem('edan_preview')
-    router.push('/edan')
+    router.push('/app/edan')
   }
 }
 </script>
@@ -264,4 +264,5 @@ async function submitEdan() {
 .doc-footer { padding: 16px 24px; text-align: center; background: var(--gray-50); }
 .doc-footer p { font-size: 12px; color: var(--gray-400); }
 .actions-bar { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 40px; }
+.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

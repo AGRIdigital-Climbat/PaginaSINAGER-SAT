@@ -299,8 +299,21 @@ export interface EdanNecesidadHumanitaria {
   observaciones: string
 }
 
+export interface EdanComunidadImpactos {
+  poblacion: boolean
+  salud: boolean
+  infraestructura: boolean
+  servicios: boolean
+  educacion: boolean
+  vivienda: boolean
+  agropecuario: boolean
+  proteccion: boolean
+  necesidades: boolean
+}
+
 export interface EdanComunidadAfectada {
   nombreComunidad: string
+  impactos: EdanComunidadImpactos
 }
 
 export interface EdanResponsable {

@@ -1,11 +1,11 @@
 <template>
-  <div class="historial-page">
+  <div class="historial-page rea-theme">
     <div class="page-header">
       <div>
         <h1 class="page-title">Historial de Reportes</h1>
         <p class="page-subtitle">{{ isMunicipalUser ? 'Reportes de su municipio' : 'Todos sus reportes de eventos adversos' }}</p>
       </div>
-      <router-link to="/reportes/nuevo" class="btn btn-primary">
+      <router-link to="/app/reportes/nuevo" class="btn btn-primary">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nuevo Reporte
       </router-link>
@@ -72,10 +72,11 @@
               <td><span class="row-date">{{ formatDate(r.fecha_evento || '') }}</span></td>
               <td><span class="badge" :class="getEstadoBadgeClass(r.estado?.nombre)">{{ r.estado?.nombre || 'Pendiente' }}</span></td>
               <td>
-                <router-link :to="`/reportes/${r.id_reporte}`" class="btn btn-ghost btn-sm">
+                <router-link :to="`/app/reportes/${r.id_reporte}`" class="btn btn-ghost btn-sm">
                   Ver
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                 </router-link>
+                <button v-if="r.id_usuario === auth.userId" class="btn btn-ghost btn-sm" @click="editLocalidad(r)">Editar</button>
               </td>
             </tr>
           </tbody>
@@ -169,6 +170,11 @@ function onSearch() {
   searchTimeout = setTimeout(() => {
     reportes.setSearch(searchInput.value)
   }, 300)
+}
+
+function editLocalidad(reporte: ReporteResumen) {
+  sessionStorage.setItem('localidad_edit', JSON.stringify(reporte))
+  router.push({ name: 'reporte-nuevo', query: { editar: String(reporte.id_reporte) } })
 }
 
 async function switchView(view: 'listado' | 'mapa') {
@@ -287,16 +293,17 @@ function addMarkers(L: any) {
         className: 'community-tooltip'
       })
     marker.on('popupopen', () => {
-      const popupEl = marker.getPopup()?.getElement()
-      const link = popupEl?.querySelector<HTMLAnchorElement>('.popup-link-report')
-      if (link) {
-        link.addEventListener('click', function onClick(e) {
-          e.preventDefault()
-          e.stopPropagation()
-          router.push(`/reportes/${reporteId}`)
-          marker.closePopup()
-        })
-      }
+      setTimeout(() => {
+        const el = document.querySelector(`.popup-link-report[data-id="${reporteId}"]`) as HTMLAnchorElement | null
+        if (el) {
+          el.onclick = (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            router.push(`/app/reportes/${reporteId}`)
+            marker.closePopup()
+          }
+        }
+      }, 50)
     })
     markerLayer.addLayer(marker)
     bounds.push([lat, lon])
@@ -549,4 +556,5 @@ function formatDate(d: string) {
   .reports-table { min-width: 600px; }
   .leaflet-map { height: 320px; }
 }
+.rea-theme { --primary: #991B1B; --primary-light: #C0392B; --primary-dark: #7F1D1D; --primary-50: #FEF2F2; --primary-100: #FEE2E2; --primary-200: #FECACA; }
 </style>

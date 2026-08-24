@@ -134,11 +134,11 @@
           <div class="card-body">
             <h3 style="font-size:14px;font-weight:700;margin-bottom:16px;color:var(--gray-800)">Acciones</h3>
             <div style="display:flex;flex-direction:column;gap:8px">
-              <router-link to="/reportes/nuevo" class="btn btn-primary" style="width:100%">
+              <router-link to="/app/reportes/nuevo" class="btn btn-primary" style="width:100%">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Nuevo Reporte
               </router-link>
-              <router-link to="/reportes" class="btn btn-secondary" style="width:100%">Ver Historial</router-link>
+              <router-link to="/app/reportes" class="btn btn-secondary" style="width:100%">Ver Historial</router-link>
               <button class="btn btn-danger" style="width:100%;margin-top:8px" @click="handleLogout">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                 Cerrar Sesion

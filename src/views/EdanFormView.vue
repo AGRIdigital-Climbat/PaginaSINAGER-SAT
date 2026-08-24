@@ -1,5 +1,5 @@
 <template>
-  <div class="edan-form-page">
+  <div class="edan-form-page edan-theme">
     <div class="page-header">
       <div>
         <h1 class="page-title">Evaluacion EDAN</h1>
@@ -11,7 +11,7 @@
           <span class="counter-value">{{ siguienteNumero }}</span>
           <span class="counter-year">/ {{ currentYear }}</span>
         </div>
-        <router-link to="/edan" class="btn btn-secondary">Cancelar</router-link>
+        <router-link to="/app/edan" class="btn btn-secondary">Cancelar</router-link>
       </div>
     </div>
 
@@ -31,14 +31,6 @@
           <div class="section-body">
             <div class="form-grid grid-2">
               <div class="input-group">
-                <label class="required">Nombre del Alcalde Municipal</label>
-                <input v-model="form.nombreAlcalde" type="text" class="input" placeholder="Nombre completo del alcalde" required />
-              </div>
-              <div class="input-group">
-                <label class="required">Fono / Celular</label>
-                <input v-model="form.fonoAlcalde" type="text" class="input" placeholder="Numero de contacto" required />
-              </div>
-              <div class="input-group">
                 <label class="required">Departamento</label>
                 <select v-model="selectedDepto" class="input" @change="onDeptoChange">
                   <option :value="0">Seleccione departamento...</option>
@@ -54,10 +46,22 @@
               </div>
               <div class="input-group">
                 <label class="required">Municipio</label>
-                <select v-model="selectedMun" class="input" :disabled="!selectedProv">
+                <select v-model="selectedMun" class="input" @change="onMunicipioChange" :disabled="!selectedProv">
                   <option :value="0">Seleccione municipio...</option>
                   <option v-for="m in municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
                 </select>
+              </div>
+              <div class="input-group">
+                <label class="required">Alcalde Municipal</label>
+                <select v-model="selectedAlcaldeId" class="input" @change="onAlcaldeSelect" :disabled="!selectedMun">
+                  <option :value="0">Seleccione alcalde...</option>
+                  <option v-for="a in alcaldes" :key="a.id_usuario" :value="a.id_usuario">{{ a.nombre }}</option>
+                  <option value="nuevo" class="option-nuevo">+ Nuevo Alcalde</option>
+                </select>
+              </div>
+              <div class="input-group">
+                <label class="required">Fono / Celular</label>
+                <input v-model="form.fonoAlcalde" type="text" class="input" placeholder="Numero de contacto" required />
               </div>
               <div class="input-group">
                 <label class="required">Fecha de llenado</label>
@@ -76,20 +80,49 @@
                   <div class="ampm-toggle" :class="{ disabled: fromReporte }">
                     <button type="button" class="ampm-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'" :disabled="fromReporte">AM</button>
                     <button type="button" class="ampm-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'" :disabled="fromReporte">PM</button>
-                  </div>
-                </div>
-              </div>
               <div class="input-group">
                 <label class="required">Numero de localidades afectadas</label>
                 <input v-model.number="form.localidadesAfectadas" type="number" min="0" class="input" placeholder="0" required />
               </div>
             </div>
+              </div>
+              </div>
+            </div>
           </div>
         </details>
 
-        <!-- 2. INFORMACION DE POBLACION AFECTADA -->
+        <!-- 2. COMUNIDADES AFECTADAS -->
         <details class="form-section" open>
-          <summary class="section-header">            <span class="section-num">02</span> Informacion de Poblacion Afectada y Damnificada <span class="section-badge" :class="seccionCompletada.poblacion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.poblacion ? 'Completado' : 'Pendiente' }}</span></summary>
+          <summary class="section-header"><span class="section-num">02</span> Comunidades / Localidades / Barrios Afectados <span class="section-badge" :class="seccionCompletada.comunidades ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.comunidades ? 'Completado' : 'Pendiente' }}</span></summary>
+          <div class="section-body">
+            <div v-for="(c, i) in form.comunidadesAfectadas" :key="'com-'+i" class="table-card">
+              <div class="table-card-header">
+                <span>{{ i + 1 }}</span>
+                <button type="button" class="btn-remove" @click="removeComunidad(i)" v-if="form.comunidadesAfectadas.length > 1">&times;</button>
+              </div>
+              <div class="input-group"><label>Nombre de la comunidad / localidad / barrio</label><input v-model="c.nombreComunidad" type="text" class="input" /></div>
+              <div style="margin-top:12px">
+                <label style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;display:block">Impactos identificados</label>
+                <div class="impact-grid">
+                  <label class="impact-check" :class="{ active: c.impactos.poblacion }"><input type="checkbox" v-model="c.impactos.poblacion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="impact-label">Poblacion</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.salud }"><input type="checkbox" v-model="c.impactos.salud" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="impact-label">Salud</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.infraestructura }"><input type="checkbox" v-model="c.impactos.infraestructura" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></span><span class="impact-label">Infraestructura</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.servicios }"><input type="checkbox" v-model="c.impactos.servicios" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span><span class="impact-label">Servicios</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.educacion }"><input type="checkbox" v-model="c.impactos.educacion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></span><span class="impact-label">Educacion</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.vivienda }"><input type="checkbox" v-model="c.impactos.vivienda" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="impact-label">Vivienda</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.agropecuario }"><input type="checkbox" v-model="c.impactos.agropecuario" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4-4 8-7.5 8-12a8 8 0 10-16 0c0 4.5 4 8 8 12z"/><circle cx="12" cy="10" r="3"/></svg></span><span class="impact-label">Agropecuario</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.proteccion }"><input type="checkbox" v-model="c.impactos.proteccion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="impact-label">Proteccion</span></label>
+                  <label class="impact-check" :class="{ active: c.impactos.necesidades }"><input type="checkbox" v-model="c.impactos.necesidades" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg></span><span class="impact-label">Necesidades</span></label>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" @click="addComunidad">+ Agregar comunidad</button>
+          </div>
+        </details>
+
+        <!-- 3. INFORMACION DE POBLACION AFECTADA -->
+        <details class="form-section" open v-if="impactosGlobales.poblacion">
+          <summary class="section-header">            <span class="section-num">04</span> Informacion de Poblacion Afectada y Damnificada <span class="section-badge" :class="seccionCompletada.poblacion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.poblacion ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div class="form-grid grid-3">
               <div class="input-group">
@@ -108,9 +141,9 @@
           </div>
         </details>
 
-        <!-- 3. INFORMACION DEL MUNICIPIO AFECTADO -->
-        <details class="form-section" open>
-          <summary class="section-header"><span class="section-num">03</span> Informacion del Municipio Afectado <span class="section-badge" :class="seccionCompletada.municipio ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.municipio ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 5. INFORMACION DEL MUNICIPIO AFECTADO -->
+        <details class="form-section" open v-if="impactosGlobales.poblacion">
+          <summary class="section-header"><span class="section-num">05</span> Informacion del Municipio Afectado <span class="section-badge" :class="seccionCompletada.municipio ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.municipio ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div class="form-grid grid-2">
               <div class="input-group">
@@ -159,9 +192,9 @@
           </div>
         </details>
 
-        <!-- 4. SALUD -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">04</span> Salud <span class="section-badge" :class="seccionCompletada.salud ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.salud ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 6. SALUD -->
+        <details class="form-section" v-if="impactosGlobales.salud">
+          <summary class="section-header"><span class="section-num">06</span> Salud <span class="section-badge" :class="seccionCompletada.salud ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.salud ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <h4 class="subsection-title">4.1 Danos en servicios de salud ({{ form.localidadesAfectadas || 0 }} localidades)</h4>
             <div v-for="(e, i) in form.establecimientosSalud.slice(0, form.localidadesAfectadas || 1)" :key="i" class="table-card">
@@ -185,8 +218,8 @@
                 <div class="input-group"><label>Nro. otros afectados</label><input v-model.number="e.otrosAfectados" type="number" min="0" class="input" placeholder="0" /></div>
               </div>
               <div class="checkbox-inline" style="margin-top:8px">
-                <label class="check-inline"><input type="checkbox" v-model="e.danoParcial" /><span>Dano parcial</span></label>
-                <label class="check-inline"><input type="checkbox" v-model="e.danoTotal" /><span>Dano total</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="e.danoParcial" @change="toggleParcialTotal(e, 'parcial')" /><span>Dano parcial</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="e.danoTotal" @change="toggleParcialTotal(e, 'total')" /><span>Dano total</span></label>
               </div>
             </div>
 
@@ -205,9 +238,9 @@
           </div>
         </details>
 
-        <!-- 5. INFRAESTRUCTURA -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">05</span> Impacto en Infraestructuras <span class="section-badge" :class="seccionCompletada.infraestructura ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.infraestructura ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 7. INFRAESTRUCTURA -->
+        <details class="form-section" v-if="impactosGlobales.infraestructura">
+          <summary class="section-header"><span class="section-num">07</span> Impacto en Infraestructuras <span class="section-badge" :class="seccionCompletada.infraestructura ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.infraestructura ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <h4 class="subsection-title">5.1 Danos en infraestructura vial</h4>
             <div v-for="(d, i) in form.danosViales" :key="'vial-'+i" class="table-card">
@@ -220,10 +253,9 @@
                 <div class="input-group"><label>Tramo</label><input v-model="d.tramo" type="text" class="input" /></div>
               </div>
               <div class="checkbox-inline">
-                <label class="check-inline"><input type="checkbox" v-model="d.danoParcial" /><span>Dano parcial</span></label>
-                <label class="check-inline"><input type="checkbox" v-model="d.danoTotal" /><span>Dano total</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="d.danoParcial" @change="toggleParcialTotal(d, 'parcial')" /><span>Dano parcial</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="d.danoTotal" @change="toggleParcialTotal(d, 'total')" /><span>Dano total</span></label>
               </div>
-              <div class="input-group"><label>Necesidades inmediatas</label><input v-model="d.necesidadesInmediatas" type="text" class="input" /></div>
               <div class="input-group"><label>Observaciones</label><input v-model="d.observaciones" type="text" class="input" /></div>
             </div>
             <button type="button" class="btn btn-sm btn-secondary" @click="addDanoVial">+ Agregar dano vial</button>
@@ -239,18 +271,17 @@
                 <div class="input-group"><label>Tipo de estructura</label><input v-model="d.tipoEstructura" type="text" class="input" /></div>
               </div>
               <div class="checkbox-inline">
-                <label class="check-inline"><input type="checkbox" v-model="d.danoParcial" /><span>Dano parcial</span></label>
-                <label class="check-inline"><input type="checkbox" v-model="d.danoTotal" /><span>Dano total</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="d.danoParcial" @change="toggleParcialTotal(d, 'parcial')" /><span>Dano parcial</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="d.danoTotal" @change="toggleParcialTotal(d, 'total')" /><span>Dano total</span></label>
               </div>
-              <div class="input-group"><label>Observaciones</label><input v-model="d.observaciones" type="text" class="input" /></div>
             </div>
             <button type="button" class="btn btn-sm btn-secondary" @click="addDanoInfra">+ Agregar infraestructura</button>
           </div>
         </details>
 
-        <!-- 6. SERVICIOS BASICOS -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">06</span> Impacto en Servicios Basicos <span class="section-badge" :class="seccionCompletada.serviciosBasicos ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.serviciosBasicos ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 8. SERVICIOS BASICOS -->
+        <details class="form-section" v-if="impactosGlobales.servicios">
+          <summary class="section-header"><span class="section-num">08</span> Impacto en Servicios Basicos <span class="section-badge" :class="seccionCompletada.serviciosBasicos ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.serviciosBasicos ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div class="checkbox-inline">
               <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.luzElectrica" /><span>Luz electrica</span></label>
@@ -260,17 +291,17 @@
               <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.telecomunicaciones" /><span>Telecomunicaciones</span></label>
             </div>
             <div class="checkbox-inline" style="margin-top:8px">
-              <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.danoParcial" /><span>Dano parcial</span></label>
-              <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.danoTotal" /><span>Dano total</span></label>
+              <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.danoParcial" @change="toggleServiciosParcialTotal()" /><span>Dano parcial</span></label>
+              <label class="check-inline"><input type="checkbox" v-model="form.serviciosBasicos.danoTotal" @change="toggleServiciosParcialTotal()" /><span>Dano total</span></label>
             </div>
             <div class="input-group"><label>Necesidades inmediatas</label><input v-model="form.serviciosBasicos.necesidadesInmediatas" type="text" class="input" /></div>
             <div class="input-group"><label>Observaciones</label><textarea v-model="form.serviciosBasicos.observaciones" class="input" rows="2"></textarea></div>
           </div>
         </details>
 
-        <!-- 7. EDUCACION -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">07</span> Impacto en Educacion <span class="section-badge" :class="seccionCompletada.educacion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.educacion ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 9. EDUCACION -->
+        <details class="form-section" v-if="impactosGlobales.educacion">
+          <summary class="section-header"><span class="section-num">09</span> Impacto en Educacion <span class="section-badge" :class="seccionCompletada.educacion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.educacion ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <h4 class="subsection-title">7.1 Danos en unidades educativas</h4>
             <div v-for="(u, i) in form.unidadesEducativas" :key="'edu-'+i" class="table-card">
@@ -283,8 +314,8 @@
                 <div class="input-group"><label>Comunidad</label><input v-model="u.comunidad" type="text" class="input" /></div>
               </div>
               <div class="checkbox-inline">
-                <label class="check-inline"><input type="checkbox" v-model="u.danoParcial" /><span>Dano parcial</span></label>
-                <label class="check-inline"><input type="checkbox" v-model="u.danoTotal" /><span>Dano total</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="u.danoParcial" @change="toggleParcialTotal(u, 'parcial')" /><span>Dano parcial</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="u.danoTotal" @change="toggleParcialTotal(u, 'total')" /><span>Dano total</span></label>
                 <label class="check-inline"><input type="checkbox" v-model="u.suspensionClases" /><span>Suspension de clases</span></label>
                 <label class="check-inline"><input type="checkbox" v-model="u.perdidaMaterial" /><span>Perdida de material educativo</span></label>
                 <label class="check-inline"><input type="checkbox" v-model="u.funcionaAlbergue" /><span>Funciona como albergue</span></label>
@@ -303,9 +334,9 @@
           </div>
         </details>
 
-        <!-- 8. VIVIENDA -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">08</span> Impacto en Vivienda <span class="section-badge" :class="seccionCompletada.vivienda ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.vivienda ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 10. VIVIENDA -->
+        <details class="form-section" v-if="impactosGlobales.vivienda">
+          <summary class="section-header"><span class="section-num">10</span> Impacto en Vivienda <span class="section-badge" :class="seccionCompletada.vivienda ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.vivienda ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div v-for="(v, i) in form.danosVivienda" :key="'viv-'+i" class="table-card">
               <div class="table-card-header">
@@ -324,9 +355,9 @@
           </div>
         </details>
 
-        <!-- 9. AGROPECUARIO -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">09</span> Impacto Agropecuario <span class="section-badge" :class="seccionCompletada.agropecuario ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.agropecuario ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 11. AGROPECUARIO -->
+        <details class="form-section" v-if="impactosGlobales.agropecuario">
+          <summary class="section-header"><span class="section-num">11</span> Impacto Agropecuario <span class="section-badge" :class="seccionCompletada.agropecuario ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.agropecuario ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <h4 class="subsection-title">9.1 Danos en agricultura</h4>
             <div v-for="(a, i) in form.danosAgricultura" :key="'agri-'+i" class="table-card">
@@ -368,17 +399,17 @@
               </div>
               <div class="input-group"><label>Tipo</label><input v-model="ip.tipo" type="text" class="input" /></div>
               <div class="checkbox-inline" style="margin-top:8px">
-                <label class="check-inline"><input type="checkbox" v-model="ip.danoParcial" /><span>Dano parcial</span></label>
-                <label class="check-inline"><input type="checkbox" v-model="ip.danoTotal" /><span>Dano total</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="ip.danoParcial" @change="toggleParcialTotal(ip, 'parcial')" /><span>Dano parcial</span></label>
+                <label class="check-inline"><input type="checkbox" v-model="ip.danoTotal" @change="toggleParcialTotal(ip, 'total')" /><span>Dano total</span></label>
               </div>
             </div>
             <button type="button" class="btn btn-sm btn-secondary" @click="addInfraProductiva">+ Agregar infra. productiva</button>
           </div>
         </details>
 
-        <!-- 10. PROTECCION -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">10</span> Impacto en Proteccion <span class="section-badge" :class="seccionCompletada.proteccion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.proteccion ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 12. PROTECCION -->
+        <details class="form-section" v-if="impactosGlobales.proteccion">
+          <summary class="section-header"><span class="section-num">12</span> Impacto en Proteccion <span class="section-badge" :class="seccionCompletada.proteccion ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.proteccion ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <h4 class="subsection-title">10.1 Poblacion en situacion de mayor vulnerabilidad</h4>
             <div class="form-grid grid-3">
@@ -404,9 +435,9 @@
           </div>
         </details>
 
-        <!-- 11. NECESIDADES HUMANITARIAS -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">11</span> Necesidades Humanitarias <span class="section-badge" :class="seccionCompletada.necesidadesHumanitarias ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.necesidadesHumanitarias ? 'Completado' : 'Pendiente' }}</span></summary>
+        <!-- 13. NECESIDADES HUMANITARIAS -->
+        <details class="form-section" v-if="impactosGlobales.necesidades">
+          <summary class="section-header"><span class="section-num">13</span> Necesidades Humanitarias <span class="section-badge" :class="seccionCompletada.necesidadesHumanitarias ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.necesidadesHumanitarias ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div class="checkbox-inline">
               <label class="check-inline"><input type="checkbox" v-model="form.necesidadHumanitaria.alimentos" /><span>Alimentos</span></label>
@@ -423,24 +454,9 @@
           </div>
         </details>
 
-        <!-- 12. COMUNIDADES AFECTADAS -->
+        <!-- 14. RESPONSABLE -->
         <details class="form-section">
-          <summary class="section-header"><span class="section-num">12</span> Comunidades / Localidades / Barrios Afectados <span class="section-badge" :class="seccionCompletada.comunidades ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.comunidades ? 'Completado' : 'Pendiente' }}</span></summary>
-          <div class="section-body">
-            <div v-for="(c, i) in form.comunidadesAfectadas" :key="'com-'+i" class="table-card">
-              <div class="table-card-header">
-                <span>{{ i + 1 }}</span>
-                <button type="button" class="btn-remove" @click="removeComunidad(i)" v-if="form.comunidadesAfectadas.length > 1">&times;</button>
-              </div>
-              <div class="input-group"><label>Nombre de la comunidad / localidad / barrio</label><input v-model="c.nombreComunidad" type="text" class="input" /></div>
-            </div>
-            <button type="button" class="btn btn-sm btn-secondary" @click="addComunidad">+ Agregar comunidad</button>
-          </div>
-        </details>
-
-        <!-- 13. RESPONSABLE -->
-        <details class="form-section">
-          <summary class="section-header"><span class="section-num">13</span> Responsable del Formulario <span class="section-badge" :class="seccionCompletada.responsable ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.responsable ? 'Completado' : 'Pendiente' }}</span></summary>
+          <summary class="section-header"><span class="section-num">14</span> Responsable del Formulario <span class="section-badge" :class="seccionCompletada.responsable ? 'badge-completado' : 'badge-pendiente'">{{ seccionCompletada.responsable ? 'Completado' : 'Pendiente' }}</span></summary>
           <div class="section-body">
             <div class="form-grid grid-2">
               <div class="input-group"><label class="required">Nombre y apellido</label><input v-model="form.responsable.nombre" type="text" class="input" required /></div>
@@ -477,6 +493,58 @@
         </div>
       </div>
     </form>
+
+    <div v-if="showAlcaldeModal" class="modal-overlay" @click.self="showAlcaldeModal = false">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Nuevo Alcalde Municipal</h2>
+          <button class="btn-close" @click="showAlcaldeModal = false">&times;</button>
+        </div>
+        <form @submit.prevent="crearAlcalde" class="modal-body">
+          <div v-if="alcaldeError" class="alert alert-error">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            {{ alcaldeError }}
+          </div>
+          <div class="form-section">
+            <h3>Datos de Acceso</h3>
+            <div class="form-grid">
+              <div class="input-group">
+                <label class="required">Usuario (Carnet)</label>
+                <input v-model="alcaldeForm.usuario" type="text" class="input" placeholder="CI como usuario" required />
+              </div>
+              <div class="input-group">
+                <label class="required">Contrasena</label>
+                <input v-model="alcaldeForm.contrasena" type="password" class="input" placeholder="Minimo 6 caracteres" required minlength="6" />
+              </div>
+            </div>
+          </div>
+          <div class="form-section">
+            <h3>Datos Personales</h3>
+            <div class="form-grid">
+              <div class="input-group">
+                <label class="required">Nombre Completo</label>
+                <input v-model="alcaldeForm.nombre" type="text" class="input" placeholder="Nombre y apellidos" required />
+              </div>
+              <div class="input-group">
+                <label>Carnet de Identidad</label>
+                <input v-model="alcaldeForm.carnet" type="text" class="input" placeholder="Numero de CI" />
+              </div>
+              <div class="input-group">
+                <label>Celular</label>
+                <input v-model="alcaldeForm.celular" type="tel" class="input" placeholder="Numero de celular" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" @click="showAlcaldeModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="creandoAlcalde">
+              <span v-if="creandoAlcalde" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+              {{ creandoAlcalde ? 'Creando...' : 'Crear Alcalde' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -485,8 +553,8 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
-import { useEdanStore } from '../stores/edan'
 import { edanService } from '../api/edan'
+import { usuariosService } from '../api/usuarios'
 import type {
   EdanEstablecimientoSalud, EdanDanoVial, EdanDanoInfraPublica,
   EdanDanoUnidadEducativa, EdanDanoVivienda, EdanDanoAgricultura,
@@ -495,7 +563,6 @@ import type {
 
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
-const edan = useEdanStore()
 const router = useRouter()
 const route = useRoute()
 
@@ -510,6 +577,20 @@ const selectedProv = ref<number>(0)
 const selectedMun = ref<number>(0)
 const provincias = ref<any[]>([])
 const municipios = ref<any[]>([])
+const alcaldes = ref<any[]>([])
+const selectedAlcaldeId = ref<number | string>(0)
+const showAlcaldeModal = ref(false)
+const creandoAlcalde = ref(false)
+const alcaldeError = ref('')
+const ALCLADE_ROLE_ID = 8
+
+const alcaldeForm = reactive({
+  usuario: '',
+  contrasena: '',
+  nombre: '',
+  carnet: '',
+  celular: ''
+})
 
 async function onDeptoChange() {
   selectedProv.value = 0
@@ -525,9 +606,77 @@ async function onDeptoChange() {
 async function onProvChange() {
   selectedMun.value = 0
   municipios.value = []
+  alcaldes.value = []
+  selectedAlcaldeId.value = 0
+  form.nombreAlcalde = ''
+  form.fonoAlcalde = ''
   if (selectedProv.value && selectedDepto.value) {
     await catalogos.fetchMunicipios(selectedProv.value, selectedDepto.value)
     municipios.value = catalogos.municipios
+  }
+}
+
+async function onMunicipioChange() {
+  alcaldes.value = []
+  selectedAlcaldeId.value = 0
+  form.nombreAlcalde = ''
+  form.fonoAlcalde = ''
+  if (selectedMun.value) {
+    await loadAlcaldes()
+  }
+}
+
+async function loadAlcaldes() {
+  try {
+    const allUsers = await usuariosService.getUsuarios({ id_municipio: selectedMun.value })
+    alcaldes.value = allUsers.filter(u => u.id_rol === ALCLADE_ROLE_ID && u.activo !== false)
+  } catch { alcaldes.value = [] }
+}
+
+function onAlcaldeSelect() {
+  if (selectedAlcaldeId.value === 'nuevo') {
+    selectedAlcaldeId.value = 0
+    alcaldeError.value = ''
+    alcaldeForm.usuario = ''
+    alcaldeForm.contrasena = ''
+    alcaldeForm.nombre = ''
+    alcaldeForm.carnet = ''
+    alcaldeForm.celular = ''
+    showAlcaldeModal.value = true
+    return
+  }
+  const alcalde = alcaldes.value.find(a => a.id_usuario === selectedAlcaldeId.value)
+  if (alcalde) {
+    form.nombreAlcalde = alcalde.nombre || ''
+    form.fonoAlcalde = alcalde.celular || ''
+  }
+}
+
+async function crearAlcalde() {
+  alcaldeError.value = ''
+  creandoAlcalde.value = true
+  try {
+    const nuevo = await usuariosService.createUsuario({
+      usuario: alcaldeForm.usuario.trim(),
+      contrasena: alcaldeForm.contrasena,
+      nombre: alcaldeForm.nombre.trim(),
+      id_rol: ALCLADE_ROLE_ID,
+      carnet: alcaldeForm.carnet || undefined,
+      celular: alcaldeForm.celular || undefined,
+      id_departamento: selectedDepto.value,
+      id_provincia: selectedProv.value,
+      id_municipio: selectedMun.value,
+      activo: true
+    })
+    showAlcaldeModal.value = false
+    await loadAlcaldes()
+    selectedAlcaldeId.value = nuevo.id_usuario
+    form.nombreAlcalde = nuevo.nombre || alcaldeForm.nombre.trim()
+    form.fonoAlcalde = nuevo.celular || alcaldeForm.celular || ''
+  } catch (e: any) {
+    alcaldeError.value = e.response?.data?.detail || e.response?.data?.message || 'Error al crear alcalde'
+  } finally {
+    creandoAlcalde.value = false
   }
 }
 
@@ -565,8 +714,15 @@ function crearDanoPecuario(): EdanDanoPecuario {
 function crearInfraProductiva(): EdanInfraProductiva {
   return { tipo:'', danoParcial:false, danoTotal:false }
 }
-function crearComunidad(): EdanComunidadAfectada {
-  return { nombreComunidad:'' }
+function crearComunidad() {
+  return {
+    nombreComunidad: '',
+    impactos: {
+      poblacion: false, salud: false, infraestructura: false,
+      servicios: false, educacion: false, vivienda: false,
+      agropecuario: false, proteccion: false, necesidades: false
+    }
+  }
 }
 
 const form = reactive({
@@ -601,12 +757,20 @@ const form = reactive({
   responsable: { nombre:'', cargo:'', fono:'', correo:'' }
 })
 
-const addEstablecimientoSalud = () => form.establecimientosSalud.push(crearEstablecimiento())
-const removeEstablecimientoSalud = (i: number) => form.establecimientosSalud.splice(i, 1)
 const addDanoVial = () => form.danosViales.push(crearDanoVial())
 const removeDanoVial = (i: number) => form.danosViales.splice(i, 1)
 const addDanoInfra = () => form.danosInfraPublica.push(crearDanoInfra())
 const removeDanoInfra = (i: number) => form.danosInfraPublica.splice(i, 1)
+
+function toggleParcialTotal(item: any, field: string) {
+  if (field === 'parcial' && item.danoParcial) item.danoTotal = false
+  if (field === 'total' && item.danoTotal) item.danoParcial = false
+}
+
+function toggleServiciosParcialTotal() {
+  if (form.serviciosBasicos.danoParcial) form.serviciosBasicos.danoTotal = false
+  else if (form.serviciosBasicos.danoTotal) form.serviciosBasicos.danoParcial = false
+}
 const addUnidadEducativa = () => form.unidadesEducativas.push(crearUnidadEducativa())
 const removeUnidadEducativa = (i: number) => form.unidadesEducativas.splice(i, 1)
 const addDanoVivienda = () => form.danosVivienda.push(crearDanoVivienda())
@@ -619,6 +783,17 @@ const addInfraProductiva = () => form.infraProductiva.push(crearInfraProductiva(
 const removeInfraProductiva = (i: number) => form.infraProductiva.splice(i, 1)
 const addComunidad = () => form.comunidadesAfectadas.push(crearComunidad())
 const removeComunidad = (i: number) => form.comunidadesAfectadas.splice(i, 1)
+
+const impactosGlobales = computed(() => {
+  const result = { poblacion:false, salud:false, infraestructura:false, servicios:false, educacion:false, vivienda:false, agropecuario:false, proteccion:false, necesidades:false }
+  for (const c of form.comunidadesAfectadas) {
+    if (!c.impactos) continue
+    for (const key of Object.keys(result) as (keyof typeof result)[]) {
+      if ((c.impactos as any)[key]) result[key] = true
+    }
+  }
+  return result
+})
 
 const seccionCompletada = computed(() => ({
   datosGenerales: !!(form.nombreAlcalde.trim() && form.fonoAlcalde.trim() && form.fechaLlenado && form.fechaEvento && selectedDepto.value && selectedProv.value && selectedMun.value),
@@ -648,7 +823,10 @@ onMounted(async () => {
       selectedProv.value = auth.idProvincia
       await catalogos.fetchMunicipios(auth.idProvincia, auth.idDepartamento)
       municipios.value = catalogos.municipios
-      if (auth.idMunicipio) selectedMun.value = auth.idMunicipio
+      if (auth.idMunicipio) {
+        selectedMun.value = auth.idMunicipio
+        await loadAlcaldes()
+      }
     }
   }
 
@@ -674,6 +852,12 @@ onMounted(async () => {
       else { hour12.value = String(h - 12).padStart(2, '0'); ampm.value = 'PM' }
     }
   }
+})
+
+watch(() => form.localidadesAfectadas, (nuevo) => {
+  const total = Math.max(1, Number(nuevo) || 1)
+  while (form.establecimientosSalud.length < total) form.establecimientosSalud.push(crearEstablecimiento())
+  while (form.establecimientosSalud.length > total) form.establecimientosSalud.pop()
 })
 
 watch(() => form.localidadesAfectadas, (nuevo) => {
@@ -725,6 +909,20 @@ details[open] .section-header::before { content: '−'; }
   font-size: 12px; font-weight: 800; flex-shrink: 0;
 }
 .section-body { padding: 16px 20px 20px; }
+
+.impact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.impact-check {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 6px; border: 1.5px solid var(--gray-200); border-radius: var(--radius);
+  cursor: pointer; transition: all 0.15s; text-align: center; background: var(--white);
+}
+.impact-check:hover { border-color: var(--primary-200); background: var(--primary-50); }
+.impact-check.active { border-color: var(--primary); background: var(--primary-50); }
+.impact-icon { color: var(--gray-400); transition: color 0.15s; }
+.impact-check.active .impact-icon { color: var(--primary); }
+.impact-label { font-size: 10px; font-weight: 600; color: var(--gray-600); }
+.impact-check.active .impact-label { color: var(--primary); }
+.hidden-check { display: none; }
 
 .section-badge { margin-left: auto; padding: 2px 10px; border-radius: 10px; font-size: 10px; font-weight: 700; }
 .badge-completado { background: #dcfce7; color: #16a34a; }
@@ -787,6 +985,19 @@ details[open] .section-header::before { content: '−'; }
 
 .alert { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500; }
 .alert-info { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.alert-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal { background: var(--white); border-radius: var(--radius-md); width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-lg); }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--gray-100); }
+.modal-header h2 { font-size: 18px; font-weight: 700; color: var(--gray-900); }
+.btn-close { width: 32px; height: 32px; border: none; background: var(--gray-100); border-radius: 50%; font-size: 18px; cursor: pointer; color: var(--gray-500); display: flex; align-items: center; justify-content: center; }
+.modal-body { padding: 24px; }
+.form-section { margin-bottom: 20px; }
+.form-section h3 { font-size: 13px; font-weight: 700; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--gray-100); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--gray-100); }
+
+.option-nuevo { font-weight: 700; color: var(--primary); }
 
 .header-right { display: flex; align-items: center; gap: 12px; }
 .edan-counter {
@@ -807,4 +1018,5 @@ details[open] .section-header::before { content: '−'; }
 @media (max-width: 640px) {
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
 }
+.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

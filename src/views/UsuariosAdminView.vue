@@ -180,18 +180,23 @@ const provincias = ref<any[]>([])
 const municipios = ref<any[]>([])
 
 const roles = computed(() => {
-  if (isUgrMunicipio.value) {
-    return [{ id: 7, nombre: 'Responsable Local' }]
+  const apiRoles = catalogos.roles.map(r => ({ id: r.id_rol, nombre: r.nombre }))
+  if (!apiRoles.length) {
+    return [
+      { id: 1, nombre: 'Superadmin' },
+      { id: 2, nombre: 'Admin' },
+      { id: 3, nombre: 'VIDECI Regional' },
+      { id: 4, nombre: 'UGR Sectores' },
+      { id: 5, nombre: 'UGR Gobernacion' },
+      { id: 6, nombre: 'UGR Municipio' },
+      { id: 7, nombre: 'Responsable Local' },
+      { id: 8, nombre: 'Alcalde' }
+    ]
   }
-  return [
-    { id: 1, nombre: 'Superadmin' },
-    { id: 2, nombre: 'Admin' },
-    { id: 3, nombre: 'VIDECI Regional' },
-    { id: 4, nombre: 'UGR Sectores' },
-    { id: 5, nombre: 'UGR Gobernacion' },
-    { id: 6, nombre: 'UGR Municipio' },
-    { id: 7, nombre: 'Responsable Local' }
-  ]
+  if (isUgrMunicipio.value) {
+    return apiRoles.filter(r => r.id === 7 || r.id === 8)
+  }
+  return apiRoles
 })
 
 const form = reactive({
@@ -382,16 +387,12 @@ function getRolNombre(id?: number) {
 }
 
 function getRolBadgeClass(id?: number) {
-  switch (id) {
-    case 1: return 'badge-danger'
-    case 2: return 'badge-primary'
-    case 3: return 'badge-info'
-    case 4: return 'badge-success'
-    case 5: return 'badge-warning'
-    case 6: return 'badge-gray'
-    case 7: return 'badge-info'
-    default: return 'badge-gray'
+  const colors: Record<number, string> = {
+    1: 'badge-danger', 2: 'badge-primary', 3: 'badge-info',
+    4: 'badge-success', 5: 'badge-warning', 6: 'badge-gray',
+    7: 'badge-info', 8: 'badge-success'
   }
+  return colors[id || 0] || 'badge-gray'
 }
 
 function getUbicacion(u: Usuario) {

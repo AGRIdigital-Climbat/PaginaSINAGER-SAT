@@ -9,6 +9,7 @@
             <div class="login-logo">
               <img :src="logoSinager" alt="SINAGER-SAT" class="login-logo-img" />
             </div>
+            <div class="login-institution">Estado Plurinacional de Bolivia</div>
             <h1>SINAGER-SAT</h1>
             <p class="login-subtitle">Sistema de Reporte de Eventos Adversos</p>
           <!--<p class="login-org">SINAGER-SAT | BAT. INGENIEROS N40</p>-->
@@ -60,6 +61,10 @@
 
         <div class="login-footer">
           <p>No tiene cuenta? <router-link to="/registro">Registrese aqui</router-link></p>
+          <router-link to="/" class="back-home-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Volver a la pagina principal
+          </router-link>
         </div>
       </div>
     </div>
@@ -97,7 +102,7 @@ function validate(): boolean {
 async function handleLogin() {
   if (!validate()) return
   const ok = await auth.login(form.usuario.trim(), form.contrasena)
-  if (ok) router.push('/')
+  if (ok) router.push('/app')
 }
 </script>
 
@@ -107,7 +112,7 @@ async function handleLogin() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #7F1D1D 0%, #991b1b 40%, #C0392B 100%);
+  background: linear-gradient(135deg, #0F172A 0%, #1A365D 40%, #1e3a5f 100%);
   position: relative;
   overflow: hidden;
 }
@@ -149,10 +154,19 @@ async function handleLogin() {
 .login-header h1 {
   font-size: 22px;
   font-weight: 800;
-  color: var(--gray-900);
+  color: #1A365D;
   letter-spacing: -0.02em;
   line-height: 1.2;
   margin-top: 4px;
+}
+
+.login-institution {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #3B82F6;
+  font-weight: 700;
+  margin-bottom: 2px;
 }
 
 .login-subtitle {
@@ -178,7 +192,7 @@ async function handleLogin() {
 .login-header h1 {
   font-size: 32px;
   font-weight: 800;
-  color: var(--gray-900);
+  color: #1A365D;
   letter-spacing: -0.04em;
   line-height: 1;
 }
@@ -192,7 +206,7 @@ async function handleLogin() {
 .login-org {
   font-size: 11px;
   font-weight: 600;
-  color: var(--primary);
+  color: #3B82F6;
   margin-top: 4px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -254,11 +268,31 @@ async function handleLogin() {
   margin-top: 24px;
   font-size: 14px;
   color: var(--gray-500);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
+
+.back-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #3B82F6;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.back-home-link:hover { color: #1A365D; }
 
 .login-footer a {
   font-weight: 600;
-  color: var(--primary);
+  color: #3B82F6;
+}
+
+.login-footer a:hover {
+  color: #1A365D;
 }
 
 @media (max-width: 480px) {
