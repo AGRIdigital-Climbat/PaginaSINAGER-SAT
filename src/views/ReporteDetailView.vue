@@ -366,11 +366,22 @@ onMounted(async () => {
     reporte.value = fromStore
     isLoading.value = false
     loadLocalityPhotos()
+    autoTransicionRevision()
     return
   }
   loadError.value = `Reporte #${id} no encontrado`
   isLoading.value = false
 })
+
+async function autoTransicionRevision() {
+  if (auth.idRol !== 6) return
+  const estadoId = reporte.value?.idEdanLocalidadEstado || reporte.value?.id_edan_localidad_estado
+  if (estadoId !== 2) return
+  try {
+    await edanLocalidadesService.updateState(reporte.value.id_reporte, 6)
+    if (reporte.value.estado) reporte.value.estado.nombre = 'En revision'
+  } catch { /* silencioso */ }
+}
 
 async function loadLocalityPhotos() {
   const idLocalidad = reporte.value?.id_reporte

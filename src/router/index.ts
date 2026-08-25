@@ -80,6 +80,11 @@ const router = createRouter({
           component: () => import('../views/EdanConsolidarView.vue')
         },
         {
+          path: 'edan/localidades',
+          name: 'ugr-localidades',
+          component: () => import('../views/UgrLocalidadesView.vue')
+        },
+        {
           path: 'edan',
           name: 'edan',
           component: () => import('../views/EdanHistorialView.vue')

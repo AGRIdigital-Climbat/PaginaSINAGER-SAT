@@ -263,6 +263,15 @@
               <label>Fotografia de Salud</label>
               <input type="file" accept="image/*" class="input" @change="(e: any) => form.fotos.salud = e.target.files[0] || null" />
             </div>
+            <div v-if="aplicaNecesidadesSalud" style="margin-top:16px">
+              <h4 class="subsection-title">Necesidades en Salud</h4>
+              <div class="form-grid grid-2">
+                <div class="input-group"><label>Personas que requieren atencion</label><input v-model.number="form.necesidadSalud.numeroPersonas" type="number" min="0" class="input" placeholder="0" /></div>
+                <div class="input-group"><label>Botiquines necesarios</label><input v-model.number="form.necesidadSalud.botiquines" type="number" min="0" class="input" placeholder="0" /></div>
+              </div>
+              <div class="input-group"><label>Otras necesidades</label><input v-model="form.necesidadSalud.otrasNecesidades" type="text" class="input" /></div>
+              <div class="input-group"><label>Observaciones</label><textarea v-model="form.necesidadSalud.observaciones" class="input" rows="2"></textarea></div>
+            </div>
           </div>
         </details>
         <details class="form-section" v-if="form.localidad.impactos.infraestructura">
@@ -711,6 +720,7 @@ const form = reactive({
     mujeres:0, hombres:0, total:0, necesidades:'', apoyoPsicosocial:false, reposicionDocumentos:false, observaciones:''
   },
   necesidadHumanitaria: { alimentos:false, refugioVivienda:false, ropaCama:false, articulosHigiene:false, articulosCocina:false, prendasVestir:false, herramientas:false, almacenamientoAgua:false, banos:false, observaciones:'' },
+  necesidadSalud: { numeroPersonas:0, botiquines:0, otrasNecesidades:'', observaciones:'' },
   comunidadesAfectadas: [],
   responsable: { nombre:'', cargo:'', fono:'', correo:'' },
   fotos: {} as Record<string, File | null>,

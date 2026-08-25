@@ -68,6 +68,24 @@
           <span class="stat-label">Aprobados</span>
         </div>
       </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-rejected">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </div>
+        <div class="stat-data">
+          <span class="stat-value">{{ stats.rechazados }}</span>
+          <span class="stat-label">Rechazados</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-consolidated">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="stat-data">
+          <span class="stat-value">{{ sinConsolidar }}</span>
+          <span class="stat-label">Sin consolidar</span>
+        </div>
+      </div>
     </div>
 
     <div class="dashboard-grid">
@@ -267,6 +285,10 @@ async function handleSync() {
 
 const stats = computed(() => reportes.reportesPorEstado)
 
+const sinConsolidar = computed(() => {
+  return reportes.reportes.filter(r => !(r as any).idEdan && !(r as any).id_edan).length
+})
+
 const recentReportes = computed(() => {
   return [...reportes.reportes]
     .sort((a, b) => new Date(b.fecha_evento || 0).getTime() - new Date(a.fecha_evento || 0).getTime())
@@ -408,6 +430,8 @@ function getEventClass(_id: number) { return 'event-dot-default' }
 .stat-pending { background: var(--warning-light); color: var(--warning); }
 .stat-reviewed { background: var(--primary-100); color: var(--primary); }
 .stat-resolved { background: var(--success-light); color: var(--success); }
+.stat-rejected { background: #FFEBEE; color: #F44336; }
+.stat-consolidated { background: #E3F2FD; color: #2196F3; }
 
 .stat-value {
   font-size: 28px;
