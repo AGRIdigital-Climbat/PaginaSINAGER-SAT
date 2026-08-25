@@ -82,7 +82,7 @@ const isMunicipalUser = computed(() => auth.idRol === 6)
 const activeFilter = ref('todos')
 
 onMounted(() => {
-  store.loadEvaluaciones()
+  if (!store.evaluaciones.length) store.loadEvaluaciones()
 })
 
 const filterTabs = computed(() => [

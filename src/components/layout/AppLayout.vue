@@ -78,10 +78,10 @@
           </svg>
         </button>
 
-        <a v-if="!sidebarCollapsed" href="/" class="back-home-link" title="Pagina principal">
+        <router-link v-if="!sidebarCollapsed" to="/" class="back-home-link" title="Pagina principal">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           Pagina principal
-        </a>
+        </router-link>
 
         <div class="user-card" v-if="!sidebarCollapsed">
           <div class="user-avatar">{{ userInitials }}</div>
@@ -123,9 +123,9 @@
       </header>
 
       <main class="content">
-        <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in">
-            <component :is="Component" />
+        <router-view v-slot="{ Component, route }">
+          <transition name="fade">
+            <component :is="Component" :key="route.fullPath" />
           </transition>
         </router-view>
       </main>
@@ -334,9 +334,9 @@ watch(() => route.path, () => {
 })
 
 onMounted(() => {
-  catalogos.fetchCatalogs()
-  reportes.loadReportes()
-  edan.loadEvaluaciones()
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  if (!reportes.reportes.length) reportes.loadReportes()
+  if (!edan.evaluaciones.length) edan.loadEvaluaciones()
 })
 </script>
 

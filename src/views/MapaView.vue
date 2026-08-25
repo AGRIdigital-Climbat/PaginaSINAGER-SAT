@@ -54,7 +54,7 @@ let markerLayer: any = null
 const markers = ref<ReporteResumen[]>([])
 
 onMounted(async () => {
-  await reportes.loadReportes()
+  if (!reportes.reportes.length) await reportes.loadReportes()
   markers.value = reportes.reportes.filter(r => r.coordenada_lat && r.coordenada_lon)
   if (markers.value.length > 0) {
     await initMap()

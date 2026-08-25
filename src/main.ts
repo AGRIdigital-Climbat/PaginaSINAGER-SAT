@@ -12,6 +12,19 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 
+app.config.errorHandler = (err, vm, info) => {
+  console.error('[Vue Error]', err, info)
+}
+
+if (typeof window !== 'undefined') {
+  window.onerror = (msg, url, line) => {
+    console.error('[Global Error]', msg, url, line)
+  }
+  window.onunhandledrejection = (e) => {
+    console.error('[Unhandled Promise]', e.reason)
+  }
+}
+
 const auth = useAuthStore()
 auth.loadFromStorage()
 

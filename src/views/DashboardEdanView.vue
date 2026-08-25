@@ -141,8 +141,8 @@ const catalogos = useCatalogosStore()
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 
 onMounted(() => {
-  catalogos.fetchCatalogs()
-  edan.loadEvaluaciones()
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  if (!edan.evaluaciones.length) edan.loadEvaluaciones()
 })
 
 async function handleSync() {

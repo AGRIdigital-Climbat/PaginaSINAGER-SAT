@@ -23,43 +23,166 @@
       <p class="empty-state-text">Cree el primer usuario del sistema</p>
     </div>
 
-    <div v-else class="reports-table-container">
-      <table class="reports-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Nombre</th>
-            <th>Usuario</th>
-            <th>Carnet</th>
-            <th>Rol</th>
-            <th>Ubicacion</th>
-            <th>Estado</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="u in usuarios" :key="u.id_usuario" class="report-row">
-            <td><span class="row-id">#{{ u.id_usuario }}</span></td>
-            <td><span class="row-community">{{ u.nombre }}</span></td>
-            <td><span class="row-type">{{ u.usuario }}</span></td>
-            <td><span class="row-type">{{ u.carnet || '-' }}</span></td>
-            <td><span class="badge" :class="getRolBadgeClass(u.id_rol)">{{ getRolNombre(u.id_rol) }}</span></td>
-            <td><span class="row-date">{{ getUbicacion(u) }}</span></td>
-            <td><span class="badge" :class="u.activo !== false ? 'badge-success' : 'badge-danger'">{{ u.activo !== false ? 'Activo' : 'Inactivo' }}</span></td>
-            <td>
-              <div style="display:flex;gap:4px">
-                <button v-if="!isUgrMunicipio" class="btn btn-ghost btn-sm" @click="openEditModal(u)" title="Editar">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                </button>
-                <button class="btn btn-ghost btn-sm" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
-                  <svg v-if="u.activo !== false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                  <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else>
+      <!-- Toolbar: Buscador + Acciones -->
+      <div class="table-toolbar">
+        <div class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input v-model="searchQuery" type="text" placeholder="Buscar por nombre, usuario, comunidad, municipio..." />
+          <button v-if="searchQuery" class="btn-clear" @click="searchQuery = ''">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="toolbar-actions">
+          <span v-if="hasActiveFilters" class="filter-count">{{ activeFiltersCount }} filtros activos</span>
+          <button v-if="hasActiveFilters" class="btn btn-sm btn-secondary" @click="clearAllFilters">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+            Limpiar filtros
+          </button>
+          <button class="btn btn-sm btn-secondary" @click="exportToCSV" title="Exportar a CSV">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exportar
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabla -->
+      <div class="reports-table-container">
+        <table class="reports-table">
+          <thead>
+            <tr>
+              <th class="sortable" @click="sort('id_usuario')">
+                <span>ID</span>
+                <svg v-if="sortField === 'id_usuario'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th class="sortable" @click="sort('nombre')">
+                <span>Nombre</span>
+                <svg v-if="sortField === 'nombre'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th class="sortable" @click="sort('usuario')">
+                <span>Usuario</span>
+                <svg v-if="sortField === 'usuario'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th class="sortable" @click="sort('carnet')">
+                <span>Carnet</span>
+                <svg v-if="sortField === 'carnet'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th>
+                <div class="th-filterable">
+                  <span>Rol</span>
+                  <button v-if="filters.rol" class="filter-active" @click="filters.rol = ''">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+                <select v-model="filters.rol" class="column-filter">
+                  <option value="">Todos</option>
+                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
+                </select>
+              </th>
+              <th>
+                <div class="th-filterable">
+                  <span>Departamento</span>
+                  <button v-if="filters.id_departamento" class="filter-active" @click="filters.id_departamento = ''">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+                <select v-model="filters.id_departamento" class="column-filter" @change="onFilterDepartamentoChange">
+                  <option value="">Todos</option>
+                  <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+                </select>
+              </th>
+              <th>
+                <div class="th-filterable">
+                  <span>Provincia</span>
+                  <button v-if="filters.id_provincia" class="filter-active" @click="filters.id_provincia = ''">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+                <select v-model="filters.id_provincia" class="column-filter" :disabled="!filters.id_departamento">
+                  <option value="">Todas</option>
+                  <option v-for="p in provinciasFiltro" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+                </select>
+              </th>
+              <th>
+                <div class="th-filterable">
+                  <span>Municipio</span>
+                  <button v-if="filters.id_municipio" class="filter-active" @click="filters.id_municipio = ''">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+                <select v-model="filters.id_municipio" class="column-filter" :disabled="!filters.id_provincia">
+                  <option value="">Todos</option>
+                  <option v-for="m in municipiosFiltro" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                </select>
+              </th>
+              <th class="sortable" @click="sort('comunidad')">
+                <span>Comunidad</span>
+                <svg v-if="sortField === 'comunidad'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th>
+                <div class="th-filterable">
+                  <span>Estado</span>
+                  <button v-if="filters.activo !== undefined" class="filter-active" @click="filters.activo = undefined">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </button>
+                </div>
+                <select v-model="filters.activo" class="column-filter">
+                  <option :value="undefined">Todos</option>
+                  <option :value="true">Activos</option>
+                  <option :value="false">Inactivos</option>
+                </select>
+              </th>
+              <th class="actions-column">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="u in paginatedUsuarios" :key="u.id_usuario" class="report-row">
+              <td><span class="row-id">#{{ u.id_usuario }}</span></td>
+              <td><span class="row-text">{{ u.nombre }}</span></td>
+              <td><span class="row-text">{{ u.usuario }}</span></td>
+              <td><span class="row-text">{{ u.carnet || '-' }}</span></td>
+              <td><span class="badge" :class="getRolBadgeClass(u.id_rol)">{{ getRolNombre(u.id_rol) }}</span></td>
+              <td><span class="row-text">{{ u.departamento?.nombre || '-' }}</span></td>
+              <td><span class="row-text">{{ u.provincia?.nombre || '-' }}</span></td>
+              <td><span class="row-text">{{ u.municipio?.nombre || '-' }}</span></td>
+              <td><span class="row-text">{{ u.comunidad || '-' }}</span></td>
+              <td>
+                <span class="badge" :class="u.activo !== false ? 'badge-success' : 'badge-danger'">
+                  {{ u.activo !== false ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td>
+                <div class="actions-cell">
+                  <button v-if="!isUgrMunicipio" class="btn-icon" @click="openEditModal(u)" title="Editar">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                  <button class="btn-icon" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
+                    <svg v-if="u.activo !== false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                    <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Paginación -->
+      <div v-if="totalPages > 1" class="pagination">
+        <button class="btn btn-sm btn-secondary" :disabled="currentPage === 1" @click="currentPage = 1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="btn btn-sm btn-secondary" :disabled="currentPage === 1" @click="currentPage--">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span class="page-info">Página {{ currentPage }} de {{ totalPages }}</span>
+        <button class="btn btn-sm btn-secondary" :disabled="currentPage === totalPages" @click="currentPage++">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="btn btn-sm btn-secondary" :disabled="currentPage === totalPages" @click="currentPage = totalPages">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
     </div>
 
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
@@ -179,6 +302,170 @@ const formError = ref('')
 const provincias = ref<any[]>([])
 const municipios = ref<any[]>([])
 
+// Filtros y busqueda
+const searchQuery = ref('')
+const filters = reactive({
+  rol: '' as string | number,
+  id_departamento: '' as string | number,
+  id_provincia: '' as string | number,
+  id_municipio: '' as string | number,
+  activo: undefined as boolean | undefined
+})
+
+const provinciasFiltro = computed(() => {
+  if (!filters.id_departamento) return []
+  return catalogos.provincias.filter(p => p.id_departamento === Number(filters.id_departamento))
+})
+
+const municipiosFiltro = computed(() => {
+  if (!filters.id_provincia) return []
+  return catalogos.municipios.filter(m => m.id_provincia === Number(filters.id_provincia))
+})
+
+// Ordenamiento
+const sortField = ref<keyof Usuario | 'comunidad'>('id_usuario')
+const sortDirection = ref<'asc' | 'desc'>('asc')
+
+function sort(field: keyof Usuario | 'comunidad') {
+  if (sortField.value === field) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortField.value = field
+    sortDirection.value = 'asc'
+  }
+}
+
+// Paginacion
+const currentPage = ref(1)
+const itemsPerPage = 10
+
+// Filtrado por busqueda
+const filteredBySearch = computed(() => {
+  if (!searchQuery.value) return usuarios.value
+  const q = searchQuery.value.toLowerCase().trim()
+  return usuarios.value.filter(u =>
+    u.nombre.toLowerCase().includes(q) ||
+    u.usuario.toLowerCase().includes(q) ||
+    (u.carnet && u.carnet.toLowerCase().includes(q)) ||
+    (u.comunidad && u.comunidad.toLowerCase().includes(q)) ||
+    (u.municipio?.nombre && u.municipio.nombre.toLowerCase().includes(q))
+  )
+})
+
+// Filtrado por columnas
+const filteredByColumns = computed(() => {
+  let result = filteredBySearch.value
+  if (filters.rol) {
+    result = result.filter(u => u.id_rol === Number(filters.rol))
+  }
+  if (filters.id_departamento) {
+    result = result.filter(u => u.id_departamento === Number(filters.id_departamento))
+  }
+  if (filters.id_provincia) {
+    result = result.filter(u => u.id_provincia === Number(filters.id_provincia))
+  }
+  if (filters.id_municipio) {
+    result = result.filter(u => u.id_municipio === Number(filters.id_municipio))
+  }
+  if (filters.activo !== undefined) {
+    result = result.filter(u => u.activo === filters.activo)
+  }
+  return result
+})
+
+// Ordenamiento
+const sortedUsuarios = computed(() => {
+  const result = [...filteredByColumns.value]
+  result.sort((a, b) => {
+    let aVal: any = a[sortField.value as keyof Usuario]
+    let bVal: any = b[sortField.value as keyof Usuario]
+    
+    if (sortField.value === 'comunidad') {
+      aVal = a.comunidad || ''
+      bVal = b.comunidad || ''
+    }
+    
+    if (aVal == null) aVal = ''
+    if (bVal == null) bVal = ''
+    
+    if (typeof aVal === 'string') {
+      aVal = aVal.toLowerCase()
+      bVal = bVal.toLowerCase()
+    }
+    
+    if (aVal < bVal) return sortDirection.value === 'asc' ? -1 : 1
+    if (aVal > bVal) return sortDirection.value === 'asc' ? 1 : -1
+    return 0
+  })
+  return result
+})
+
+// Paginacion
+const totalPages = computed(() => Math.max(1, Math.ceil(sortedUsuarios.value.length / itemsPerPage)))
+const paginatedUsuarios = computed(() => {
+  const start = (currentPage.value - 1) * itemsPerPage
+  return sortedUsuarios.value.slice(start, start + itemsPerPage)
+})
+
+const hasActiveFilters = computed(() => {
+  return searchQuery.value || 
+    filters.rol !== '' || 
+    filters.id_departamento !== '' || 
+    filters.id_provincia !== '' || 
+    filters.id_municipio !== '' || 
+    filters.activo !== undefined
+})
+
+const activeFiltersCount = computed(() => {
+  let count = 0
+  if (searchQuery.value) count++
+  if (filters.rol) count++
+  if (filters.id_departamento) count++
+  if (filters.id_provincia) count++
+  if (filters.id_municipio) count++
+  if (filters.activo !== undefined) count++
+  return count
+})
+
+function clearAllFilters() {
+  searchQuery.value = ''
+  filters.rol = ''
+  filters.id_departamento = ''
+  filters.id_provincia = ''
+  filters.id_municipio = ''
+  filters.activo = undefined
+  currentPage.value = 1
+}
+
+function onFilterDepartamentoChange() {
+  filters.id_provincia = ''
+  filters.id_municipio = ''
+}
+
+// Exportar a CSV
+function exportToCSV() {
+  const headers = ['ID', 'Nombre', 'Usuario', 'Carnet', 'Rol', 'Departamento', 'Provincia', 'Municipio', 'Comunidad', 'Estado']
+  const rows = sortedUsuarios.value.map(u => [
+    u.id_usuario,
+    `"${u.nombre.replace(/"/g, '""')}"`,
+    `"${u.usuario.replace(/"/g, '""')}"`,
+    `"${(u.carnet || '').replace(/"/g, '""')}"`,
+    getRolNombre(u.id_rol),
+    u.departamento?.nombre || '-',
+    u.provincia?.nombre || '-',
+    u.municipio?.nombre || '-',
+    `"${(u.comunidad || '').replace(/"/g, '""')}"`,
+    u.activo !== false ? 'Activo' : 'Inactivo'
+  ])
+  
+  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `usuarios_${new Date().toISOString().split('T')[0]}.csv`
+  link.click()
+}
+
 const roles = computed(() => {
   const apiRoles = catalogos.roles.map(r => ({ id: r.id_rol, nombre: r.nombre }))
   if (!apiRoles.length) {
@@ -213,11 +500,10 @@ const form = reactive({
 })
 
 onMounted(async () => {
-  await Promise.all([
-    catalogos.fetchDepartamentos(),
-    catalogos.fetchCatalogs(),
-    loadUsuarios()
-  ])
+  const tasks: Promise<any>[] = [loadUsuarios()]
+  if (!catalogos.departamentos.length) tasks.push(catalogos.fetchDepartamentos())
+  if (!catalogos.tiposEvento.length) tasks.push(catalogos.fetchCatalogs())
+  await Promise.all(tasks)
 })
 
 async function loadUsuarios() {
@@ -394,16 +680,239 @@ function getRolBadgeClass(id?: number) {
   }
   return colors[id || 0] || 'badge-gray'
 }
-
-function getUbicacion(u: Usuario) {
-  const parts = [u.municipio?.nombre, u.departamento?.nombre].filter(Boolean)
-  return parts.length ? parts.join(', ') : '-'
-}
 </script>
 
 <style scoped>
-.usuarios-page { max-width: 1200px; margin: 0 auto; }
+.usuarios-page { max-width: 1400px; margin: 0 auto; }
 
+/* Toolbar */
+.table-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--white);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-100);
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  max-width: 400px;
+}
+
+.search-box svg {
+  position: absolute;
+  left: 12px;
+  color: var(--gray-400);
+  pointer-events: none;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px 36px 10px 40px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  font-size: 14px;
+  color: var(--gray-800);
+}
+
+.search-box input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-50);
+}
+
+.btn-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--gray-400);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.btn-clear:hover {
+  background: var(--gray-100);
+  color: var(--gray-600);
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-count {
+  font-size: 12px;
+  color: var(--gray-500);
+  font-weight: 500;
+}
+
+/* Tabla */
+.reports-table-container {
+  background: var(--white);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--gray-100);
+  overflow-x: auto;
+}
+
+.reports-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1200px;
+}
+
+.reports-table thead {
+  background: var(--gray-50);
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.reports-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.th-filterable {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.filter-active {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.filter-active:hover {
+  color: var(--primary-dark);
+}
+
+.column-filter {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  background: var(--white);
+  cursor: pointer;
+}
+
+.column-filter:disabled {
+  background: var(--gray-50);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sortable:hover {
+  background: var(--gray-100);
+}
+
+.sortable svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 4px;
+  transition: transform 0.2s ease;
+}
+
+.sortable svg.rotate-180 {
+  transform: rotate(180deg);
+}
+
+.reports-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--gray-50);
+  vertical-align: middle;
+}
+
+.report-row { transition: var(--transition); }
+.report-row:hover { background: var(--gray-50); }
+
+.row-id { font-family: monospace; font-size: 13px; font-weight: 600; color: var(--gray-500); }
+.row-text { font-size: 14px; color: var(--gray-800); }
+
+.actions-cell {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-icon {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gray-500);
+  transition: var(--transition);
+}
+
+.btn-icon:hover {
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+
+.actions-column {
+  width: 100px;
+  text-align: center;
+}
+
+/* Paginacion */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  border-top: 1px solid var(--gray-100);
+  background: var(--gray-50);
+}
+
+.page-info {
+  font-size: 13px;
+  color: var(--gray-600);
+  font-weight: 500;
+  min-width: 120px;
+  text-align: center;
+}
+
+/* Modal */
 .modal-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000;
   display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -455,39 +964,24 @@ function getUbicacion(u: Usuario) {
   background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;
 }
 
-.reports-table-container {
-  background: var(--white); border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm); border: 1px solid var(--gray-100); overflow: hidden;
-}
-
-.reports-table { width: 100%; border-collapse: collapse; }
-
-.reports-table thead {
-  background: var(--gray-50); border-bottom: 1px solid var(--gray-100);
-}
-
-.reports-table th {
-  padding: 12px 16px; text-align: left; font-size: 11px; font-weight: 700;
-  color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.04em;
-}
-
-.reports-table td {
-  padding: 14px 16px; border-bottom: 1px solid var(--gray-50);
-}
-
-.report-row { transition: var(--transition); }
-.report-row:hover { background: var(--gray-50); }
-
-.row-id { font-family: monospace; font-size: 13px; font-weight: 600; color: var(--gray-500); }
-.row-community { font-size: 14px; font-weight: 600; color: var(--gray-800); }
-.row-type { font-size: 13px; color: var(--gray-600); }
-.row-date { font-size: 13px; color: var(--gray-500); }
-
 .badge-info { background: #eff6ff; color: #1d4ed8; }
+
+@media (max-width: 1024px) {
+  .table-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .search-box {
+    max-width: none;
+  }
+  .toolbar-actions {
+    justify-content: space-between;
+  }
+}
 
 @media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
   .reports-table-container { overflow-x: auto; }
-  .reports-table { min-width: 800px; }
+  .reports-table { min-width: 1400px; }
 }
 </style>

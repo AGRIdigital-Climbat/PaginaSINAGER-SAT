@@ -137,10 +137,11 @@ const mapMarkers = computed(() =>
 )
 
 onMounted(() => {
-  reportes.loadReportes()
+  if (!reportes.reportes.length) reportes.loadReportes()
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(searchTimeout)
   if (mapInstance) {
     mapInstance.remove()
     mapInstance = null

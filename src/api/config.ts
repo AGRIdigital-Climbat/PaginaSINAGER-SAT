@@ -19,12 +19,15 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+let isRedirectingToLogin = false
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !isRedirectingToLogin) {
       const currentPath = window.location.pathname
       if (currentPath !== '/login' && currentPath !== '/registro') {
+        isRedirectingToLogin = true
         localStorage.removeItem('rea_token')
         localStorage.removeItem('rea_user')
         window.location.href = '/login'

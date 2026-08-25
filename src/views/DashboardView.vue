@@ -230,11 +230,9 @@ const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
 const isMunicipalUser = computed(() => auth.idRol === 6)
 
 onMounted(() => {
-  catalogos.fetchCatalogs()
-  reportes.loadReportes()
-  if (isAdmin.value) {
-    reportes.loadAllReportes()
-  }
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  if (!reportes.reportes.length) reportes.loadReportes()
+  if (isAdmin.value && !reportes.allReportes.length) reportes.loadAllReportes()
 })
 
 async function handleSync() {
