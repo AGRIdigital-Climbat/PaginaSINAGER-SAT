@@ -1,23 +1,23 @@
 export const ESTADO_COLORS: Record<string, string> = {
-  'borrador': '#64748b',
-  'enviado': '#d97706',
-  'enviado ugr': '#d97706',
-  'en revision': '#991b1b',
-  'en revisión': '#991b1b',
-  'aprobado con ajustes': '#991b1b',
-  'aprobado': '#16a34a',
-  'rechazado ugr': '#dc2626',
-  'rechazado': '#dc2626',
-  'cerrado': '#64748b'
+  'borrador': '#607D8B',
+  'enviado': '#2196F3',
+  'enviado ugr': '#2196F3',
+  'en revision': '#FFB300',
+  'en revisión': '#FFB300',
+  'aprobado con ajustes': '#FFB300',
+  'aprobado': '#4CAF50',
+  'rechazado ugr': '#F44336',
+  'rechazado': '#F44336',
+  'cerrado': '#607D8B'
 }
 
 export const ESTADO_BADGE: Record<string, string> = {
   'borrador': 'badge-gray',
-  'enviado': 'badge-warning',
-  'enviado ugr': 'badge-warning',
-  'en revision': 'badge-primary',
-  'en revisión': 'badge-primary',
-  'aprobado con ajustes': 'badge-primary',
+  'enviado': 'badge-sent',
+  'enviado ugr': 'badge-sent',
+  'en revision': 'badge-review',
+  'en revisión': 'badge-review',
+  'aprobado con ajustes': 'badge-review',
   'aprobado': 'badge-success',
   'rechazado ugr': 'badge-danger',
   'rechazado': 'badge-danger',

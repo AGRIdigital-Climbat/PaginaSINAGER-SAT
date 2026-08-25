@@ -431,5 +431,5 @@ function formatDate(d?: string) {
   .vulnerables-grid { grid-template-columns: 1fr; }
 }
 
-.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
+.edan-theme { --primary: #E67E22; --primary-light: #F0A04B; --primary-dark: #C24100; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

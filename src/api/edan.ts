@@ -67,5 +67,15 @@ export const edanService = {
       localidad_ids: localidadIds
     })
     return toCamelCase(data.data || data)
+  },
+
+  async deshacerConsolidacion(idEdan: number): Promise<any> {
+    const { data } = await api.put(`/edan/${idEdan}/deshacer`)
+    return toCamelCase(data.data || data)
+  },
+
+  async desconsolidarLocalidad(idLocalidad: number): Promise<any> {
+    const { data } = await api.put(`/edan/localidades/${idLocalidad}/desconsolidar`)
+    return toCamelCase(data.data || data)
   }
 }

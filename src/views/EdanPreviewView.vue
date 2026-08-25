@@ -160,6 +160,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEdanStore } from '../stores/edan'
+import { edanService } from '../api/edan'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 
@@ -196,49 +197,66 @@ onMounted(() => {
 })
 
 function goBack() {
-  router.push({ name: 'edan-nuevo' })
+  if (data.value?.modoConsolidar) {
+    router.push({ name: 'edan-nuevo', query: { consolidar: 'true' } })
+  } else {
+    router.push({ name: 'edan-nuevo' })
+  }
 }
 
 async function submitEdan() {
   if (!data.value) return
   submitting.value = true
-  const ok = await edan.crearEvaluacion({
-    id_departamento: auth.idDepartamento || data.value.id_departamento || 0,
-    id_provincia: auth.idProvincia || data.value.id_provincia || 0,
-    id_municipio: auth.idMunicipio || data.value.id_municipio || 0,
-    nombreAlcalde: data.value.nombreAlcalde,
-    fonoAlcalde: data.value.fonoAlcalde,
-    fechaLlenado: data.value.fechaLlenado,
-    fechaEvento: data.value.fechaEvento,
-    horaEvento: data.value.horaEvento,
-    localidadesAfectadas: data.value.localidadesAfectadas,
-    totalPoblacionAfectada: data.value.totalPoblacionAfectada,
-    totalFamiliasAfectadas: data.value.totalFamiliasAfectadas,
-    totalFamiliasDamnificadas: data.value.totalFamiliasDamnificadas,
-    idTipoEvento: data.value.idTipoEvento,
-    impactoPoblacion: data.value.impactoPoblacion,
-    necesidadPrimeraRespuesta: data.value.necesidadPrimeraRespuesta,
-    establecimientosSalud: data.value.establecimientosSalud,
-    necesidadSalud: data.value.necesidadSalud,
-    danosViales: data.value.danosViales,
-    danosInfraPublica: data.value.danosInfraPublica,
-    serviciosBasicos: data.value.serviciosBasicos,
-    unidadesEducativas: data.value.unidadesEducativas,
-    afectacionEducativa: data.value.afectacionEducativa,
-    danosVivienda: data.value.danosVivienda,
-    danosAgricultura: data.value.danosAgricultura,
-    danosPecuarios: data.value.danosPecuarios,
-    infraProductiva: data.value.infraProductiva,
-    proteccion: data.value.proteccion,
-    necesidadHumanitaria: data.value.necesidadHumanitaria,
-    comunidadesAfectadas: data.value.comunidadesAfectadas,
-    responsable: data.value.responsable,
-    id_estado: 1
-  })
-  submitting.value = false
-  if (ok) {
+  try {
+    if (data.value.modoConsolidar) {
+      await edanService.consolidar(
+        data.value.id_municipio || auth.idMunicipio || 0,
+        data.value.idTipoEvento,
+        data.value.localidad_ids || []
+      )
+    } else {
+      await edan.crearEvaluacion({
+        id_departamento: auth.idDepartamento || data.value.id_departamento || 0,
+        id_provincia: auth.idProvincia || data.value.id_provincia || 0,
+        id_municipio: auth.idMunicipio || data.value.id_municipio || 0,
+        nombreAlcalde: data.value.nombreAlcalde,
+        fonoAlcalde: data.value.fonoAlcalde,
+        fechaLlenado: data.value.fechaLlenado,
+        fechaEvento: data.value.fechaEvento,
+        horaEvento: data.value.horaEvento,
+        localidadesAfectadas: data.value.localidadesAfectadas,
+        totalPoblacionAfectada: data.value.totalPoblacionAfectada,
+        totalFamiliasAfectadas: data.value.totalFamiliasAfectadas,
+        totalFamiliasDamnificadas: data.value.totalFamiliasDamnificadas,
+        idTipoEvento: data.value.idTipoEvento,
+        impactoPoblacion: data.value.impactoPoblacion,
+        necesidadPrimeraRespuesta: data.value.necesidadPrimeraRespuesta,
+        establecimientosSalud: data.value.establecimientosSalud,
+        necesidadSalud: data.value.necesidadSalud,
+        danosViales: data.value.danosViales,
+        danosInfraPublica: data.value.danosInfraPublica,
+        serviciosBasicos: data.value.serviciosBasicos,
+        unidadesEducativas: data.value.unidadesEducativas,
+        afectacionEducativa: data.value.afectacionEducativa,
+        danosVivienda: data.value.danosVivienda,
+        danosAgricultura: data.value.danosAgricultura,
+        danosPecuarios: data.value.danosPecuarios,
+        infraProductiva: data.value.infraProductiva,
+        proteccion: data.value.proteccion,
+        necesidadHumanitaria: data.value.necesidadHumanitaria,
+        comunidadesAfectadas: data.value.comunidadesAfectadas,
+        responsable: data.value.responsable,
+        id_estado: 1
+      })
+    }
     sessionStorage.removeItem('edan_preview')
+    sessionStorage.removeItem('consolidar_data')
     router.push('/app/edan')
+  } catch (e: any) {
+    const detail = e.response?.data?.detail
+    alert(typeof detail === 'string' ? detail : 'Error al guardar')
+  } finally {
+    submitting.value = false
   }
 }
 </script>
@@ -264,5 +282,5 @@ async function submitEdan() {
 .doc-footer { padding: 16px 24px; text-align: center; background: var(--gray-50); }
 .doc-footer p { font-size: 12px; color: var(--gray-400); }
 .actions-bar { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 40px; }
-.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
+.edan-theme { --primary: #E67E22; --primary-light: #F0A04B; --primary-dark: #C24100; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

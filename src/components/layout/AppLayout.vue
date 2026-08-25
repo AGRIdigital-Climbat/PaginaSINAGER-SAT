@@ -125,7 +125,7 @@
       <main class="content">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
-            <component :is="Component" />
+            <component :is="Component" :key="$route.fullPath" />
           </transition>
         </router-view>
       </main>
@@ -157,8 +157,8 @@ const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 const openSections = ref<Record<string, boolean>>({
-  'Eventos Adversos': true,
-  EDAN: true,
+  'EDAN Localidad': true,
+  'EDAN Municipal': true,
   RIDA: true,
   Administración: true
 })
@@ -218,7 +218,7 @@ const menuSections = computed(() => {
 
   return [
     {
-      title: 'Eventos Adversos',
+      title: 'EDAN Localidad',
       visible: canRea,
       items: [
         {
@@ -240,7 +240,7 @@ const menuSections = computed(() => {
       ]
     },
     {
-      title: 'EDAN',
+      title: 'EDAN Municipal',
       visible: canEdan,
       items: [
         {

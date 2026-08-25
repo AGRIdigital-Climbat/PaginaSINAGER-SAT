@@ -80,12 +80,12 @@
                   <div class="ampm-toggle" :class="{ disabled: fromReporte }">
                     <button type="button" class="ampm-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'" :disabled="fromReporte">AM</button>
                     <button type="button" class="ampm-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'" :disabled="fromReporte">PM</button>
+                  </div>
+                </div>
+              </div>
               <div class="input-group">
                 <label class="required">Numero de localidades afectadas</label>
                 <input v-model.number="form.localidadesAfectadas" type="number" min="0" class="input" placeholder="0" required />
-              </div>
-            </div>
-              </div>
               </div>
             </div>
           </div>
@@ -533,6 +533,14 @@
                 <label>Celular</label>
                 <input v-model="alcaldeForm.celular" type="tel" class="input" placeholder="Numero de celular" />
               </div>
+              <div class="input-group">
+                <label>Correo electronico</label>
+                <input v-model="alcaldeForm.correo" type="email" class="input" placeholder="correo@ejemplo.com" />
+              </div>
+              <div class="input-group">
+                <label>Cargo</label>
+                <input v-model="alcaldeForm.cargo" type="text" class="input" placeholder="Cargo o funcion" />
+              </div>
             </div>
           </div>
           <div class="modal-actions">
@@ -554,6 +562,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 import { edanService } from '../api/edan'
+import { edanLocalidadesService } from '../api/edanLocalidades'
 import { usuariosService } from '../api/usuarios'
 import type {
   EdanEstablecimientoSalud, EdanDanoVial, EdanDanoInfraPublica,
@@ -589,7 +598,9 @@ const alcaldeForm = reactive({
   contrasena: '',
   nombre: '',
   carnet: '',
-  celular: ''
+  celular: '',
+  correo: '',
+  cargo: ''
 })
 
 async function onDeptoChange() {
@@ -642,6 +653,8 @@ function onAlcaldeSelect() {
     alcaldeForm.nombre = ''
     alcaldeForm.carnet = ''
     alcaldeForm.celular = ''
+    alcaldeForm.correo = ''
+    alcaldeForm.cargo = ''
     showAlcaldeModal.value = true
     return
   }
@@ -663,6 +676,8 @@ async function crearAlcalde() {
       id_rol: ALCLADE_ROLE_ID,
       carnet: alcaldeForm.carnet || undefined,
       celular: alcaldeForm.celular || undefined,
+      correo: alcaldeForm.correo || undefined,
+      cargo: alcaldeForm.cargo || undefined,
       id_departamento: selectedDepto.value,
       id_provincia: selectedProv.value,
       id_municipio: selectedMun.value,
@@ -852,6 +867,17 @@ onMounted(async () => {
       else { hour12.value = String(h - 12).padStart(2, '0'); ampm.value = 'PM' }
     }
   }
+
+  // Consolidation mode
+  if (route.query.consolidar === 'true') {
+    const raw = sessionStorage.getItem('consolidar_data')
+    if (raw) {
+      try {
+        const consolidateData = JSON.parse(raw)
+        loadConsolidationData(consolidateData)
+      } catch { /* ignore malformed data */ }
+    }
+  }
 })
 
 watch(() => form.localidadesAfectadas, (nuevo) => {
@@ -880,10 +906,77 @@ async function goToPreview() {
     provinciaNombre: provincias.value.find((p: any) => p.id === selectedProv.value)?.nombre || auth.provinciaNombre || '',
     municipioNombre: municipios.value.find((m: any) => m.id === selectedMun.value)?.nombre || auth.municipioNombre || '',
     tipoEventoNombre: catalogos.getTipoEventoNombre(form.idTipoEvento),
-    conteo: siguienteNumero.value
+    conteo: siguienteNumero.value,
+    modoConsolidar: isConsolidationMode.value,
+    localidad_ids: consolidationIds.value
   }
   sessionStorage.setItem('edan_preview', JSON.stringify(previewData))
   router.push({ name: 'edan-preview' })
+}
+
+const isConsolidationMode = ref(false)
+const consolidationIds = ref<number[]>([])
+
+function loadConsolidationData(data: any) {
+  isConsolidationMode.value = true
+  consolidationIds.value = data.localidad_ids || []
+  if (data.id_tipo_evento) form.idTipoEvento = data.id_tipo_evento
+
+  edanLocalidadesService.getByIds(data.localidad_ids || []).then((localidades: any[]) => {
+    if (!localidades.length) return
+    form.localidadesAfectadas = localidades.length
+    form.totalPoblacionAfectada = localidades.reduce((s, l) => s + (l.totalPoblacionAfectada || 0), 0)
+    form.totalFamiliasAfectadas = localidades.reduce((s, l) => s + (l.totalFamiliasAfectadas || 0), 0)
+    form.totalFamiliasDamnificadas = localidades.reduce((s, l) => s + (l.totalFamiliasDamnificadas || 0), 0)
+
+    form.comunidadesAfectadas = localidades.map((l: any) => ({
+      nombreComunidad: l.localidad || '',
+      impactos: {
+        poblacion: !!l.impPoblacion,
+        salud: !!l.impSalud,
+        infraestructura: !!l.impInfraestructura,
+        servicios: !!l.impServicios,
+        educacion: !!l.impEducacion,
+        vivienda: !!l.impVivienda,
+        agropecuario: !!l.impAgropecuario,
+        proteccion: !!l.impProteccion,
+        necesidades: !!l.impNecesidades
+      }
+    }))
+
+    const allEst: any[] = []
+    const allViales: any[] = []
+    const allInfra: any[] = []
+    const allEdu: any[] = []
+    const allViv: any[] = []
+    const allAgri: any[] = []
+    const allPec: any[] = []
+    const allIp: any[] = []
+    const allProteccion: any[] = []
+    for (const l of localidades) {
+      if (l.establecimientosSalud?.length) allEst.push(...l.establecimientosSalud)
+      if (l.danosViales?.length) allViales.push(...l.danosViales)
+      if (l.danosInfraPublica?.length) allInfra.push(...l.danosInfraPublica)
+      if (l.unidadesEducativas?.length) allEdu.push(...l.unidadesEducativas)
+      if (l.danosVivienda?.length) allViv.push(...l.danosVivienda)
+      if (l.danosAgricultura?.length) allAgri.push(...l.danosAgricultura)
+      if (l.danosPecuarios?.length) allPec.push(...l.danosPecuarios)
+      if (l.infraProductiva?.length) allIp.push(...l.infraProductiva)
+      if (l.proteccion?.length) allProteccion.push(...l.proteccion)
+    }
+    if (allEst.length) form.establecimientosSalud = allEst
+    if (allViales.length) form.danosViales = allViales
+    if (allInfra.length) form.danosInfraPublica = allInfra
+    if (allEdu.length) form.unidadesEducativas = allEdu
+    if (allViv.length) form.danosVivienda = allViv
+    if (allAgri.length) form.danosAgricultura = allAgri
+    if (allPec.length) form.danosPecuarios = allPec
+    if (allIp.length) form.infraProductiva = allIp
+    if (allProteccion.length) {
+      form.proteccion.mujeres = allProteccion.reduce((s, g) => s + (g.mujeres || 0), 0)
+      form.proteccion.hombres = allProteccion.reduce((s, g) => s + (g.hombres || 0), 0)
+    }
+  })
 }
 </script>
 
@@ -1018,5 +1111,5 @@ details[open] .section-header::before { content: '−'; }
 @media (max-width: 640px) {
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
 }
-.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
+.edan-theme { --primary: #E67E22; --primary-light: #F0A04B; --primary-dark: #C24100; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

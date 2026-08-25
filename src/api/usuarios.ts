@@ -20,6 +20,8 @@ export const usuariosService = {
     id_rol: number
     celular?: string
     carnet?: string
+    correo?: string
+    cargo?: string
     comunidad?: string
     id_departamento?: number
     id_provincia?: number
@@ -34,6 +36,8 @@ export const usuariosService = {
     nombre: string
     celular: string
     carnet: string
+    correo: string
+    cargo: string
     comunidad: string
     id_rol: number
     id_departamento: number

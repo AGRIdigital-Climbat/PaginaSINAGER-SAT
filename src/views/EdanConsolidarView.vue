@@ -61,10 +61,12 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { edanService } from '../api/edan'
 
 const auth = useAuthStore()
+const router = useRouter()
 
 interface GrupoConsolidar {
   id_municipio: number
@@ -109,11 +111,17 @@ async function consolidarGrupo(grupo: GrupoConsolidar) {
   error.value = ''
   successMsg.value = ''
   try {
-    await edanService.consolidar(grupo.id_municipio, grupo.id_tipo_evento, grupo.selected)
-    successMsg.value = `EDAN consolidado: ${grupo.tipo_evento_nombre} con ${grupo.selected.length} localidades`
-    grupos.value = grupos.value.filter(g => !(g.id_municipio === grupo.id_municipio && g.id_tipo_evento === grupo.id_tipo_evento))
+    const consolidatePayload = {
+      modoConsolidar: true,
+      id_municipio: grupo.id_municipio,
+      id_tipo_evento: grupo.id_tipo_evento,
+      tipo_evento_nombre: grupo.tipo_evento_nombre,
+      localidad_ids: grupo.selected
+    }
+    sessionStorage.setItem('consolidar_data', JSON.stringify(consolidatePayload))
+    router.push({ name: 'edan-nuevo', query: { consolidar: 'true' } })
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Error al consolidar'
+    error.value = e.response?.data?.detail || 'Error al preparar consolidacion'
   } finally {
     consolidating.value = false
   }
@@ -145,5 +153,5 @@ async function consolidarGrupo(grupo: GrupoConsolidar) {
 .alert { padding: 12px 16px; border-radius: var(--radius); font-size: 13px; margin-bottom: 12px; }
 .alert-error { background: var(--danger-light); color: var(--danger); }
 .alert-success { background: var(--success-light); color: var(--success); }
-.edan-theme { --primary: #C24100; --primary-light: #E67E22; --primary-dark: #7C2D12; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
+.edan-theme { --primary: #E67E22; --primary-light: #F0A04B; --primary-dark: #C24100; --primary-50: #FFF7ED; --primary-100: #FFEDD5; --primary-200: #FED7AA; }
 </style>

@@ -228,7 +228,7 @@ function formatDate(d?: string) {
 .stat-value { font-size: 26px; font-weight: 800; color: var(--gray-900); line-height: 1; }
 .stat-label { font-size: 12px; color: var(--gray-500); margin-top: 4px; font-weight: 500; }
 
-.stat-edan-total { background: #FFF7ED; color: #C24100; }
+.stat-edan-total { background: #FFF7ED; color: #E67E22; }
 .stat-edan-poblacion { background: #FEF3C7; color: #D97706; }
 .stat-edan-familias { background: #DBEAFE; color: #2563EB; }
 .stat-edan-damnificadas { background: #FEE2E2; color: #DC2626; }

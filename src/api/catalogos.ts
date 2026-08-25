@@ -72,5 +72,15 @@ export const catalogosService = {
   async getPecuario(grupo?: string): Promise<any[]> {
     const { data } = await api.get('/shared/pecuario', { params: grupo ? { grupo } : undefined })
     return sortByName(data.data || data)
+  },
+
+  async getGeoJson(): Promise<any> {
+    const { data } = await api.get('/shared/municipios/geojson')
+    return data
+  },
+
+  async getMunicipioGeoJson(idMunicipio: number): Promise<any> {
+    const { data } = await api.get(`/shared/municipios/${idMunicipio}/geojson`)
+    return data
   }
 }

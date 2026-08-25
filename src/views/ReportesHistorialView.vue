@@ -109,6 +109,7 @@ import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass, getEstadoColor } from '../utils/estados'
+import { catalogosService } from '../api/catalogos'
 import type { ReporteResumen } from '../types'
 
 const router = useRouter()
@@ -214,6 +215,7 @@ async function initMap() {
     markerLayer = L.layerGroup().addTo(map)
 
     addMarkers(L)
+    loadGeoJson(L, map)
     fitMapBounds()
 
     setTimeout(() => {
@@ -235,6 +237,19 @@ async function rebuildMarkers() {
   } catch (e) {
     console.error('Error rebuilding markers:', e)
   }
+}
+
+async function loadGeoJson(L: any, map: any) {
+  try {
+    const geoJson = await catalogosService.getGeoJson()
+    if (!geoJson?.features?.length) return
+    L.geoJSON(geoJson, {
+      style: { color: '#E67E22', weight: 1.5, opacity: 0.6, fillColor: '#FFF7ED', fillOpacity: 0.05 },
+      onEachFeature: (feature: any, layer: any) => {
+        layer.bindTooltip(feature.properties?.nombre || '', { sticky: true, className: 'geojson-tooltip' })
+      }
+    }).addTo(map)
+  } catch { /* GeoJSON unavailable */ }
 }
 
 function addMarkers(L: any) {

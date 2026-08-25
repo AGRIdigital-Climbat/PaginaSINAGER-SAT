@@ -22,6 +22,16 @@ export const edanLocalidadesService = {
     return items.map(toCamelCase)
   },
 
+  async getByIds(ids: number[]) {
+    const results = await Promise.all(
+      ids.map(async (id) => {
+        const { data } = await api.get(`/edan/localidades/${id}`)
+        return toCamelCase(data.data || data)
+      })
+    )
+    return results.filter(Boolean)
+  },
+
   async syncPush(localidades: EdanLocalidadPayload[]) {
     const { data } = await api.post('/edan/localidades/sync', {
       localidades: toSnakeCase(localidades)
@@ -71,6 +81,13 @@ export const edanLocalidadesService = {
       toSnakeCase(payload)
     )
     return toCamelCase(data.data || data)
+  },
+
+  async getResumen(idUsuario: number) {
+    const { data } = await api.get('/edan/localidades/mis-resumen', {
+      params: { id_usuario: idUsuario }
+    })
+    return data.data || data
   },
 
   async getSection(idLocalidad: number, section: string) {

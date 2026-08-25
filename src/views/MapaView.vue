@@ -42,6 +42,7 @@ import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { getEstadoColor } from '../utils/estados'
+import { catalogosService } from '../api/catalogos'
 import type { ReporteResumen } from '../types'
 
 const router = useRouter()
@@ -101,6 +102,7 @@ async function initMap() {
     markerLayer = L.layerGroup().addTo(map)
 
     addMarkers(L)
+    loadGeoJson(L, map)
     fitMapBounds()
 
     setTimeout(() => {
@@ -110,6 +112,32 @@ async function initMap() {
   } catch (e) {
     console.error('Error initializing map:', e)
     mapLoading.value = false
+  }
+}
+
+async function loadGeoJson(L: any, map: any) {
+  try {
+    const geoJson = await catalogosService.getGeoJson()
+    if (!geoJson?.features?.length) return
+
+    L.geoJSON(geoJson, {
+      style: {
+        color: '#E67E22',
+        weight: 1.5,
+        opacity: 0.6,
+        fillColor: '#FFF7ED',
+        fillOpacity: 0.05
+      },
+      onEachFeature: (feature: any, layer: any) => {
+        const props = feature.properties
+        layer.bindTooltip(props.nombre || '', { sticky: true, className: 'geojson-tooltip' })
+        layer.on('click', () => {
+          map.fitBounds(layer.getBounds(), { padding: [50, 50] })
+        })
+      }
+    }).addTo(map)
+  } catch {
+    // GeoJSON unavailable, continue without boundaries
   }
 }
 
@@ -269,5 +297,6 @@ function formatDate(d: string) {
   .leaflet-map { height: 320px; }
 }
 .rea-theme { --primary: #991B1B; --primary-light: #C0392B; --primary-dark: #7F1D1D; --primary-50: #FEF2F2; --primary-100: #FEE2E2; --primary-200: #FECACA; }
+:deep(.geojson-tooltip) { background: rgba(0,0,0,0.75); color: white; border-radius: 4px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
 </style>
 

@@ -3,20 +3,19 @@
     <div class="footer-content">
       <div class="footer-logos">
         <div class="logo-item">
-          <img src="/images/sinager-sat.svg" alt="SINAGER-SAT" />
+          <img src="/images/pmapng.png" alt="Programa Mundial de Alimentos" />
         </div>
         <div class="logo-item">
-          <img src="/images/batallon-ingenieros.svg" alt="Batallon de Ingenieros N40" />
+          <img src="/images/prosuco.jpg" alt="Prosuco" />
         </div>
         <div class="logo-item">
-          <img src="/images/fab.svg" alt="Fuerza Aerea Boliviana" />
+          <img src="/images/videcilogo-2.png" alt="Viceministerio de Defensa Civil" />
         </div>
       </div>
       <div class="footer-divider"></div>
       <div class="footer-info">
        <p>SINAGER-SAT | Eventos Adversos - EDAN - RIDA</p>
        <p>Sistema Integrado de Gestion de Eventos Adversos</p>
-       <!-- <p>BAT. INGENIEROS N40 - Fuerza Aerea Boliviana</p>-->
       </div>
     </div>
   </footer>
