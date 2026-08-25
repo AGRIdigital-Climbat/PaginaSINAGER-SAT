@@ -138,4 +138,14 @@ router.beforeEach((to, _from, next) => {
   }
 })
 
+router.onError((error, to) => {
+  console.error('[Router Error]', error.message, 'Route:', to.path)
+  if (error.message.includes('Failed to fetch dynamically imported module') ||
+      error.message.includes('Importing a module script failed') ||
+      error.message.includes('TypeError: Failed to fetch')) {
+    console.warn('[Auto-reload] Recovering from chunk load error...')
+    window.location.reload()
+  }
+})
+
 export default router
