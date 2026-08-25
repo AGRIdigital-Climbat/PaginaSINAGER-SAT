@@ -308,20 +308,21 @@ const menuSections = computed(() => {
 function isActive(path: string, sectionTitle: string) {
   if (path === '/') return route.path === '/'
 
-  // /app is the Eventos Adversos dashboard and must not match nested routes.
-  if (path === '/app') return sectionTitle === 'Eventos Adversos' && route.path === '/app'
+  // /app is the EDAN Localidad dashboard and must not match nested routes.
+  if (path === '/app') return sectionTitle === 'EDAN Localidad' && route.path === '/app'
 
   // The RIDA indicators link currently points to the main dashboard,
-  // which belongs exclusively to Eventos Adversos.
+  // which belongs exclusively to EDAN Localidad.
   if (sectionTitle === 'RIDA' && path === '/app') return false
 
   if (route.path === path) return true
 
   // Detail and preview routes belong to their history tab, but sibling
-  // tabs such as "nuevo" and "indicadores" must remain exclusive.
+  // tabs such as "nuevo", "indicadores" and "consolidar" must remain exclusive.
   return route.path.startsWith(`${path}/`)
     && !route.path.endsWith('/nuevo')
     && !route.path.endsWith('/indicadores')
+    && !route.path.endsWith('/consolidar')
 }
 
 function handleLogout() {
