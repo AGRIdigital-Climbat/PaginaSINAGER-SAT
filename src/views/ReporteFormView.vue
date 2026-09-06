@@ -5,7 +5,7 @@
         <h1 class="page-title">Nuevo Reporte de Eventos Adversos</h1>
         <p class="page-subtitle">Reporte de Eventos Adversos</p>
       </div>
-      <router-link to="/app" class="btn btn-secondary">Cancelar</router-link>
+      <router-link to="/reportes" class="btn btn-secondary">Cancelar</router-link>
     </div>
 
     <form @submit.prevent="goToPreview" novalidate class="form-layout">

@@ -1,0 +1,97 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import type { Departamento, Provincia, Municipio, TipoEvento, Estado, Categoria, Rol } from '../types'
+import { catalogosService } from '../api/catalogos'
+
+export const useCatalogosStore = defineStore('catalogos', () => {
+  const departamentos = ref<Departamento[]>([])
+  const provincias = ref<Provincia[]>([])
+  const municipios = ref<Municipio[]>([])
+  const tiposEvento = ref<TipoEvento[]>([])
+  const estados = ref<Estado[]>([])
+  const categorias = ref<Categoria[]>([])
+  const roles = ref<Rol[]>([])
+
+  const isLoadingDepartamentos = ref(false)
+  const isLoadingProvincias = ref(false)
+  const isLoadingMunicipios = ref(false)
+  const isLoadingCatalogs = ref(false)
+
+  async function fetchDepartamentos() {
+    isLoadingDepartamentos.value = true
+    try {
+      departamentos.value = await catalogosService.getDepartamentos()
+    } catch {
+      departamentos.value = []
+    } finally {
+      isLoadingDepartamentos.value = false
+    }
+  }
+
+  async function fetchProvincias(idDepartamento: number) {
+    isLoadingProvincias.value = true
+    provincias.value = []
+    municipios.value = []
+    try {
+      provincias.value = await catalogosService.getProvincias(idDepartamento)
+    } catch {
+      provincias.value = []
+    } finally {
+      isLoadingProvincias.value = false
+    }
+  }
+
+  async function fetchMunicipios(idProvincia: number, idDepartamento: number) {
+    isLoadingMunicipios.value = true
+    municipios.value = []
+    try {
+      municipios.value = await catalogosService.getMunicipios(idProvincia, idDepartamento)
+    } catch {
+      municipios.value = []
+    } finally {
+      isLoadingMunicipios.value = false
+    }
+  }
+
+  async function fetchCatalogs() {
+    isLoadingCatalogs.value = true
+    try {
+      const [tipos, eds, cats, rolesList] = await Promise.all([
+        catalogosService.getTiposEvento(),
+        catalogosService.getEstados(),
+        catalogosService.getCategorias(),
+        catalogosService.getRoles()
+      ])
+      tiposEvento.value = tipos
+      estados.value = eds
+      categorias.value = cats
+      roles.value = rolesList
+    } catch {
+    } finally {
+      isLoadingCatalogs.value = false
+    }
+  }
+
+  async function fetchRoles() {
+    try {
+      roles.value = await catalogosService.getRoles()
+    } catch {
+      roles.value = []
+    }
+  }
+
+  function getEstadoNombre(id: number): string {
+    return estados.value.find(e => e.id_estado === id)?.nombre || 'Desconocido'
+  }
+
+  function getTipoEventoNombre(id: number): string {
+    return tiposEvento.value.find(t => t.id_tipo_evento === id)?.nombre || 'Desconocido'
+  }
+
+  return {
+    departamentos, provincias, municipios, tiposEvento, estados, categorias, roles,
+    isLoadingDepartamentos, isLoadingProvincias, isLoadingMunicipios, isLoadingCatalogs,
+    fetchDepartamentos, fetchProvincias, fetchMunicipios, fetchCatalogs, fetchRoles,
+    getEstadoNombre, getTipoEventoNombre
+  }
+})

@@ -621,7 +621,7 @@ function addMarkers(L: any) {
           reportEl.onclick = (e) => {
             e.preventDefault()
             e.stopPropagation()
-            router.push(`/app/reportes/${m.id_edan_localidad}`)
+            router.push(`/reportes/${m.id_edan_localidad}`)
             marker.closePopup()
           }
         }

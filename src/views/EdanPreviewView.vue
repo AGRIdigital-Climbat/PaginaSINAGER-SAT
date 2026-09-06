@@ -251,7 +251,7 @@ async function submitEdan() {
     }
     sessionStorage.removeItem('edan_preview')
     sessionStorage.removeItem('consolidar_data')
-    router.push('/app/edan')
+    router.push('/edan')
   } catch (e: any) {
     const detail = e.response?.data?.detail
     alert(typeof detail === 'string' ? detail : 'Error al guardar')

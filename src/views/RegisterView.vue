@@ -181,7 +181,7 @@ async function handleRegister() {
     id_provincia: form.id_provincia || undefined,
     id_municipio: form.id_municipio || undefined
   })
-  if (ok) router.push('/app')
+  if (ok) router.push('/reportes')
 }
 </script>
 

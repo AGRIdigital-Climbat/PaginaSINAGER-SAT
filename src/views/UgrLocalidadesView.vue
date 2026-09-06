@@ -169,7 +169,7 @@ const localidadesFiltradas = computed(() => {
 
 function verDetalle(loc: any) {
   const id = loc.idEdanLocalidad || loc.id_edan_localidad
-  router.push(`/app/reportes/${id}`)
+  router.push(`/reportes/${id}`)
 }
 
 async function aprobar(loc: any) {

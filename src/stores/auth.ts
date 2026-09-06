@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { TokenResponse } from '../types'
 import { authService } from '../api/auth'
+import { getAlcance } from '../utils/roles'
+import type { Alcance } from '../utils/roles'
 
 const STORAGE_KEY_TOKEN = 'rea_token'
 const STORAGE_KEY_USER = 'rea_user'
@@ -26,9 +28,11 @@ export const useAuthStore = defineStore('auth', () => {
   const municipioNombre = ref<string | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  const alcanceConfirmado = ref(false)
 
   const isAuthenticated = computed(() => !!token.value)
   const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2)
+  const alcance = computed<Alcance>(() => getAlcance(idRol.value))
 
   function loadFromStorage() {
     const storedToken = localStorage.getItem(STORAGE_KEY_TOKEN)
@@ -53,6 +57,7 @@ export const useAuthStore = defineStore('auth', () => {
         provinciaNombre.value = userData.provinciaNombre
         idMunicipio.value = userData.idMunicipio
         municipioNombre.value = userData.municipioNombre
+        alcanceConfirmado.value = userData.alcanceConfirmado ?? false
       } catch {
         logout()
       }
@@ -77,7 +82,8 @@ export const useAuthStore = defineStore('auth', () => {
       idProvincia: idProvincia.value,
       provinciaNombre: provinciaNombre.value,
       idMunicipio: idMunicipio.value,
-      municipioNombre: municipioNombre.value
+      municipioNombre: municipioNombre.value,
+      alcanceConfirmado: alcanceConfirmado.value
     }))
   }
 
@@ -99,6 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
     provinciaNombre.value = data.provincia?.nombre ?? null
     idMunicipio.value = data.municipio?.id ?? null
     municipioNombre.value = data.municipio?.nombre ?? null
+    alcanceConfirmado.value = false
     saveToStorage()
   }
 
@@ -218,15 +225,21 @@ export const useAuthStore = defineStore('auth', () => {
     provinciaNombre.value = null
     idMunicipio.value = null
     municipioNombre.value = null
+    alcanceConfirmado.value = false
     localStorage.removeItem(STORAGE_KEY_TOKEN)
     localStorage.removeItem(STORAGE_KEY_USER)
+  }
+
+  function confirmarAlcance() {
+    alcanceConfirmado.value = true
+    saveToStorage()
   }
 
   return {
     token, userId, usuario, nombre, idRol, rol, celular, carnet,
     comunidad, cargo, correo, idDepartamento, departamentoNombre, idProvincia,
     provinciaNombre, idMunicipio, municipioNombre,
-    isLoading, error, isAuthenticated, isAdmin,
-    loadFromStorage, login, register, updateProfile, logout
+    isLoading, error, isAuthenticated, isAdmin, alcance, alcanceConfirmado,
+    loadFromStorage, login, register, updateProfile, logout, confirmarAlcance
   }
 })

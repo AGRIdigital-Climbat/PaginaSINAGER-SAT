@@ -7,7 +7,7 @@
       </div>
       <div style="display:flex; gap:8px; align-items:center">
         <button v-if="reporte.id_usuario === auth.userId" class="btn btn-sm btn-primary" @click="handleEdit">Editar</button>
-        <router-link to="/app/reportes" class="btn btn-secondary">Volver</router-link>
+        <router-link to="/reportes" class="btn btn-secondary">Volver</router-link>
       </div>
     </div>
 
@@ -331,7 +331,7 @@
   </div>
   <div v-else class="empty-page">
     <p>{{ loadError || 'Reporte no encontrado' }}</p>
-    <router-link to="/app/reportes" class="btn btn-secondary">Volver al historial</router-link>
+    <router-link to="/reportes" class="btn btn-secondary">Volver al historial</router-link>
   </div>
 </template>
 

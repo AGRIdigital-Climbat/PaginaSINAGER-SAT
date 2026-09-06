@@ -5,7 +5,7 @@
         <h1 class="page-title">Historial de Reportes</h1>
         <p class="page-subtitle">{{ isMunicipalUser ? 'Reportes de su municipio' : 'Todos sus reportes de eventos adversos' }}</p>
       </div>
-      <router-link to="/app/reportes/nuevo" class="btn btn-primary">
+      <router-link to="/reportes/nuevo" class="btn btn-primary">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nuevo Reporte
       </router-link>
@@ -72,7 +72,7 @@
               <td><span class="row-date">{{ formatDate(r.fecha_evento || '') }}</span></td>
               <td><span class="badge" :class="getEstadoBadgeClass(r.estado?.nombre)">{{ r.estado?.nombre || 'Pendiente' }}</span></td>
               <td>
-                <router-link :to="`/app/reportes/${r.id_reporte}`" class="btn btn-ghost btn-sm">
+                <router-link :to="`/reportes/${r.id_reporte}`" class="btn btn-ghost btn-sm">
                   Ver
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                 </router-link>
@@ -539,7 +539,7 @@ function addMarkers(L: any) {
           el.onclick = (e) => {
             e.preventDefault()
             e.stopPropagation()
-            router.push(`/app/reportes/${m.id_edan_localidad}`)
+            router.push(`/reportes/${m.id_edan_localidad}`)
             marker.closePopup()
           }
         }

@@ -34,11 +34,14 @@ const router = createRouter({
     },
 
     {
-      path: '/app',
+      path: '',
       component: () => import('../components/layout/AppLayout.vue'),
       meta: { requiresAuth: true },
-      redirect: '/app/reportes',
       children: [
+        {
+          path: '',
+          redirect: '/reportes'
+        },
         {
           path: 'reportes',
           name: 'reportes',

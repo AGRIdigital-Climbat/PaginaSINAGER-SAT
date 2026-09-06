@@ -5,7 +5,7 @@
         <h1 class="page-title">Evaluaciones EDAN</h1>
         <p class="page-subtitle">{{ isMunicipalUser ? 'Evaluaciones de su municipio' : 'Evaluacion de Danos y Analisis de Necesidades' }}</p>
       </div>
-      <router-link to="/app/edan/nuevo" class="btn btn-primary">
+      <router-link to="/edan/nuevo" class="btn btn-primary">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nueva Evaluacion
       </router-link>
@@ -31,7 +31,7 @@
     </div>
 
     <div v-else class="cards-grid">
-      <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/app/edan/${e.idEdan}`)">
+      <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/edan/${e.idEdan}`)">
         <div class="card-top">
           <div class="card-badge" :class="getEstadoBadgeClass(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)">
             <span class="badge-icon" v-html="getEstadoIcon(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)"></span>

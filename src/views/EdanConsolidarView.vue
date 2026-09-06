@@ -5,7 +5,7 @@
         <h1 class="page-title">Consolidar EDAN Municipal</h1>
         <p class="page-subtitle">Agrupar localidades por tipo de evento en un EDAN municipal</p>
       </div>
-      <router-link to="/app/edan" class="btn btn-secondary">Volver</router-link>
+      <router-link to="/edan" class="btn btn-secondary">Volver</router-link>
     </div>
 
     <div v-if="loading" class="loading-area">

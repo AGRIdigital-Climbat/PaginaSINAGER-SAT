@@ -399,7 +399,7 @@ async function confirmSend() {
     sessionStorage.removeItem('reporte_preview')
     sessionStorage.removeItem('localidad_edit')
     clearPendingPhotos()
-    router.push('/app')
+    router.push('/reportes')
   } catch (e: any) {
     const detail = e.response?.data?.detail
     submitError.value = Array.isArray(detail)

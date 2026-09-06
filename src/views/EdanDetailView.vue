@@ -6,7 +6,7 @@
         <p class="page-subtitle">{{ evaluacion.municipio?.nombre }} - {{ formatDate(evaluacion.fechaEvento || undefined) }}</p>
       </div>
       <div class="header-actions">
-        <router-link to="/app/edan" class="btn btn-secondary">
+        <router-link to="/edan" class="btn btn-secondary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
           Volver
         </router-link>
@@ -269,7 +269,7 @@
   <div v-else-if="isLoading" class="loading-page"><div class="loading-spinner"></div></div>
   <div v-else class="loading-page">
     <p>Evaluacion no encontrada</p>
-    <router-link to="/app/edan" class="btn btn-secondary" style="margin-top:16px">Volver al historial</router-link>
+    <router-link to="/edan" class="btn btn-secondary" style="margin-top:16px">Volver al historial</router-link>
   </div>
 </template>
 

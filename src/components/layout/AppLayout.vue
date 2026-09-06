@@ -3,9 +3,7 @@
     <aside class="sidebar" :class="{ collapsed: sidebarCollapsed, 'mobile-open': mobileOpen }">
       <div class="sidebar-header">
         <div class="logo-area">
-          <div class="logo-icon">
-            <img src="/images/logo_sinager.png" alt="SINAGER-SAT" class="sidebar-logo-img" />
-          </div>
+          <span class="logo-text">SINAGER-SAT</span>
         </div>
         <div v-if="sidebarCollapsed" class="collapsed-logo">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
@@ -217,23 +215,23 @@ const menuSections = computed(() => {
       visible: canRea,
       items: [
         {
-          to: '/app/reportes/nuevo',
+          to: '/reportes/nuevo',
           label: 'Nuevo Reporte',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
-          to: '/app/reportes',
+          to: '/reportes',
           label: 'Historial',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
           badge: reportes.totalReportes > 0 ? String(reportes.totalReportes) : undefined
         },
         {
-          to: '/app/mapa',
+          to: '/mapa',
           label: 'Mapa',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>'
         },
         {
-          to: '/app',
+          to: '/',
           label: 'Indicadores',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
         }
@@ -244,27 +242,27 @@ const menuSections = computed(() => {
       visible: canEdan,
       items: [
         {
-          to: '/app/edan/nuevo',
+          to: '/edan/nuevo',
           label: 'Nuevo EDAN',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
-          to: '/app/edan',
+          to: '/edan',
           label: 'Historial',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
-          to: '/app/edan/indicadores',
+          to: '/edan/indicadores',
           label: 'Indicadores',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
         },
         ...(rol === 6 ? [{
-          to: '/app/edan/localidades',
+          to: '/edan/localidades',
           label: 'Localidades',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
         },
         {
-          to: '/app/edan/consolidar',
+          to: '/edan/consolidar',
           label: 'Consolidar',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'
         }] : [])
@@ -275,17 +273,17 @@ const menuSections = computed(() => {
       visible: canRida,
       items: [
         {
-          to: '/app/rida/nuevo',
+          to: '/rida/nuevo',
           label: 'Nuevo Registro',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
-          to: '/app/rida',
+          to: '/rida',
           label: 'Historial',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
-          to: '/app',
+          to: '/',
           label: 'Indicadores',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
         }
@@ -296,12 +294,12 @@ const menuSections = computed(() => {
       visible: canAdmin,
       items: [
         {
-          to: '/app/admin/usuarios',
+          to: '/admin/usuarios',
           label: 'Usuarios',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
         },
         {
-          to: '/app/perfil',
+          to: '/perfil',
           label: 'Mi Perfil',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
         }
@@ -310,20 +308,11 @@ const menuSections = computed(() => {
   ]
 })
 
-function isActive(path: string, sectionTitle: string) {
+function isActive(path: string, _sectionTitle: string) {
   if (path === '/') return route.path === '/'
-
-  // /app is the EDAN Localidad dashboard and must not match nested routes.
-  if (path === '/app') return sectionTitle === 'EDAN Localidad' && route.path === '/app'
-
-  // The RIDA indicators link currently points to the main dashboard,
-  // which belongs exclusively to EDAN Localidad.
-  if (sectionTitle === 'RIDA' && path === '/app') return false
 
   if (route.path === path) return true
 
-  // Detail and preview routes belong to their history tab, but sibling
-  // tabs such as "nuevo", "indicadores" and "consolidar" must remain exclusive.
   return route.path.startsWith(`${path}/`)
     && !route.path.endsWith('/nuevo')
     && !route.path.endsWith('/indicadores')
@@ -448,14 +437,11 @@ onMounted(() => {
   gap: 12px;
 }
 
-.logo-icon {
-  flex-shrink: 0;
-  width: 80px;
-}
-
-.sidebar-logo-img {
-  width: 100%;
-  height: auto;
+.logo-text {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--primary);
+  letter-spacing: -0.03em;
 }
 
 .collapsed-logo {

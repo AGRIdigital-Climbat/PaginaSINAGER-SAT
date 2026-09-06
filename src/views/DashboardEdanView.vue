@@ -14,7 +14,7 @@
           </svg>
           {{ edan.isLoading ? 'Sincronizando...' : 'Sincronizar' }}
         </button>
-        <router-link to="/app/edan/nuevo" class="btn btn-primary btn-lg">
+        <router-link to="/edan/nuevo" class="btn btn-primary btn-lg">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           Nuevo EDAN
         </router-link>
@@ -87,7 +87,7 @@
       <div class="section-card">
         <div class="section-header">
           <h2>Evaluaciones EDAN Recientes</h2>
-          <router-link to="/app/edan" class="btn btn-ghost btn-sm">Ver todas</router-link>
+          <router-link to="/edan" class="btn btn-ghost btn-sm">Ver todas</router-link>
         </div>
         <div v-if="edan.isLoading" class="loading-area">
           <div class="loading-spinner" style="width:32px;height:32px"></div>
@@ -99,7 +99,7 @@
           <router-link
             v-for="e in recentEdanes"
             :key="e.idEdan"
-            :to="`/app/edan/${e.idEdan}`"
+            :to="`/edan/${e.idEdan}`"
             class="report-item"
           >
             <div class="report-item-icon edan-dot"></div>
@@ -117,11 +117,11 @@
           <h2>Accesos Rapidos</h2>
         </div>
         <div class="quick-actions">
-          <router-link to="/app/edan/nuevo" class="quick-action">
+          <router-link to="/edan/nuevo" class="quick-action">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
             <span>Nuevo EDAN</span>
           </router-link>
-          <router-link to="/app/edan" class="quick-action">
+          <router-link to="/edan" class="quick-action">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--secondary-light)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>Historial EDAN</span>
           </router-link>

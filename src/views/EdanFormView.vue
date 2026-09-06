@@ -16,7 +16,7 @@
           <span v-if="isSyncing" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
           {{ isSyncing ? 'Sincronizando...' : syncLabel }}
         </button>
-        <router-link to="/app/edan" class="btn btn-secondary">Cancelar</router-link>
+        <router-link to="/edan" class="btn btn-secondary">Cancelar</router-link>
       </div>
     </div>
 
