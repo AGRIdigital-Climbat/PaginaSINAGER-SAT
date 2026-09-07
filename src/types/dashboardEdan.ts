@@ -86,3 +86,93 @@ export interface DashboardFilters {
   fecha_evento_desde?: string | null
   fecha_evento_hasta?: string | null
 }
+
+/** Fila aplanada de una localidad (toda la base de datos en una sola tabla). */
+export interface LocalidadPlana {
+  id: number | string
+  localidad: string
+  municipio: string
+  departamento: string
+  provincia: string
+  tipoEvento: string
+  fechaEvento: string
+  estado: string
+  poblacion: number
+  familiasAfectadas: number
+  familiasDamnificadas: number
+  items: number
+  fotos: number
+  saludEstablecimientos: number
+  viasKm: number
+  infraPublica: number
+  educacion: number
+  viviendasParcial: number
+  viviendasTotal: number
+  hectareasAfectadas: number
+  hectareasPerdidas: number
+  animalesAfectados: number
+  animalesMuertos: number
+}
+
+export interface SeccionRow {
+  key: string
+  label: string
+  color: string
+  localidades: number
+  items: number
+  fotos: number
+}
+
+/** Documento comprimido v2 de una localidad (secciones, ubicación y estado). */
+export interface LocalidadDocumento {
+  idEdanLocalidad?: number | null
+  idEdan?: number | null
+  idLocal?: string | null
+  idUsuario?: number | null
+  esHuerfana?: boolean
+  localidad?: string | null
+  fechaEvento?: string | null
+  fechaLlenado?: string | null
+  idTipoEvento?: number | null
+  tipoEvento?: { id?: number; nombre?: string } | null
+  estadoLocalidad?: string | { nombre?: string } | null
+  estado?: string | { nombre?: string } | null
+  departamento?: { id?: number; id_departamento?: number; nombre?: string } | null
+  provincia?: { id?: number; id_provincia?: number; nombre?: string } | null
+  municipio?: { id?: number; id_municipio?: number; id_departamento?: number; nombre?: string } | null
+  tipoLocalidad?: { id?: number; nombre?: string; descripcion?: string } | null
+  usuario?: { idUsuario?: number; usuario?: string; nombre?: string; cargo?: string } | null
+  totalPoblacionAfectada?: number
+  totalFamiliasAfectadas?: number
+  totalFamiliasDamnificadas?: number
+  pendienteActualizacion?: boolean
+  pendienteEliminacion?: boolean
+  impImpactoPoblacion?: boolean
+  impSaludEstablecimientos?: boolean
+  impDanosViales?: boolean
+  impDanosInfraPublica?: boolean
+  impServiciosBasicos?: boolean
+  impUnidadesEducativas?: boolean
+  impDanosVivienda?: boolean
+  impDanosAgricultura?: boolean
+  impDanosPecuarios?: boolean
+  impInfraProductiva?: boolean
+  impPrimeraRespuesta?: boolean
+  impNecesidadSalud?: boolean
+  impNecesidadHumanitaria?: boolean
+  impactoPoblacion?: any[]
+  establecimientosSalud?: any[]
+  danosViales?: any[]
+  danosInfraPublica?: any[]
+  serviciosBasicos?: any[]
+  unidadesEducativas?: any[]
+  danosVivienda?: any[]
+  danosAgricultura?: any[]
+  danosPecuarios?: any[]
+  infraProductiva?: any[]
+  proteccion?: any[]
+  necesidadPrimeraRespuesta?: any
+  necesidadSalud?: any
+  necesidadHumanitaria?: any
+  [key: string]: any
+}

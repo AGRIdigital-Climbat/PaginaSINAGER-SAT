@@ -29,7 +29,7 @@
         <div class="search-box">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input v-model="searchQuery" type="text" placeholder="Buscar por nombre, usuario, comunidad, municipio..." />
-          <button v-if="searchQuery" class="btn-clear" @click="searchQuery = ''">
+          <button v-if="searchQuery" class="btn-icon-sm" @click="searchQuery = ''">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -70,7 +70,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Rol</span>
-                  <button v-if="filters.rol" class="filter-active" @click="filters.rol = ''">
+                  <button v-if="filters.rol" class="btn-icon-sm" @click="filters.rol = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -82,7 +82,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Departamento</span>
-                  <button v-if="filters.id_departamento" class="filter-active" @click="filters.id_departamento = ''">
+                  <button v-if="filters.id_departamento" class="btn-icon-sm" @click="filters.id_departamento = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -94,7 +94,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Provincia</span>
-                  <button v-if="filters.id_provincia" class="filter-active" @click="filters.id_provincia = ''">
+                  <button v-if="filters.id_provincia" class="btn-icon-sm" @click="filters.id_provincia = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -106,7 +106,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Municipio</span>
-                  <button v-if="filters.id_municipio" class="filter-active" @click="filters.id_municipio = ''">
+                  <button v-if="filters.id_municipio" class="btn-icon-sm" @click="filters.id_municipio = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -122,7 +122,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Estado</span>
-                  <button v-if="filters.activo !== undefined" class="filter-active" @click="filters.activo = undefined">
+                  <button v-if="filters.activo !== undefined" class="btn-icon-sm" @click="filters.activo = undefined">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -153,10 +153,10 @@
               </td>
               <td>
                 <div class="actions-cell">
-                  <button v-if="!isUgrMunicipio" class="btn-icon" @click="openEditModal(u)" title="Editar">
+                  <button v-if="!isUgrMunicipio" class="btn-icon-sm" @click="openEditModal(u)" title="Editar">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
-                  <button class="btn-icon" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
+                  <button class="btn-icon-sm" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
                     <svg v-if="u.activo !== false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
                     <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                   </button>
@@ -737,26 +737,6 @@ function getRolBadgeClass(id?: number) {
   box-shadow: 0 0 0 3px var(--primary-50);
 }
 
-.btn-clear {
-  position: absolute;
-  right: 8px;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  color: var(--gray-400);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-}
-
-.btn-clear:hover {
-  background: var(--gray-100);
-  color: var(--gray-600);
-}
-
 .toolbar-actions {
   display: flex;
   align-items: center;
@@ -806,21 +786,6 @@ function getRolBadgeClass(id?: number) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.filter-active {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-}
-
-.filter-active:hover {
-  color: var(--primary-dark);
 }
 
 .column-filter {
@@ -875,25 +840,6 @@ function getRolBadgeClass(id?: number) {
 .actions-cell {
   display: flex;
   gap: 4px;
-}
-
-.btn-icon {
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--gray-500);
-  transition: var(--transition);
-}
-
-.btn-icon:hover {
-  background: var(--gray-100);
-  color: var(--gray-700);
 }
 
 .actions-column {

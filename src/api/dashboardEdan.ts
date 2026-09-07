@@ -1,12 +1,8 @@
-import api from './config'
+import { apiV2 } from './config'
+import { toCamelCase } from '../utils/camelCase'
 import type {
-  DashboardResumen,
-  GeograficoRow,
-  AgriculturaRow,
-  PecuarioRow,
-  LocalidadRow,
-  FotoItem,
-  DashboardFilters
+  DashboardFilters,
+  LocalidadDocumento
 } from '../types/dashboardEdan'
 
 function toParams(filters: DashboardFilters): Record<string, any> {
@@ -22,56 +18,17 @@ function toParams(filters: DashboardFilters): Record<string, any> {
 }
 
 export const dashboardEdanService = {
-  async resumen(filters: DashboardFilters = {}, signal?: AbortSignal): Promise<DashboardResumen> {
-    const { data } = await api.get('/edan/reportes/resumen', {
-      params: toParams(filters),
+  /**
+   * Única fuente del dashboard EDAN: `GET /api/v2/edan/localidades/filtrar`.
+   * Devuelve documentos completos (ubicación, estado y las 14 secciones),
+   * la MISMA data que muestra el Historial.
+   */
+  async filtrarLocalidades(extraParams: Record<string, any> = {}, signal?: AbortSignal): Promise<LocalidadDocumento[]> {
+    const { data } = await apiV2.get('/edan/localidades/filtrar', {
+      params: { skip: 0, limit: 1000, ...toParams(extraParams as DashboardFilters), ...extraParams },
       signal
     })
-    return data.data || data
-  },
-
-  async geografico(filters: DashboardFilters = {}, signal?: AbortSignal): Promise<GeograficoRow[]> {
-    const { data } = await api.get('/edan/reportes/geografico', {
-      params: toParams(filters),
-      signal
-    })
-    return data.data || data
-  },
-
-  async agricultura(filters: DashboardFilters = {}, signal?: AbortSignal): Promise<AgriculturaRow[]> {
-    const { data } = await api.get('/edan/reportes/agricultura', {
-      params: toParams(filters),
-      signal
-    })
-    return data.data || data
-  },
-
-  async pecuario(filters: DashboardFilters = {}, signal?: AbortSignal): Promise<PecuarioRow[]> {
-    const { data } = await api.get('/edan/reportes/pecuario', {
-      params: toParams(filters),
-      signal
-    })
-    return data.data || data
-  },
-
-  async localidades(filters: DashboardFilters = {}, skip = 0, limit = 50, signal?: AbortSignal): Promise<LocalidadRow[]> {
-    const { data } = await api.get('/edan/reportes/localidades', {
-      params: { ...toParams(filters), skip, limit },
-      signal
-    })
-    return data.data || data
-  },
-
-  async fotos(idMunicipio: number, signal?: AbortSignal): Promise<Record<string, FotoItem[]>> {
-    const { data } = await api.get(`/edan/municipios/${idMunicipio}/fotos`, {
-      params: { con_foto: true },
-      signal
-    })
-    return data.data || data
-  },
-
-  async geoJson(signal?: AbortSignal): Promise<any> {
-    const { data } = await api.get('/shared/municipios/geojson', { signal })
-    return data
+    const rows = data?.data ?? data
+    return (Array.isArray(rows) ? rows : []).map(toCamelCase) as LocalidadDocumento[]
   }
 }

@@ -71,6 +71,42 @@ export interface TipoEvento {
   descripcion?: string
 }
 
+export interface TipoLocalidad {
+  id_tipo_localidad: number
+  nombre: string
+  descripcion?: string
+}
+
+export interface CultivoCatalogo {
+  id_cultivo: number
+  nombre: string
+  grupo?: string
+}
+
+export interface PecuarioCatalogo {
+  id_pecuario_grupo: number
+  nombre: string
+  grupo?: string
+}
+
+export interface GrupoEtarioCatalogo {
+  id_grupo_etario: number
+  codigo?: string
+  nombre: string
+  descripcion?: string
+  orden?: number
+  activo?: boolean
+}
+
+export interface GrupoVulnerableCatalogo {
+  id_grupo_vulnerable: number
+  codigo?: string
+  nombre: string
+  descripcion?: string
+  orden?: number
+  activo?: boolean
+}
+
 export interface Estado {
   id_estado: number
   nombre: string

@@ -19,7 +19,7 @@
           <a href="#contacto" class="nav-link">Contacto</a>
           <router-link to="/login" class="btn btn-primary btn-sm">Acceder al Sistema</router-link>
         </nav>
-        <button class="mobile-menu-btn" @click="mobileOpen = !mobileOpen">
+        <button class="btn btn-ghost btn-sm" @click="mobileOpen = !mobileOpen">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
       </div>
@@ -43,11 +43,11 @@
           <h2>Plataforma oficial de gestión de riesgos y desastres</h2>
           <p>Digitalización de los procesos operativos para la mitigación, reporte oportuno y evaluación territorial de emergencias en el Estado Plurinacional de Bolivia.</p>
           <div class="hero-actions">
-            <router-link to="/login" class="btn btn-cta">
+            <router-link to="/login" class="btn btn-primary btn-lg btn-block">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               Acceder al Sistema
             </router-link>
-            <a href="#herramientas" class="btn btn-outline">
+            <a href="#herramientas" class="btn btn-ghost">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
               Explorar Herramientas
             </a>
@@ -94,8 +94,8 @@
           <h4>{{ tool.full }}</h4>
           <p>{{ tool.desc }}</p>
           <div class="tool-footer">
-            <router-link v-if="tool.key === 'motoria'" to="/motor-ia" class="tool-link" :style="{ color: tool.color }">Abrir Motor IA &rarr;</router-link>
-            <button v-else class="tool-link" :style="{ color: tool.color }" @click="openModal(tool)">Detalles y Guias &rarr;</button>
+            <router-link v-if="tool.key === 'motoria'" to="/motor-ia" class="btn-tool-link" :style="{ color: tool.color }">Abrir Motor IA &rarr;</router-link>
+            <button v-else class="btn-tool-link" :style="{ color: tool.color }" @click="openModal(tool)">Detalles y Guias &rarr;</button>
             <span class="tool-tag">{{ tool.tag }}</span>
           </div>
         </div>
@@ -110,7 +110,7 @@
           <p>Acceda a todo el material oficial de capacitacion, normativas y formularios descargables.</p>
         </div>
         <div class="filter-btns">
-          <button v-for="f in filters" :key="f.value" class="filter-btn" :class="{ active: activeFilter === f.value }" @click="activeFilter = f.value">{{ f.label }}</button>
+          <button v-for="f in filters" :key="f.value" class="btn-chip" :class="{ active: activeFilter === f.value }" @click="activeFilter = f.value">{{ f.label }}</button>
         </div>
       </div>
       <div class="repo-grid">
@@ -163,7 +163,7 @@
               <div class="input-group"><label>Familias Afectadas</label><input v-model.number="simFamilias" type="number" min="1" class="input" placeholder="15" /></div>
             </div>
             <div class="input-group"><label>Descripcion Breve de Danos</label><textarea v-model="simDesc" class="input" rows="3" placeholder="Detalle los danos preliminares observados..."></textarea></div>
-            <button type="submit" class="btn btn-cta" style="width:100%">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" style="width:100%">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               Enviar Reporte de Prueba
             </button>
@@ -212,7 +212,7 @@
 
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal-box">
-        <button class="modal-close" @click="showModal = false">&times;</button>
+        <button class="btn-close" @click="showModal = false">&times;</button>
         <div class="modal-header-row">
           <div class="modal-icon" :style="{ background: selectedTool?.bg, color: selectedTool?.color }"><span v-html="selectedTool?.icon"></span></div>
           <div>
@@ -223,7 +223,7 @@
         <p>{{ selectedTool?.longDesc }}</p>
         <div class="modal-resources">
           <h4>Recursos Vinculados en el Repositorio:</h4>
-          <div class="modal-resource-row"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Manual operativo y fichas tecnicas</span><button class="tool-link" :style="{ color: selectedTool?.color }" @click="goToRepositorio">Ver en Repositorio &rarr;</button></div>
+          <div class="modal-resource-row"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> Manual operativo y fichas tecnicas</span><button class="btn-tool-link" :style="{ color: selectedTool?.color }" @click="goToRepositorio">Ver en Repositorio &rarr;</button></div>
         </div>
         <button class="btn btn-secondary" @click="showModal = false" style="float:right">Cerrar</button>
       </div>
@@ -299,6 +299,7 @@ function handleSimSubmit() {
 .landing { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--secondary); min-height: 100vh; display: flex; flex-direction: column; }
 .landing-header { position: sticky; top: 0; z-index: 100; background: rgba(255,255,255,0.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--gray-200); }
 .header-container { max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; align-items: center; justify-content: space-between; }
+.header-container .btn-ghost { display: none; }
 .header-brand { display: flex; align-items: center; gap: 10px; }
 .header-logo { width: 40px; height: 40px; border-radius: 10px; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; }
 .header-institution { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--primary-light); font-weight: 700; }
@@ -308,7 +309,6 @@ function handleSimSubmit() {
 .nav-link:hover { color: var(--primary); }
 .nav-link-ia { color: var(--primary-light); font-weight: 600; }
 .nav-link-ia:hover { color: var(--primary); }
-.mobile-menu-btn { display: none; background: none; border: none; cursor: pointer; color: var(--gray-600); padding: 8px; }
 .mobile-nav { display: none; flex-direction: column; gap: 8px; padding: 12px 24px 16px; border-top: 1px solid var(--gray-200); background: white; }
 .mobile-nav a { font-size: 14px; padding: 8px 0; color: var(--gray-600); text-decoration: none; }
 
@@ -322,16 +322,6 @@ function handleSimSubmit() {
 .hero h2 { font-size: 36px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
 .hero p { font-size: 16px; color: var(--gray-400); line-height: 1.6; max-width: 540px; }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 8px; }
-.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid transparent; text-decoration: none; transition: all 0.15s; }
-.btn-sm { padding: 8px 16px; }
-.btn-primary { background: var(--primary-light); color: white; }
-.btn-primary:hover { background: var(--primary); }
-.btn-cta { background: var(--accent); color: var(--secondary); font-weight: 700; padding: 12px 24px; font-size: 14px; border-radius: 10px; }
-.btn-cta:hover { background: var(--warning); color: white; }
-.btn-outline { background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.25); padding: 12px 24px; font-size: 14px; border-radius: 10px; }
-.btn-outline:hover { background: rgba(255,255,255,0.2); }
-.btn-secondary { background: var(--white); color: var(--gray-600); border: 1px solid var(--gray-300); }
-.btn-secondary:hover { background: var(--gray-50); border-color: var(--gray-400); }
 
 .hero-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(12px); border: 1px solid var(--gray-200); border-radius: 16px; padding: 24px; color: var(--secondary); box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
 .alert-card-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--gray-200); }
@@ -366,14 +356,9 @@ function handleSimSubmit() {
 .tool-card h4 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--gray-400); margin-top: 2px; }
 .tool-card p { font-size: 13px; color: var(--gray-500); line-height: 1.5; margin-top: 12px; flex: 1; }
 .tool-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 16px; margin-top: auto; border-top: 1px solid var(--gray-100); }
-.tool-link { background: none; border: none; font-size: 12px; font-weight: 700; cursor: pointer; }
-.tool-link:hover { text-decoration: underline; }
 .tool-tag { font-size: 10px; padding: 2px 8px; border-radius: 4px; background: var(--gray-100); color: var(--gray-500); font-weight: 600; }
 
 .filter-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.filter-btn { padding: 8px 16px; font-size: 11px; font-weight: 700; border-radius: 8px; border: 1px solid var(--gray-200); cursor: pointer; background: white; color: var(--gray-600); box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: all 0.15s; }
-.filter-btn:hover { background: var(--success-light); }
-.filter-btn.active { background: var(--primary-light); color: white; }
 .repo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1200px; margin: 0 auto; }
 .repo-card { background: white; border: 1px solid var(--gray-200); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; transition: box-shadow 0.2s; }
 .repo-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
@@ -385,7 +370,6 @@ function handleSimSubmit() {
 .repo-card-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; margin-top: auto; border-top: 1px solid var(--gray-100); font-size: 11px; color: var(--gray-400); }
 .repo-card-footer span { display: flex; align-items: center; gap: 4px; }
 .repo-actions { display: flex; gap: 6px; }
-.btn-icon { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.15s; }
 .btn-icon-light { background: var(--success-light); color: var(--success); border: 1px solid var(--success); }
 .btn-icon-light:hover { background: var(--success); color: white; }
 .btn-icon-primary { background: var(--primary-light); color: white; border: 1px solid var(--primary-light); }
@@ -432,8 +416,6 @@ textarea.input { resize: vertical; }
 
 .modal-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .modal-box { background: white; border-radius: 16px; padding: 32px; max-width: 560px; width: 100%; position: relative; max-height: 90vh; overflow-y: auto; }
-.modal-close { position: absolute; top: 16px; right: 16px; background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 50%; width: 32px; height: 32px; font-size: 16px; cursor: pointer; color: var(--gray-500); display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
-.modal-close:hover { background: var(--gray-100); color: var(--gray-700); }
 .modal-header-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .modal-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
 .modal-level { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 10px; border-radius: 6px; margin-bottom: 4px; }
@@ -458,8 +440,8 @@ textarea.input { resize: vertical; }
 }
 @media (max-width: 640px) {
   .header-nav { display: none; }
-  .mobile-menu-btn { display: flex; }
-  .mobile-nav.open, .mobile-menu-btn + .mobile-nav { display: flex; }
+  .header-container .btn-ghost { display: flex; }
+  .mobile-nav { display: flex; }
   .hero h2 { font-size: 26px; }
   .hero-actions { flex-direction: column; }
   .tools-grid { grid-template-columns: 1fr; }

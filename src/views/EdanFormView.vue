@@ -80,9 +80,9 @@
                   <select v-model="hour12" class="input time-select">
                     <option v-for="h in hours12" :key="h" :value="h">{{ h }}</option>
                   </select>
-                  <div class="ampm-toggle">
-                    <button type="button" class="ampm-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'">AM</button>
-                    <button type="button" class="ampm-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'">PM</button>
+                  <div class="btn-toggle">
+                    <button type="button" class="btn-toggle-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'">AM</button>
+                    <button type="button" class="btn-toggle-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'">PM</button>
                   </div>
                 </div>
               </div>
@@ -102,15 +102,15 @@
           <div class="section-body">
             <label style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;display:block">Secciones a evaluar</label>
             <div class="impact-grid">
-              <label class="impact-check" :class="{ active: form.impPoblacion }"><input type="checkbox" v-model="form.impPoblacion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="impact-label">Poblacion</span></label>
-              <label class="impact-check" :class="{ active: form.impSalud }"><input type="checkbox" v-model="form.impSalud" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="impact-label">Salud</span></label>
-              <label class="impact-check" :class="{ active: form.impInfraestructura }"><input type="checkbox" v-model="form.impInfraestructura" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></span><span class="impact-label">Infraestructura</span></label>
-              <label class="impact-check" :class="{ active: form.impServicios }"><input type="checkbox" v-model="form.impServicios" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span><span class="impact-label">Servicios</span></label>
-              <label class="impact-check" :class="{ active: form.impEducacion }"><input type="checkbox" v-model="form.impEducacion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></span><span class="impact-label">Educacion</span></label>
-              <label class="impact-check" :class="{ active: form.impVivienda }"><input type="checkbox" v-model="form.impVivienda" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="impact-label">Vivienda</span></label>
-              <label class="impact-check" :class="{ active: form.impAgropecuario }"><input type="checkbox" v-model="form.impAgropecuario" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4-4 8-7.5 8-12a8 8 0 10-16 0c0 4.5 4 8 8 12z"/><circle cx="12" cy="10" r="3"/></svg></span><span class="impact-label">Agropecuario</span></label>
-              <label class="impact-check" :class="{ active: form.impProteccion }"><input type="checkbox" v-model="form.impProteccion" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="impact-label">Proteccion</span></label>
-              <label class="impact-check" :class="{ active: form.impNecesidades }"><input type="checkbox" v-model="form.impNecesidades" class="hidden-check" /><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg></span><span class="impact-label">Necesidades</span></label>
+              <label class="impact-check" :class="{ active: form.impPoblacion }"><input type="checkbox" v-model="form.impPoblacion" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span><span class="impact-label">Poblacion</span></label>
+              <label class="impact-check" :class="{ active: form.impSalud }"><input type="checkbox" v-model="form.impSalud" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="impact-label">Salud</span></label>
+              <label class="impact-check" :class="{ active: form.impInfraestructura }"><input type="checkbox" v-model="form.impInfraestructura" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg></span><span class="impact-label">Infraestructura</span></label>
+              <label class="impact-check" :class="{ active: form.impServicios }"><input type="checkbox" v-model="form.impServicios" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span><span class="impact-label">Servicios</span></label>
+              <label class="impact-check" :class="{ active: form.impEducacion }"><input type="checkbox" v-model="form.impEducacion" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg></span><span class="impact-label">Educacion</span></label>
+              <label class="impact-check" :class="{ active: form.impVivienda }"><input type="checkbox" v-model="form.impVivienda" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><span class="impact-label">Vivienda</span></label>
+              <label class="impact-check" :class="{ active: form.impAgropecuario }"><input type="checkbox" v-model="form.impAgropecuario" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4-4 8-7.5 8-12a8 8 0 10-16 0c0 4.5 4 8 8 12z"/><circle cx="12" cy="10" r="3"/></svg></span><span class="impact-label">Agropecuario</span></label>
+              <label class="impact-check" :class="{ active: form.impProteccion }"><input type="checkbox" v-model="form.impProteccion" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="impact-label">Proteccion</span></label>
+              <label class="impact-check" :class="{ active: form.impNecesidades }"><input type="checkbox" v-model="form.impNecesidades" class="hidden-check" /><span class="impact-check-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span><span class="impact-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg></span><span class="impact-label">Necesidades</span></label>
             </div>
           </div>
         </details>
@@ -473,7 +473,7 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
               <span>Verifique que todos los datos sean correctos antes de enviar.</span>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg" style="width:100%;margin-top:12px">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:12px">
               Revisar y Enviar
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
@@ -525,7 +525,7 @@ const tiposLocalidad = ref<Array<{id: number, nombre: string}>>([])
 async function loadTiposLocalidad() {
   try {
     const data = await catalogosService.getTiposLocalidad()
-    tiposLocalidad.value = data.map((t: any) => ({ id: t.id, nombre: t.nombre }))
+    tiposLocalidad.value = data.map((t: any) => ({ id: t.id_tipo_localidad ?? t.id, nombre: t.nombre }))
   } catch { /* fallback */ }
 }
 
@@ -967,6 +967,17 @@ details[open] .section-header::before { content: '\2212'; }
 }
 .impact-check:hover { border-color: var(--primary-200); background: var(--primary-50); }
 .impact-check.active { border-color: var(--primary); background: var(--primary-50); }
+.impact-check-box {
+  width: 16px; height: 16px;
+  border: 2px solid var(--gray-300);
+  border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: transparent;
+  transition: var(--transition);
+  background: var(--white);
+}
+.impact-check-box svg { width: 11px; height: 11px; }
+.impact-check.active .impact-check-box { background: var(--primary); border-color: var(--primary); color: var(--white); }
 .impact-icon { color: var(--gray-400); transition: color 0.15s; }
 .impact-check.active .impact-icon { color: var(--primary); }
 .impact-label { font-size: 10px; font-weight: 600; color: var(--gray-600); }
@@ -1002,18 +1013,8 @@ details[open] .section-header::before { content: '\2212'; }
   display: flex; align-items: center; justify-content: space-between;
   font-size: 13px; font-weight: 700; color: var(--gray-600); margin-bottom: 10px;
 }
-.btn-remove {
-  width: 24px; height: 24px; border: none; background: var(--gray-200);
-  border-radius: 50%; font-size: 16px; cursor: pointer; color: var(--gray-500);
-  display: flex; align-items: center; justify-content: center; line-height: 1;
-}
-.btn-remove:hover { background: var(--danger); color: white; }
-
 .time-input-group { display: flex; gap: 8px; }
 .time-select { flex: 1; }
-.ampm-toggle { display: flex; border-radius: var(--radius); overflow: hidden; border: 1.5px solid var(--gray-200); }
-.ampm-btn { padding: 8px 14px; border: none; background: var(--white); font-size: 12px; font-weight: 700; cursor: pointer; color: var(--gray-400); transition: var(--transition); }
-.ampm-btn.active { background: var(--primary); color: var(--white); }
 
 .nh-item {
   display: flex; align-items: center; gap: 8px; padding: 8px 12px;

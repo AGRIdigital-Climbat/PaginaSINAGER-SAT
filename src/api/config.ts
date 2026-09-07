@@ -1,6 +1,22 @@
 import axios from 'axios'
 
-const API_BASE_URL = 'https://api.climbat.net/api/v1'
+/* ═══════════════════════════════════════════════════════════════════
+   ENDPOINTS GLOBALES — único lugar para cambiar los servidores.
+   ─────────────────────────────────────────────────────────────────────
+   Producción:  API_HOST = 'https://api.climbat.net'
+   ═══════════════════════════════════════════════════════════════════ */
+export const API_HOST = 'https://api.climbat.net'
+export const API_BASE_URL = `${API_HOST}/api/v1`
+export const API_V2_BASE_URL = `${API_HOST}/api/v2`
+export const API_MOTORIA_BASE_URL = 'https://discrimination-skills-hamburg-warriors.trycloudflare.com'
+
+/** URL de descarga de una foto/adjunto según versión de API. */
+export function downloadUrl(ruta: string, version: 1 | 2 = 2): string {
+  if (!ruta) return ''
+  if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
+  const base = version === 2 ? API_V2_BASE_URL : API_BASE_URL
+  return `${base}/upload/descargar/${encodeURIComponent(ruta)}`
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -34,8 +50,41 @@ api.interceptors.response.use(
   }
 )
 
+const apiV2Config = {
+  baseURL: API_V2_BASE_URL,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  }
+}
+
+const apiV2 = axios.create(apiV2Config)
+
+apiV2.interceptors.request.use((config) => {
+  const token = localStorage.getItem('rea_token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+apiV2.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      const currentPath = window.location.pathname
+      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr') {
+        localStorage.removeItem('rea_token')
+        localStorage.removeItem('rea_user')
+        window.location.href = '/login'
+      }
+    }
+    return Promise.reject(error)
+  }
+)
+
 export default api
-export { API_BASE_URL }
 
 export const publicApi = axios.create({
   baseURL: API_BASE_URL,
@@ -45,3 +94,5 @@ export const publicApi = axios.create({
     'Accept': 'application/json'
   }
 })
+
+export { apiV2 }

@@ -4,21 +4,23 @@
       <!-- Controles superiores -->
       <div class="map-top-controls">
         <div class="map-layer-selector">
-          <button :class="['layer-btn', mapLayer === 'street' ? 'active' : '']" @click="setMapLayer('street')" title="Vista calle">
+          <button :class="['btn-map-layer', mapLayer === 'street' ? 'active' : '']" @click="setMapLayer('street')" title="Vista calle">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6v8c0 1.1.9 2 2 2h18a2 2 0 002-2V6a2 2 0 00-2-2H3a2 2 0 00-2 2z"/><path d="M8 22V10"/><path d="M8 14l3.5-2 3.5 2"/><path d="M16 22V10"/><path d="M3 6l9-4 9 4"/><path d="M12 2v8"/></svg>
+            <span>Calle</span>
           </button>
-          <button :class="['layer-btn', mapLayer === 'satellite' ? 'active' : '']" @click="setMapLayer('satellite')" title="Vista satélite">
+          <button :class="['btn-map-layer', mapLayer === 'satellite' ? 'active' : '']" @click="setMapLayer('satellite')" title="Vista satélite">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 7l4 4L9 19l-4-4z"/><path d="M7 7l10 10"/><circle cx="15" cy="5" r="3"/><path d="M22 2l-5 5"/><path d="M2 22l5-5"/></svg>
+            <span>Satélite</span>
           </button>
         </div>
-        <button class="map-refresh-btn" @click="updateMarkersOnly" title="Actualizar marcadores" :disabled="refreshing">
+        <button class="btn-map-refresh" @click="updateMarkersOnly" title="Actualizar marcadores" :disabled="refreshing">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ 'spin': refreshing }"><path d="M21 12a9 9 0 00-9-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 009 9 9.75 9.75 0 006.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
         </button>
       </div>
 
       <!-- Leyenda -->
       <div class="map-legend">
-        <button class="legend-toggle" @click="legendOpen = !legendOpen">
+        <button class="btn-map-legend" @click="legendOpen = !legendOpen">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :style="{transform: legendOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s'}"><polyline points="6 9 12 15 18 9"/></svg>
           <span>Leyenda de secciones</span>
         </button>
@@ -45,28 +47,50 @@
       <div ref="mapContainer" class="leaflet-map"></div>
 
       <!-- Estado vacío sobre el mapa -->
-      <div v-if="mapReady && mapMarkersFiltrados.length === 0" class="empty-state-map">
+      <div v-if="mapReady && expedientesFiltrados.length === 0" class="empty-state-map">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
         <p class="empty-state-title">Sin coordenadas</p>
         <p class="empty-state-text">No hay reportes con coordenadas GPS para mostrar</p>
       </div>
 
-      <!-- Galeria inferior del mapa -->
-      <div v-if="fotoStripItems.length > 0" class="map-foto-strip">
-        <div class="foto-strip-scroll">
+      <!-- Galeria inferior: un naipe por localidad, clic = filtrar mapa -->
+      <div v-if="localidadNaipes.length > 0" class="map-foto-strip">
+        <div class="foto-strip-groups">
           <div
-            v-for="item in fotoStripItems"
-            :key="item.key"
-            class="foto-strip-thumb"
-            @click="flyToMarker(item)"
+            v-for="g in localidadNaipes"
+            :key="g.id"
+            class="naipe-card"
+            :class="{ active: focusedLocalidad === g.id, dimmed: focusedLocalidad && focusedLocalidad !== g.id }"
+            @click="focusLocalidad(g.id)"
+            :title="`${g.label} · ${g.count} foto(s)`"
           >
-            <img v-if="item.url" :src="item.url" :alt="item.comunidad" @error="(e: any) => e.target.style.display='none'" />
-            <div v-else class="foto-strip-placeholder">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <div class="naipe-deck">
+              <template v-if="g.naipes.length">
+                <div v-if="g.naipes[1]" class="naipe-photo n2"><img :src="g.naipes[1]" :alt="g.label" @error="(e: any) => e.target.style.display='none'" /></div>
+                <div v-if="g.naipes[2]" class="naipe-photo n3"><img :src="g.naipes[2]" :alt="g.label" @error="(e: any) => e.target.style.display='none'" /></div>
+                <div v-if="g.naipes[3]" class="naipe-photo n4"><img :src="g.naipes[3]" :alt="g.label" @error="(e: any) => e.target.style.display='none'" /></div>
+                <div class="naipe-photo n1">
+                  <img :src="g.naipes[0]" :alt="g.label" @error="(e: any) => e.target.style.display='none'" />
+                </div>
+              </template>
+              <div v-else class="naipe-placeholder">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              </div>
+              <div class="naipe-badge">{{ g.count }}</div>
+              <div class="naipe-suit">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 21s-7-6.1-7-11a7 7 0 0114 0c0 4.9-7 11-7 11z"/></svg>
+              </div>
             </div>
-            <span class="foto-strip-label">{{ item.comunidad }}</span>
+            <div class="naipe-name">{{ g.label }}</div>
           </div>
         </div>
+      </div>
+
+      <!-- Banner de enfoque: localidad filtrada -->
+      <div v-if="focusedExpediente" class="map-focus-banner">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 0114 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="3" fill="white"/></svg>
+        <span class="map-focus-name">{{ focusedExpediente.comunidad || focusedExpediente.localidad || 'Localidad' }}</span>
+        <button class="map-focus-clear" @click="clearFocus">Ver todas</button>
       </div>
 
       <!-- Filtro por fecha -->
@@ -74,7 +98,7 @@
         <button
           v-for="fecha in fechasConReportes"
           :key="fecha.key"
-          :class="['date-chip', fechaSeleccionada === fecha.key ? 'active' : '']"
+          :class="['btn-date-chip', fechaSeleccionada === fecha.key ? 'active' : '']"
           @click="fechaSeleccionada = fecha.key"
         >
           <span class="chip-date">{{ fecha.label }}</span>
@@ -89,13 +113,31 @@
       </div>
     </div>
 
+    <!-- Bottom sheet móvil: expediente de la localidad -->
+    <div v-if="sheetVisible && selectedExpediente" class="exp-sheet-backdrop" @click.self="closeSheet">
+      <div class="exp-sheet">
+        <div class="exp-sheet-handle"></div>
+        <div class="exp-sheet-head">
+          <div style="min-width:0">
+            <div class="exp-sheet-title">{{ selectedExpediente.comunidad || 'Localidad' }}</div>
+            <div class="exp-sheet-sub">
+              {{ selectedExpediente.tipo_evento_nombre || 'Reporte' }}
+              <template v-if="selectedExpediente.fecha_evento"> · {{ formatDate(selectedExpediente.fecha_evento) }}</template>
+            </div>
+          </div>
+          <button type="button" class="btn-close-sheet" @click="closeSheet">✕</button>
+        </div>
+        <div class="exp-sheet-content" v-html="buildExpedienteHtml(selectedExpediente)"></div>
+      </div>
+    </div>
+
     <!-- Visor fullscreen de fotos -->
     <Teleport to="body">
       <div v-if="fullscreenFoto" class="foto-fullscreen" @click.self="closeFullscreen" @keydown.esc="closeFullscreen" tabindex="0" ref="fullscreenEl">
         <div class="foto-fullscreen-badge foto-fullscreen-badge-tl">
           {{ fullscreenFoto.comunidad }} · {{ fullscreenFoto.seccion }}
         </div>
-        <button class="foto-fullscreen-close" @click="closeFullscreen">
+        <button class="btn-close" @click="closeFullscreen">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
         <div class="foto-fullscreen-container"
@@ -126,6 +168,8 @@ import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { catalogosService } from '../api/catalogos'
+import { edanV2Service, fotoUrlV2 } from '../api/edanV2'
+import { API_BASE_URL } from '../api/config'
 
 const router = useRouter()
 const reportes = useReportesStore()
@@ -140,6 +184,9 @@ const legendOpen = ref(false)
 const refreshing = ref(false)
 const fullscreenEl = ref<HTMLDivElement | null>(null)
 
+const selectedExpediente = ref<any>(null)
+const sheetVisible = ref(false)
+
 let mapInstance: any = null
 let clusterGroup: any = null
 let streetLayer: any = null
@@ -147,6 +194,10 @@ let satelliteLayer: any = null
 let leafletLib: any = null
 
 const fotoCache = new Map<string, string>()
+const fotoCacheReady = ref(0)
+const markerByItem = new Map<string, any>()
+
+const isMobile = () => window.innerWidth < 768
 
 const leyendaItems = [
   { label: 'Salud', color: '#ef4444' },
@@ -159,57 +210,146 @@ const leyendaItems = [
   { label: 'Infraestructura productiva', color: '#64748b' }
 ]
 
-const mapMarkers = computed(() => reportes.mapMarkers)
+// Un expediente por localidad (todas sus secciones y fotos)
+const expedientes = computed(() => reportes.mapExpedientes)
 
 const fechasConReportes = computed(() => {
-  const mapasPorFecha = new Map<string, { count: number; label: string }>()
-  mapMarkers.value.forEach(r => {
-    const fecha = r.fecha_evento || ''
+  const mapasPorFecha = new Map<string, { count: number; label: string; ids: Set<string> }>()
+  expedientes.value.forEach(e => {
+    const fecha = e.fecha_evento || ''
     if (!fecha) return
     const key = fecha
     const label = new Date(fecha).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
-    const existing = mapasPorFecha.get(key) || { count: 0, label }
-    mapasPorFecha.set(key, { ...existing, count: existing.count + 1 })
+    const existing = mapasPorFecha.get(key) || { count: 0, label, ids: new Set<string>() }
+    if (!existing.ids.has(e.id_edan_localidad)) {
+      existing.ids.add(e.id_edan_localidad)
+      existing.count += 1
+    }
+    mapasPorFecha.set(key, existing)
   })
   return Array.from(mapasPorFecha.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, data]) => ({ key, ...data }))
 })
 
-const mapMarkersFiltrados = computed(() => {
-  if (!fechaSeleccionada.value) return mapMarkers.value
-  return mapMarkers.value.filter(r => (r.fecha_evento || '') === fechaSeleccionada.value)
+const expedientesFiltrados = computed(() => {
+  if (!fechaSeleccionada.value) return expedientes.value
+  return expedientes.value.filter(e => (e.fecha_evento || '') === fechaSeleccionada.value)
 })
 
-const fotoStripItems = computed(() => {
-  const items: Array<{ key: string; url: string; lat: number; lon: number; comunidad: string; seccion: string }> = []
+function getFotoUrl(ruta: string): string {
+  if (!ruta) return ''
+  if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
+  return fotoCache.get(ruta) || fotoUrlV2(ruta)
+}
+
+// Solo URLs listas para <img> sin token (blob cacheado o http/data directo)
+function thumbUrl(ruta: string): string {
+  const r = ruta || ''
+  if (r.startsWith('http') || r.startsWith('data:')) return r
+  return fotoCache.get(r) || ''
+}
+
+interface LocalidadNaipe { id: string; label: string; count: number; naipes: string[]; exp: any }
+
+// Naipes por localidad (id_edan_localidad): conteo de fotos + fotos para el mazo
+const localidadNaipes = computed<LocalidadNaipe[]>(() => {
+  // Dependencia reactiva: recalcular cuando el prefetch de fotos termina
+  fotoCacheReady.value
+  const map = new Map<string, LocalidadNaipe>()
   const seen = new Set<string>()
-  mapMarkersFiltrados.value.forEach(m => {
-    const fotos = m.fotos || []
-    if (fotos.length > 0) {
-      fotos.forEach((f: any) => {
-        const ruta = f.ruta || ''
-        if (!ruta) return
-        const url = fotoCache.get(ruta) || ''
-        const key = `${m.id_edan_localidad}|${ruta}`
-        if (!seen.has(key)) {
-          seen.add(key)
-          items.push({ key, url, lat: m.lat, lon: m.lon, comunidad: m.comunidad || '', seccion: m.seccion || '' })
-        }
+
+  expedientesFiltrados.value.forEach((e: any) => {
+    const id = `${e.id_edan_localidad}`
+    if (!map.has(id)) {
+      map.set(id, {
+        id,
+        label: e.comunidad || e.localidad || e.nombre || `Localidad ${id}`,
+        count: 0,
+        naipes: [],
+        exp: e
       })
-    } else if (m.fotografia) {
-      const url = fotoCache.get(m.fotografia) || ''
-      const key = `${m.id_edan_localidad}|${m.fotografia}`
-      if (!seen.has(key)) {
-        seen.add(key)
-        items.push({ key, url, lat: m.lat, lon: m.lon, comunidad: m.comunidad || '', seccion: m.seccion || '' })
-      }
     }
+    const g = map.get(id)!
+    e.secciones.forEach((s: any) => {
+      s.items.forEach((it: any) => {
+        const push = (ruta: string) => {
+          if (!ruta) return
+          const k = `${id}|${ruta}`
+          if (seen.has(k)) return
+          seen.add(k)
+          g.count += 1
+          const url = thumbUrl(ruta)
+          if (g.naipes.length < 4 && url) g.naipes.push(url)
+        }
+        if (it.fotografia) push(it.fotografia)
+        it.fotos.forEach(push)
+      })
+    })
   })
-  return items
+
+  return Array.from(map.values()).sort((a, b) => a.label.localeCompare(b.label))
 })
 
 const fullscreenFoto = ref<{ url: string; comunidad: string; seccion: string; lat: number; lon: number } | null>(null)
+
+// Foco por localidad: al pulsar un naipe el mapa muestra solo sus marcadores
+const focusedLocalidad = ref<string | null>(null)
+
+const focusedExpediente = computed(() => {
+  const id = focusedLocalidad.value
+  if (!id) return null
+  return expedientesFiltrados.value.find(e => String(e.id_edan_localidad) === id) || null
+})
+
+function focusLocalidad(id: string) {
+  focusedLocalidad.value = id
+  applyFocus()
+  fitToLocalidad(id)
+}
+
+function clearFocus() {
+  if (!focusedLocalidad.value) return
+  focusedLocalidad.value = null
+  applyFocus()
+  fitMapBounds()
+}
+
+function localidadIdOfMarkerKey(k: string): string {
+  return k.split('|')[0]
+}
+
+function applyFocus() {
+  if (!mapInstance || !clusterGroup) return
+  const target = focusedLocalidad.value
+  clusterGroup.clearLayers()
+  markerByItem.forEach((m, k) => {
+    if (!target || localidadIdOfMarkerKey(k) === target) clusterGroup.addLayer(m)
+  })
+}
+
+function fitToLocalidad(id: string) {
+  if (!mapInstance) return
+  try { mapInstance.invalidateSize() } catch { /* noop */ }
+  const puntos: Array<[number, number]> = []
+  markerByItem.forEach((m, k) => {
+    if (localidadIdOfMarkerKey(k) === id) {
+      const ll = m.getLatLng()
+      if (ll) puntos.push([ll.lat, ll.lng])
+    }
+  })
+  const validos = puntos.filter(([lat, lon]) => !isNaN(lat) && !isNaN(lon) && isFinite(lat) && isFinite(lon))
+  if (clusterGroup) clusterGroup.refreshClusters()
+  if (validos.length === 0) {
+    mapInstance.setView([-17.7863, -63.1812], 13)
+    return
+  }
+  if (validos.length === 1) {
+    mapInstance.setView(validos[0], 17)
+  } else {
+    mapInstance.fitBounds(validos, { padding: [80, 80], maxZoom: 17, animate: true })
+  }
+}
 const zoom = ref(1)
 const panX = ref(0)
 const panY = ref(0)
@@ -223,7 +363,8 @@ let lastTouchDist = 0
 onMounted(async () => {
   mapLoading.value = true
   try {
-    await reportes.loadReportes()
+    const ok = await reportes.loadReportesV2()
+    if (!ok) await reportes.loadReportes()
     await prefetchFotos()
     if (fechasConReportes.value.length > 0) {
       fechaSeleccionada.value = fechasConReportes.value[fechasConReportes.value.length - 1].key
@@ -248,6 +389,7 @@ onBeforeUnmount(() => {
 })
 
 watch(fechaSeleccionada, async () => {
+  clearFocus()
   if (mapInstance && clusterGroup) {
     await rebuildMarkers()
     fitMapBounds()
@@ -271,33 +413,49 @@ function setMapLayer(layer: 'street' | 'satellite') {
 
 async function prefetchFotos() {
   const rutas = new Set<string>()
-  mapMarkers.value.forEach(m => {
-    if (m.fotos && m.fotos.length > 0) {
-      m.fotos.forEach((f: any) => { if (f.ruta) rutas.add(f.ruta) })
-    }
-    if (m.fotografia) rutas.add(m.fotografia)
+  expedientes.value.forEach(e => {
+    e.secciones.forEach((s: any) => {
+      s.items.forEach((it: any) => {
+        if (it.fotografia) rutas.add(it.fotografia)
+        it.fotos.forEach((r: string) => rutas.add(r))
+      })
+    })
   })
 
   const token = localStorage.getItem('rea_token')
+  const V1_FOTOS = `${API_BASE_URL}/upload/descargar`
   const fetchOne = async (ruta: string) => {
     if (fotoCache.has(ruta)) return
     try {
+      if (ruta.startsWith('data:')) { fotoCache.set(ruta, ruta); return }
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
       if (ruta.startsWith('http')) {
+        // URL absoluta: intentar con token (puede requerir auth) y fallar a acceso directo
+        try {
+          const resp = await fetch(ruta, { headers })
+          if (resp.ok) { fotoCache.set(ruta, URL.createObjectURL(await resp.blob())); return }
+        } catch { /* acceso directo */ }
         fotoCache.set(ruta, ruta)
         return
       }
-      const url = `https://api.climbat.net/api/v1/upload/descargar/${encodeURIComponent(ruta)}`
-      const resp = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-      if (!resp.ok) throw new Error(`${resp.status}`)
-      const blob = await resp.blob()
-      const blobUrl = URL.createObjectURL(blob)
-      fotoCache.set(ruta, blobUrl)
+      const urls = [fotoUrlV2(ruta), `${V1_FOTOS}/${encodeURIComponent(ruta)}`]
+      for (const url of urls) {
+        try {
+          const resp = await fetch(url, { headers })
+          if (!resp.ok) throw new Error(`${resp.status}`)
+          const blobUrl = URL.createObjectURL(await resp.blob())
+          fotoCache.set(ruta, blobUrl)
+          return
+        } catch { /* intentar siguiente */ }
+      }
+      fotoCache.set(ruta, '')
     } catch {
       fotoCache.set(ruta, '')
     }
   }
 
   await Promise.allSettled(Array.from(rutas).map(fetchOne))
+  fotoCacheReady.value++
 }
 
 function openFullscreen(url: string, comunidad: string, seccion: string, lat: number, lon: number) {
@@ -384,27 +542,22 @@ function onTouchEnd() {
   isPanning.value = false
 }
 
-function flyToMarker(item: { lat: number; lon: number; key: string }) {
-  if (!mapInstance) return
-  mapInstance.setView([item.lat, item.lon], 15)
-  const markerId = item.key.split('|')[0]
-  if (clusterGroup) {
-    clusterGroup.eachLayer((layer: any) => {
-      if (layer._popup) {
-        const popupContent = layer._popup._content || ''
-        if (popupContent.includes(`data-id="${markerId}"`)) {
-          layer.openPopup()
-        }
-      }
-    })
-  }
+function closeSheet() {
+  sheetVisible.value = false
+  selectedExpediente.value = null
+}
+
+function markerKey(exp: any, itemKey: string): string {
+  return `${String(exp.id_edan_localidad)}|${itemKey}`
 }
 
 async function updateMarkersOnly() {
   if (!mapInstance || !clusterGroup) return
   refreshing.value = true
+  focusedLocalidad.value = null
   try {
-    await reportes.loadReportes()
+    const ok = await reportes.loadReportesV2()
+    if (!ok) await reportes.loadReportes()
     await prefetchFotos()
     await rebuildMarkers()
     fitMapBounds()
@@ -460,8 +613,21 @@ async function initMap() {
     labelsLayer.addTo(map)
 
     clusterGroup = L.markerClusterGroup({
-      maxClusterRadius: 80, disableClusteringAtZoom: 15,
-      showCoverageOnHover: false, spiderfyOnMaxZoom: true, removeOutsideVisibleBounds: true
+      maxClusterRadius: 60,
+      disableClusteringAtZoom: 15,
+      showCoverageOnHover: false,
+      spiderfyOnMaxZoom: true,
+      removeOutsideVisibleBounds: true,
+      iconCreateFunction: (cluster: any) => {
+        let total = 0
+        cluster.getAllChildMarkers().forEach((m: any) => {
+          total += Number(m.options?.fotoCount || 0)
+        })
+        const count = total
+        const size = count >= 100 ? 40 : count >= 10 ? 34 : 28
+        const html = `<div class="cluster-icon" style="width:${size}px;height:${size}px"><span>${count}</span></div>`
+        return L.divIcon({ html, className: 'map-cluster', iconSize: [size, size] })
+      }
     })
     clusterGroup.addTo(map)
     mapInstance = map
@@ -481,171 +647,244 @@ async function rebuildMarkers() {
   if (!mapInstance || !clusterGroup) return
   if (!leafletLib) leafletLib = await import('leaflet')
   clusterGroup.clearLayers()
+  markerByItem.clear()
   addMarkers(leafletLib)
+}
+
+function openExpediente(exp: any, marker: any, itemKey?: string) {
+  selectedExpediente.value = exp
+  const activeClave = itemKey ? itemKey.split('|')[0] : undefined
+  if (isMobile()) {
+    sheetVisible.value = true
+  } else if (marker) {
+    marker.setPopupContent(buildExpedienteHtml(exp, activeClave))
+    marker.openPopup()
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// HTML del expediente (usado en popup de Leaflet y bottom sheet)
+// ─────────────────────────────────────────────────────────────────
+function jsStr(s: string): string {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ')
+}
+function escHtml(s: string): string {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+function seccionFotos(s: any): number {
+  return s.items.reduce((acc: number, it: any) => acc + it.fotos.length + (it.fotografia ? 1 : 0), 0)
+}
+
+// Franja horizontal con TODAS las fotos de la sección (scroll horizontal)
+function seccionThumbsHtml(exp: any, s: any): string {
+  const thumbs: string[] = []
+  const pushThumb = (ruta: string, it: any) => {
+    const src = getFotoUrl(ruta)
+    if (!src) return
+    const la = it.coords?.[0] ?? exp.lat
+    const lo = it.coords?.[1] ?? exp.lon
+    thumbs.push(`<img class="exp-thumb" src="${src}" alt="foto" loading="lazy"
+      onclick="__exp.foto('${jsStr(src)}', '${jsStr(exp.comunidad)}', '${jsStr(s.label)}', ${Number(la)}, ${Number(lo)})"
+      onerror="this.style.display='none'" />`)
+  }
+  s.items.forEach((it: any) => {
+    if (it.fotografia) pushThumb(it.fotografia, it)
+    it.fotos.forEach((r: string) => pushThumb(r, it))
+  })
+  if (!thumbs.length) return '<div class="exp-no-foto">Sin evidencia fotográfica</div>'
+  return `<div class="exp-thumbs">${thumbs.join('')}</div>`
+}
+
+function buildExpedienteHtml(exp: any, activeClave?: string): string {
+  const ubica = [exp.municipio, exp.provincia, exp.departamento].filter(Boolean).join(' · ')
+  const estado = exp.estado_nombre
+  const active = activeClave || exp.secciones[0]?.clave
+
+  const chips = exp.secciones.map((s: any) => `
+    <button type="button" class="exp-chip${s.clave === active ? ' exp-chip-active' : ''}" data-cat="${s.clave}" style="--c:${s.color}" onclick="__exp.chip('${s.clave}', this)">
+      ${s.label} <b class="exp-chip-count">${s.items.length}</b>
+    </button>`).join('')
+
+  const secciones = exp.secciones.map((s: any) => {
+    const rows = s.items.map((it: any) => itemRowHtml(exp, it)).join('')
+    return `
+    <div class="exp-seccion" data-cat="${s.clave}" style="${s.clave === active ? '' : 'display:none'}">
+      <div class="exp-seccion-title">
+        <span class="exp-dot" style="background:${s.color}"></span>${s.label}
+        <small class="exp-seccion-meta">${s.items.length} ítem(s) · ${seccionFotos(s)} foto(s)</small>
+      </div>
+      ${seccionThumbsHtml(exp, s)}
+      ${rows}
+    </div>`
+  }).join('')
+
+  return `
+  <div class="exp-popup">
+    <div class="exp-head">
+      <div class="exp-head-col">
+        <div class="exp-title">${escHtml(exp.comunidad || 'Localidad')}</div>
+        <div class="exp-subtitle">${escHtml(exp.tipo_evento_nombre || 'Reporte')}${exp.fecha_evento ? ' · ' + formatDate(exp.fecha_evento) : ''}</div>
+        ${ubica ? `<div class="exp-loc">${escHtml(ubica)}</div>` : ''}
+      </div>
+      ${estado ? `<span class="exp-estado">${escHtml(estado)}</span>` : ''}
+    </div>
+
+    <div class="exp-resumen">
+      <div class="exp-resumen-cell"><b>${exp.secciones.length}</b><span>secciones</span></div>
+      <div class="exp-resumen-cell"><b>${exp.puntos_con_coords ?? exp.total_items}</b><span>puntos</span></div>
+      <div class="exp-resumen-cell"><b>${exp.total_fotos}</b><span>fotos</span></div>
+    </div>
+
+    ${exp.descripcion ? `<div class="exp-desc">${escHtml(exp.descripcion)}</div>` : ''}
+
+    <div class="exp-chips">${chips}</div>
+
+    <div class="exp-secciones">${secciones}</div>
+
+    <div class="exp-foot">
+      <a href="#" class="exp-btn-report" style="--c:${exp.color}" onclick="__exp.report('${jsStr(String(exp.id_edan_localidad))}', event)">Ver reporte completo</a>
+      <a href="${getMapUrlMarker(exp)}" target="_blank" rel="noopener" class="exp-btn-map">Abrir en maps</a>
+    </div>
+  </div>`
+}
+
+function itemRowHtml(exp: any, it: any): string {
+  const datosHtml = Object.entries(it.datos || {}).map(([k, v]) =>
+    `<span class="exp-kv"><b>${escHtml(k)}</b>${escHtml(String(v))}</span>`).join('')
+
+  const coordsHtml = it.coords
+    ? `<button type="button" class="exp-punto" onclick="__exp.punto('${jsStr(String(exp.id_edan_localidad))}','${jsStr(it.itemKey)}', event)">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        ${it.coords[0].toFixed(5)}, ${it.coords[1].toFixed(5)}
+      </button>`
+    : `<span class="exp-sin-coords">Sin coordenada</span>`
+
+  const fotosCount = it.fotoCount || 0
+  const fotoTag = fotosCount > 0
+    ? `<span class="exp-item-fotos"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> ${fotosCount} foto(s)</span>`
+    : ''
+
+  return `
+  <div class="exp-item exp-item-photos">
+    ${datosHtml ? `<div class="exp-kvs">${datosHtml}</div>` : ''}
+    <div class="exp-item-coords">${fotoTag}${coordsHtml}</div>
+  </div>`
+}
+
+// Click handlers inyectados en el HTML (popup y bottom sheet)
+;(window as unknown as { __exp: any }).__exp = {
+  chip(clave: string, el: any) {
+    const root = el?.closest?.('.exp-popup') as HTMLElement | null
+    if (!root) return
+    root.querySelectorAll('.exp-chip').forEach((c: Element) => {
+      c.classList.toggle('exp-chip-active', c.getAttribute('data-cat') === clave)
+    })
+    root.querySelectorAll('.exp-seccion').forEach((s: Element) => {
+      const se = s as HTMLElement
+      se.style.display = se.getAttribute('data-cat') === clave ? '' : 'none'
+    })
+  },
+  foto(src: string, comunidad: string, seccion: string, lat: number, lon: number) {
+    openFullscreen(src, comunidad, seccion, lat, lon)
+  },
+  report(id: string, ev: Event) {
+    ev.preventDefault()
+    ev.stopPropagation()
+    closeSheet()
+    router.push(`/reportes/${id}`)
+  },
+  punto(id: string, itemKey: string, ev: Event) {
+    ev.preventDefault()
+    ev.stopPropagation()
+    const exp = expedientesFiltrados.value.find(e => String(e.id_edan_localidad) === id)
+    const marker = markerByItem.get(markerKey(exp || { id_edan_localidad: id }, itemKey))
+    if (!exp || !marker || !mapInstance) return
+    const it = exp.secciones.flatMap((s: any) => s.items).find((i: any) => i.itemKey === itemKey)
+    const la = it?.coords?.[0] ?? exp.lat
+    const lo = it?.coords?.[1] ?? exp.lon
+    mapInstance.setView([la, lo], 16)
+    closeSheet()
+    openExpediente(exp, marker, itemKey)
+  }
+}
+
+function getMapUrlMarker(exp: any) {
+  return `https://www.google.com/maps?q=${exp.lat},${exp.lon}&z=15`
 }
 
 function addMarkers(L: any) {
   if (!clusterGroup) return
   clusterGroup.clearLayers()
 
-  mapMarkersFiltrados.value.forEach((m) => {
-    const lat = Number(m.lat)
-    const lon = Number(m.lon)
-    if (isNaN(lat) || isNaN(lon)) return
+  const sectionIcons: Record<string, string> = {
+    'Salud': 'M12 2v20M2 12h20',
+    'Vías y puentes': 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
+    'Infraestructura pública': 'M3 21h18M5 21V7l8-4 8 4v14M8 21V11l4-2 4 2v10',
+    'Educación': 'M22 10v6M10 13a4 4 0 00-8 0v6h8M16 10h6v9h-6',
+    'Viviendas': 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+    'Agricultura': 'M12 22c4.97 0 9-4.03 9-9-4.03 0-9 4.03-9 9-4.97 0-9-4.03-9-9 4.03 0 9-4.03 9-9z',
+    'Pecuario': 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+    'Infraestructura productiva': 'M12 2L2 7l10 5 10-5-10-5z'
+  }
 
-    const sectionIcons: Record<string, string> = {
-      'Salud': 'M12 2v20M2 12h20',
-      'Vías y puentes': 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
-      'Infraestructura pública': 'M3 21h18M5 21V7l8-4 8 4v14M8 21V11l4-2 4 2v10',
-      'Educación': 'M22 10v6M10 13a4 4 0 00-8 0v6h8M16 10h6v9h-6',
-      'Viviendas': 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z',
-      'Agricultura': 'M12 22c4.97 0 9-4.03 9-9-4.03 0-9 4.03-9 9-4.97 0-9-4.03-9-9 4.03 0 9-4.03 9-9z',
-      'Pecuario': 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
-      'Infraestructura productiva': 'M12 2L2 7l10 5 10-5-10-5z'
-    }
-    const iconPath = sectionIcons[m.seccion] || 'M12 2L2 7l10 5 10-5-10-5z'
+  expedientesFiltrados.value.forEach(exp => {
+    exp.secciones.forEach((s: any) => {
+      s.items.forEach((it: any) => {
+        if (!it.coords) return
+        const [lat, lon] = it.coords
+        if (isNaN(lat) || isNaN(lon) || !isFinite(lat) || !isFinite(lon)) return
 
-    const icon = L.divIcon({
-      className: 'custom-marker',
-      html: `<div style="width:32px;height:32px;border-radius:50%;background:${m.color};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath}"/></svg>
-      </div>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
-    })
-
-    const popupLines = Object.entries(m.datos || {}).map(([key, value]) => `
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px">
-        <span style="color:#64748B;font-size:10px">${key}</span>
-        <span style="color:#1e293b;font-weight:500">${value}</span>
-      </div>`).join('')
-
-    const getFotoUrl = (ruta: string) => {
-      if (!ruta) return ''
-      if (ruta.startsWith('http')) return ruta
-      return fotoCache.get(ruta) || `https://api.climbat.net/api/v1/upload/descargar/${encodeURIComponent(ruta)}`
-    }
-
-    let fotosHtml = ''
-    const fotos = m.fotos || []
-    if (fotos.length > 0) {
-      const thumbsHtml = fotos.map((f: any, i: number) => {
-        const src = getFotoUrl(f.ruta)
-        if (!src) return ''
-        return `<div class="popup-foto-item" data-foto-src="${src}" data-comunidad="${m.comunidad || ''}" data-seccion="${m.seccion || ''}" data-lat="${m.lat}" data-lon="${m.lon}">
-          <img src="${src}" alt="Foto ${i+1}" onerror="this.parentElement.style.display='none'" />
-        </div>`
-      }).join('')
-      fotosHtml = `
-        <div class="popup-fotos-section">
-          <div class="popup-fotos-header">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <span>Fotos (${fotos.length})</span>
-          </div>
-          <div class="popup-fotos-scroll">${thumbsHtml}</div>
-        </div>`
-    } else if (m.fotografia) {
-      const src = getFotoUrl(m.fotografia)
-      if (src) {
-        fotosHtml = `
-          <div class="popup-fotos-section">
-            <div class="popup-fotos-header">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-              <span>Fotos (1)</span>
-            </div>
-            <div class="popup-fotos-scroll">
-              <div class="popup-foto-item" data-foto-src="${src}" data-comunidad="${m.comunidad || ''}" data-seccion="${m.seccion || ''}" data-lat="${m.lat}" data-lon="${m.lon}">
-                <img src="${src}" alt="Foto" onerror="this.parentElement.style.display='none'" />
-              </div>
-            </div>
+        const iconPath = sectionIcons[s.label] || 'M12 2L2 7l10 5 10-5-10-5z'
+        const iconHtml = `
+          <div class="cmarker" style="background:${s.color}">
+            ${it.fotoCount > 0
+              ? `<span class="cmarker-num">${it.fotoCount}</span>`
+              : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="${iconPath}"/></svg>`}
           </div>`
-      }
-    }
 
-    const popup = `
-      <div class="map-popup-content" style="font-family:Inter,sans-serif;min-width:240px;max-width:280px">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-          <div style="width:36px;height:36px;border-radius:8px;background:${m.color}18;display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${m.color}" stroke-width="2">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>
-            </svg>
-          </div>
-          <div style="min-width:0">
-            <div style="font-weight:700;font-size:14px;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.comunidad || 'Sin comunidad'}</div>
-            <div style="font-size:11px;color:#64748B">${m.seccion || 'Sin seccion'}</div>
-          </div>
-        </div>
-        <div style="background:#F1F5F9;padding:8px;border-radius:6px;margin-bottom:10px;max-height:120px;overflow-y:auto">
-          ${popupLines || '<div style="font-size:11px;color:#94A3B8">Sin datos</div>'}
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
-          <div style="background:#F8FAFC;padding:6px;border-radius:6px">
-            <div style="font-size:9px;font-weight:700;color:#64748B;text-transform:uppercase">Evento</div>
-            <div style="font-size:11px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.tipo_evento_nombre || '-'}</div>
-          </div>
-          <div style="background:#F8FAFC;padding:6px;border-radius:6px">
-            <div style="font-size:9px;font-weight:700;color:#64748B;text-transform:uppercase">Fecha</div>
-            <div style="font-size:10px;color:#475569">${formatDate(m.fecha_evento || '')}</div>
-          </div>
-        </div>
-        <div style="font-size:10px;color:#94A3B8;font-family:monospace;margin-bottom:10px;padding:6px;background:#F1F5F9;border-radius:6px">
-          ${m.lat.toFixed(6)}, ${m.lon.toFixed(6)}
-        </div>
-        ${fotosHtml}
-        <div style="display:flex;gap:6px;margin-top:10px">
-          <a href="#" class="popup-link-report" data-id="${m.id_edan_localidad}" style="flex:1;padding:8px;border-radius:6px;background:${m.color};color:white;font-size:11px;font-weight:600;text-decoration:none;text-align:center">Ver reporte</a>
-          <a href="${getMapUrlMarker(m)}" target="_blank" rel="noopener" style="padding:8px;border-radius:6px;border:1px solid #E2E8F0;color:#64748B;font-size:11px;font-weight:600;text-decoration:none">Mapa</a>
-        </div>
-      </div>`
-
-    const marker = L.marker([lat, lon], { icon })
-      .bindPopup(popup)
-      .bindTooltip(m.comunidad || 'Sin comunidad', {
-        direction: 'top', offset: [0, -14], opacity: 0.92, className: 'community-tooltip'
-      })
-
-    marker.on('popupopen', () => {
-      setTimeout(() => {
-        document.querySelectorAll('.popup-foto-item').forEach(el => {
-          el.addEventListener('click', () => {
-            const src = el.getAttribute('data-foto-src') || ''
-            const c = el.getAttribute('data-comunidad') || ''
-            const s = el.getAttribute('data-seccion') || ''
-            const la = parseFloat(el.getAttribute('data-lat') || '0')
-            const lo = parseFloat(el.getAttribute('data-lon') || '0')
-            if (src) openFullscreen(src, c, s, la, lo)
-          })
+        const icon = L.divIcon({
+          className: 'cmarker-wrap',
+          html: iconHtml,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
         })
-        const reportEl = document.querySelector(`.popup-link-report[data-id="${m.id_edan_localidad}"]`) as HTMLAnchorElement | null
-        if (reportEl) {
-          reportEl.onclick = (e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            router.push(`/reportes/${m.id_edan_localidad}`)
-            marker.closePopup()
-          }
-        }
-      }, 50)
-    })
 
-    clusterGroup.addLayer(marker)
+        const marker = L.marker([lat, lon], { icon, fotoCount: it.fotoCount || 0 })
+          .bindTooltip(`${exp.comunidad || 'Localidad'} · ${s.label}${it.fotoCount ? ` · ${it.fotoCount} foto(s)` : ''}`, {
+            direction: 'top', offset: [0, -12], opacity: 0.92, className: 'community-tooltip'
+          })
+          .bindPopup('')
+
+        markerByItem.set(markerKey(exp, it.itemKey), marker)
+        marker.on('click', () => openExpediente(exp, marker, it.itemKey))
+
+        clusterGroup.addLayer(marker)
+      })
+    })
   })
 }
 
-function getMapUrlMarker(m: any) {
-  return `https://www.google.com/maps?q=${m.lat},${m.lon}&z=15`
-}
-
 function fitMapBounds() {
-  if (!mapInstance || mapMarkersFiltrados.value.length === 0) return
-  const bounds = mapMarkersFiltrados.value
-    .map(m => [Number(m.lat), Number(m.lon)])
-    .filter(([lat, lon]) => !isNaN(lat) && !isNaN(lon))
-  if (bounds.length === 0) return
-  if (bounds.length === 1) {
-    mapInstance.setView(bounds[0], 14)
+  if (!mapInstance) return
+  if (focusedLocalidad.value) {
+    fitToLocalidad(focusedLocalidad.value)
+    return
+  }
+  const puntos: Array<[number, number]> = []
+  expedientesFiltrados.value.forEach(e => {
+    e.secciones.forEach((s: any) => {
+      s.items.forEach((it: any) => {
+        if (it.coords) puntos.push([Number(it.coords[0]), Number(it.coords[1])])
+      })
+    })
+  })
+  const validos = puntos.filter(([lat, lon]) => !isNaN(lat) && !isNaN(lon) && isFinite(lat) && isFinite(lon))
+  if (validos.length === 0) return
+  if (validos.length === 1) {
+    mapInstance.setView(validos[0], 14)
   } else {
-    mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 })
+    mapInstance.fitBounds(validos, { padding: [40, 40], maxZoom: 15 })
   }
 }
 
@@ -658,7 +897,15 @@ async function loadGeoJson(L: any, map: any) {
   try {
     const municipioId = auth.idMunicipio
     if (!municipioId) return
-    const geoJson = await catalogosService.getMunicipioGeoJson(municipioId)
+    let geoJson: any = null
+    try {
+      geoJson = await edanV2Service.getMunicipioGeoJson(municipioId)
+    } catch { /* v2 falla */ }
+    if (!geoJson) {
+      try {
+        geoJson = await catalogosService.getMunicipioGeoJson(municipioId)
+      } catch { /* v1 falla */ }
+    }
     if (!geoJson) return
     L.geoJSON(geoJson, {
       style: { color: '#EA580C', weight: 2.5, opacity: 0.8, fillColor: '#FFEDD5', fillOpacity: 0.15, interactive: false }
@@ -713,81 +960,63 @@ async function loadGeoJson(L: any, map: any) {
 .map-layer-selector {
   display: flex;
   gap: 4px;
-  background: var(--white);
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-radius: var(--radius);
   padding: 4px;
   border: 1px solid var(--gray-200);
   box-shadow: var(--shadow-md);
 }
 
-.map-refresh-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius);
-  background: var(--white);
+.map-top-controls .btn-map-refresh {
+  position: static;
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--gray-200);
-  box-shadow: var(--shadow-md);
+}
+
+.map-layer-selector .btn-map-layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 36px;
+}
+
+/* El botón de la leyenda va dentro del panel .map-legend (no absoluto) */
+.map-legend .btn-map-legend {
+  position: static;
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: var(--gray-600);
-  cursor: pointer;
-  transition: var(--transition);
+  gap: 6px;
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.map-refresh-btn:hover { background: var(--primary); border-color: var(--primary); color: var(--white); }
-.map-refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.map-refresh-btn .spin { animation: spin 1s linear infinite; }
+.map-legend .btn-map-legend svg { margin-left: auto; order: 2; }
 
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
-.layer-btn {
-  width: 36px;
-  height: 36px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: calc(var(--radius) - 2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--gray-500);
-  cursor: pointer;
-  transition: var(--transition);
-}
-.layer-btn:hover { background: var(--gray-100); color: var(--gray-700); }
-.layer-btn.active { background: var(--primary); color: var(--white); border-color: var(--primary); }
-
 .map-legend {
   position: absolute;
-  bottom: 148px;
-  left: 12px;
-  background: var(--white);
+  top: 12px;
+  left: 60px;
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   border: 1px solid var(--gray-200);
-  z-index: 1000;
+  z-index: 1002;
   overflow: hidden;
   min-width: 200px;
-  margin-bottom: 4px;
 }
-.legend-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
-  text-align: left;
-  transition: var(--transition);
-}
-.legend-toggle:hover { background: var(--gray-50); }
 .legend-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -816,27 +1045,29 @@ async function loadGeoJson(L: any, map: any) {
   z-index: 1000; max-width: calc(100% - 24px); scrollbar-width: none;
 }
 .map-date-filter::-webkit-scrollbar { display: none; }
-.date-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border: 1px solid rgba(0,0,0,0.3);
-  background: rgba(0,0,0,0.7); border-radius: 20px;
-  cursor: pointer; transition: var(--transition);
-  white-space: nowrap; flex-shrink: 0;
-  color: rgba(255,255,255,0.95); font-size: 12px; font-weight: 500;
-}
-.date-chip:hover { background: rgba(0,0,0,0.85); border-color: rgba(0,0,0,0.4); }
-.date-chip.active {
-  background: var(--primary); border-color: var(--primary);
-  color: var(--white); box-shadow: 0 2px 12px rgba(37,99,235,0.4);
+.map-date-filter .btn-date-chip {
+  background: rgba(255,255,255,0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 .chip-date { font-weight: 600; }
 .chip-count {
-  font-size: 11px; font-weight: 700;
-  background: rgba(255,255,255,0.15); padding: 2px 8px; border-radius: 10px;
-  min-width: 20px; text-align: center;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
 }
-.date-chip.active .chip-count { background: rgba(255,255,255,0.25); }
-
 .map-loading-overlay {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -844,47 +1075,332 @@ async function loadGeoJson(L: any, map: any) {
   font-size: 13px; font-weight: 600; color: var(--gray-600);
 }
 
-:deep(.map-popup-content .popup-link-report:hover) { text-decoration: none; opacity: 0.9; }
-
-:deep(.popup-fotos-section) {
-  margin-top: 10px;
+/* ─── Marcador con conteo de fotos ─── */
+:deep(.cmarker-wrap) {
+  background: transparent;
+  border: none;
 }
-:deep(.popup-fotos-header) {
+:deep(.cmarker) {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  font-family: Inter, system-ui, sans-serif;
+}
+:deep(.cmarker-num) {
+  text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+}
+
+/* ─── Cluster con contador de fotos ─── */
+:deep(.map-cluster) {
+  background: transparent;
+  border: none;
+}
+:deep(.cluster-icon) {
+  border-radius: 50%;
+  background: linear-gradient(145deg, #2563eb, #1d4ed8);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  font-family: Inter, system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22), 0 3px 8px rgba(0,0,0,0.3);
+  border: 2px solid rgba(255,255,255,0.95);
+  cursor: pointer;
+  text-align: center;
+  line-height: 1;
+}
+
+/* ─── Expediente: popup y bottom sheet ─── */
+:deep(.exp-popup) {
+  min-width: 280px;
+  max-width: 320px;
+  font-family: Inter, system-ui, sans-serif;
+  color: #0f172a;
+  font-size: 12px;
+}
+:deep(.exp-popup .exp-head) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+:deep(.exp-popup .exp-head-col) { min-width: 0; }
+:deep(.exp-popup .exp-title) {
+  font-weight: 800;
+  font-size: 14px;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:deep(.exp-popup .exp-subtitle) { font-size: 11px; color: #475569; margin-top: 2px; }
+:deep(.exp-popup .exp-loc) { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+:deep(.exp-popup .exp-estado) {
+  flex-shrink: 0;
+  font-size: 9px;
+  font-weight: 700;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  padding: 3px 8px;
+  border-radius: 20px;
+  text-transform: uppercase;
+}
+:deep(.exp-popup .exp-resumen) {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+:deep(.exp-popup .exp-resumen-cell) {
+  flex: 1;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  padding: 6px 8px;
+  text-align: center;
+}
+:deep(.exp-popup .exp-resumen-cell b) { display: block; font-size: 14px; color: #0f172a; }
+:deep(.exp-popup .exp-resumen-cell span) { font-size: 9px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }
+:deep(.exp-popup .exp-desc) {
+  background: #fffbeb;
+  border: 1px solid #fef3c7;
+  color: #78350f;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+:deep(.exp-popup .exp-chips) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+:deep(.exp-popup .exp-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  border: 1.5px solid var(--c, #64748b);
+  background: #fff;
+  color: var(--c, #64748b);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+:deep(.exp-popup .exp-chip:hover) { background: var(--c, #64748b); color: #fff; }
+:deep(.exp-popup .exp-chip.exp-chip-active) { background: var(--c, #64748b); color: #fff; }
+:deep(.exp-popup .exp-chip-count) {
+  background: var(--c, #64748b);
+  color: #fff;
+  border-radius: 10px;
+  min-width: 18px;
+  font-size: 10px;
+  padding: 1px 5px;
+  text-align: center;
+}
+:deep(.exp-popup .exp-seccion-title) {
   display: flex;
   align-items: center;
   gap: 6px;
+  font-weight: 800;
   font-size: 11px;
-  font-weight: 700;
-  color: #475569;
+  color: #0f172a;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin: 4px 0 6px;
+}
+:deep(.exp-popup .exp-dot) {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+:deep(.exp-popup .exp-seccion-meta) { color: #94a3b8; font-weight: 600; text-transform: none; }
+:deep(.exp-popup .exp-item) {
+  border: 1px solid #eef2f7;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+:deep(.exp-popup .exp-item-photos) {
+  border: 1px dashed #eef2f7;
+  padding: 6px 8px;
   margin-bottom: 6px;
 }
-:deep(.popup-fotos-scroll) {
+:deep(.exp-popup .exp-item-fotos) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+}
+:deep(.exp-popup .exp-kvs) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+:deep(.exp-popup .exp-kv) {
+  display: inline-flex;
+  gap: 4px;
+  font-size: 10px;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+:deep(.exp-popup .exp-kv b) { color: #94a3b8; font-weight: 600; }
+:deep(.exp-popup .exp-item-coords) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+:deep(.exp-popup .exp-item-photos .exp-item-coords) { margin-bottom: 0; }
+:deep(.exp-popup .exp-punto) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+:deep(.exp-popup .exp-punto:hover) { border-color: var(--primary); color: var(--primary); background: #fff; }
+:deep(.exp-popup .exp-sin-coords) {
+  font-size: 9px;
+  font-style: italic;
+  color: #cbd5e1;
+}
+:deep(.exp-popup .exp-thumbs) {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding-bottom: 4px;
   scrollbar-width: none;
+  padding: 2px 0 6px;
 }
-:deep(.popup-fotos-scroll::-webkit-scrollbar) { display: none; }
-:deep(.popup-foto-item) {
+:deep(.exp-popup .exp-thumbs::-webkit-scrollbar) { display: none; }
+:deep(.exp-popup .exp-thumb) {
   flex-shrink: 0;
-  width: 110px;
-  height: 110px;
-  border-radius: 10px;
-  overflow: hidden;
-  cursor: pointer;
-  border: 2px solid #E2E8F0;
-  transition: border-color 0.2s, transform 0.2s;
-}
-:deep(.popup-foto-item:hover) {
-  border-color: var(--primary);
-  transform: scale(1.03);
-}
-:deep(.popup-foto-item img) {
-  width: 100%;
-  height: 100%;
+  width: 78px;
+  height: 60px;
   object-fit: cover;
-  display: block;
+  border-radius: 6px;
+  border: 2px solid #e2e8f0;
+  cursor: zoom-in;
+  transition: border-color 0.15s, transform 0.15s;
+}
+:deep(.exp-popup .exp-thumb:hover) { border-color: var(--primary); transform: scale(1.04); }
+:deep(.exp-popup .exp-no-foto) {
+  font-size: 10px;
+  color: #cbd5e1;
+  font-style: italic;
+  padding: 4px 0;
+}
+:deep(.exp-popup .exp-foot) {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+:deep(.exp-popup .exp-btn-report) {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--c, var(--primary));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+:deep(.exp-popup .exp-btn-report:hover) { opacity: 0.9; }
+:deep(.exp-popup .exp-btn-map) {
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ─── Bottom sheet móvil ─── */
+.exp-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+.exp-sheet {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  background: var(--white);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -8px 30px rgba(0,0,0,0.25);
+  max-height: 72vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.exp-sheet-handle {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e2e8f0;
+  margin: 8px auto 0;
+  flex-shrink: 0;
+}
+.exp-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid var(--gray-100);
+}
+.exp-sheet-title { font-weight: 800; font-size: 15px; color: #0f172a; }
+.exp-sheet-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+.btn-close-sheet {
+  border: none;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.exp-sheet-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .map-foto-strip {
@@ -895,67 +1411,161 @@ async function loadGeoJson(L: any, map: any) {
   background: transparent;
   padding: 8px 12px;
   z-index: 999;
+  pointer-events: none;
 }
-.foto-strip-header {
+.foto-strip-groups {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--primary);
-  margin-bottom: 6px;
-}
-.foto-strip-scroll {
-  display: flex;
-  gap: 8px;
+  flex-direction: row;
+  gap: 12px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 6px;
   scrollbar-width: none;
+  pointer-events: auto;
 }
-.foto-strip-scroll::-webkit-scrollbar { display: none; }
-.foto-strip-thumb {
+.foto-strip-groups::-webkit-scrollbar { display: none; }
+
+.naipe-card {
   flex-shrink: 0;
-  width: 64px;
-  position: relative;
+  width: 92px;
+  padding: 8px 8px 6px;
+  background: rgba(255,255,255,0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.7);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
-  transition: transform 0.15s;
+  transition: opacity 0.2s, box-shadow 0.2s, transform 0.15s;
 }
-.foto-strip-thumb:hover { transform: scale(1.08); }
-.foto-strip-thumb img {
-  width: 64px;
-  height: 64px;
+.naipe-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.22); }
+.naipe-card.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35), 0 8px 20px rgba(0,0,0,0.22);
+}
+.naipe-card.dimmed { opacity: 0.35; }
+
+.naipe-deck {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto;
+}
+.naipe-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 76px;
+  height: 76px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid var(--white);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  background: var(--gray-100);
+}
+.naipe-photo img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid var(--gray-200);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
-  transition: border-color 0.2s;
 }
-.foto-strip-thumb:hover img { border-color: var(--primary); }
-.foto-strip-placeholder {
-  width: 64px;
-  height: 64px;
-  border-radius: 8px;
+.naipe-photo.n1 { z-index: 4; transform: rotate(0deg); }
+.naipe-photo.n2 { z-index: 3; transform: rotate(-7deg) translate(-6px, 3px); }
+.naipe-photo.n3 { z-index: 2; transform: rotate(6deg) translate(6px, 2px); }
+.naipe-photo.n4 { z-index: 1; transform: rotate(0deg) translate(0, 8px) scale(0.96); opacity: 0.85; }
+.naipe-placeholder {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
   background: var(--gray-100);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--gray-400);
 }
-.foto-strip-label {
+.naipe-badge {
   position: absolute;
-  bottom: 10px;
-  left: 0;
-  right: 0;
-  font-size: 9px;
-  font-weight: 600;
+  top: -6px;
+  right: -6px;
+  z-index: 6;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
   color: var(--white);
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+  border: 2px solid var(--white);
+}
+.naipe-suit {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  z-index: 6;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+}
+.naipe-name {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gray-700);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
-  padding: 0 2px;
+  width: 100%;
 }
+
+.map-focus-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 200px);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  color: var(--primary);
+}
+.map-focus-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray-800);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-focus-clear {
+  border: none;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.map-focus-clear:hover { background: var(--primary-dark, #1d4ed8); }
 
 .foto-fullscreen {
   position: fixed;
@@ -1004,24 +1614,6 @@ async function loadGeoJson(L: any, map: any) {
   font-family: monospace;
   font-size: 12px;
 }
-.foto-fullscreen-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(0,0,0,0.5);
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.2s;
-  z-index: 1;
-}
-.foto-fullscreen-close:hover { background: rgba(255,255,255,0.2); }
-
 @media (max-width: 768px) {
   .leaflet-map { height: 320px; }
   .foto-fullscreen-container img { max-width: 100vw; max-height: 80vh; }

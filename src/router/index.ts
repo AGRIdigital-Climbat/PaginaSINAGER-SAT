@@ -80,14 +80,34 @@ const router = createRouter({
           component: () => import('../views/DashboardEdanView.vue')
         },
         {
+          path: 'edan/indicadores/galeria',
+          name: 'edan-galeria',
+          component: () => import('../views/EdanGaleriaView.vue')
+        },
+        {
           path: 'edan/consolidar',
-          name: 'edan-consolidar',
-          component: () => import('../views/EdanConsolidarView.vue')
+          redirect: '/edan'
+        },
+        {
+          path: 'edan/consolidado',
+          name: 'edan-consolidado',
+          component: () => import('../views/EdanConsolidadoView.vue')
+        },
+        {
+          path: 'edan/consolidado/preview',
+          name: 'edan-consolidado-preview',
+          component: () => import('../views/EdanConsolidadoPreviewView.vue')
+        },
+        {
+          path: 'edan/consolidado/:id',
+          name: 'edan-consolidado-detalle',
+          component: () => import('../views/EdanConsolidadoDetailView.vue'),
+          props: true
         },
         {
           path: 'edan/localidades',
-          name: 'ugr-localidades',
-          component: () => import('../views/UgrLocalidadesView.vue')
+          name: 'firma-digital',
+          component: () => import('../views/FirmaDigitalView.vue')
         },
         {
           path: 'edan',

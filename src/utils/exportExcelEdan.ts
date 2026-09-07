@@ -4,7 +4,8 @@ import type {
   GeograficoRow,
   AgriculturaRow,
   PecuarioRow,
-  LocalidadRow
+  LocalidadPlana,
+  SeccionRow
 } from '../types/dashboardEdan'
 
 export interface ExcelExportData {
@@ -12,10 +13,11 @@ export interface ExcelExportData {
   geografico?: GeograficoRow[]
   agricultura?: AgriculturaRow[]
   pecuario?: PecuarioRow[]
-  localidades?: LocalidadRow[]
+  localidades?: LocalidadPlana[]
+  secciones?: SeccionRow[]
 }
 
-export function exportDashboardToExcel(data: ExcelExportData, filename = 'indicadores_edan.xlsx') {
+export function exportDashboardToExcel(data: ExcelExportData, filename = 'graficos_tablas_edan.xlsx') {
   const wb = XLSX.utils.book_new()
 
   if (data.resumen) {
@@ -75,16 +77,53 @@ export function exportDashboardToExcel(data: ExcelExportData, filename = 'indica
 
   if (data.localidades?.length) {
     const rows = [
-      ['LOCALIDAD', 'COMUNIDAD', 'MUNICIPIO', 'DEPARTAMENTO', 'PROVINCIA', 'TIPO', 'POBLACIÓN', 'FECHA EVENTO'],
+      ['LOCALIDAD', 'MUNICIPIO', 'DEPARTAMENTO', 'PROVINCIA', 'TIPO EVENTO', 'FECHA', 'ESTADO', 'POBLACIÓN', 'FAMILIAS AFECTADAS', 'FAMILIAS DAMNIFICADAS', 'ÍTEMS', 'FOTOS', 'SALUD (EST.)', 'VÍAS (KM)', 'INFRA. PÚBLICA', 'EDUCACIÓN', 'VIV. DAÑO PARCIAL', 'VIV. DAÑO TOTAL', 'HA AFECTADAS', 'HA PERDIDAS', 'ANIMALES AFECTADOS', 'ANIMALES MUERTOS'],
       ...data.localidades.map(r => [
-        r.nombre, r.comunidad, r.municipio, r.departamento, r.provincia,
-        r.tipo_localidad, r.poblacion_afectada, r.fecha_evento
+        r.localidad, r.municipio, r.departamento, r.provincia, r.tipoEvento,
+        r.fechaEvento, r.estado, r.poblacion, r.familiasAfectadas, r.familiasDamnificadas,
+        r.items, r.fotos,
+        r.saludEstablecimientos, r.viasKm, r.infraPublica, r.educacion,
+        r.viviendasParcial, r.viviendasTotal,
+        r.hectareasAfectadas, r.hectareasPerdidas,
+        r.animalesAfectados, r.animalesMuertos
       ])
     ]
     const ws = XLSX.utils.aoa_to_sheet(rows)
-    ws['!cols'] = [{ wch: 25 }, { wch: 20 }, { wch: 25 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 12 }, { wch: 14 }]
+    ws['!cols'] = [
+      { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 },
+      { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 20 }, { wch: 8 }, { wch: 8 },
+      { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 16 }, { wch: 14 },
+      { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 16 }
+    ]
     XLSX.utils.book_append_sheet(wb, ws, 'Localidades')
   }
 
+  if (data.secciones?.length) {
+    const rows = [
+      ['SECCIÓN', 'LOCALIDADES', 'ÍTEMS', 'FOTOS'],
+      ...data.secciones.map(r => [r.label, r.localidades, r.items, r.fotos])
+    ]
+    const ws = XLSX.utils.aoa_to_sheet(rows)
+    ws['!cols'] = [{ wch: 30 }, { wch: 12 }, { wch: 10 }, { wch: 10 }]
+    XLSX.utils.book_append_sheet(wb, ws, 'Secciones')
+  }
+
   XLSX.writeFile(wb, filename)
+}
+
+export function exportarCsv(filename: string, headers: string[], rows: (string | number)[][]) {
+  const escape = (v: string | number) => {
+    const s = String(v ?? '')
+    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [headers.map(escape).join(';'), ...rows.map(r => r.map(escape).join(';'))]
+  const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename.endsWith('.csv') ? filename : `${filename}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }

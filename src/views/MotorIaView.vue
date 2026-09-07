@@ -12,7 +12,7 @@
       </div>
 
       <nav class="sidebar-nav">
-        <button v-for="tab in TABS" :key="tab.id" class="nav-btn" :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">
+        <button v-for="tab in TABS" :key="tab.id" class="btn-nav" :class="{ active: activeTab === tab.id }" @click="activeTab = tab.id">
           <span class="nav-icon" v-html="tab.icon"></span>
           {{ tab.label }}
         </button>
@@ -134,34 +134,6 @@ onMounted(async () => {
   overflow-y: auto;
 }
 
-.nav-btn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--gray-500);
-  transition: all 0.15s;
-  cursor: pointer;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  width: 100%;
-  text-align: left;
-}
-
-.nav-btn:hover {
-  background: var(--gray-50);
-  color: var(--gray-900);
-}
-
-.nav-btn.active {
-  background: rgba(99, 102, 241, 0.09);
-  color: var(--primary-light);
-  font-weight: 600;
-}
 
 .nav-icon {
   display: flex;
@@ -261,11 +233,6 @@ onMounted(async () => {
     gap: 4px;
     flex: 1;
     overflow-x: auto;
-  }
-  .nav-btn {
-    padding: 8px 12px;
-    font-size: 12px;
-    white-space: nowrap;
   }
   .sidebar-footer { display: none; }
   .motoria-main { padding: 0 12px; }

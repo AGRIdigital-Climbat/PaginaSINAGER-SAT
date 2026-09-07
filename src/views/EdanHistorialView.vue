@@ -3,71 +3,87 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Evaluaciones EDAN</h1>
-        <p class="page-subtitle">{{ isMunicipalUser ? 'Evaluaciones de su municipio' : 'Evaluacion de Danos y Analisis de Necesidades' }}</p>
+        <p class="page-subtitle">{{ isMunicipalUser ? 'Localidades del municipio: revise, apruebe, rechace o consolide' : 'Evaluacion de Danos y Analisis de Necesidades' }}</p>
       </div>
-      <router-link to="/edan/nuevo" class="btn btn-primary">
+      <router-link to="/edan/nuevo" class="btn btn-primary" v-if="!isMunicipalUser">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nueva Evaluacion
       </router-link>
     </div>
 
-    <div class="filter-tabs">
-      <button v-for="tab in filterTabs" :key="tab.value" class="filter-tab" :class="{ active: activeFilter === tab.value }" @click="activeFilter = tab.value">
-        {{ tab.label }}
-        <span class="tab-count" v-if="tab.count > 0">{{ tab.count }}</span>
+    <div class="filter-tabs edan-tabs" v-if="isMunicipalUser">
+      <button
+        v-for="t in tabs"
+        :key="t.value"
+        class="btn-filter"
+        :class="{ active: tab === t.value }"
+        @click="tab = t.value"
+      >
+        {{ t.label }}
       </button>
     </div>
 
-    <div v-if="store.isLoading" class="loading-area">
-      <div class="loading-spinner" style="width:36px;height:36px"></div>
-    </div>
+    <UgrLocalidadesPanel v-if="isMunicipalUser && tab === 'localidades'" />
 
-    <div v-else-if="filteredEvaluaciones.length === 0" class="empty-state">
-      <div class="empty-state-icon">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <template v-if="!isMunicipalUser || tab === 'consolidados'">
+      <div class="filter-tabs">
+        <button v-for="tab2 in filterTabs" :key="tab2.value" class="btn-filter" :class="{ active: activeFilter === tab2.value }" @click="activeFilter = tab2.value">
+          {{ tab2.label }}
+          <span class="tab-count" v-if="tab2.count > 0">{{ tab2.count }}</span>
+        </button>
       </div>
-      <p class="empty-state-title">{{ activeFilter === 'todos' ? 'Sin evaluaciones' : 'Sin evaluaciones en este estado' }}</p>
-      <p class="empty-state-text">{{ activeFilter === 'todos' ? 'Cree la primera evaluacion EDAN' : 'Intente con otro filtro' }}</p>
-    </div>
 
-    <div v-else class="cards-grid">
-      <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/edan/${e.idEdan}`)">
-        <div class="card-top">
-          <div class="card-badge" :class="getEstadoBadgeClass(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)">
-            <span class="badge-icon" v-html="getEstadoIcon(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)"></span>
-            {{ typeof e.estado === 'string' ? e.estado : e.estado?.nombre || 'Pendiente' }}
-          </div>
-          <span class="card-id">#{{ e.idEdan }}</span>
+      <div v-if="store.isLoading" class="loading-area">
+        <div class="loading-spinner" style="width:36px;height:36px"></div>
+      </div>
+
+      <div v-else-if="filteredEvaluaciones.length === 0" class="empty-state">
+        <div class="empty-state-icon">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
         </div>
+        <p class="empty-state-title">{{ activeFilter === 'todos' ? 'Sin evaluaciones' : 'Sin evaluaciones en este estado' }}</p>
+        <p class="empty-state-text">{{ activeFilter === 'todos' ? 'Cree la primera evaluacion EDAN' : 'Intente con otro filtro' }}</p>
+      </div>
 
-        <div class="card-body">
-          <h3 class="card-title">{{ e.municipio?.nombre || 'Sin municipio' }}</h3>
-          <p class="card-type">{{ e.tipoEvento?.nombre || 'Sin tipo de evento' }}</p>
-          <p class="card-date">{{ formatDate(e.fechaEvento || undefined) }} {{ e.horaEvento || '' }}</p>
-        </div>
-
-        <div class="card-stats">
-          <div class="stat-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
-            <span>{{ e.totalPoblacionAfectada || 0 }} pers.</span>
+      <div v-else class="cards-grid">
+        <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/edan/${e.idEdan}`)">
+          <div class="card-top">
+            <div class="card-badge" :class="getEstadoBadgeClass(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)">
+              <span class="badge-icon" v-html="getEstadoIcon(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)"></span>
+              {{ typeof e.estado === 'string' ? e.estado : e.estado?.nombre || 'Pendiente' }}
+            </div>
+            <span class="card-id">#{{ e.idEdan }}</span>
           </div>
-          <div class="stat-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            <span>{{ e.totalFamiliasAfectadas || 0 }} fam.</span>
-          </div>
-        </div>
 
-        <div class="card-footer">
-          <span class="card-location">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            {{ e.departamento?.nombre || '' }} / {{ e.provincia?.nombre || '' }}
-          </span>
-          <span class="card-arrow">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-          </span>
+          <div class="card-body">
+            <h3 class="card-title">{{ e.municipio?.nombre || 'Sin municipio' }}</h3>
+            <p class="card-type">{{ e.tipoEvento?.nombre || 'Sin tipo de evento' }}</p>
+            <p class="card-date">{{ formatDate(e.fechaEvento || undefined) }} {{ e.horaEvento || '' }}</p>
+          </div>
+
+          <div class="card-stats">
+            <div class="stat-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+              <span>{{ e.totalPoblacionAfectada || 0 }} pers.</span>
+            </div>
+            <div class="stat-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>{{ e.totalFamiliasAfectadas || 0 }} fam.</span>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <span class="card-location">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              {{ e.departamento?.nombre || '' }} / {{ e.provincia?.nombre || '' }}
+            </span>
+            <span class="card-arrow">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </span>
+          </div>
         </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
@@ -75,11 +91,18 @@
 import { ref, computed, onMounted } from 'vue'
 import { useEdanStore } from '../stores/edan'
 import { useAuthStore } from '../stores/auth'
+import UgrLocalidadesPanel from '../components/ugr/UgrLocalidadesPanel.vue'
 
 const store = useEdanStore()
 const auth = useAuthStore()
 const isMunicipalUser = computed(() => auth.idRol === 6)
 const activeFilter = ref('todos')
+const tab = ref<'localidades' | 'consolidados'>(isMunicipalUser.value ? 'localidades' : 'consolidados')
+
+const tabs = computed(() => [
+  { label: 'Localidades', value: 'localidades' as const },
+  { label: 'Consolidados', value: 'consolidados' as const }
+])
 
 onMounted(() => {
   store.loadEvaluaciones()
@@ -138,17 +161,11 @@ function formatDate(d?: string) {
   border: 1px solid var(--gray-100); box-shadow: var(--shadow-sm);
   overflow-x: auto;
 }
-.filter-tab {
-  display: flex; align-items: center; gap: 6px;
-  padding: 8px 14px; border: none; border-radius: var(--radius);
-  background: transparent; color: var(--gray-500);
-  font-family: inherit; font-size: 13px; font-weight: 600;
-  cursor: pointer; transition: var(--transition); white-space: nowrap;
+
+.edan-tabs .btn-filter[class*="active"] {
+  background: var(--primary);
+  color: #fff;
 }
-.filter-tab:hover { color: var(--gray-700); background: var(--gray-50); }
-.filter-tab.active { background: var(--primary); color: var(--white); }
-.tab-count { font-size: 11px; font-weight: 700; min-width: 18px; text-align: center; }
-.filter-tab.active .tab-count { background: rgba(255,255,255,0.25); border-radius: 8px; padding: 0 5px; }
 
 .cards-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));

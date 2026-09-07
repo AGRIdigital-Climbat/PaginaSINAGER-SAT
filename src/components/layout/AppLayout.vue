@@ -5,10 +5,7 @@
         <div class="logo-area">
           <span class="logo-text">SINAGER-SAT</span>
         </div>
-        <div v-if="sidebarCollapsed" class="collapsed-logo">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
-        </div>
-        <button class="sidebar-toggle desktop-only" @click="sidebarCollapsed = !sidebarCollapsed">
+        <button class="btn btn-ghost btn-sm desktop-only" @click="sidebarCollapsed = !sidebarCollapsed">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path v-if="sidebarCollapsed" d="M9 18l6-6-6-6"/>
             <path v-else d="M15 18l-6-6 6-6"/>
@@ -20,7 +17,7 @@
         <template v-for="section in menuSections" :key="section.title">
           <div v-if="section.visible" class="nav-section">
             <button
-              class="nav-section-header"
+              class="btn-sidebar"
               @click="toggleSection(section.title)"
               :class="{ expanded: openSections[section.title] }"
             >
@@ -47,50 +44,6 @@
           </div>
         </template>
       </nav>
-
-      <div class="sidebar-footer">
-        <div v-if="!sidebarCollapsed" class="sync-section">
-          <button class="sync-btn" :class="{ syncing: reportes.isSyncing }" @click="handleSync" :disabled="reportes.isSyncing">
-            <svg class="sync-icon" :class="{ spinning: reportes.isSyncing }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <polyline points="23 4 23 10 17 10"/>
-              <polyline points="1 20 1 14 7 14"/>
-              <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
-            </svg>
-            <span>{{ reportes.isSyncing ? 'Sincronizando...' : 'Sincronizar Datos' }}</span>
-          </button>
-          <div v-if="reportes.lastSyncTime" class="sync-time">
-            Ultima sync: {{ reportes.lastSyncTime }}
-          </div>
-          <transition name="fade">
-            <div v-if="syncFeedback" class="sync-feedback" :class="syncFeedback.type">
-              {{ syncFeedback.message }}
-            </div>
-          </transition>
-        </div>
-
-        <button v-else class="sync-btn-icon" @click="handleSync" :disabled="reportes.isSyncing" title="Sincronizar datos">
-          <svg class="sync-icon" :class="{ spinning: reportes.isSyncing }" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <polyline points="23 4 23 10 17 10"/>
-            <polyline points="1 20 1 14 7 14"/>
-            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
-          </svg>
-        </button>
-
-        <div class="user-card" v-if="!sidebarCollapsed">
-          <div class="user-avatar">{{ userInitials }}</div>
-          <div class="user-info">
-            <span class="user-name">{{ auth.nombre }}</span>
-            <span class="user-role">{{ auth.rol || 'Operador' }}</span>
-          </div>
-          <button class="btn-ghost btn-icon" @click="handleLogout" title="Cerrar sesion">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
-              <polyline points="16 17 21 12 16 7"/>
-              <line x1="21" y1="12" x2="9" y2="12"/>
-            </svg>
-          </button>
-        </div>
-      </div>
     </aside>
 
     <div class="main-area">
@@ -112,6 +65,27 @@
             </svg>
           </button>
           <span class="connection-dot online"></span>
+        </div>
+      </header>
+
+      <header class="content-header desktop-only">
+        <div class="content-header-title">{{ pageTitle }}</div>
+        <div class="content-header-actions">
+          <router-link to="/perfil" class="user-chip" title="Mi Perfil">
+            <div class="user-avatar">{{ userInitials }}</div>
+            <div class="user-info">
+              <span class="user-name">{{ auth.nombre }}</span>
+              <span class="user-role">{{ auth.rol || 'Operador' }}</span>
+            </div>
+          </router-link>
+          <button class="btn btn-ghost btn-sm" @click="handleLogout" title="Cerrar sesion">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            <span>Salir</span>
+          </button>
         </div>
       </header>
 
@@ -162,6 +136,30 @@ function toggleSection(title: string) {
 }
 
 const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+
+const pageTitle = computed(() => {
+  const path = route.path
+  if (path.startsWith('/reportes/nuevo')) return 'Nuevo Reporte'
+  if (path.startsWith('/reportes/preview')) return 'Vista previa Reporte'
+  if (path.startsWith('/reportes') && path !== '/reportes') return 'Detalle Reporte'
+  if (path === '/reportes') return 'Historial de Reportes'
+  if (path.startsWith('/mapa')) return 'Mapa'
+  if (path === '/' ) return 'Indicadores'
+  if (path.startsWith('/edan/indicadores/galeria')) return 'Galería'
+  if (path.startsWith('/edan/indicadores')) return 'Gráficos y tablas'
+  if (path.startsWith('/edan/consolidado')) return 'EDAN consolidado'
+  if (path.startsWith('/edan/localidades')) return 'Firma digital'
+  if (path.startsWith('/edan/localidades')) return 'Localidades'
+  if (path.startsWith('/edan/preview')) return 'Vista previa EDAN'
+  if (path.startsWith('/edan/nuevo')) return 'Nuevo EDAN'
+  if (path.startsWith('/edan') && path !== '/edan') return 'Detalle EDAN'
+  if (path === '/edan') return 'Historial EDAN'
+  if (path.startsWith('/rida/nuevo')) return 'Nuevo Registro RIDA'
+  if (path.startsWith('/rida')) return 'Historial RIDA'
+  if (path.startsWith('/admin/usuarios')) return 'Administración de Usuarios'
+  if (path.startsWith('/perfil')) return 'Mi Perfil'
+  return ''
+})
 
 async function handleSync() {
   syncFeedback.value = null
@@ -231,9 +229,14 @@ const menuSections = computed(() => {
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>'
         },
         {
-          to: '/',
-          label: 'Indicadores',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+          to: '/edan/indicadores',
+          label: 'Gráficos y tablas',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/><path d="M4 20h16"/></svg>'
+        },
+        {
+          to: '/edan/indicadores/galeria',
+          label: 'Galería',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'
         }
       ]
     },
@@ -242,29 +245,19 @@ const menuSections = computed(() => {
       visible: canEdan,
       items: [
         {
-          to: '/edan/nuevo',
-          label: 'Nuevo EDAN',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
-        },
-        {
           to: '/edan',
-          label: 'Historial',
+          label: 'Consolidar',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
-          to: '/edan/indicadores',
-          label: 'Indicadores',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+          to: '/edan/consolidado',
+          label: 'EDAN consolidado',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
         },
         ...(rol === 6 ? [{
           to: '/edan/localidades',
-          label: 'Localidades',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
-        },
-        {
-          to: '/edan/consolidar',
-          label: 'Consolidar',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'
+          label: 'Firma digital',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
         }] : [])
       ]
     },
@@ -312,6 +305,8 @@ function isActive(path: string, _sectionTitle: string) {
   if (path === '/') return route.path === '/'
 
   if (route.path === path) return true
+
+  if (path === '/edan/indicadores' && route.path.startsWith('/edan/indicadores/galeria')) return false
 
   return route.path.startsWith(`${path}/`)
     && !route.path.endsWith('/nuevo')
@@ -367,10 +362,6 @@ onMounted(() => {
   display: none;
 }
 
-.sidebar.collapsed .sidebar-toggle {
-  margin: 0 auto;
-}
-
 .sidebar.collapsed .sidebar-nav {
   padding: 8px 4px;
   align-items: center;
@@ -378,11 +369,6 @@ onMounted(() => {
 
 .sidebar.collapsed .nav-section {
   width: 100%;
-}
-
-.sidebar.collapsed .nav-section-header {
-  justify-content: center;
-  padding: 8px 4px;
 }
 
 .sidebar.collapsed .section-title {
@@ -410,19 +396,6 @@ onMounted(() => {
   height: 22px;
 }
 
-.sidebar.collapsed .sidebar-footer {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.sidebar.collapsed .sync-btn-icon {
-  width: 44px;
-  height: 44px;
-  margin: 0 auto 8px;
-}
-
 .sidebar-header {
   display: flex;
   align-items: center;
@@ -442,14 +415,6 @@ onMounted(() => {
   font-weight: 800;
   color: var(--primary);
   letter-spacing: -0.03em;
-}
-
-.collapsed-logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--primary);
-  padding: 4px 0;
 }
 
 .logo-text {
@@ -473,25 +438,6 @@ onMounted(() => {
   text-transform: uppercase;
 }
 
-.sidebar-toggle {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: var(--gray-100);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  color: var(--gray-500);
-  transition: var(--transition);
-}
-
-.sidebar-toggle:hover {
-  background: var(--gray-200);
-  color: var(--gray-700);
-}
-
 .sidebar-nav {
   flex: 1;
   padding: 8px 8px;
@@ -504,29 +450,6 @@ onMounted(() => {
 .nav-section {
   display: flex;
   flex-direction: column;
-}
-
-.nav-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  border-radius: var(--radius);
-  transition: var(--transition);
-  color: var(--gray-400);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.nav-section-header:hover {
-  color: var(--gray-600);
-  background: var(--gray-50);
 }
 
 .section-chevron {
@@ -596,20 +519,6 @@ onMounted(() => {
   text-align: center;
 }
 
-.sidebar-footer {
-  padding: 12px;
-  border-top: 1px solid var(--gray-100);
-}
-
-.user-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: var(--radius);
-  background: var(--gray-50);
-}
-
 .user-avatar {
   width: 36px;
   height: 36px;
@@ -625,6 +534,9 @@ onMounted(() => {
 }
 
 .user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   flex: 1;
   min-width: 0;
 }
@@ -644,6 +556,42 @@ onMounted(() => {
   font-size: 11px;
   color: var(--gray-400);
   text-transform: capitalize;
+}
+
+.content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 32px;
+  background: var(--white);
+  border-bottom: 1px solid var(--gray-100);
+  flex-shrink: 0;
+}
+
+.content-header-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--gray-900);
+}
+
+.content-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.user-chip:hover {
+  background: var(--gray-50);
 }
 
 .main-area {
@@ -723,67 +671,6 @@ onMounted(() => {
   box-shadow: 0 0 6px rgba(22, 163, 74, 0.4);
 }
 
-.sync-section {
-  padding: 4px 0 12px;
-}
-
-.sync-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1.5px solid var(--primary-200);
-  background: var(--primary-50);
-  color: var(--primary);
-  border-radius: var(--radius);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.sync-btn:hover:not(:disabled) {
-  background: var(--primary-100);
-  border-color: var(--primary);
-}
-
-.sync-btn:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.sync-btn.syncing {
-  border-color: var(--primary-200);
-  background: var(--primary-100);
-}
-
-.sync-btn-icon {
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: var(--primary-50);
-  color: var(--primary);
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: var(--transition);
-  margin: 0 auto 8px;
-}
-
-.sync-btn-icon:hover:not(:disabled) {
-  background: var(--primary-100);
-}
-
-.sync-btn-icon:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .sync-icon {
   flex-shrink: 0;
 }
@@ -795,31 +682,5 @@ onMounted(() => {
 @keyframes syncRotate {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-.sync-time {
-  font-size: 11px;
-  color: var(--gray-400);
-  text-align: center;
-  margin-top: 6px;
-}
-
-.sync-feedback {
-  font-size: 11px;
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  margin-top: 6px;
-  text-align: center;
-  line-height: 1.4;
-}
-
-.sync-feedback.success {
-  background: var(--success-light);
-  color: var(--success);
-}
-
-.sync-feedback.error {
-  background: var(--danger-light);
-  color: var(--danger);
 }
 </style>

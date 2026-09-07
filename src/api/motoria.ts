@@ -1,7 +1,7 @@
-const MOTORIA_BASE = 'https://discrimination-skills-hamburg-warriors.trycloudflare.com'
+import { API_MOTORIA_BASE_URL } from './config'
 
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
-  return fetch(MOTORIA_BASE + path, options)
+  return fetch(API_MOTORIA_BASE_URL + path, options)
 }
 
 function jsonHeaders(extra: Record<string, string> = {}): Record<string, string> {
@@ -22,7 +22,7 @@ export const motoriaApi = {
   subir: (formData: FormData) => request('/documentos', { method: 'POST', body: formData }),
   editarDocumento: (id: number, data: any) => request(`/documentos/${id}`, { method: 'PUT', headers: jsonHeaders(), body: JSON.stringify(data) }),
   borrarDocumento: (id: number) => request(`/documentos/${id}`, { method: 'DELETE' }),
-  descargarDoc: (id: number) => `${MOTORIA_BASE}/documentos/${id}/descargar`,
+  descargarDoc: (id: number) => `${API_MOTORIA_BASE_URL}/documentos/${id}/descargar`,
   verificar: (id: number) => request(`/documentos/${id}/verificar`, { method: 'POST' }),
   verificarSistema: (data: any) => request('/verificacion/general', { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(data) }),
 

@@ -19,7 +19,7 @@
             <option :value="50">50</option>
           </select>
         </div>
-        <button class="btn-m btn-primary" @click="verificarGeneral" :disabled="generalCargando">
+        <button class="btn btn-primary" @click="verificarGeneral" :disabled="generalCargando">
           <span v-if="generalCargando" class="spin"></span>
           <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
           {{ generalCargando ? 'Evaluando...' : 'Ejecutar evaluacion' }}
@@ -149,10 +149,6 @@ async function verificarGeneral() {
 .form-input { padding: 8px 12px; border: 1.5px solid var(--gray-200); border-radius: 8px; font-size: 13px; font-family: inherit; background: #fff; outline: none; }
 .form-input:focus { border-color: var(--primary-light); }
 
-.btn-m { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: inherit; transition: all 0.15s; }
-.btn-primary { background: var(--primary-light); color: #fff; }
-.btn-primary:hover { background: var(--primary); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .error-msg { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(225,29,72,0.09); border: 1px solid rgba(225,29,72,0.3); border-radius: 10px; color: var(--danger); font-size: 13px; margin-top: 12px; }
 
@@ -178,8 +174,6 @@ async function verificarGeneral() {
 .breakdown-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
 .breakdown-value { font-size: 12px; font-weight: 700; color: var(--gray-900); font-family: monospace; min-width: 50px; text-align: right; }
 
-.spin { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 768px) {
   .metrics-grid { grid-template-columns: repeat(2, 1fr); }

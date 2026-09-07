@@ -6,11 +6,11 @@
         <div class="sub">Gestiona la jerarquia normativa del sistema</div>
       </div>
       <div class="header-actions">
-        <button class="btn-m btn-ghost" @click="loadAdmin">
+        <button class="btn btn-ghost" @click="loadAdmin">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
           Actualizar
         </button>
-        <button class="btn-m btn-primary" @click="nuevoTipo">
+        <button class="btn btn-primary" @click="nuevoTipo">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
           Nuevo tipo
         </button>
@@ -29,10 +29,10 @@
           <span v-if="t.activo === false" class="tipo-inactivo">Inactivo</span>
         </div>
         <div class="tipo-actions">
-          <button class="btn-m btn-ghost btn-sm" @click="editarTipo(t)">
+          <button class="btn btn-ghost btn-sm" @click="editarTipo(t)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
           </button>
-          <button class="btn-m btn-ghost btn-sm btn-danger" @click="borrar(t)">
+          <button class="btn btn-ghost btn-sm btn-danger" @click="borrar(t)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
           </button>
         </div>
@@ -56,8 +56,8 @@
             <input v-model.number="tipoForm.prioridad" type="number" min="1" max="99" class="form-input" required />
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn-m btn-ghost" @click="mostrarModal = false">Cancelar</button>
-            <button type="submit" class="btn-m btn-primary" :disabled="guardando">
+            <button type="button" class="btn btn-ghost" @click="mostrarModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="guardando">
               {{ guardando ? 'Guardando...' : (editando ? 'Guardar cambios' : 'Crear tipo') }}
             </button>
           </div>
@@ -157,15 +157,6 @@ async function borrar(t: Tipo) {
 .tab-header .sub { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
 .header-actions { display: flex; gap: 8px; }
 
-.btn-m { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: inherit; transition: all 0.15s; }
-.btn-primary { background: var(--primary-light); color: #fff; }
-.btn-primary:hover { background: var(--primary); }
-.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-ghost { background: transparent; color: var(--gray-500); border: 1px solid var(--gray-200); }
-.btn-ghost:hover { background: var(--gray-50); color: var(--gray-900); }
-.btn-sm { padding: 6px 10px; font-size: 12px; }
-.btn-danger { color: var(--danger); }
-.btn-danger:hover { background: rgba(225,29,72,0.09); }
 
 .loading-area { display: flex; justify-content: center; padding: 60px; }
 .spinner { width: 32px; height: 32px; border: 3px solid var(--gray-200); border-top-color: var(--primary-light); border-radius: 50%; animation: spin 0.6s linear infinite; }
@@ -195,7 +186,7 @@ async function borrar(t: Tipo) {
 .modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--gray-200); }
 .modal-header h3 { font-size: 18px; font-weight: 700; }
-.btn-close { width: 32px; height: 32px; border: none; background: var(--gray-50); border-radius: 50%; font-size: 18px; cursor: pointer; color: var(--gray-500); display: flex; align-items: center; justify-content: center; }
+
 .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--gray-200); }
 

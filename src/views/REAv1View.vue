@@ -38,9 +38,9 @@
                   <select v-model="hour12" class="input time-select">
                     <option v-for="h in hours12" :key="h" :value="h">{{ h }}</option>
                   </select>
-                  <div class="ampm-toggle">
-                    <button type="button" class="ampm-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'">AM</button>
-                    <button type="button" class="ampm-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'">PM</button>
+                  <div class="btn-toggle">
+                    <button type="button" class="btn-toggle-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'">AM</button>
+                    <button type="button" class="btn-toggle-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'">PM</button>
                   </div>
                 </div>
               </div>
@@ -136,7 +136,7 @@
               </div>
               <div v-else class="upload-preview">
                 <img :src="imagePreview" alt="Preview" />
-                <button type="button" class="remove-image" @click.stop="removeImage">
+                <button type="button" class="btn-photo-remove" @click.stop="removeImage">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 </button>
               </div>
@@ -463,23 +463,6 @@ function goToPreview() {
   display: block;
 }
 
-.remove-image {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(0,0,0,0.6);
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: var(--transition);
-}
-
-.remove-image:hover { background: var(--danger); }
 
 .categories-list {
   display: flex;
@@ -541,28 +524,6 @@ function goToPreview() {
 
 .time-select { flex: 1; }
 
-.ampm-toggle {
-  display: flex;
-  border-radius: var(--radius);
-  overflow: hidden;
-  border: 1.5px solid var(--gray-200);
-}
-
-.ampm-btn {
-  padding: 8px 14px;
-  border: none;
-  background: var(--white);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  color: var(--gray-400);
-  transition: var(--transition);
-}
-
-.ampm-btn.active {
-  background: var(--primary);
-  color: var(--white);
-}
 
 @media (max-width: 1024px) {
   .form-layout { grid-template-columns: 1fr; }

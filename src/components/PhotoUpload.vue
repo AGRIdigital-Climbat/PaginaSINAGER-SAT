@@ -14,7 +14,7 @@
       </div>
       <div v-else class="photo-preview">
         <img :src="foto" alt="Preview" />
-        <button type="button" class="remove-btn" @click.stop="removePhoto">
+        <button type="button" class="btn-photo-remove" @click.stop="removePhoto">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -72,6 +72,4 @@ function removePhoto() {
 .photo-placeholder span { font-size: 11px; color: var(--gray-400); }
 .photo-preview { position: relative; max-height: 200px; }
 .photo-preview img { width: 100%; height: 200px; object-fit: cover; display: block; }
-.remove-btn { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,0.6); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.remove-btn:hover { background: var(--danger); }
 </style>

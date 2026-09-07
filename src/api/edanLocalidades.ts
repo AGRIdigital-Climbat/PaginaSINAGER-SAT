@@ -83,6 +83,11 @@ export const edanLocalidadesService = {
     return toCamelCase(data.data || data)
   },
 
+  async deleteLocalidad(idLocalidad: number) {
+    const { data } = await api.delete(`/edan/localidades/${idLocalidad}`)
+    return data
+  },
+
   async getResumen(idUsuario: number) {
     const { data } = await api.get('/edan/localidades/mis-resumen', {
       params: { id_usuario: idUsuario }
@@ -91,12 +96,19 @@ export const edanLocalidadesService = {
   },
 
   async getSection(idLocalidad: number, section: string) {
-    const { data } = await api.get(`/edan/localidades/${idLocalidad}/${section}`, {
-      params: { con_foto: true, skip: 0, limit: 100000 }
-    })
-    const rawItems = data.data ?? data
-    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
-    return items.map(toCamelCase)
+    const out: any[] = []
+    let skip = 0
+    for (let i = 0; i < 400; i++) {
+      const { data } = await api.get(`/edan/localidades/${idLocalidad}/${section}`, {
+        params: { con_foto: true, skip, limit: 500 }
+      })
+      const rawItems = data.data ?? data
+      const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+      out.push(...items.map(toCamelCase))
+      if (items.length < 500) break
+      skip += items.length
+    }
+    return out
   },
 
   async addSectionWithPhoto(idLocalidad: number, section: string, item: Record<string, unknown>, file: File) {

@@ -11,7 +11,7 @@
         <button
           v-for="tab in filterTabs"
           :key="tab.value"
-          class="filter-tab"
+          class="btn-chip"
           :class="{ active: activeFilter === tab.value }"
           @click="activeFilter = tab.value"
         >
@@ -230,25 +230,6 @@ function formatDate(d?: string | null) {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-}
-.filter-tab {
-  padding: 7px 14px;
-  border-radius: 20px;
-  border: 1px solid var(--gray-200);
-  background: var(--white);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  color: var(--gray-600);
-  transition: all 0.15s;
-}
-.filter-tab:hover {
-  border-color: var(--primary-200);
-}
-.filter-tab.active {
-  background: var(--primary-50);
-  border-color: var(--primary);
-  color: var(--primary);
 }
 .tab-count {
   font-weight: 800;

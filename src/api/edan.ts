@@ -4,34 +4,19 @@ import { toSnakeCase, toCamelCase } from '../utils/camelCase'
 
 export const edanService = {
   async getAll(params?: { skip?: number; limit?: number }): Promise<Edan[]> {
-    const { data } = await api.get('/edan/', { params: { skip: 0, limit: 100000, ...params } })
-    const items = data.data || data
-    return Array.isArray(items) ? items.map(toCamelCase) : []
+    return paginateEdan('/edan/', params || {}, params?.limit ?? 100000)
   },
 
   async getByUsuario(idUsuario: number, skip = 0, limit = 100000): Promise<Edan[]> {
-    const { data } = await api.get('/edan/', {
-      params: { id_usuario: idUsuario, skip, limit }
-    })
-    const items = data.data || data
-    return Array.isArray(items) ? items.map(toCamelCase) : []
+    return paginateEdan('/edan/', { id_usuario: idUsuario }, limit, skip)
   },
 
   async getByMunicipio(idMunicipio: number, skip = 0, limit = 100000): Promise<Edan[]> {
-    const { data } = await api.get('/edan/', {
-      params: { id_municipio: idMunicipio, skip, limit }
-    })
-    const items = data.data || data
-    return Array.isArray(items) ? items.map(toCamelCase) : []
+    return paginateEdan('/edan/', { id_municipio: idMunicipio }, limit, skip)
   },
 
   async syncPull(idUsuario: number, fechaDesde?: string, skip = 0, limit = 100000): Promise<Edan[]> {
-    const { data } = await api.get('/edan/sync/pull', {
-      params: { id_usuario: idUsuario, fecha_desde: fechaDesde || undefined, skip, limit }
-    })
-    const rawItems = data.data ?? data
-    const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
-    return items.map(toCamelCase)
+    return paginateEdan('/edan/sync/pull', { id_usuario: idUsuario, fecha_desde: fechaDesde || undefined }, limit, skip)
   },
 
   async getById(id: number): Promise<Edan> {
@@ -78,4 +63,27 @@ export const edanService = {
     const { data } = await api.put(`/edan/localidades/${idLocalidad}/desconsolidar`)
     return toCamelCase(data.data || data)
   }
+}
+
+const EDAN_PAGE_MAX = 500
+
+async function paginateEdan(
+  url: string,
+  params: Record<string, unknown>,
+  limit: number,
+  skip = 0
+): Promise<Edan[]> {
+  const desired = Math.max(1, limit)
+  const pageSize = Math.min(EDAN_PAGE_MAX, desired)
+  const out: Edan[] = []
+  let current = Math.max(0, skip || 0)
+  for (let i = 0; i < 400; i++) {
+    const { data } = await api.get(url, { params: { ...params, skip: current, limit: pageSize } })
+    const raw = data.data || data
+    const rows = Array.isArray(raw) ? raw.map(toCamelCase) : []
+    out.push(...rows)
+    if (rows.length < pageSize || out.length >= desired) break
+    current += rows.length
+  }
+  return out
 }

@@ -1,6 +1,19 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Departamento, Provincia, Municipio, TipoEvento, Estado, Categoria, Rol } from '../types'
+import type {
+  Departamento,
+  Provincia,
+  Municipio,
+  TipoEvento,
+  Estado,
+  Categoria,
+  Rol,
+  TipoLocalidad,
+  CultivoCatalogo,
+  PecuarioCatalogo,
+  GrupoEtarioCatalogo,
+  GrupoVulnerableCatalogo
+} from '../types'
 import { catalogosService } from '../api/catalogos'
 
 export const useCatalogosStore = defineStore('catalogos', () => {
@@ -8,6 +21,11 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   const provincias = ref<Provincia[]>([])
   const municipios = ref<Municipio[]>([])
   const tiposEvento = ref<TipoEvento[]>([])
+  const tiposLocalidad = ref<TipoLocalidad[]>([])
+  const cultivos = ref<CultivoCatalogo[]>([])
+  const pecuario = ref<PecuarioCatalogo[]>([])
+  const gruposEtarios = ref<GrupoEtarioCatalogo[]>([])
+  const gruposVulnerables = ref<GrupoVulnerableCatalogo[]>([])
   const estados = ref<Estado[]>([])
   const categorias = ref<Categoria[]>([])
   const roles = ref<Rol[]>([])
@@ -80,6 +98,46 @@ export const useCatalogosStore = defineStore('catalogos', () => {
     }
   }
 
+  async function fetchTiposLocalidad() {
+    try {
+      tiposLocalidad.value = await catalogosService.getTiposLocalidad()
+    } catch {
+      tiposLocalidad.value = []
+    }
+  }
+
+  async function fetchCultivos() {
+    try {
+      cultivos.value = await catalogosService.getCultivos()
+    } catch {
+      cultivos.value = []
+    }
+  }
+
+  async function fetchPecuario() {
+    try {
+      pecuario.value = await catalogosService.getPecuario()
+    } catch {
+      pecuario.value = []
+    }
+  }
+
+  async function fetchGruposEtarios() {
+    try {
+      gruposEtarios.value = await catalogosService.getGruposEtarios()
+    } catch {
+      gruposEtarios.value = []
+    }
+  }
+
+  async function fetchGruposVulnerables() {
+    try {
+      gruposVulnerables.value = await catalogosService.getGruposVulnerables()
+    } catch {
+      gruposVulnerables.value = []
+    }
+  }
+
   function getEstadoNombre(id: number): string {
     return estados.value.find(e => e.id_estado === id)?.nombre || 'Desconocido'
   }
@@ -89,9 +147,12 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   }
 
   return {
-    departamentos, provincias, municipios, tiposEvento, estados, categorias, roles,
+    departamentos, provincias, municipios, tiposEvento, tiposLocalidad,
+    cultivos, pecuario, gruposEtarios, gruposVulnerables,
+    estados, categorias, roles,
     isLoadingDepartamentos, isLoadingProvincias, isLoadingMunicipios, isLoadingCatalogs,
     fetchDepartamentos, fetchProvincias, fetchMunicipios, fetchCatalogs, fetchRoles,
+    fetchTiposLocalidad, fetchCultivos, fetchPecuario, fetchGruposEtarios, fetchGruposVulnerables,
     getEstadoNombre, getTipoEventoNombre
   }
 })

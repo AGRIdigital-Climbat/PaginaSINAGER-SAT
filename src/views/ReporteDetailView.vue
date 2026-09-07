@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Detalle #{{ reporte.id_reporte }}</h1>
-        <p class="page-subtitle">{{ reporte.comunidad }} - {{ formatDate(reporte.fecha_evento) }}</p>
+        <p class="page-subtitle">{{ reporte.comunidad }} - {{ formatDate(verFechaEvento) }}</p>
       </div>
       <div style="display:flex; gap:8px; align-items:center">
         <button v-if="reporte.id_usuario === auth.userId" class="btn btn-sm btn-primary" @click="handleEdit">Editar</button>
@@ -19,127 +19,152 @@
           <div class="doc-header">
             <div class="doc-header-top">
               <div>
-                <h2>EDAN LOCALIDAD</h2>
-                <p>Eventos Adversos - SINAGER SAT</p>
+                <h2>EVALUACIÓN EDAN</h2>
+                <p>SINAGER SAT</p>
               </div>
+              <span class="badge" :class="getEstadoBadgeClass(reporte.estado?.nombre)">{{ reporte.estado?.nombre || 'Borrador' }}</span>
             </div>
-            <span class="badge" :class="getEstadoBadgeClass(reporte.estado?.nombre)">{{ reporte.estado?.nombre || 'Borrador' }}</span>
+            <div class="doc-header-meta">
+              <span class="pill">{{ reporte.idEdan ? 'EDAN / ' + reporte.idEdan : 'Reporte local' }}</span>
+              <span v-if="nombreTipoEvento" class="meta-txt">{{ nombreTipoEvento }}</span>
+            </div>
           </div>
 
           <!-- 01. Datos Generales -->
           <div class="doc-section">
-            <h3><span class="section-num">01</span> Datos Generales</h3>
+            <h3><span class="section-num">01</span> Datos generales</h3>
             <div class="doc-grid">
-              <div class="doc-field"><label>Tipo de Evento</label><span>{{ reporte.tipo_evento?.nombre || '-' }}</span></div>
-              <div class="doc-field"><label>Tipo Localidad</label><span>{{ reporte.tipoLocalidad?.nombre || '-' }}</span></div>
-              <div class="doc-field"><label>Localidad</label><span>{{ reporte.comunidad || '-' }}</span></div>
-              <div class="doc-field"><label>Fecha Evento</label><span>{{ formatDate(reporte.fechaEvento) }}</span></div>
-              <div class="doc-field"><label>Hora Evento</label><span>{{ reporte.horaEvento || '-' }}</span></div>
-              <div class="doc-field"><label>Fecha Llenado</label><span>{{ formatDate(reporte.fechaLlenado) }}</span></div>
-            </div>
-          </div>
-
-          <!-- 02. Ubicacion -->
-          <div class="doc-section">
-            <h3><span class="section-num">02</span> Ubicacion</h3>
-            <div class="doc-grid">
+              <div class="doc-field"><label>Tipo de evento</label><span>{{ nombreTipoEvento || '-' }}</span></div>
+              <div class="doc-field"><label>Tipo localidad</label><span>{{ tipoLocalidadNombre(reporte) || '-' }}</span></div>
+              <div class="doc-field"><label>Localidad</label><span>{{ reporte.comunidad || reporte.nombre || '-' }}</span></div>
               <div class="doc-field"><label>Departamento</label><span>{{ reporte.departamento?.nombre || '-' }}</span></div>
               <div class="doc-field"><label>Provincia</label><span>{{ reporte.provincia?.nombre || '-' }}</span></div>
               <div class="doc-field"><label>Municipio</label><span>{{ reporte.municipio?.nombre || '-' }}</span></div>
+              <div class="doc-field"><label>Fecha llenado</label><span>{{ formatDate(reporte.fechaLlenado || reporte.fecha_llenado) }}</span></div>
+              <div class="doc-field"><label>Fecha evento</label><span>{{ formatDate(verFechaEvento) }}</span></div>
+              <div class="doc-field"><label>Hora evento</label><span>{{ formatHora(reporte.horaEvento || reporte.hora_evento) }}</span></div>
             </div>
-          </div>
-
-          <!-- 03. Totales -->
-          <div class="doc-section">
-            <h3><span class="section-num">03</span> Totales</h3>
-            <div class="doc-grid">
-              <div class="doc-field"><label>Poblacion afectada</label><span>{{ reporte.totalPoblacionAfectada || 0 }}</span></div>
-              <div class="doc-field"><label>Familias afectadas</label><span>{{ reporte.totalFamiliasAfectadas || 0 }}</span></div>
-              <div class="doc-field"><label>Familias damnificadas</label><span>{{ reporte.totalFamiliasDamnificadas || 0 }}</span></div>
-            </div>
-          </div>
-
-          <!-- 04. Impactos seleccionados -->
-          <div class="doc-section">
-            <h3><span class="section-num">04</span> Impactos</h3>
+            <p class="doc-sub">Impactos</p>
             <div class="impact-tags">
-            <span v-if="reporte.impPoblacion" class="tag tag-orange">Poblacion</span>
+              <span v-if="reporte.impPoblacion" class="tag tag-orange">Población</span>
               <span v-if="reporte.impSalud" class="tag tag-red">Salud</span>
               <span v-if="reporte.impInfraestructura" class="tag tag-blue">Infraestructura</span>
               <span v-if="reporte.impServicios" class="tag tag-yellow">Servicios</span>
-              <span v-if="reporte.impEducacion" class="tag tag-green">Educacion</span>
+              <span v-if="reporte.impEducacion" class="tag tag-green">Educación</span>
               <span v-if="reporte.impVivienda" class="tag tag-purple">Vivienda</span>
               <span v-if="reporte.impAgropecuario" class="tag tag-orange">Agropecuario</span>
-              <span v-if="reporte.impProteccion" class="tag tag-red">Proteccion</span>
+              <span v-if="reporte.impProteccion" class="tag tag-red">Protección</span>
               <span v-if="reporte.impNecesidades" class="tag tag-yellow">Necesidades</span>
             </div>
           </div>
 
-          <!-- 05. Impacto en Poblacion -->
-          <div class="doc-section" v-if="reporte.impactoPoblacion?.length">
-            <h3><span class="section-num">05</span> Impacto en Poblacion</h3>
+          <!-- 02. Totales -->
+          <div class="doc-section">
+            <h3><span class="section-num">02</span> Información total población afectada y damnificada</h3>
+            <div class="doc-grid">
+              <div class="doc-field"><label>Población afectada</label><span>{{ n(reporte.totalPoblacionAfectada) }}</span></div>
+              <div class="doc-field"><label>Familias afectadas</label><span>{{ n(reporte.totalFamiliasAfectadas) }}</span></div>
+              <div class="doc-field"><label>Familias damnificadas</label><span>{{ n(reporte.totalFamiliasDamnificadas) }}</span></div>
+            </div>
+          </div>
+
+          <!-- 03. Impacto en la población -->
+          <div class="doc-section" v-if="flags.s03">
+            <h3><span class="section-num">03</span> Impacto en la población</h3>
+            <p v-if="!reporte.impactoPoblacion?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(imp, i) in reporte.impactoPoblacion" :key="'imp-'+i" class="detail-card">
-              <div class="card-row"><span class="card-label">Grupo etario</span><span>{{ imp.rango || imp.grupoEtario || '-' }}</span></div>
-              <div class="doc-grid">
-                <div class="doc-field"><label>Fallecidos</label><span class="danger">{{ imp.fallecidos || 0 }}</span></div>
-                <div class="doc-field"><label>Heridos</label><span>{{ imp.heridos || 0 }}</span></div>
-                <div class="doc-field"><label>Desaparecidos</label><span>{{ imp.desaparecidos || 0 }}</span></div>
+              <div class="card-row">
+                <span class="card-label">Grupo etario</span>
+                <span>{{ imp.rango || imp.grupoEtario || 'Grupo ' + inc1(i) }}</span>
               </div>
-              <div v-if="imp.observaciones" class="card-row"><span class="card-label">Obs:</span><span>{{ imp.observaciones }}</span></div>
+              <div class="doc-grid">
+                <div class="doc-field"><label>Fallecidos</label><span class="danger">{{ n(imp.fallecidos) }}</span></div>
+                <div class="doc-field"><label>Heridos</label><span>{{ n(imp.heridos) }}</span></div>
+                <div class="doc-field"><label>Desaparecidos</label><span>{{ n(imp.desaparecidos) }}</span></div>
+              </div>
+              <div v-if="imp.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ imp.observaciones }}</span></div>
             </div>
+
+            <p class="doc-sub">Necesidades primera respuesta</p>
+            <div v-if="reporte.necesidadPrimeraRespuesta">
+              <div class="impact-tags">
+                <span v-if="reporte.necesidadPrimeraRespuesta.busqueda" class="tag">Búsqueda</span>
+                <span v-if="reporte.necesidadPrimeraRespuesta.salvamento" class="tag">Salvamento</span>
+                <span v-if="reporte.necesidadPrimeraRespuesta.evacuacion" class="tag">Evacuación</span>
+              </div>
+              <div v-if="reporte.necesidadPrimeraRespuesta.observaciones" class="card-row" style="margin-top:8px"><span class="card-label">Observaciones</span><span>{{ reporte.necesidadPrimeraRespuesta.observaciones }}</span></div>
+            </div>
+            <p v-else class="sin-registros">Sin registros.</p>
           </div>
 
-          <!-- 06. Primera Respuesta -->
-          <div class="doc-section" v-if="reporte.necesidadPrimeraRespuesta">
-            <h3><span class="section-num">06</span> Necesidades Primera Respuesta</h3>
-            <div class="impact-tags">
-              <span v-if="reporte.necesidadPrimeraRespuesta.busqueda" class="tag">Busqueda</span>
-              <span v-if="reporte.necesidadPrimeraRespuesta.salvamento" class="tag">Salvamento</span>
-              <span v-if="reporte.necesidadPrimeraRespuesta.evacuacion" class="tag">Evacuacion</span>
-            </div>
-            <div v-if="reporte.necesidadPrimeraRespuesta.observaciones" class="card-row" style="margin-top:8px"><span class="card-label">Obs:</span><span>{{ reporte.necesidadPrimeraRespuesta.observaciones }}</span></div>
-          </div>
-
-          <!-- 07. Salud -->
-          <div class="doc-section" v-if="reporte.establecimientosSalud?.length">
-            <h3><span class="section-num">07</span> Salud ({{ reporte.establecimientosSalud.length }} establecimientos)</h3>
+          <!-- 04. Impacto en la salud -->
+          <div class="doc-section" v-if="flags.s04">
+            <h3><span class="section-num">04</span> Impacto en la salud</h3>
+            <p class="doc-sub">Daños en servicios de salud ({{ reporte.establecimientosSalud?.length || 0 }})</p>
+            <p v-if="!reporte.establecimientosSalud?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(s, i) in reporte.establecimientosSalud" :key="'salud-'+i" class="detail-card">
-              <div class="card-header"><span>Establecimiento {{ Number(i) + 1 }}</span></div>
+              <div class="card-header"><span>Establecimiento {{ inc1(i) }}</span></div>
               <div class="doc-grid">
                 <div class="doc-field"><label>Nombre</label><span>{{ s.nombreEstablecimiento || '-' }}</span></div>
                 <div class="doc-field"><label>Comunidad</label><span>{{ s.comunidad || '-' }}</span></div>
                 <div class="doc-field"><label>Nivel</label><span>{{ s.nivelAtencion || '-' }}</span></div>
-                <div class="doc-field"><label>Medicos</label><span>{{ s.medicosAfectados || 0 }}</span></div>
-                <div class="doc-field"><label>Enfermeras</label><span>{{ s.enfermerasAfectados || s.enfermerasAfectadas || 0 }}</span></div>
-                <div class="doc-field"><label>Otros</label><span>{{ s.otrosAfectados || 0 }}</span></div>
+                <div class="doc-field"><label>Médicos</label><span>{{ n(s.medicosAfectados) }}</span></div>
+                <div class="doc-field"><label>Enfermeras</label><span>{{ n(s.enfermerasAfectados ?? s.enfermerasAfectadas) }}</span></div>
+                <div class="doc-field"><label>Otros</label><span>{{ n(s.otrosAfectados) }}</span></div>
               </div>
               <div class="impact-tags" style="margin-top:6px">
-                <span v-if="s.danoParcial" class="tag">Parcial</span>
-                <span v-if="s.danoTotal" class="tag tag-danger">Total</span>
+                <span v-if="s.danoParcial" class="tag">Daño parcial</span>
+                <span v-if="s.danoTotal" class="tag tag-danger">Daño total</span>
               </div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('establecimientosSalud', i).length">
+                <div v-for="(f, fi) in fotoDe('establecimientosSalud', i)" :key="fi" class="foto-thumb" @click="abrirVisor('establecimientosSalud', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
+
+            <template v-if="aplicaNecesidadesSalud">
+              <p class="doc-sub">Necesidades en salud</p>
+              <div v-if="reporte.necesidadSalud">
+                <div class="impact-tags">
+                  <span v-if="reporte.necesidadSalud.botiquines" class="tag">Botiquín</span>
+                </div>
+                <div v-if="reporte.necesidadSalud.numeroPersonas > 0" class="card-row" style="margin-top:8px"><span class="card-label">Personas (atención inmediata)</span><span>{{ n(reporte.necesidadSalud.numeroPersonas) }}</span></div>
+                <div v-if="reporte.necesidadSalud.otrasNecesidades" class="card-row"><span class="card-label">Otras necesidades</span><span>{{ reporte.necesidadSalud.otrasNecesidades }}</span></div>
+                <div v-if="reporte.necesidadSalud.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ reporte.necesidadSalud.observaciones }}</span></div>
+              </div>
+              <p v-else class="sin-registros">Sin registros.</p>
+            </template>
           </div>
 
-          <!-- 08. Danos Viales -->
-          <div class="doc-section" v-if="reporte.danosViales?.length">
-            <h3><span class="section-num">08</span> Danos Viales ({{ reporte.danosViales.length }})</h3>
+          <!-- 05. Impacto en infraestructuras -->
+          <div class="doc-section" v-if="flags.s05">
+            <h3><span class="section-num">05</span> Impacto en infraestructuras</h3>
+
+            <p class="doc-sub">Vías y puentes ({{ reporte.danosViales?.length || 0 }})</p>
+            <p v-if="!reporte.danosViales?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(d, i) in reporte.danosViales" :key="'vial-'+i" class="detail-card">
-              <div class="card-row"><span class="card-label">Tipo</span><span>{{ d.puente ? 'Puente' : 'Via' }}</span></div>
+              <div class="card-row"><span class="card-label">Vía</span><span>{{ d.viaPuente || d.tipo || d.puente ? (d.puente ? 'Puente' : (d.viaPuente || d.tipo || 'Vía')) : '-' }}</span></div>
               <div class="doc-grid">
                 <div class="doc-field"><label>Tramo</label><span>{{ d.tramo || '-' }}</span></div>
-                <div class="doc-field"><label>Km danio</label><span>{{ d.kmDanio || 0 }}</span></div>
+                <div class="doc-field"><label>Km dañados</label><span>{{ formatoKm(d.kmDanio) }}</span></div>
               </div>
               <div class="impact-tags" style="margin-top:6px">
                 <span v-if="d.danoParcial" class="tag">Parcial</span>
                 <span v-if="d.danoTotal" class="tag tag-danger">Total</span>
               </div>
-              <div v-if="d.observaciones" class="card-row"><span class="card-label">Obs:</span><span>{{ d.observaciones }}</span></div>
+              <div v-if="d.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ d.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('danosViales', i).length">
+                <div v-for="(f, fi) in fotoDe('danosViales', i)" :key="fi" class="foto-thumb" @click="abrirVisor('danosViales', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
-          </div>
 
-          <!-- 09. Infraestructura Publica -->
-          <div class="doc-section" v-if="reporte.danosInfraPublica?.length">
-            <h3><span class="section-num">09</span> Infraestructura Publica ({{ reporte.danosInfraPublica.length }})</h3>
+            <p class="doc-sub">Infraestructura pública ({{ reporte.danosInfraPublica?.length || 0 }})</p>
+            <p v-if="!reporte.danosInfraPublica?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(d, i) in reporte.danosInfraPublica" :key="'infra-'+i" class="detail-card">
               <div class="doc-grid">
                 <div class="doc-field"><label>Comunidad</label><span>{{ d.comunidad || '-' }}</span></div>
@@ -149,21 +174,35 @@
                 <span v-if="d.danoParcial" class="tag">Parcial</span>
                 <span v-if="d.danoTotal" class="tag tag-danger">Total</span>
               </div>
+              <div v-if="d.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ d.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('danosInfraPublica', i).length">
+                <div v-for="(f, fi) in fotoDe('danosInfraPublica', i)" :key="fi" class="foto-thumb" @click="abrirVisor('danosInfraPublica', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
           </div>
 
-          <!-- 10. Servicios Basicos -->
-          <div class="doc-section" v-if="reporte.serviciosBasicos?.length || reporte.serviciosBasicos?.luzElectrica !== undefined">
-            <h3><span class="section-num">10</span> Servicios Basicos</h3>
+          <!-- 06. Impacto en servicios básicos -->
+          <div class="doc-section" v-if="flags.s06">
+            <h3><span class="section-num">06</span> Impacto en servicios básicos</h3>
             <div v-if="Array.isArray(reporte.serviciosBasicos)">
+              <p v-if="!reporte.serviciosBasicos.filter((s: any) => s?.danoParcial || s?.danoTotal || s?.necesidadesInmediatas || s?.observaciones || s?.afectado).length" class="sin-registros">Sin registros.</p>
               <div v-for="(s, i) in reporte.serviciosBasicos" :key="'serv-'+i" class="detail-card">
-                <div class="card-row"><span class="card-label">Servicio</span><span>{{ s.tipo || '-' }}</span></div>
+                <div class="card-row"><span class="card-label">Servicio</span><span>{{ s.etiqueta || s.tipo || '-' }}</span></div>
                 <div class="impact-tags">
                   <span v-if="s.danoParcial" class="tag">Parcial</span>
                   <span v-if="s.danoTotal" class="tag tag-danger">Total</span>
                 </div>
-                <div v-if="s.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades:</span><span>{{ s.necesidadesInmediatas }}</span></div>
-                <div v-if="s.observaciones" class="card-row"><span class="card-label">Obs:</span><span>{{ s.observaciones }}</span></div>
+                <div v-if="s.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades</span><span>{{ s.necesidadesInmediatas }}</span></div>
+                <div v-if="s.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ s.observaciones }}</span></div>
+                <component :is="'div'" class="item-fotos" v-if="fotoDe('serviciosBasicos', i).length">
+                  <div v-for="(f, fi) in fotoDe('serviciosBasicos', i)" :key="fi" class="foto-thumb" @click="abrirVisor('serviciosBasicos', i, fi)">
+                    <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                    <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                  </div>
+                </component>
               </div>
             </div>
             <div v-else class="impact-tags">
@@ -175,132 +214,176 @@
             </div>
           </div>
 
-          <!-- 11. Educacion -->
-          <div class="doc-section" v-if="reporte.unidadesEducativas?.length">
-            <h3><span class="section-num">11</span> Educacion ({{ reporte.unidadesEducativas.length }} unidades)</h3>
+          <!-- 07. Impacto en educación -->
+          <div class="doc-section" v-if="flags.s07">
+            <h3><span class="section-num">07</span> Impacto en educación</h3>
+            <p class="doc-sub">Unidades educativas ({{ reporte.unidadesEducativas?.length || 0 }})</p>
+            <p v-if="!reporte.unidadesEducativas?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(u, i) in reporte.unidadesEducativas" :key="'edu-'+i" class="detail-card">
               <div class="card-row"><span class="card-label">Unidad</span><span>{{ u.nombreEstablecimiento || '-' }}</span></div>
               <div class="doc-grid">
                 <div class="doc-field"><label>Comunidad</label><span>{{ u.comunidad || '-' }}</span></div>
-                <div class="doc-field"><label>Estudiantes</label><span>{{ u.estudiantes || 0 }}</span></div>
-                <div class="doc-field"><label>Profesores</label><span>{{ u.profesores || 0 }}</span></div>
-                <div class="doc-field"><label>Administrativos</label><span>{{ u.administrativos || 0 }}</span></div>
+                <div class="doc-field"><label>Estudiantes</label><span>{{ n(u.estudiantes) }}</span></div>
+                <div class="doc-field"><label>Profesores</label><span>{{ n(u.profesores) }}</span></div>
+                <div class="doc-field"><label>Administrativos</label><span>{{ n(u.administrativos) }}</span></div>
+                <div class="doc-field"><label>Total afectados</label><span>{{ n(u.totalAfectados ?? (na(u.estudiantes) + na(u.profesores) + na(u.administrativos))) }}</span></div>
               </div>
               <div class="impact-tags" style="margin-top:6px">
-                <span v-if="u.danoParcial" class="tag">Parcial</span>
-                <span v-if="u.danoTotal" class="tag tag-danger">Total</span>
-                <span v-if="u.suspensionClases" class="tag">Suspension</span>
-                <span v-if="u.funcionaAlbergue" class="tag">Albergue</span>
+                <span v-if="u.danoParcial" class="tag">Daño parcial</span>
+                <span v-if="u.danoTotal" class="tag tag-danger">Daño total</span>
+                <span v-if="u.suspensionClases" class="tag">Suspensión de clases</span>
+                <span v-if="u.perdidaMaterial" class="tag">Pérdida de material educativo</span>
+                <span v-if="u.funcionaAlbergue" class="tag">Funciona como albergue</span>
               </div>
+              <div v-if="u.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ u.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('unidadesEducativas', i).length">
+                <div v-for="(f, fi) in fotoDe('unidadesEducativas', i)" :key="fi" class="foto-thumb" @click="abrirVisor('unidadesEducativas', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
           </div>
 
-          <!-- 12. Vivienda -->
-          <div class="doc-section" v-if="reporte.danosVivienda?.length">
-            <h3><span class="section-num">12</span> Vivienda ({{ reporte.danosVivienda.length }} comunidades)</h3>
+          <!-- 08. Impacto en viviendas -->
+          <div class="doc-section" v-if="flags.s08">
+            <h3><span class="section-num">08</span> Impacto en viviendas</h3>
+            <p v-if="!reporte.danosVivienda?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(v, i) in reporte.danosVivienda" :key="'viv-'+i" class="detail-card">
               <div class="card-row"><span class="card-label">Comunidad</span><span>{{ v.comunidad || '-' }}</span></div>
               <div class="doc-grid">
-                <div class="doc-field"><label>Dano parcial</label><span>{{ v.danoParcial || 0 }}</span></div>
-                <div class="doc-field"><label>Dano total</label><span class="danger">{{ v.danoTotal || 0 }}</span></div>
+                <div class="doc-field"><label>Daño parcial</label><span>{{ n(v.danoParcial) }} viviendas</span></div>
+                <div class="doc-field"><label>Daño total</label><span class="danger">{{ n(v.danoTotal) }} viviendas</span></div>
               </div>
-              <div v-if="v.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades:</span><span>{{ v.necesidadesInmediatas }}</span></div>
-              <div v-if="v.observaciones" class="card-row"><span class="card-label">Obs:</span><span>{{ v.observaciones }}</span></div>
+              <div v-if="v.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades</span><span>{{ v.necesidadesInmediatas }}</span></div>
+              <div v-if="v.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ v.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('danosVivienda', i).length">
+                <div v-for="(f, fi) in fotoDe('danosVivienda', i)" :key="fi" class="foto-thumb" @click="abrirVisor('danosVivienda', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
           </div>
 
-          <!-- 13. Agricultura -->
-          <div class="doc-section" v-if="reporte.danosAgricultura?.length">
-            <h3><span class="section-num">13</span> Agricultura ({{ reporte.danosAgricultura.length }} cultivos)</h3>
+          <!-- 09. Impacto agropecuario -->
+          <div class="doc-section" v-if="flags.s09">
+            <h3><span class="section-num">09</span> Impacto agropecuario</h3>
+
+            <p class="doc-sub">Daños en agricultura</p>
+            <p v-if="!reporte.danosAgricultura?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(a, i) in reporte.danosAgricultura" :key="'agri-'+i" class="detail-card">
               <div class="doc-grid">
                 <div class="doc-field"><label>Cultivo</label><span>{{ a.tipoCultivo || '-' }}</span></div>
-                <div class="doc-field"><label>Ha afectadas</label><span>{{ a.hectareasAfectadas || 0 }}</span></div>
-                <div class="doc-field"><label>Ha perdidas</label><span class="danger">{{ a.hectareasPerdidas || 0 }}</span></div>
+                <div class="doc-field"><label>Has afectadas</label><span>{{ n(a.hectareasAfectadas) }}</span></div>
+                <div class="doc-field"><label>Has perdidas</label><span class="danger">{{ n(a.hectareasPerdidas) }}</span></div>
               </div>
-              <div v-if="a.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades:</span><span>{{ a.necesidadesInmediatas }}</span></div>
+              <div v-if="a.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades</span><span>{{ a.necesidadesInmediatas }}</span></div>
+              <div v-if="a.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ a.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('danosAgricultura', i).length">
+                <div v-for="(f, fi) in fotoDe('danosAgricultura', i)" :key="fi" class="foto-thumb" @click="abrirVisor('danosAgricultura', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
-          </div>
 
-          <!-- 14. Pecuario -->
-          <div class="doc-section" v-if="reporte.danosPecuarios?.length">
-            <h3><span class="section-num">14</span> Pecuario ({{ reporte.danosPecuarios.length }} especies)</h3>
+            <p class="doc-sub">Daños pecuarios</p>
+            <p v-if="!reporte.danosPecuarios?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(p, i) in reporte.danosPecuarios" :key="'pec-'+i" class="detail-card">
               <div class="doc-grid">
                 <div class="doc-field"><label>Especie</label><span>{{ p.especie || '-' }}</span></div>
                 <div class="doc-field"><label>Raza</label><span>{{ p.raza || '-' }}</span></div>
-                <div class="doc-field"><label>Afectados</label><span>{{ p.animalesAfectados || 0 }}</span></div>
-                <div class="doc-field"><label>Muertos</label><span class="danger">{{ p.animalesMuertos || 0 }}</span></div>
+                <div class="doc-field"><label>Afectados</label><span>{{ n(p.animalesAfectados) }}</span></div>
+                <div class="doc-field"><label>Muertos</label><span class="danger">{{ n(p.animalesMuertos) }}</span></div>
               </div>
-              <div v-if="p.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades:</span><span>{{ p.necesidadesInmediatas }}</span></div>
+              <div v-if="p.necesidadesInmediatas" class="card-row"><span class="card-label">Necesidades</span><span>{{ p.necesidadesInmediatas }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('danosPecuarios', i).length">
+                <div v-for="(f, fi) in fotoDe('danosPecuarios', i)" :key="fi" class="foto-thumb" @click="abrirVisor('danosPecuarios', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
-          </div>
 
-          <!-- 15. Infraestructura Productiva -->
-          <div class="doc-section" v-if="reporte.infraProductiva?.length">
-            <h3><span class="section-num">15</span> Infraestructura Productiva ({{ reporte.infraProductiva.length }})</h3>
+            <p class="doc-sub">Infraestructura productiva</p>
+            <p v-if="!reporte.infraProductiva?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(ip, i) in reporte.infraProductiva" :key="'iprod-'+i" class="detail-card">
               <div class="card-row"><span class="card-label">Tipo</span><span>{{ ip.tipo || '-' }}</span></div>
               <div class="impact-tags">
                 <span v-if="ip.danoParcial" class="tag">Parcial</span>
                 <span v-if="ip.danoTotal" class="tag tag-danger">Total</span>
               </div>
+              <div v-if="ip.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ ip.observaciones }}</span></div>
+              <component :is="'div'" class="item-fotos" v-if="fotoDe('infraProductiva', i).length">
+                <div v-for="(f, fi) in fotoDe('infraProductiva', i)" :key="fi" class="foto-thumb" @click="abrirVisor('infraProductiva', i, fi)">
+                  <img :src="f.url" :alt="'Foto ' + inc1(fi)" loading="lazy" @error="imgFallback" />
+                  <span v-if="f.lat || f.lon" class="foto-coords">{{ fmtCoord(f.lat) }}, {{ fmtCoord(f.lon) }}</span>
+                </div>
+              </component>
             </div>
           </div>
 
-          <!-- 16. Proteccion -->
-          <div class="doc-section" v-if="reporte.proteccion?.length">
-            <h3><span class="section-num">16</span> Proteccion</h3>
-            <div v-for="(g, i) in reporte.proteccion" :key="'prot-'+i" class="detail-card">
-              <div class="card-row"><span class="card-label">Grupo</span><span>{{ g.grupo || '-' }}</span></div>
+          <!-- 10. Impacto en protección -->
+          <div class="doc-section" v-if="flags.s10">
+            <h3><span class="section-num">10</span> Impacto en protección</h3>
+            <p v-if="!gruposProteccion.length" class="sin-registros">Sin registros.</p>
+            <div v-for="(g, i) in gruposProteccion" :key="'prot-'+i" class="detail-card">
+              <div class="card-row"><span class="card-label">Grupo</span><span>{{ g.grupo || g.nombreGrupo || g.grupoVulnerable || 'Grupo ' + inc1(i) }}</span></div>
               <div class="doc-grid">
-                <div class="doc-field"><label>Mujeres</label><span>{{ g.mujeres || 0 }}</span></div>
-                <div class="doc-field"><label>Hombres</label><span>{{ g.hombres || 0 }}</span></div>
-                <div class="doc-field"><label>Total</label><span>{{ g.total || 0 }}</span></div>
+                <div class="doc-field"><label>Mujeres</label><span>{{ n(g.mujeres) }}</span></div>
+                <div class="doc-field"><label>Hombres</label><span>{{ n(g.hombres) }}</span></div>
+                <div class="doc-field"><label>Total</label><span>{{ n(g.total) }}</span></div>
               </div>
               <div class="impact-tags" style="margin-top:6px">
-                <span v-if="g.apoyoPsicologico" class="tag">Apoyo psicologico</span>
-                <span v-if="g.reposicionDocumentos" class="tag">Reposicion docs</span>
+                <span v-if="g.apoyoPsicologico" class="tag">Apoyo psicológico</span>
+                <span v-if="g.reposicionDocumentos" class="tag">Reposición de documentos</span>
               </div>
-              <div v-if="g.observaciones" class="card-row"><span class="card-label">Obs:</span><span>{{ g.observaciones }}</span></div>
+              <div v-if="g.observaciones" class="card-row"><span class="card-label">Observaciones</span><span>{{ g.observaciones }}</span></div>
             </div>
           </div>
 
-          <!-- 17. Necesidades Humanitarias -->
-          <div class="doc-section" v-if="reporte.necesidadHumanitaria">
-            <h3><span class="section-num">17</span> Necesidades Humanitarias</h3>
-            <div class="impact-tags">
-              <span v-if="reporte.necesidadHumanitaria.alimentos" class="tag">Alimentos</span>
-              <span v-if="reporte.necesidadHumanitaria.refugioVivienda" class="tag">Refugio</span>
-              <span v-if="reporte.necesidadHumanitaria.ropaCama" class="tag">Ropa cama</span>
-              <span v-if="reporte.necesidadHumanitaria.articulosHigiene" class="tag">Higiene</span>
-              <span v-if="reporte.necesidadHumanitaria.articulosCocina" class="tag">Cocina</span>
-              <span v-if="reporte.necesidadHumanitaria.prendasVestir" class="tag">Vestir</span>
-              <span v-if="reporte.necesidadHumanitaria.herramientas" class="tag">Herramientas</span>
-              <span v-if="reporte.necesidadHumanitaria.almacenamientoAgua" class="tag">Agua</span>
-              <span v-if="reporte.necesidadHumanitaria.banos" class="tag">Banos</span>
-            </div>
-          </div>
-
-          <!-- 18. Fotos -->
-          <div class="doc-section" v-if="localityPhotos.length">
-            <h3><span class="section-num">18</span> Fotografias</h3>
-            <div class="locality-photos">
-              <div v-for="(photo, index) in localityPhotos" :key="`${photo.url}-${index}`" class="locality-photo">
-                <img :src="photo.url" :alt="`Foto de ${photo.label}`" />
-                <span>{{ photo.label }}</span>
-                <span v-if="photo.lat && photo.lon" class="photo-coords">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  {{ Number(photo.lat).toFixed(6) }}, {{ Number(photo.lon).toFixed(6) }}
-                </span>
+          <!-- 11. Necesidades humanitarias -->
+          <div class="doc-section" v-if="flags.s11">
+            <h3><span class="section-num">11</span> Necesidades humanitarias</h3>
+            <div v-if="reporte.necesidadHumanitaria">
+              <div class="impact-tags">
+                <span v-if="reporte.necesidadHumanitaria.alimentos" class="tag">Alimentos</span>
+                <span v-if="reporte.necesidadHumanitaria.refugioVivienda" class="tag">Refugio / vivienda</span>
+                <span v-if="reporte.necesidadHumanitaria.ropaCama" class="tag">Ropa de cama</span>
+                <span v-if="reporte.necesidadHumanitaria.articulosHigiene" class="tag">Artículos de higiene</span>
+                <span v-if="reporte.necesidadHumanitaria.articulosCocina" class="tag">Artículos de cocina</span>
+                <span v-if="reporte.necesidadHumanitaria.prendasVestir" class="tag">Prendas de vestir</span>
+                <span v-if="reporte.necesidadHumanitaria.herramientas" class="tag">Herramientas</span>
+                <span v-if="reporte.necesidadHumanitaria.almacenamientoAgua" class="tag">Almacenamiento de agua</span>
+                <span v-if="reporte.necesidadHumanitaria.banos" class="tag">Baños</span>
               </div>
+              <template v-for="obs in huObservaciones" :key="obs.label">
+                <div class="card-row" style="margin-top:8px"><span class="card-label">Obs · {{ obs.label }}</span><span>{{ obs.value }}</span></div>
+              </template>
+            </div>
+            <p v-else class="sin-registros">Sin registros.</p>
+          </div>
+
+          <!-- 12. Responsable -->
+          <div class="doc-section">
+            <h3><span class="section-num">12</span> Responsable</h3>
+            <div class="doc-grid">
+              <div class="doc-field"><label>Nombre</label><span>{{ responsable.nombre }}</span></div>
+              <div class="doc-field"><label>Cargo</label><span>{{ responsable.cargo }}</span></div>
+              <div class="doc-field"><label>Fono</label><span>{{ responsable.fono }}</span></div>
+              <div class="doc-field"><label>Correo</label><span>{{ responsable.correo }}</span></div>
             </div>
           </div>
 
-          <!-- 19. Mapa de fotos -->
-          <div class="doc-section" v-if="photosWithCoords.length">
-            <h3><span class="section-num">19</span> Mapa de Ubicacion de Fotos</h3>
-            <div ref="photoMapContainer" class="photo-map"></div>
+          <!-- Declaración jurada -->
+          <div class="decl-banner">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top:1px"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <div>
+              Declaración jurada: La información presentada en este formulario EDAN tiene
+              carácter de declaración jurada. La información proporcionada debe ser correcta
+              y será verificada por las autoridades correspondientes.
+            </div>
           </div>
 
         </div>
@@ -315,14 +398,29 @@
               <div class="info-row"><span class="info-label">ID</span><span class="info-value">#{{ reporte.id_reporte }}</span></div>
               <div class="info-row"><span class="info-label">Estado</span><span class="badge" :class="getEstadoBadgeClass(reporte.estado?.nombre)">{{ reporte.estado?.nombre || 'Borrador' }}</span></div>
               <div class="info-row" v-if="reporte.usuario"><span class="info-label">Creado por</span><span class="info-value">{{ reporte.usuario?.nombre }}</span></div>
-              <div class="info-row"><span class="info-label">Poblacion</span><span class="info-value">{{ reporte.totalPoblacionAfectada || 0 }}</span></div>
-              <div class="info-row"><span class="info-label">Familias</span><span class="info-value">{{ reporte.totalFamiliasAfectadas || 0 }}</span></div>
-              <div class="info-row"><span class="info-label">Damnificadas</span><span class="info-value">{{ reporte.totalFamiliasDamnificadas || 0 }}</span></div>
-              <div class="info-row"><span class="info-label">Fecha evento</span><span class="info-value">{{ formatDate(reporte.fechaEvento) }}</span></div>
+              <div class="info-row"><span class="info-label">Poblacion</span><span class="info-value">{{ n(reporte.totalPoblacionAfectada) }}</span></div>
+              <div class="info-row"><span class="info-label">Familias</span><span class="info-value">{{ n(reporte.totalFamiliasAfectadas) }}</span></div>
+              <div class="info-row"><span class="info-label">Damnificadas</span><span class="info-value">{{ n(reporte.totalFamiliasDamnificadas) }}</span></div>
+              <div class="info-row"><span class="info-label">Fecha evento</span><span class="info-value">{{ formatDate(verFechaEvento) }}</span></div>
             </div>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Visor fullscreen de fotos -->
+    <div v-if="activa !== null && activaFoto" class="visor" @click.self="cerrarVisor">
+      <span class="visor-chip">Respaldo · {{ seccionLabelRel(activa.section) }}</span>
+      <button class="visor-close" @click="cerrarVisor" aria-label="Cerrar">&times;</button>
+      <button v-if="activaFotos.length > 1" class="visor-nav visor-prev" @click="prevFoto" aria-label="Anterior">&#8249;</button>
+      <img :src="activaFoto.url" :alt="'Foto ' + (activa.pIdx + 1)" />
+      <button v-if="activaFotos.length > 1" class="visor-nav visor-next" @click="nextFoto" aria-label="Siguiente">&#8250;</button>
+      <div v-if="activaFoto.lat || activaFoto.lon" class="visor-coords">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        {{ fmtCoord(activaFoto.lat) }}, {{ fmtCoord(activaFoto.lon) }}
+        <span v-if="activaFoto.precision > 0"> ±{{ Math.round(activaFoto.precision) }}m</span>
+      </div>
+      <span v-if="activaFotos.length > 1" class="visor-count">{{ activa.pIdx + 1 }} / {{ activaFotos.length }}</span>
     </div>
   </div>
 
@@ -336,13 +434,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass } from '../utils/estados'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import api from '../api/config'
+
+interface PhotoEntry {
+  url: string
+  lat: number
+  lon: number
+  precision: number
+}
+
+interface VisorState {
+  section: string
+  index: number
+  pIdx: number
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -352,11 +463,84 @@ const auth = useAuthStore()
 const reporte = ref<any>(null)
 const loadError = ref('')
 const isLoading = ref(true)
-const localityPhotos = ref<Array<{ label: string; url: string; lat?: number; lon?: number }>>([])
-const photoMapContainer = ref<HTMLElement | null>(null)
-let photoMapInstance: any = null
+const bySection = ref<Record<string, any[]>>({})
+const blobCache = new Map<string, string>()
+const activa = ref<VisorState | null>(null)
 
-const photosWithCoords = computed(() => localityPhotos.value.filter(p => p.lat && p.lon))
+const SECTION_FOTOS: Array<[string, string, string]> = [
+  ['establecimientosSalud', 'salud-establecimientos', 'Salud'],
+  ['danosViales', 'danos-viales', 'Vías y puentes'],
+  ['danosInfraPublica', 'danos-infra-publica', 'Infraestructura pública'],
+  ['serviciosBasicos', 'servicios-basicos', 'Servicios básicos'],
+  ['unidadesEducativas', 'unidades-educativas', 'Educación'],
+  ['danosVivienda', 'danos-vivienda', 'Viviendas'],
+  ['danosAgricultura', 'danos-agricultura', 'Agricultura'],
+  ['danosPecuarios', 'danos-pecuarios', 'Pecuarios'],
+  ['infraProductiva', 'infra-productiva', 'Infraestructura productiva']
+]
+
+const nombreTipoEvento = computed(() =>
+  (reporte.value?.tipo_evento?.nombre || reporte.value?.tipoEventoNombre || reporte.value?.tipoEvento?.nombre || ''))
+
+const verFechaEvento = computed(() => reporte.value?.fechaEvento || reporte.value?.fecha_evento || '')
+
+const flags = computed(() => {
+  const r = reporte.value || {}
+  return {
+    s03: !!r.impPoblacion || !!r.impPrimeraRespuesta,
+    s04: !!r.impSaludEstablecimientos || !!r.impSalud || !!r.impNecesidadSalud,
+    s05: !!r.impInfraestructura,
+    s06: !!r.impServicios,
+    s07: !!r.impEducacion,
+    s08: !!r.impVivienda,
+    s09: !!r.impAgropecuario,
+    s10: !!r.impProteccion,
+    s11: !!r.impNecesidadHumanitaria || !!r.impNecesidades
+  }
+})
+
+const gruposProteccion = computed(() => Array.isArray(reporte.value?.proteccion) ? reporte.value.proteccion : [])
+
+const HU_OBS: Array<[string, string]> = [
+  ['obsAlimentos', 'Alimentos'],
+  ['obsRefugioVivienda', 'Refugio / vivienda'],
+  ['obsRopaCama', 'Ropa de cama'],
+  ['obsArticulosHigiene', 'Artículos de higiene'],
+  ['obsArticulosCocina', 'Artículos de cocina'],
+  ['obsPrendasVestir', 'Prendas de vestir'],
+  ['obsHerramientas', 'Herramientas'],
+  ['obsAlmacenamientoAgua', 'Almacenamiento de agua'],
+  ['obsBanos', 'Baños']
+]
+
+const huObservaciones = computed<Array<{ label: string; value: string }>>(() => {
+  const nh = reporte.value?.necesidadHumanitaria || {}
+  return HU_OBS
+    .filter(([key]) => nh[key])
+    .map(([key, label]) => ({ label, value: String(nh[key]) }))
+})
+
+const responsable = computed(() => {
+  const r = reporte.value?.responsable || {}
+  const nombre = r.nombre || reporte.value?.nombreAlcalde || '-'
+  const cargo = r.cargo || '-'
+  const fono = r.fono || reporte.value?.fonoAlcalde || '-'
+  const correo = r.correo || '-'
+  return { nombre, cargo, fono, correo }
+})
+
+const aplicaNecesidadesSalud = computed(() => {
+  const t = nombreTipoEvento.value.trim().toLowerCase()
+    .replace(/[á]/g, 'a').replace(/[é]/g, 'e').replace(/[í]/g, 'i')
+    .replace(/[ó]/g, 'o').replace(/[ú]/g, 'u')
+  return t.includes('incendio') || t.includes('inundacion') || t.includes('sequia')
+})
+
+const activaFotos = computed<PhotoEntry[]>(() =>
+  activa.value ? fotoDe(activa.value.section, activa.value.index) : [])
+
+const activaFoto = computed<PhotoEntry | null>(() =>
+  activa.value && activaFotos.value[activa.value.pIdx] ? activaFotos.value[activa.value.pIdx] : null)
 
 onMounted(async () => {
   const id = Number(route.params.id)
@@ -365,12 +549,16 @@ onMounted(async () => {
   if (fromStore) {
     reporte.value = fromStore
     isLoading.value = false
-    loadLocalityPhotos()
+    await loadSectionPhotos()
     autoTransicionRevision()
     return
   }
   loadError.value = `Reporte #${id} no encontrado`
   isLoading.value = false
+})
+
+onUnmounted(() => {
+  blobCache.forEach(url => URL.revokeObjectURL(url))
 })
 
 async function autoTransicionRevision() {
@@ -383,43 +571,143 @@ async function autoTransicionRevision() {
   } catch { /* silencioso */ }
 }
 
-async function loadLocalityPhotos() {
+async function loadSectionPhotos() {
   const idLocalidad = reporte.value?.id_reporte
   if (!idLocalidad) return
-  const sections = [
-    ['Salud', 'salud-establecimientos'],
-    ['Viales', 'danos-viales'],
-    ['Infraestructura', 'danos-infra-publica'],
-    ['Servicios', 'servicios-basicos'],
-    ['Educacion', 'unidades-educativas'],
-    ['Vivienda', 'danos-vivienda'],
-    ['Agricultura', 'danos-agricultura'],
-    ['Pecuario', 'danos-pecuarios'],
-    ['Infra. productiva', 'infra-productiva']
-  ]
-  const photos: Array<{ label: string; url: string; lat?: number; lon?: number }> = []
-  const results = await Promise.all(sections.map(async ([label, section]) => {
-    try { return { label, items: await edanLocalidadesService.getSection(idLocalidad, section) } } catch { return { label, items: [] } }
-  }))
-  for (const result of results) {
-    for (const item of result.items as any[]) {
-      if (!item.fotografia) continue
-      try {
-        if (String(item.fotografia).startsWith('data:') || String(item.fotografia).startsWith('http')) {
-          photos.push({ label: result.label, url: item.fotografia, lat: item.coordenadaLat || item.coordenada_lat, lon: item.coordenadaLon || item.coordenada_lon })
-        } else {
-          const response = await api.get(`/upload/descargar/${encodeURIComponent(item.fotografia)}`, { responseType: 'blob' })
-          photos.push({ label: result.label, url: URL.createObjectURL(response.data), lat: item.coordenadaLat || item.coordenada_lat, lon: item.coordenadaLon || item.coordenada_lon })
-        }
-      } catch { /* unavailable */ }
+  const keys = SECTION_FOTOS
+    .map(([key]) => key)
+    .filter(key => Array.isArray(reporte.value?.[key]) && (reporte.value[key] as any[]).length > 0)
+
+  const results = await Promise.all(keys.map(async key => {
+    const entry = SECTION_FOTOS.find(([k]) => k === key)!
+    try {
+      return { key, items: await edanLocalidadesService.getSection(idLocalidad, entry[1]) }
+    } catch {
+      return { key, items: [] }
     }
+  }))
+
+  bySection.value = Object.fromEntries(results.map(r => [r.key, r.items]))
+
+  const rutas = new Set<string>()
+  Object.keys(bySection.value).forEach(section => {
+    bySection.value[section].forEach(item => {
+      if (item?.fotografia && typeof item.fotografia === 'string') rutas.add(item.fotografia)
+      if (Array.isArray(item?.fotos)) {
+        item.fotos.forEach((f: any) => {
+          const path = typeof f === 'string' ? f : (f?.ruta || '')
+          if (path && !path.startsWith('data:')) rutas.add(path)
+        })
+      }
+    })
+  })
+
+  await Promise.all(Array.from(rutas).map(async ruta => {
+    if (/^(data:|http)/i.test(ruta)) return
+    try {
+      const resp = await api.get(`/upload/descargar/${encodeURIComponent(ruta)}`, { responseType: 'blob' })
+      blobCache.set(ruta, URL.createObjectURL(resp.data))
+    } catch { /* foto no disponible */ }
+  }))
+}
+
+function fotoDe(section: string, index: unknown): PhotoEntry[] {
+  const idx = Number(index) || 0
+  const sectionItems = bySection.value[section]
+  const item = (sectionItems && sectionItems[idx]) || (reporte.value?.[section]?.[idx])
+  if (!item) return []
+  const paths: string[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(item.fotos)) {
+    item.fotos.forEach((f: any) => {
+      const path = typeof f === 'string' ? f : (f?.ruta || '')
+      if (path && !seen.has(path)) { seen.add(path); paths.push(path) }
+    })
   }
-  localityPhotos.value = photos
+  if (item.fotografia && typeof item.fotografia === 'string' && !seen.has(item.fotografia)) {
+    paths.push(item.fotografia)
+  }
+  const latBase = coordsToNum(item.coordenadaLat ?? item.coordenada_lat)
+  const lonBase = coordsToNum(item.coordenadaLon ?? item.coordenada_lon)
+  return paths.map(path => ({
+    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || path),
+    lat: latBase,
+    lon: lonBase,
+    precision: 0
+  }))
+}
+
+function seccionLabelRel(section: string): string {
+  return SECTION_FOTOS.find(([key]) => key === section)?.[2] || section
+}
+
+function abrirVisor(section: string, index: unknown, pIdx: unknown) {
+  if (!fotoDe(section, index).length) return
+  activa.value = { section, index: Number(index) || 0, pIdx: Number(pIdx) || 0 }
+}
+
+function cerrarVisor() {
+  activa.value = null
+}
+
+function prevFoto() {
+  if (!activa.value || activaFotos.value.length < 2) return
+  activa.value = { ...activa.value, pIdx: (activa.value.pIdx - 1 + activaFotos.value.length) % activaFotos.value.length }
+}
+
+function nextFoto() {
+  if (!activa.value || activaFotos.value.length < 2) return
+  activa.value = { ...activa.value, pIdx: (activa.value.pIdx + 1) % activaFotos.value.length }
+}
+
+function coordsToNum(v: any): number {
+  const num = Number(v)
+  return (!isNaN(num) && isFinite(num)) ? num : 0
+}
+
+function inc1(v: unknown): number {
+  return (Number(v) || 0) + 1
+}
+
+function fmtCoord(v: number): string {
+  return v ? v.toFixed(6) : ''
 }
 
 function formatDate(d?: string) {
   if (!d) return '-'
   try { return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' }) } catch { return d }
+}
+
+function formatHora(h?: string) {
+  if (!h) return '-'
+  const t = String(h).trim()
+  return /^\d{1,2}:\d{2}(:\d{2})?$/.test(t) ? t.slice(0, 5) : t
+}
+
+function formatoKm(v: any) {
+  const num = Number(v) || 0
+  return num ? (num === Math.round(num) ? String(num) : num.toFixed(2)) : '0'
+}
+
+function n(v: any) {
+  const num = Number(v) || 0
+  return num || 0
+}
+
+function na(v: any) {
+  return Number(v) || 0
+}
+
+function tipoLocalidadNombre(r: any): string {
+  const t = r.tipoLocalidad ?? r.tipo_localidad
+  if (t && typeof t === 'object') return String(t.nombre ?? t.tipo_localidad_nombre ?? '')
+  return String(t || '')
+}
+
+function imgFallback(e: Event) {
+  const img = e.target as HTMLImageElement
+  img.style.display = 'none'
+  img.onerror = null
 }
 
 function handleEdit() {
@@ -428,54 +716,15 @@ function handleEdit() {
   router.push({ name: 'reporte-nuevo', query: { editar: String(reporte.value.id_reporte) } })
 }
 
-watch(photosWithCoords, async (coords: any[]) => {
-  if (coords.length && photoMapContainer.value) {
-    await nextTick()
-    initPhotoMap(coords)
-  }
-})
-
-async function initPhotoMap(coords: Array<{ label: string; url: string; lat: number; lon: number }>) {
-  if (photoMapInstance) {
-    photoMapInstance.remove()
-    photoMapInstance = null
-  }
-  try {
-    const L = await import('leaflet')
-    await nextTick()
-    if (!photoMapContainer.value) return
-
-    const map = L.map(photoMapContainer.value, { zoomControl: true, attributionControl: false })
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map)
-
-    const bounds: any[] = []
-    coords.forEach((photo) => {
-      const lat = Number(photo.lat)
-      const lon = Number(photo.lon)
-      if (isNaN(lat) || isNaN(lon)) return
-
-      const icon = L.divIcon({
-        className: 'photo-marker',
-        html: `<div style="width:12px;height:12px;border-radius:50%;background:var(--accent-orange);border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.3)"></div>`,
-        iconSize: [12, 12],
-        iconAnchor: [6, 6]
-      })
-
-      L.marker([lat, lon], { icon })
-        .bindTooltip(photo.label, { direction: 'top', offset: [0, -8] })
-        .bindPopup(`<b>${photo.label}</b><br>${lat.toFixed(6)}, ${lon.toFixed(6)}`)
-        .addTo(map)
-      bounds.push([lat, lon])
-    })
-
-    if (bounds.length === 1) {
-      map.setView(bounds[0], 14)
-    } else if (bounds.length > 1) {
-      map.fitBounds(bounds, { padding: [40, 40] })
-    }
-    photoMapInstance = map
-  } catch (e) { console.error('Photo map error', e) }
+function onKeydown(e: KeyboardEvent) {
+  if (!activa.value) return
+  if (e.key === 'Escape') cerrarVisor()
+  else if (e.key === 'ArrowLeft') prevFoto()
+  else if (e.key === 'ArrowRight') nextFoto()
 }
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
@@ -484,9 +733,13 @@ async function initPhotoMap(coords: Array<{ label: string; url: string; lat: num
 .detail-main { min-width: 0; }
 .detail-document { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; }
 
-.doc-header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; }
+.doc-header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 20px 24px; }
+.doc-header-top { display: flex; justify-content: space-between; align-items: center; }
 .doc-header h2 { font-size: 16px; font-weight: 800; }
-.doc-header p { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+.doc-header p { font-size: 11px; opacity: 0.8; margin-top: 2px; letter-spacing: 2px; }
+.doc-header-meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.doc-header-meta .pill { background: rgba(255,255,255,0.15); padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+.doc-header-meta .meta-txt { font-size: 12px; opacity: 0.85; }
 
 .doc-section { padding: 16px 24px; border-bottom: 1px solid var(--gray-100); }
 .doc-section h3 { font-size: 13px; font-weight: 700; color: var(--gray-600); text-transform: uppercase; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
@@ -500,7 +753,10 @@ async function initPhotoMap(coords: Array<{ label: string; url: string; lat: num
 .detail-card { background: var(--gray-50); border: 1px solid var(--gray-100); border-radius: var(--radius); padding: 12px; margin-bottom: 8px; }
 .detail-card .card-header { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
 .card-row { display: flex; gap: 8px; font-size: 12px; padding: 3px 0; }
-.card-label { color: var(--gray-400); font-weight: 600; min-width: 80px; }
+.card-label { color: var(--gray-400); font-weight: 600; min-width: 90px; }
+
+.doc-sub { font-size: 12px; font-weight: 800; color: var(--primary); text-transform: uppercase; margin: 12px 0 6px; }
+.sin-registros { font-size: 12px; color: var(--gray-400); padding: 2px 0 6px; }
 
 .impact-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; background: var(--primary-50); color: var(--primary); }
@@ -513,13 +769,22 @@ async function initPhotoMap(coords: Array<{ label: string; url: string; lat: num
 .tag-purple { background: var(--purple-light); color: var(--purple); }
 .danger { color: var(--danger); font-weight: 700; }
 
-.locality-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.locality-photo { overflow: hidden; border: 1px solid var(--gray-200); border-radius: var(--radius); background: var(--gray-50); }
-.locality-photo img { width: 100%; height: 140px; object-fit: cover; display: block; }
-.locality-photo span { display: block; padding: 6px 8px; font-size: 11px; color: var(--gray-600); font-weight: 600; }
-.photo-coords { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--gray-400); font-family: monospace; }
-.photo-map { width: 100%; height: 300px; border-radius: var(--radius); border: 1px solid var(--gray-200); }
-:deep(.photo-marker) { background: transparent; border: none; }
+.item-fotos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.foto-thumb { width: 96px; }
+.foto-thumb img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--gray-200); cursor: pointer; display: block; background: var(--gray-50); }
+.foto-coords { display: block; margin-top: 4px; font-size: 9px; color: var(--gray-400); font-family: monospace; text-align: center; word-break: break-all; }
+
+.decl-banner { display: flex; gap: 10px; align-items: flex-start; margin: 16px 24px 24px; padding: 14px; background: var(--warning-light); border: 1px solid var(--warning); border-radius: 12px; font-size: 12px; color: var(--gray-600); line-height: 1.5; }
+
+.visor { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 999; display: flex; align-items: center; justify-content: center; }
+.visor img { max-width: 90vw; max-height: 80vh; object-fit: contain; border-radius: 6px; }
+.visor-chip { position: absolute; top: 16px; left: 16px; background: rgba(255,255,255,0.12); color: #fff; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; }
+.visor-coords { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.12); color: #fff; font-size: 12px; padding: 8px 12px; border-radius: 10px; display: flex; gap: 6px; align-items: center; font-family: monospace; }
+.visor-count { position: absolute; bottom: 18px; right: 18px; background: rgba(255,255,255,0.12); color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 8px; }
+.visor-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; border: none; font-size: 20px; cursor: pointer; line-height: 1; }
+.visor-prev { left: 16px; }
+.visor-next { right: 16px; }
+.visor-close { position: absolute; top: 16px; right: 16px; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; border: none; font-size: 18px; cursor: pointer; line-height: 1; }
 
 .detail-sidebar { position: sticky; top: 20px; }
 .info-rows { display: flex; flex-direction: column; gap: 8px; }
@@ -532,8 +797,6 @@ async function initPhotoMap(coords: Array<{ label: string; url: string; lat: num
 .badge-warning { background: var(--warning-light); color: var(--warning); }
 .badge-danger { background: var(--danger-light); color: var(--danger); }
 .loading-page, .empty-page { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px; gap: 16px; }
-
-.rea-theme { }
 
 @media (max-width: 900px) { .detail-layout { grid-template-columns: 1fr; } }
 </style>

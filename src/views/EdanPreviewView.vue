@@ -160,7 +160,6 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEdanStore } from '../stores/edan'
-import { edanService } from '../api/edan'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 
@@ -197,58 +196,46 @@ onMounted(() => {
 })
 
 function goBack() {
-  if (data.value?.modoConsolidar) {
-    router.push({ name: 'edan-nuevo', query: { consolidar: 'true' } })
-  } else {
-    router.push({ name: 'edan-nuevo' })
-  }
+  router.push({ name: 'edan-nuevo' })
 }
 
 async function submitEdan() {
   if (!data.value) return
   submitting.value = true
   try {
-    if (data.value.modoConsolidar) {
-      await edanService.consolidar(
-        data.value.id_municipio || auth.idMunicipio || 0,
-        data.value.idTipoEvento,
-        data.value.localidad_ids || []
-      )
-    } else {
-      await edan.crearEvaluacion({
-        id_departamento: auth.idDepartamento || data.value.id_departamento || 0,
-        id_provincia: auth.idProvincia || data.value.id_provincia || 0,
-        id_municipio: auth.idMunicipio || data.value.id_municipio || 0,
-        nombreAlcalde: data.value.nombreAlcalde,
-        fonoAlcalde: data.value.fonoAlcalde,
-        fechaLlenado: data.value.fechaLlenado,
-        fechaEvento: data.value.fechaEvento,
-        horaEvento: data.value.horaEvento,
-        localidadesAfectadas: data.value.localidadesAfectadas,
-        totalPoblacionAfectada: data.value.totalPoblacionAfectada,
-        totalFamiliasAfectadas: data.value.totalFamiliasAfectadas,
-        totalFamiliasDamnificadas: data.value.totalFamiliasDamnificadas,
-        idTipoEvento: data.value.idTipoEvento,
-        impactoPoblacion: data.value.impactoPoblacion,
-        necesidadPrimeraRespuesta: data.value.necesidadPrimeraRespuesta,
-        establecimientosSalud: data.value.establecimientosSalud,
-        necesidadSalud: data.value.necesidadSalud,
-        danosViales: data.value.danosViales,
-        danosInfraPublica: data.value.danosInfraPublica,
-        serviciosBasicos: data.value.serviciosBasicos,
-        unidadesEducativas: data.value.unidadesEducativas,
-        afectacionEducativa: data.value.afectacionEducativa,
-        danosVivienda: data.value.danosVivienda,
-        danosAgricultura: data.value.danosAgricultura,
-        danosPecuarios: data.value.danosPecuarios,
-        infraProductiva: data.value.infraProductiva,
-        proteccion: data.value.proteccion,
-        necesidadHumanitaria: data.value.necesidadHumanitaria,
-        comunidadesAfectadas: data.value.comunidadesAfectadas,
-        responsable: data.value.responsable,
-        id_estado: 1
-      } as any)
-    }
+    await edan.crearEvaluacion({
+      id_departamento: auth.idDepartamento || data.value.id_departamento || 0,
+      id_provincia: auth.idProvincia || data.value.id_provincia || 0,
+      id_municipio: auth.idMunicipio || data.value.id_municipio || 0,
+      nombreAlcalde: data.value.nombreAlcalde,
+      fonoAlcalde: data.value.fonoAlcalde,
+      fechaLlenado: data.value.fechaLlenado,
+      fechaEvento: data.value.fechaEvento,
+      horaEvento: data.value.horaEvento,
+      localidadesAfectadas: data.value.localidadesAfectadas,
+      totalPoblacionAfectada: data.value.totalPoblacionAfectada,
+      totalFamiliasAfectadas: data.value.totalFamiliasAfectadas,
+      totalFamiliasDamnificadas: data.value.totalFamiliasDamnificadas,
+      idTipoEvento: data.value.idTipoEvento,
+      impactoPoblacion: data.value.impactoPoblacion,
+      necesidadPrimeraRespuesta: data.value.necesidadPrimeraRespuesta,
+      establecimientosSalud: data.value.establecimientosSalud,
+      necesidadSalud: data.value.necesidadSalud,
+      danosViales: data.value.danosViales,
+      danosInfraPublica: data.value.danosInfraPublica,
+      serviciosBasicos: data.value.serviciosBasicos,
+      unidadesEducativas: data.value.unidadesEducativas,
+      afectacionEducativa: data.value.afectacionEducativa,
+      danosVivienda: data.value.danosVivienda,
+      danosAgricultura: data.value.danosAgricultura,
+      danosPecuarios: data.value.danosPecuarios,
+      infraProductiva: data.value.infraProductiva,
+      proteccion: data.value.proteccion,
+      necesidadHumanitaria: data.value.necesidadHumanitaria,
+      comunidadesAfectadas: data.value.comunidadesAfectadas,
+      responsable: data.value.responsable,
+      id_estado: 1
+    } as any)
     sessionStorage.removeItem('edan_preview')
     sessionStorage.removeItem('consolidar_data')
     router.push('/edan')

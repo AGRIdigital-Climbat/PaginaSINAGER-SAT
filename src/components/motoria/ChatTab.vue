@@ -35,7 +35,7 @@
                 <div class="msg-text" v-html="renderMd(m.texto)"></div>
 
                 <div v-if="m.fuentes.length" class="fuentes">
-                  <button class="fuentes-toggle" :class="{ open: m.fuentesAbiertas }" @click="m.fuentesAbiertas = !m.fuentesAbiertas">
+                  <button class="btn-ghost btn-sm" :class="{ open: m.fuentesAbiertas }" @click="m.fuentesAbiertas = !m.fuentesAbiertas">
                     <span class="ft-left">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
                       Fuentes ({{ m.fuentes.length }} documentos)
@@ -59,7 +59,7 @@
                 </div>
               </template>
 
-              <button v-if="m.rol === 'assistant' && m.texto && !m.loading" class="copy-btn" title="Copiar respuesta" @click="copiar(m)">
+              <button v-if="m.rol === 'assistant' && m.texto && !m.loading" class="btn-copy" title="Copiar respuesta" @click="copiar(m)">
                 <svg v-if="m.copiado" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
                 <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
                 {{ m.copiado ? 'Copiado' : 'Copiar' }}
@@ -76,7 +76,7 @@
       <Transition name="fuentes">
         <div v-if="muestraSugerencias" class="suggestions">
           <span class="suggestions-label">Que deseas consultar?</span>
-          <button v-for="s in SUGERENCIAS" :key="s" class="suggestion-chip" @click="usarSugerencia(s)">{{ s }}</button>
+          <button v-for="s in SUGERENCIAS" :key="s" class="btn-suggestion" @click="usarSugerencia(s)">{{ s }}</button>
         </div>
       </Transition>
 
@@ -84,7 +84,7 @@
         <div class="input-box">
           <textarea ref="ta" v-model="input" rows="1" placeholder="Escriba su consulta juridica..." @input="ajustarAlto" @keydown="onKeydown"></textarea>
         </div>
-        <button class="send-btn" :disabled="enviando || !input.trim()" title="Enviar" @click="enviar">
+        <button class="btn-send" :disabled="enviando || !input.trim()" title="Enviar" @click="enviar">
           <span v-if="enviando" class="spin"></span>
           <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
         </button>
@@ -233,9 +233,7 @@ const muestraSugerencias = computed(() => mensajes.value.length === 1)
 .msg-text:deep(a) { color: var(--primary-light); text-decoration: underline; }
 .cita-chip { display: inline-block; background: linear-gradient(135deg, #c9a84c22, #c9a84c33); border: 1px solid #c9a84c; color: var(--accent); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin: 0 2px; vertical-align: baseline; line-height: 1.6; }
 .fuentes { margin-top: 12px; border-top: 1px dashed var(--gray-200); padding-top: 10px; }
-.fuentes-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 12.5px; font-weight: 600; color: var(--gray-500); background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 7px 12px; }
 .ft-left { display: inline-flex; align-items: center; gap: 8px; }
-.fuentes-toggle:hover { color: var(--gray-900); border-color: var(--gray-200); }
 .fuentes-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .fuente-item { display: flex; gap: 10px; align-items: flex-start; background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 10px 12px; }
 .fuente-num { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: rgba(99,102,241,0.09); color: var(--primary-light); font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
@@ -243,8 +241,6 @@ const muestraSugerencias = computed(() => mensajes.value.length === 1)
 .fuente-info strong { color: var(--gray-900); }
 .fuente-numeral { color: var(--gray-400); font-size: 12px; }
 .fuente-similitud { margin-left: auto; font-size: 11px; color: var(--gray-400); font-family: monospace; }
-.copy-btn { margin-top: 10px; font-size: 11.5px; color: var(--gray-400); padding: 4px 10px; border-radius: 7px; background: var(--gray-50); border: 1px solid var(--gray-200); display: inline-flex; align-items: center; gap: 6px; }
-.copy-btn:hover { color: var(--primary-light); border-color: rgba(99,102,241,0.4); }
 .typing { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
 .typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary-light); animation: bounce 1.2s infinite; }
 .typing-dot:nth-child(2) { animation-delay: 0.15s; }
@@ -254,14 +250,10 @@ const muestraSugerencias = computed(() => mensajes.value.length === 1)
 .chat-footer { padding: 10px 8px 18px; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .suggestions-label { font-size: 12px; color: var(--gray-400); width: 100%; margin-bottom: 2px; }
-.suggestion-chip { font-size: 12.5px; color: var(--gray-500); background: #ffffff; border: 1px solid var(--gray-200); border-radius: 999px; padding: 7px 14px; transition: all 0.15s; }
-.suggestion-chip:hover { color: var(--primary-light); border-color: rgba(99,102,241,0.5); background: rgba(99,102,241,0.09); }
 .chat-input-area { display: flex; align-items: flex-end; gap: 10px; background: #ffffff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 10px; transition: border-color 0.15s, box-shadow 0.15s; }
 .chat-input-area:focus-within { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
 .input-box { position: relative; flex: 1; }
 .input-box textarea { width: 100%; border: none; outline: none; background: transparent; resize: none; font-size: 14.5px; line-height: 1.5; max-height: 140px; padding: 8px 4px; font-family: inherit; }
-.send-btn { flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--primary-light), var(--primary)); color: #fff; font-size: 15px; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(99,102,241,0.35); }
-.send-btn:disabled { opacity: 0.45; box-shadow: none; }
 .spin { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .msg-enter-active { transition: all 0.3s ease; }

@@ -10,7 +10,7 @@
     <div class="search-form">
       <div class="search-input-row">
         <input v-model="pregunta" type="text" class="search-input" placeholder="Escriba su consulta..." @keydown="onKeydown" />
-        <button class="send-btn" :disabled="buscando || !pregunta.trim()" @click="buscar">
+        <button class="btn-send" :disabled="buscando || !pregunta.trim()" @click="buscar">
           <span v-if="buscando" class="spin"></span>
           <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         </button>
@@ -149,8 +149,6 @@ async function buscar() {
 .search-input { flex: 1; padding: 12px 16px; border: 1.5px solid var(--gray-200); border-radius: 12px; font-size: 15px; font-family: inherit; background: #fff; outline: none; transition: border-color 0.15s; }
 .search-input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
 
-.send-btn { flex-shrink: 0; width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, var(--primary-light), var(--primary)); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 16px rgba(99,102,241,0.35); }
-.send-btn:disabled { opacity: 0.45; box-shadow: none; }
 
 .search-options { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .opt-label { font-size: 12px; font-weight: 600; color: var(--gray-500); }

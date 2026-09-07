@@ -4,6 +4,7 @@ import type { ReporteResumen, ReporteFormData, ReporteEstadoFiltro } from '../ty
 import { reportesService } from '../api/reportes'
 import { useAuthStore } from './auth'
 import { edanLocalidadesService } from '../api/edanLocalidades'
+import { edanV2Service } from '../api/edanV2'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
 
 export const useReportesStore = defineStore('reportes', () => {
@@ -69,6 +70,16 @@ export const useReportesStore = defineStore('reportes', () => {
 
   const reportesPorEstado = computed(() => getEstadoCounts(reportes.value))
 
+  // Mapa: un expediente por localidad (todas sus secciones y fotos)
+  const mapExpedientes = computed(() => {
+    const list: any[] = []
+    reportes.value.forEach(localidad => {
+      const exp = extractLocalidadExpediente(localidad)
+      if (exp) list.push(exp)
+    })
+    return list
+  })
+
   // Mapa: todos los marcadores con coordenadas (puede haber múltiples por localidad)
   const mapMarkers = computed(() => {
     const markers: any[] = []
@@ -79,6 +90,62 @@ export const useReportesStore = defineStore('reportes', () => {
   })
 
   // Valida coordenadas como en Flutter
+  const SECCIONES_META: Record<string, { label: string; color: string }> = {
+    establecimientosSalud: { label: 'Salud', color: '#ef4444' },
+    danosViales: { label: 'Vías y puentes', color: '#3b82f6' },
+    danosInfraPublica: { label: 'Infraestructura pública', color: '#f97316' },
+    unidadesEducativas: { label: 'Educación', color: '#8b5cf6' },
+    danosVivienda: { label: 'Viviendas', color: '#22c55e' },
+    danosAgricultura: { label: 'Agricultura', color: '#eab308' },
+    danosPecuarios: { label: 'Pecuario', color: '#ec4899' },
+    infraProductiva: { label: 'Infraestructura productiva', color: '#64748b' }
+  }
+
+  // Datos clave por sección/ítem, usados en popup-expediente y en marcadores
+  function seccionDatos(section: string, item: any): Record<string, string> {
+    const datos: Record<string, string> = {}
+    if (section === 'establecimientosSalud') {
+      if (item.nombreEstablecimiento) datos['Establecimiento'] = item.nombreEstablecimiento
+      if (item.comunidad) datos['Comunidad'] = item.comunidad
+      if (item.nivelAtencion) datos['Nivel'] = item.nivelAtencion
+      if (item.medicosAfectados > 0) datos['Médicos'] = String(item.medicosAfectados)
+      if (item.enfermerasAfectados > 0) datos['Enfermeras'] = String(item.enfermerasAfectados)
+    } else if (section === 'danosViales') {
+      if (item.viaPuente || item.tipo) datos['Tipo'] = item.viaPuente || item.tipo
+      if (item.tramo) datos['Tramo'] = item.tramo
+      if (item.kmDanio > 0) datos['Km daño'] = String(item.kmDanio)
+    } else if (section === 'danosInfraPublica') {
+      if (item.comunidad) datos['Comunidad'] = item.comunidad
+      if (item.tipoEstructura) datos['Estructura'] = item.tipoEstructura
+    } else if (section === 'unidadesEducativas') {
+      if (item.nombreEstablecimiento) datos['Establecimiento'] = item.nombreEstablecimiento
+      if (item.comunidad) datos['Comunidad'] = item.comunidad
+    } else if (section === 'danosVivienda') {
+      if (item.comunidad) datos['Comunidad'] = item.comunidad
+      if (item.danoParcial > 0) datos['Daño parcial'] = String(item.danoParcial)
+      if (item.danoTotal > 0) datos['Daño total'] = String(item.danoTotal)
+    } else if (section === 'danosAgricultura') {
+      if (item.tipoCultivo) datos['Cultivo'] = item.tipoCultivo
+      if (item.hectareasAfectadas > 0) datos['Hect. afectadas'] = String(item.hectareasAfectadas)
+    } else if (section === 'danosPecuarios') {
+      if (item.especie) datos['Especie'] = item.especie
+      if (item.raza) datos['Raza'] = item.raza
+      if (item.animalesAfectados > 0) datos['Afectados'] = String(item.animalesAfectados)
+    } else if (section === 'infraProductiva') {
+      if (item.tipo) datos['Tipo'] = item.tipo
+    }
+
+    // Daño (común a varias secciones)
+    const danoParcial = item.danoParcial === true || item.danoParcial > 0
+    const danoTotal = item.danoTotal === true || item.danoTotal > 0
+    if (danoParcial || danoTotal) {
+      if (danoParcial && danoTotal) datos['Daño'] = 'Parcial y total'
+      else if (danoParcial) datos['Daño'] = 'Parcial'
+      else if (danoTotal) datos['Daño'] = 'Total'
+    }
+    return datos
+  }
+
   function coordsValidas(lat: any, lon: any): boolean {
     const la = Number(lat)
     const lo = Number(lon)
@@ -94,84 +161,22 @@ export const useReportesStore = defineStore('reportes', () => {
     const markers: any[] = []
     const vistos = new Set<string>()
     
-    const sectionLabels: Record<string, { label: string; color: string }> = {
-      establecimientosSalud: { label: 'Salud', color: '#ef4444' },
-      danosViales: { label: 'Vías y puentes', color: '#3b82f6' },
-      danosInfraPublica: { label: 'Infraestructura pública', color: '#f97316' },
-      unidadesEducativas: { label: 'Educación', color: '#8b5cf6' },
-      danosVivienda: { label: 'Viviendas', color: '#22c55e' },
-      danosAgricultura: { label: 'Agricultura', color: '#eab308' },
-      danosPecuarios: { label: 'Pecuario', color: '#ec4899' },
-      infraProductiva: { label: 'Infraestructura productiva', color: '#64748b' }
-    }
-
     // Iterar sobre cada sección como en Flutter
-    Object.keys(sectionLabels).forEach(section => {
+    Object.keys(SECCIONES_META).forEach(section => {
       const items = (localidad as any)[section]
-      if (!Array.isArray(items) || items.length === 0) {
-        console.log('[extract] Sección', section, 'vacia o no array')
-        return
-      }
-      console.log('[extract] Sección', section, 'items:', items.length)
+      if (!Array.isArray(items) || items.length === 0) return
+      const { label, color } = SECCIONES_META[section]
 
       items.forEach((item: any) => {
-        const { label, color } = sectionLabels[section]
-        
         // Extraer coordenadas del item
         let coordLat = item.coordenadaLat || item.coordenada_lat || 0
         let coordLon = item.coordenadaLon || item.coordenada_lon || 0
-        console.log('[extract] Item coords:', coordLat, coordLon, 'validas:', coordsValidas(coordLat, coordLon))
-        
-        // Construir datos del popup
-        const datos: Record<string, string> = {}
-        
-        // Datos específicos por sección
-        if (section === 'establecimientosSalud') {
-          if (item.nombreEstablecimiento) datos['Establecimiento'] = item.nombreEstablecimiento
-          if (item.comunidad) datos['Comunidad'] = item.comunidad
-          if (item.nivelAtencion) datos['Nivel'] = item.nivelAtencion
-          if (item.medicosAfectados > 0) datos['Médicos'] = String(item.medicosAfectados)
-          if (item.enfermerasAfectados > 0) datos['Enfermeras'] = String(item.enfermerasAfectados)
-        } else if (section === 'danosViales') {
-          if (item.viaPuente || item.tipo) datos['Tipo'] = item.viaPuente || item.tipo
-          if (item.tramo) datos['Tramo'] = item.tramo
-          if (item.kmDanio > 0) datos['Km daño'] = String(item.kmDanio)
-        } else if (section === 'danosInfraPublica') {
-          if (item.comunidad) datos['Comunidad'] = item.comunidad
-          if (item.tipoEstructura) datos['Estructura'] = item.tipoEstructura
-        } else if (section === 'unidadesEducativas') {
-          if (item.nombreEstablecimiento) datos['Establecimiento'] = item.nombreEstablecimiento
-          if (item.comunidad) datos['Comunidad'] = item.comunidad
-        } else if (section === 'danosVivienda') {
-          if (item.comunidad) datos['Comunidad'] = item.comunidad
-          if (item.danoParcial > 0) datos['Daño parcial'] = String(item.danoParcial)
-          if (item.danoTotal > 0) datos['Daño total'] = String(item.danoTotal)
-        } else if (section === 'danosAgricultura') {
-          if (item.tipoCultivo) datos['Cultivo'] = item.tipoCultivo
-          if (item.hectareasAfectadas > 0) datos['Hect. afectadas'] = String(item.hectareasAfectadas)
-        } else if (section === 'danosPecuarios') {
-          if (item.especie) datos['Especie'] = item.especie
-          if (item.raza) datos['Raza'] = item.raza
-          if (item.animalesAfectados > 0) datos['Afectados'] = String(item.animalesAfectados)
-        } else if (section === 'infraProductiva') {
-          if (item.tipo) datos['Tipo'] = item.tipo
-        }
-        
-        // Daño (común a varias secciones)
-        const danoParcial = item.danoParcial === true || item.danoParcial > 0
-        const danoTotal = item.danoTotal === true || item.danoTotal > 0
-        if (danoParcial || danoTotal) {
-          if (danoParcial && danoTotal) datos['Daño'] = 'Parcial y total'
-          else if (danoParcial) datos['Daño'] = 'Parcial'
-          else if (danoTotal) datos['Daño'] = 'Total'
-        }
 
         // Generar clave única como en Flutter
         const idLugar = localidad.idLocal || localidad.idEdanLocalidad || localidad.localidad || ''
         const clave = `${idLugar}|${label}|${coordLat},${coordLon}`
         
         if (!vistos.has(clave) && coordsValidas(coordLat, coordLon)) {
-          console.log('[extract] Marcador agregado:', label, coordLat, coordLon)
           vistos.add(clave)
           markers.push({
             id_edan_localidad: localidad.idEdanLocalidad || localidad.id_localidad,
@@ -189,7 +194,7 @@ export const useReportesStore = defineStore('reportes', () => {
             lon: Number(coordLon),
             seccion: label,
             color,
-            datos,
+            datos: seccionDatos(section, item),
             fotografia: item.fotografia || null,
             fotos: item.fotos || []
           })
@@ -198,6 +203,72 @@ export const useReportesStore = defineStore('reportes', () => {
     })
 
     return markers
+  }
+
+  // Expediente: agrupa TODA una localidad en un solo marcador con sus secciones y fotos
+  function extractLocalidadExpediente(localidad: any): any {
+    const secciones: any[] = []
+    let lat = 0
+    let lon = 0
+    let total_fotos = 0
+
+    Object.keys(SECCIONES_META).forEach(section => {
+      const items = (localidad as any)[section]
+      if (!Array.isArray(items) || items.length === 0) return
+      const { label, color } = SECCIONES_META[section]
+      const expItems: any[] = []
+
+      items.forEach((item: any, idx: number) => {
+        const coordLat = Number(item.coordenadaLat || item.coordenada_lat || 0)
+        const coordLon = Number(item.coordenadaLon || item.coordenada_lon || 0)
+        const valida = coordsValidas(coordLat, coordLon)
+        if (valida && lat === 0 && lon === 0) {
+          lat = coordLat
+          lon = coordLon
+        }
+        const fotos = (item.fotos || []).map((f: any) => f.ruta || f).filter(Boolean)
+        const fotografia = item.fotografia || null
+        total_fotos += fotos.length + (fotografia ? 1 : 0)
+        expItems.push({
+          itemKey: `${section}|${idx}`,
+          seccionLabel: label,
+          coords: valida ? [coordLat, coordLon] : null,
+          fotoCount: fotos.length + (fotografia ? 1 : 0),
+          datos: seccionDatos(section, item),
+          fotos,
+          fotografia
+        })
+      })
+
+      if (expItems.length) secciones.push({ clave: section, label, color, items: expItems })
+    })
+
+    if (secciones.length === 0) return null
+
+    const itemsFlatten = secciones.flatMap(s => s.items)
+    return {
+      id_edan_localidad: localidad.idEdanLocalidad || localidad.id_localidad || localidad.idLocal || '',
+      id_usuario: localidad.idUsuario,
+      comunidad: localidad.localidad || localidad.comunidad,
+      localidad_nombre: localidad.localidad,
+      fecha_evento: localidad.fechaEvento,
+      tipo_evento: localidad.tipoEvento,
+      tipo_evento_nombre: localidad.tipoEvento?.nombre || localidad.tipoEventoNombre,
+      estado: localidad.estado,
+      estado_nombre: localidad.estadoLocalidad?.nombre || localidad.estado?.nombre,
+      descripcion: localidad.descripcion,
+      departamento: localidad.departamento,
+      provincia: localidad.provincia,
+      municipio: localidad.municipio,
+      lat,
+      lon,
+      secciones,
+      total_fotos,
+      total_items: itemsFlatten.length,
+      puntos_con_coords: itemsFlatten.filter(it => it.coords).length,
+      puntos_sin_coords: itemsFlatten.filter(it => !it.coords).length,
+      color: secciones[0].color
+    }
   }
 
   function localidadToReporte(localidad: any): ReporteResumen {
@@ -296,6 +367,31 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
+  /** Carga los reportes desde la API v2 (documento comprimido). Útil para el mapa. */
+  async function loadReportesV2(): Promise<boolean> {
+    const auth = useAuthStore()
+    if (!auth.userId) return false
+    isLoading.value = true
+    error.value = null
+    try {
+      let localidades: any[]
+      if (auth.idRol === 6 && auth.idMunicipio) {
+        localidades = await edanV2Service.getByMunicipio(auth.idMunicipio)
+      } else if (auth.idRol === 1) {
+        localidades = await edanV2Service.listarMisReportes({})
+      } else {
+        localidades = await edanV2Service.listarMisReportes({ idUsuario: auth.userId })
+      }
+      reportes.value = localidades.map(localidadToReporte)
+      return true
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al cargar reportes (v2)'
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   async function loadAllReportes() {
     isLoadingAll.value = true
     error.value = null
@@ -376,6 +472,21 @@ export const useReportesStore = defineStore('reportes', () => {
       return true
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al eliminar reporte'
+      return false
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  async function deleteLocalidad(idLocalidad: number): Promise<boolean> {
+    isLoading.value = true
+    error.value = null
+    try {
+      await edanLocalidadesService.deleteLocalidad(idLocalidad)
+      reportes.value = reportes.value.filter(r => r.id_reporte !== idLocalidad)
+      return true
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al eliminar la localidad'
       return false
     } finally {
       isLoading.value = false
@@ -466,7 +577,7 @@ export const useReportesStore = defineStore('reportes', () => {
 
   return {
     reportes, allReportes, isLoading, isLoadingAll, isSubmitting, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
-    totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado, mapMarkers,
-    loadReportes, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch
+    totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado, mapMarkers, mapExpedientes, SECCIONES_META,
+    loadReportes, loadReportesV2, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, deleteLocalidad, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch
   }
 })

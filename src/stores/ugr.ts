@@ -1,0 +1,292 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { useAuthStore } from './auth'
+import { edanLocalidadesService } from '../api/edanLocalidades'
+import { edanService } from '../api/edan'
+
+export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
+  1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
+  2: { key: 'enviadoUgr', label: 'Enviado UGR', color: '#475569' },
+  6: { key: 'enRevisionUgr', label: 'En revisión', color: '#D97706' },
+  3: { key: 'aprobadoUgr', label: 'Aprobado', color: '#047857' },
+  4: { key: 'rechazadoUgr', label: 'Rechazado', color: '#B91C1C' },
+  5: { key: 'aprobadoAjuste', label: 'Aprobado con ajuste', color: '#047857' }
+}
+
+interface UgrLocalidad {
+  [key: string]: any
+}
+
+function estadoId(l: UgrLocalidad): number {
+  const id = Number(l.idEdanLocalidadEstado ?? l.id_edan_localidad_estado)
+  if (Number.isFinite(id) && id > 0) return id
+  const n = String(l.estadoLocalidad?.nombre || l.estado?.nombre || '').toLowerCase()
+  if (n.includes('borrador')) return 1
+  if (n.includes('revisi')) return 6
+  if (n.includes('rechazado')) return 4
+  if (n.includes('aprobado')) return 3
+  if (n.includes('enviado')) return 2
+  return 1
+}
+
+function nombreLocalidad(l: UgrLocalidad): string {
+  return l.localidad || l.comunidad || l.nombre || 'Sin nombre'
+}
+
+function tipoEventoNombre(l: UgrLocalidad): string {
+  return l.tipoEvento?.nombre || l.tipoEventoNombre || 'Sin evento'
+}
+
+export const useUgrStore = defineStore('ugr', () => {
+  const auth = useAuthStore()
+
+  const localidades = ref<UgrLocalidad[]>([])
+  const loading = ref(false)
+  const procesando = ref(false)
+  const error = ref('')
+  const mensaje = ref('')
+  const mensajeTipo = ref<'ok' | 'error'>('ok')
+
+  const vista = ref<'todas' | 'sinConsolidar' | 'consolidadas'>('todas')
+  const busqueda = ref('')
+  const modoConsolidacion = ref(false)
+  const idsSeleccionados = ref(new Set<number>())
+
+  async function cargar() {
+    loading.value = true
+    error.value = ''
+    try {
+      if (auth.idMunicipio) {
+        localidades.value = await edanLocalidadesService.getByMunicipio(auth.idMunicipio)
+      }
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al cargar localidades'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function salir() {
+    modoConsolidacion.value = false
+    idsSeleccionados.value = new Set()
+    busqueda.value = ''
+    vista.value = 'todas'
+    mensaje.value = ''
+  }
+
+  const sinConsolidar = computed(() => localidades.value.filter(l => !(Number(l.idEdan || l.id_edan) > 0)))
+  const consolidadas = computed(() => localidades.value.filter(l => Number(l.idEdan || l.id_edan) > 0))
+
+  const resumen = computed(() => ({
+    total: localidades.value.length,
+    sinConsolidar: sinConsolidar.value.length,
+    consolidadas: consolidadas.value.length
+  }))
+
+  const filtradas = computed(() => {
+    let lista = [...localidades.value]
+    if (vista.value === 'sinConsolidar') lista = lista.filter(l => !(Number(l.idEdan || l.id_edan) > 0))
+    else if (vista.value === 'consolidadas') lista = lista.filter(l => Number(l.idEdan || l.id_edan) > 0)
+
+    const q = busqueda.value.trim().toLowerCase()
+    if (q) {
+      lista = lista.filter(l =>
+        nombreLocalidad(l).toLowerCase().includes(q) ||
+        tipoEventoNombre(l).toLowerCase().includes(q) ||
+        (l.usuario?.nombre || l.usuarioNombre || '').toLowerCase().includes(q)
+      )
+    }
+
+    return lista.sort((a, b) => {
+      const fa = String(a.fechaModificacion || a.fechaLlenado || a.fechaEvento || '')
+      const fb = String(b.fechaModificacion || b.fechaLlenado || b.fechaEvento || '')
+      return fb.localeCompare(fa)
+    })
+  })
+
+  interface GrupoLocalidad {
+    nombreEvento: string
+    localidades: UgrLocalidad[]
+  }
+
+  const grupos = computed(() => {
+    const sin: GrupoLocalidad[] = []
+    const con: GrupoLocalidad[] = []
+    const mapSin = new Map<string, UgrLocalidad[]>()
+    const mapCon = new Map<string, UgrLocalidad[]>()
+
+    filtradas.value.forEach(l => {
+      const key = tipoEventoNombre(l)
+      if (Number(l.idEdan || l.id_edan) > 0) {
+        if (!mapCon.has(key)) mapCon.set(key, [])
+        mapCon.get(key)!.push(l)
+      } else {
+        if (!mapSin.has(key)) mapSin.set(key, [])
+        mapSin.get(key)!.push(l)
+      }
+    })
+
+    mapSin.forEach((lista, key) => sin.push({ nombreEvento: key, localidades: lista }))
+    mapCon.forEach((lista, key) => con.push({ nombreEvento: key, localidades: lista }))
+    sin.sort((a, b) => a.nombreEvento.localeCompare(b.nombreEvento))
+    con.sort((a, b) => a.nombreEvento.localeCompare(b.nombreEvento))
+    return { sin, con }
+  })
+
+  const aprobadasSinConsolidar = computed(() =>
+    localidades.value.filter(l => estadoId(l) === 3 && !(Number(l.idEdan || l.id_edan) > 0))
+  )
+
+  function estado(l: UgrLocalidad) {
+    return ESTADOS_LOCALIDAD[estadoId(l)] || ESTADOS_LOCALIDAD[1]
+  }
+
+  function esRevisable(l: UgrLocalidad): boolean {
+    const id = estadoId(l)
+    return id === 2 || id === 6
+  }
+
+  function esSeleccionable(l: UgrLocalidad): boolean {
+    return estadoId(l) === 3 && !(Number(l.idEdan || l.id_edan) > 0)
+  }
+
+  function tipoLocalidadNombre(l: UgrLocalidad): string {
+    const t = l.tipoLocalidad ?? l.tipoLocalidadNombre
+    if (t && typeof t === 'object') return t.nombre || ''
+    return String(t || '')
+  }
+
+  function impactosActivos(l: UgrLocalidad): string[] {
+    const labels: Array<[string, string]> = [
+      ['impPoblacion', 'Población'],
+      ['impSalud', 'Salud'],
+      ['impInfraestructura', 'Infraestructura'],
+      ['impServicios', 'Servicios'],
+      ['impEducacion', 'Educación'],
+      ['impVivienda', 'Vivienda'],
+      ['impAgropecuario', 'Agropecuario'],
+      ['impProteccion', 'Protección'],
+      ['impNecesidades', 'Necesidades']
+    ]
+    return labels.filter(([flag]) => l[flag]).map(([, label]) => label)
+  }
+
+  async function pasarARevision(l: UgrLocalidad): Promise<boolean> {
+    if (estadoId(l) !== 2) return true
+    const id = l.idEdanLocalidad || l.id_edan_localidad
+    if (!id) return true
+    try {
+      await edanLocalidadesService.updateState(id, 6)
+      l.idEdanLocalidadEstado = 6
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function cambiarEstado(l: UgrLocalidad, nuevoEstado: number): Promise<boolean> {
+    procesando.value = true
+    mensaje.value = ''
+    try {
+      const id = l.idEdanLocalidad || l.id_edan_localidad
+      if (!id) throw new Error('Localidad sin identificador')
+      await edanLocalidadesService.updateState(id, nuevoEstado)
+      const estadoFinal = ESTADOS_LOCALIDAD[nuevoEstado] || ESTADOS_LOCALIDAD[1]
+      mensaje.value = `Localidad "${nombreLocalidad(l)}" quedó como ${estadoFinal.label.toLowerCase()}`
+      mensajeTipo.value = 'ok'
+      await cargar()
+      return true
+    } catch (e: any) {
+      mensaje.value = e.response?.data?.detail || 'Error al cambiar el estado'
+      mensajeTipo.value = 'error'
+      return false
+    } finally {
+      procesando.value = false
+    }
+  }
+
+  function activarConsolidacion(): boolean {
+    if (aprobadasSinConsolidar.value.length === 0) {
+      mensaje.value = 'No hay localidades aprobadas sin consolidar para consolidar'
+      mensajeTipo.value = 'error'
+      return false
+    }
+    modoConsolidacion.value = true
+    idsSeleccionados.value = new Set()
+    return true
+  }
+
+  function toggleSeleccion(l: UgrLocalidad): string | null {
+    if (!modoConsolidacion.value || !esSeleccionable(l)) return null
+    const id = Number(l.idEdanLocalidad || l.id_edan_localidad)
+    if (!id) return null
+    const sel = idsSeleccionados.value
+    if (sel.has(id)) {
+      sel.delete(id)
+      return null
+    }
+    if (sel.size === 0) {
+      sel.add(id)
+      return null
+    }
+    const tipoActual = tipoEventoSeleccionado()
+    if (tipoActual === null || tipoActual === l.idTipoEvento) {
+      sel.add(id)
+      return null
+    }
+    return 'Solo puede consolidar localidades del mismo tipo de evento'
+  }
+
+  function tipoEventoSeleccionado(): number | null {
+    for (const l of localidades.value) {
+      const id = Number(l.idEdanLocalidad || l.id_edan_localidad)
+      if (idsSeleccionados.value.has(id) && l.idTipoEvento != null) return Number(l.idTipoEvento)
+    }
+    return null
+  }
+
+  const seleccionadas = computed(() =>
+    localidades.value.filter(l => idsSeleccionados.value.has(Number(l.idEdanLocalidad || l.id_edan_localidad)))
+  )
+
+  async function consolidarSeleccion(): Promise<{ idEdan: number } | null> {
+    const lista = seleccionadas.value
+    if (lista.length === 0) return null
+    const idTipoEvento = tipoEventoSeleccionado()
+    if (idTipoEvento === null) return null
+    procesando.value = true
+    mensaje.value = ''
+    try {
+      const ids = lista
+        .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
+        .filter(Boolean)
+      const edanCreado = await edanService.consolidar(
+        auth.idMunicipio || 0,
+        idTipoEvento,
+        ids
+      )
+      const idEdan = Number(edanCreado?.idEdan || edanCreado?.id_edan)
+      mensaje.value = 'EDAN consolidado correctamente'
+      mensajeTipo.value = 'ok'
+      modoConsolidacion.value = false
+      idsSeleccionados.value = new Set()
+      await cargar()
+      return { idEdan }
+    } catch (e: any) {
+      mensaje.value = e.response?.data?.detail || 'Error al consolidar'
+      mensajeTipo.value = 'error'
+      return null
+    } finally {
+      procesando.value = false
+    }
+  }
+
+  return {
+    localidades, loading, procesando, error, mensaje, mensajeTipo,
+    vista, busqueda, modoConsolidacion, idsSeleccionados,
+    resumen, filtradas, grupos, aprobadasSinConsolidar, seleccionadas,
+    estado, esRevisable, esSeleccionable, tipoLocalidadNombre, impactosActivos,
+    cargar, salir, pasarARevision, cambiarEstado,
+    activarConsolidacion, toggleSeleccion, consolidarSeleccion
+  }
+})
