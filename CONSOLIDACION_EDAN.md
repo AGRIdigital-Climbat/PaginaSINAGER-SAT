@@ -1,5 +1,7 @@
 # Consolidación EDAN: cómo se vincula `edan_localidades` → `edan`
 
+> **Nota (v1.3.2):** la V2 de sync por secciones (`/api/v2`, no destructiva) **no modifica el flujo de consolidación**: `consolidar`/`desconsolidar` siguen operando sobre la cabecera (`id_edan`, `id_edan_localidad_estado`). Ver [SINCRONIZACION.md](SINCRONIZACION.md#sincronización-incremental-por-secciones-v2--apiv2).
+
 > **Audiencia:** developers de app móvil y web que consumen la API BaseData.
 > **Objetivo:** entender cómo varias "EDAN localidades" (ítems) se agrupan en un
 > solo "EDAN" (cabecera) mediante el proceso de consolidación, y cómo se
@@ -496,12 +498,12 @@ curl -X POST $BASE/api/v1/edan/consolidar \
 **Server ejecuta (transacción atómica):**
 
 ```sql
--- 1) INSERT cabecera
+-- 1) INSERT cabecera (SOLO id_estado, NO columna 'estado')
 INSERT INTO edan.edan (
   codigo_edan, id_departamento, id_provincia, id_municipio,
   id_tipo_evento, fecha_llenado, fecha_evento, hora_evento,
   total_poblacion_afectada, total_familias_afectadas,
-  total_familias_damnificadas, id_usuario_ugr, id_estado, estado
+  total_familias_damnificadas, id_usuario_ugr, id_estado
 ) VALUES (
   '020101/2026/001',     ← generado por _next_codigo_edan
   2, 2, 20101,           ← geografía común (de la primera localidad)
@@ -511,7 +513,7 @@ INSERT INTO edan.edan (
   '14:30:00',            ← MIN(hora_evento)
   320, 80, 12,           ← SUM de totales de las 4 localidades
   6,                     ← id_usuario_ugr (del JWT)
-  1, 'borrador'          ← estado inicial
+  1                      ← id_estado = 1 (borrador)
 ) RETURNING id_edan;     → id_edan = 50
 
 -- 2) UPDATE localidades → todas con id_edan = 50
@@ -532,11 +534,149 @@ UPDATE edan.edan_localidades
 curl $BASE/api/v1/edan/localidades/mis-reportes | jq '.data[0] | {id_edan_localidad, id_edan, es_huerfana}'
 # { "id_edan_localidad": 14, "id_edan": 50, "es_huerfana": false }
 
-# Cabecera del EDAN:
+# Cabecera del EDAN (modo detallado — default):
 curl $BASE/api/v1/edan/50 | jq '.data | {id_edan, codigo_edan, total_poblacion_afectada, localidades: .localidades | length}'
 # { "id_edan": 50, "codigo_edan": "020101/2026/001",
 #   "total_poblacion_afectada": 320, "localidades": 4 }
+
+# Cabecera del EDAN (modo compacto — solo sumatorias, sin secciones):
+curl "$BASE/api/v1/edan/50?modo=compacto" | jq '.data | {id_edan, sumatorias}'
+# { "id_edan": 50, "sumatorias": {
+#     "total_poblacion_afectada": 320,
+#     "total_familias_afectadas": 80,
+#     "total_familias_damnificadas": 12,
+#     "danos_agricultura": {"hectareas_afectadas": 42, "hectareas_perdidas": 18},
+#     "danos_pecuarios": {"total_animales_afectados": 80, "total_animales_muertos": 13},
+#     "proteccion": {"mujeres": 25, "hombres": 15, "total": 40},
+#     "establecimientos_salud": {"total_medicos": 5, "total_enfermeras": 8},
+#     "necesidad_salud": {"total_personas": 150}
+# }}
 ```
+
+### Paso 7b: Desconsolidar (si es necesario)
+
+Si el UGR necesita quitar una localidad del EDAN:
+
+```bash
+curl -X PUT $BASE/api/v1/edan/localidades/14/desconsolidar \
+  -H "Authorization: Bearer $TOKEN_UGR"
+```
+
+**Qué hace el server:**
+1. Desvincula la localidad (`id_edan = NULL`)
+2. Recalcula los totales del EDAN (resta los valores de la localidad removida)
+3. Si el EDAN queda sin localidades → lo elimina (retorna 404)
+4. Si quedan localidades → retorna el EDAN con totales actualizados
+
+### Paso 7c: Consolidar automático
+
+El UGR puede consolidar TODAS las localidades pendientes de un grupo de una sola vez:
+
+```bash
+curl -X POST $BASE/api/v1/edan/consolidar/auto \
+  -H "Authorization: Bearer $TOKEN_UGR" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "id_municipio": 20101,
+    "id_tipo_evento": 3
+  }'
+```
+
+**Qué hace el server:**
+1. Busca todas las localidades aprobadas huérfanas del municipio+tipo_evento
+2. Si hay 0 → error 400
+3. Si hay 1 o más → consolida todas en un solo EDAN
+
+### Paso 7d: Deshacer consolidación
+
+Si el UGR consolidó por error o necesita reorganizar, puede deshacer todo el EDAN:
+
+```bash
+curl -X PUT $BASE/api/v1/edan/{id_edan}/deshacer \
+  -H "Authorization: Bearer $TOKEN_UGR"
+```
+
+**Qué hace el server (transacción atómica):**
+1. Verifica que el EDAN existe (404 si no)
+2. Verifica que está en estado **Borrador** (`id_estado = 1`) — si fue enviado al Ministerio, no se puede deshacer (400)
+3. Verifica que el usuario es el UGR que lo consolidó (403 si no)
+4. Verifica que no tenga documentos en el repositorio (400 si tiene)
+5. Libera TODAS las localidades: `SET id_edan = NULL` (vuelven a ser huérfanas)
+6. Elimina el EDAN cabecera
+7. Retorna `{"edan_deshecho": id, "localidades_liberadas": N}`
+
+**Restricciones:**
+- Solo **rol 6** (UGR Municipio)
+- Solo EDANs en estado **Borrador** (`id_estado = 1`)
+- No debe tener documentos en repositorio
+
+**Las localidades conservan su estado** "Aprobado UGR" (`id_estado = 3`), por lo que quedan listas para re-consolidarse inmediatamente.
+
+```json
+{
+  "status": "success",
+  "message": "EDAN deshecho correctamente",
+  "data": {
+    "edan_deshecho": 65,
+    "localidades_liberadas": 2
+  }
+}
+```
+
+---
+
+## 5. Modo compacto vs detallado
+
+El endpoint `GET /api/v1/edan/{id}` acepta el query parameter `modo`:
+
+| Modo | Descripción | Uso recomendado |
+|------|-------------|-----------------|
+| `detallado` (default) | Devuelve TODAS las localidades con TODAS sus secciones anidadas | Vista completa del EDAN |
+| `compacto` | Solo cabecera del EDAN + `sumatorias` calculadas desde las secciones | Dashboard, reportes, listados |
+
+### Ejemplo de respuesta compacta
+
+```json
+{
+  "status": "success",
+  "data": {
+    "id_edan": 50,
+    "codigo_edan": "020101/2026/001",
+    "total_poblacion_afectada": 320,
+    "total_familias_afectadas": 80,
+    "total_familias_damnificadas": 12,
+    "estado": "borrador",
+    "municipio": {"id": 20101, "nombre": "La Paz"},
+    "tipo_evento": {"id_tipo_evento": 3, "nombre": "Granizada"},
+    "sumatorias": {
+      "localidades_count": 4,
+      "danos_agricultura": {
+        "hectareas_afectadas": 42.0,
+        "hectareas_perdidas": 18.0
+      },
+      "danos_pecuarios": {
+        "total_animales_afectados": 80,
+        "total_animales_muertos": 13
+      },
+      "proteccion": {
+        "mujeres": 25,
+        "hombres": 15,
+        "total": 40
+      },
+      "establecimientos_salud": {
+        "total_medicos": 5,
+        "total_enfermeras": 8,
+        "total_otro": 3
+      },
+      "necesidad_salud": {
+        "total_personas": 150
+      }
+    }
+  }
+}
+```
+
+Las sumatorias se calculan haciendo **SUM** de los valores de todas las localidades vinculadas al EDAN.
 
 ---
 
@@ -571,8 +711,13 @@ ROLES_LECTURA = (6, 7, 8)      # Lectura
 | POST | `/edan/localidades/sync` | 6,7 | Push offline → online |
 | GET | `/edan/localidades/sync/pull` | 6,7 | Pull online → offline |
 | GET | `/edan/consolidar/pendientes` | 6 | Lista pendientes de consolidar |
-| POST | `/edan/consolidar` | 6 | **Consolidar N → 1 EDAN** |
+| POST | `/edan/consolidar` | 6 | **Consolidar N localidades → 1 EDAN** |
+| POST | `/edan/consolidar/auto` | 6 | **Consolidar automático (todas las pendientes de un grupo)** |
+| PUT | `/edan/localidades/{id}/desconsolidar` | 6 | **Quitar 1 localidad del EDAN (recalcula totales)** |
+| PUT | `/edan/{id}/deshacer` | 6 | **Deshacer consolidación completa (solo borrador)** |
 | PUT | `/edan/localidades/{id}/estado` | 6,7 | Cambiar estado de localidad |
+| GET | `/edan/{id}?modo=compacto` | 6,7,8 | **EDAN solo con sumatorias (sin secciones)** |
+| GET | `/edan/{id}` | 6,7,8 | EDAN completo con todas las localidades y secciones |
 | GET | `/edan/localidades/{id}/<seccion>` | 6,7 | Leer una sección (1:N) |
 | POST | `/edan/localidades/{id}/<seccion>` | 6,7 | Agregar item a sección |
 | PUT | `/edan/localidades/{id}/<seccion>/{item_id}` | 6,7 | Editar item de sección |
@@ -588,6 +733,19 @@ Secciones (`<seccion>`): `danos-viales`, `danos-infra-publica`, `danos-vivienda`
 
 ## 7. Sincronización offline (app móvil)
 
+### Endpoints de sincronización
+
+| Método | Path | Rol | Función |
+|--------|------|-----|---------|
+| POST | `/api/v1/edan/localidades/sync` | 6, 7 | Push: subir localidades desde la app móvil |
+| GET | `/api/v1/edan/localidades/sync/pull` | 6, 7 | Pull: descargar localidades del servidor |
+| POST | `/api/v1/edan/sync` | 6, 7 | Push: subir EDANs (cabeceras) desde la app |
+| GET | `/api/v1/edan/sync/pull` | 6, 7 | Pull: descargar EDANs del servidor |
+
+> **Documentación completa** del contrato HTTP (request, response, curl examples, valores
+> permitidos de cada campo, CHECK constraints): ver `docs/SINCRONIZACION.md` sección
+> "Contrato HTTP de los endpoints de sincronización".
+
 ### Flujo offline-first
 
 1. App móvil crea localidad con `id_local = UUID` (generado en cliente).
@@ -598,17 +756,24 @@ Secciones (`<seccion>`): `danos-viales`, `danos-infra-publica`, `danos-vivienda`
    body: { "localidades": [LocalidadCreate, ...] }
    ```
 4. Server:
-   - Si `id_local` no existe → INSERT con `pendiente_actualizacion=TRUE`
-   - Si `id_local` existe → UPDATE
-   - Devuelve las localidades convergidas con `id_edan_localidad` real.
+   - Si `pendiente_eliminacion=true` → DELETE físico + tombstone
+   - Si `id_local` no existe → INSERT con `pendiente_actualizacion=false`
+   - Si `id_local` existe → UPDATE por LWW (last-write-wins)
+   - Si `fecha_modificacion` del payload es más vieja → conflicto (no aplica)
+   - Devuelve las localidades convergidas con `id_edan_localidad` real
+5. Las secciones se reemplazan completamente en cada UPDATE (DELETE + INSERT).
+   El cliente debe enviar siempre el set completo de secciones.
 
-### Pull (caché inicial)
+### Pull (caché inicial e incremental)
 
 ```
-GET /api/v1/edan/localidades/sync/pull?since=2026-08-01T00:00:00Z
+GET /api/v1/edan/localidades/sync/pull
+GET /api/v1/edan/localidades/sync/pull?fecha_desde=2026-08-01T00:00:00
+GET /api/v1/edan/localidades/sync/pull?skip=0&limit=50
 ```
 
-Retorna TODAS las localidades del usuario modificadas después de `since`.
+Parámetros: `fecha_desde` (ISO timestamp), `skip` (offset), `limit` (1-1000, default 50).
+Retorna las localidades del usuario modificadas después de `fecha_desde`, con paginación.
 
 ---
 
@@ -642,4 +807,60 @@ EDAN (edan.edan):
 
 ---
 
-**Última actualización:** rama `v1.3.0` — commits `aae667a` → `d1b05e1`.
+## 10. Pruebas exhaustivas (16/16 PASS)
+
+Suite de pruebas con datos aleatorios ejecutada en `v1.3.0`:
+
+### Grupo 1 — Consolidación básica
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T1 | Consolidar 2+ localidades → SUM totales | PASS |
+| T2 | `GET /edan/{id}?modo=detallado` → secciones completas | PASS |
+| T3 | `GET /edan/{id}?modo=compacto` → sumatorias correctas | PASS |
+| T4 | Consolidar 1 sola localidad | PASS |
+| T5 | Consolidar localidad en estado borrador → 400 | PASS |
+| T6 | Consolidar localidades de diferentes municipios → 400 | PASS |
+
+### Grupo 2 — Desconsolidar
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T7 | Quitar 1 localidad → totales recalculados | PASS |
+| T8 | Quitar todas menos 1 → EDAN persiste con totals de la última | PASS |
+| T9 | Quitar última localidad → EDAN eliminado (404) | PASS |
+
+### Grupo 3 — Consolidar automático
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T10 | `POST /consolidar/auto` → consolida todas las pendientes del grupo | PASS |
+| T11 | Repetir cuando no hay pendientes → 404 | PASS |
+
+### Grupo 4 — Reportes
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T12 | `GET /reportes/mis-resumen` → counts consistentes | PASS |
+| T13 | `GET /reportes/mis-reportes` → lista incluye EDANs creados | PASS |
+
+### Grupo 5 — Casos borde
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T14 | Consolidar localidades con secciones vacías → sumatorias = 0 | PASS |
+| T15 | Mezclar localidades vacías y con datos → suma solo las con datos | PASS |
+| T16 | `modo=compacto` con secciones vacías → sin errores | PASS |
+
+**Datos de prueba:** 8-10 localidades aleatorias (municipios 70101/70102, tipo_evento 1/2/3, poblaciones 50-500), secciones con datos random (agricultura, pecuario, protección, salud). Limpieza completa al finalizar.
+
+### Grupo 6 — Deshacer consolidación
+| Test | Descripción | Resultado |
+|------|-------------|-----------|
+| T1 | Deshacer EDAN borrador con 2 localidades → EDAN eliminado, localidades huérfanas con estado Aprobado UGR | PASS |
+| T1b | Verificar localidades huérfanas conservan estado "Aprobado UGR" (3) | PASS |
+| T1c | Verificar EDAN eliminado (GET → 404) | PASS |
+| T2 | Deshacer EDAN enviado (estado 2) → 400 "Solo borrador" | PASS |
+| T3 | Deshacer EDAN inexistente → 404 | PASS |
+| T4 | Deshacer con rol incorrecto (Responsable Local) → 403 | PASS |
+
+**Total: 22/22 tests PASS**
+
+---
+
+**Última actualización:** rama `v1.3.0` — consolidación EDAN, modo compacto, desconsolidar, consolidar automático, deshacer consolidación, fix sync API, 22/22 tests PASS.

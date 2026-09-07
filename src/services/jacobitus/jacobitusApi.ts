@@ -5,6 +5,23 @@ interface ReqOptions {
   body?: unknown
 }
 
+/** Error tipado de Jacobitus para distinguir causas (red, HTTP, respuesta no JSON). */
+export class JacobitusError extends Error {
+  kind: 'network' | 'http' | 'not_json'
+  status?: number
+
+  constructor(
+    message: string,
+    kind: 'network' | 'http' | 'not_json' = 'network',
+    status?: number,
+  ) {
+    super(message)
+    this.name = 'JacobitusError'
+    this.kind = kind
+    this.status = status
+  }
+}
+
 async function request(path: string, options: ReqOptions = {}) {
   const url = `${BASE_URL}${path}`
   const config: RequestInit = {
@@ -18,11 +35,42 @@ async function request(path: string, options: ReqOptions = {}) {
       config.body = JSON.stringify(options.body)
     }
   }
-  const response = await fetch(url, config)
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+
+  let response: Response
+  try {
+    response = await fetch(url, config)
+  } catch (e: any) {
+    throw new JacobitusError(
+      `No se pudo conectar con la estación de firma: ${e?.message || e}`,
+      'network',
+    )
   }
-  return response.json()
+
+  const text = await response.text()
+  let data: any
+  try {
+    data = JSON.parse(text)
+  } catch {
+    // Respuesta NO es JSON: suele pasar cuando el sitio se sirve desde un
+    // servidor remoto/estático que responde index.html (fallback SPA) en
+    // vez del servicio local de Jacobitus.
+    throw new JacobitusError(
+      `El servidor respondió HTTP ${response.status} pero la respuesta no fue JSON. ` +
+        'Probablemente estás accediendo desde un enlace remoto y el endpoint /api no existe ahí. ' +
+        'Abra la estación de firma local para usar Jacobitus.',
+      'not_json',
+      response.status,
+    )
+  }
+
+  if (!response.ok) {
+    throw new JacobitusError(
+      `HTTP ${response.status}: ${response.statusText}`,
+      'http',
+      response.status,
+    )
+  }
+  return data
 }
 
 export function getStatus() {
@@ -30,12 +78,37 @@ export function getStatus() {
 }
 
 export async function launchJacobitus() {
-  // Requiere el middleware de Vite (dev/preview). Si no existe, la promesa falla.
-  const response = await fetch('/__jacobitus-launch')
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${response.statusText}`)
+  let response: Response
+  try {
+    response = await fetch('/__jacobitus-launch')
+  } catch (e: any) {
+    throw new JacobitusError(
+      `No se pudo conectar con la estación de firma: ${e?.message || e}`,
+      'network',
+    )
   }
-  return response.json()
+
+  const text = await response.text()
+  let data: any
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw new JacobitusError(
+      'El endpoint /__jacobitus-launch no existe en este servidor. ' +
+        'Estás en un enlace remoto; abra la estación de firma local para auto-lanzar Jacobitus.',
+      'not_json',
+      response.status,
+    )
+  }
+
+  if (!response.ok) {
+    throw new JacobitusError(
+      `HTTP ${response.status}: ${data?.error || response.statusText}`,
+      'http',
+      response.status,
+    )
+  }
+  return data
 }
 
 export function getTokenConnected() {

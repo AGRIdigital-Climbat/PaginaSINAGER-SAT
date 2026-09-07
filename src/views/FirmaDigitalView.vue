@@ -77,6 +77,21 @@
       </div>
     </div>
 
+    <div v-if="remoteMode" class="remote-warning">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <div>
+        <b>La firma digital no está disponible desde este enlace remoto.</b>
+        <p>
+          Jacobitus Escritorio corre en la <b>PC de la estación de firma</b> (donde está el token USB). Abra el sitio desde
+          esa estación — <span class="mono">http://localhost:{{ estacionPort }}</span> o por su IP local — para detectar y auto-lanzar Jacobitus.
+        </p>
+      </div>
+    </div>
+
     <div class="main-layout">
       <aside class="sidebar">
         <section class="card">
@@ -467,25 +482,35 @@
           </button>
         </div>
         <div class="modal-body guide-body">
-          <p class="guide-text">
-            <b>Jacobitus Escritorio</b> debe estar instalado <b>y ejecutándose</b> en este equipo para firmar.
-          </p>
-          <ol class="guide-steps">
-            <li>
-              Pulse <b>Abrir Jacobitus</b> aquí abajo, o ejecútelo buscándolo en el menú <b>Inicio</b> / escritorio.
-            </li>
-            <li>
-              <b>Déjelo abierto</b> mientras firma (verá su icono en la barra de tareas).
-            </li>
-            <li>Conecte su token USB e ingrese el PIN cuando se le pida.</li>
-            <li>
-              <b>Vuelva a esta página</b>: la detección automática lo reconectará sola en unos segundos.
-            </li>
-          </ol>
-          <p class="guide-text">
-            Si ya lo tiene abierto y no reconecta, verifique que el servicio responda en
-            <a :href="jacobitusStatusUrl" target="_blank" rel="noopener">{{ jacobitusStatusUrl }}</a>.
-          </p>
+          <div v-if="remoteMode" class="guide-remote">
+            <b>No se puede firmar desde este enlace remoto.</b>
+            <p>
+              El servicio de firma (Jacobitus Escritorio) corre en la <b>PC de la estación de firma</b>, donde está el token
+              USB. Abra el sitio desde esa estación — <span class="mono">http://localhost:{{ estacionPort }}</span> o su IP
+              local — para detectar y auto-lanzar Jacobitus.
+            </p>
+          </div>
+          <template v-else>
+            <p class="guide-text">
+              <b>Jacobitus Escritorio</b> debe estar instalado <b>y ejecutándose</b> en este equipo para firmar.
+            </p>
+            <ol class="guide-steps">
+              <li>
+                Pulse <b>Abrir Jacobitus</b> aquí abajo, o ejecútelo buscándolo en el menú <b>Inicio</b> / escritorio.
+              </li>
+              <li>
+                <b>Déjelo abierto</b> mientras firma (verá su icono en la barra de tareas).
+              </li>
+              <li>Conecte su token USB e ingrese el PIN cuando se le pida.</li>
+              <li>
+                <b>Vuelva a esta página</b>: la detección automática lo reconectará sola en unos segundos.
+              </li>
+            </ol>
+            <p class="guide-text">
+              Si ya lo tiene abierto y no reconecta, verifique que el servicio responda en
+              <a :href="jacobitusStatusUrl" target="_blank" rel="noopener">{{ jacobitusStatusUrl }}</a>.
+            </p>
+          </template>
           <div class="guide-downloads">
             <a
               v-for="d in jacobitusDownloads"
@@ -504,7 +529,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" @click="abrirJacobitus" :disabled="jacobitusLaunching">
+          <button class="btn btn-secondary" @click="abrirJacobitus" :disabled="jacobitusLaunching || remoteMode">
             {{ jacobitusLaunching ? 'Abriendo Jacobitus...' : 'Abrir Jacobitus' }}
           </button>
           <button class="btn btn-primary" @click="reintentarDetectar" :disabled="detectInFlight || jacobitusLaunching">
@@ -512,6 +537,7 @@
           </button>
         </div>
         <p v-if="jacobitusLaunchError" class="guide-error">{{ jacobitusLaunchError }}</p>
+        <p v-if="lastDiag && !jacobitusLaunchError" class="guide-diag">Diagnóstico: {{ lastDiag }}</p>
       </div>
     </div>
   </div>
@@ -529,6 +555,7 @@ import {
   validarPkcs7,
   launchJacobitus,
   fileToBase64,
+  JacobitusError,
 } from '../services/jacobitus/jacobitusApi'
 import {
   parsePkcs12ArrayBuffer,
@@ -541,6 +568,7 @@ const serverStatus = ref(false)
 const apiVersion = ref('')
 const loadingStatus = ref(false)
 const detectInFlight = ref(false)
+const estacionPort = ref('8080')
 
 const jacobitusDownloads = [
   {
@@ -566,6 +594,8 @@ const showDownloadMenu = ref(false)
 const showJacobitusModal = ref(false)
 const jacobitusLaunching = ref(false)
 const jacobitusLaunchError = ref('')
+const remoteMode = ref(false)
+const lastDiag = ref('')
 let detectTimer: ReturnType<typeof setInterval> | null = null
 let launchTimer: ReturnType<typeof setInterval> | null = null
 
@@ -638,8 +668,23 @@ async function tickDetection() {
     const data = await getStatus()
     serverStatus.value = Boolean(data.finalizado)
     apiVersion.value = data.datos?.api_version || apiVersion.value
-  } catch (e) {
+    remoteMode.value = false
+    lastDiag.value = ''
+  } catch (e: unknown) {
     serverStatus.value = false
+    const err = e as JacobitusError
+    console.error('[Jacobitus] Verificación de estado falló:', err)
+    if (err.kind === 'not_json') {
+      remoteMode.value = true
+      lastDiag.value =
+        'Este sitio está siendo servido desde un enlace remoto; el servicio de Jacobitus vive en la estación de firma local.'
+    } else if (err.kind === 'network') {
+      remoteMode.value = false
+      lastDiag.value =
+        'La estación de firma (Jacobitus) no está disponible. Verifique que esté instalada y corriendo en este equipo.'
+    } else {
+      lastDiag.value = err.message
+    }
   } finally {
     detectInFlight.value = false
   }
@@ -678,10 +723,21 @@ async function abrirJacobitus() {
   try {
     const res = await launchJacobitus()
     if (!res?.ok) {
-      throw new Error('launch_failed')
+      throw new Error('El servidor respondió pero no pudo abrir Jacobitus')
     }
-  } catch {
-    jacobitusLaunchError.value = 'No fue posible abrir Jacobitus automáticamente. Ábralo desde el menú Inicio.'
+  } catch (e: unknown) {
+    const err = e as JacobitusError
+    console.error('[Jacobitus] Error al intentar abrir:', err)
+    if (err.kind === 'not_json') {
+      remoteMode.value = true
+      jacobitusLaunchError.value =
+        'No se pudo abrir Jacobitus: estás en un enlace remoto. El auto-lanzamiento solo funciona desde la estación de firma local.'
+    } else {
+      jacobitusLaunchError.value =
+        err.kind === 'network'
+          ? 'No se pudo conectar con la estación de firma. Verifique que Jacobitus esté instalado y corriendo en este equipo.'
+          : (err.message || 'No fue posible abrir Jacobitus automáticamente. Ábralo desde el menú Inicio.')
+    }
     jacobitusLaunching.value = false
     return
   }
@@ -1082,6 +1138,37 @@ watch(serverStatus, (online) => {
   font-size: 0.85rem;
   color: var(--gray-500);
   font-family: monospace;
+}
+
+.remote-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  background: var(--danger-light);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  border-radius: var(--radius-lg);
+  font-size: 0.9rem;
+}
+
+.remote-warning svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.remote-warning p {
+  margin: 4px 0 0 0;
+  color: var(--gray-700);
+}
+
+.mono {
+  font-family: monospace;
+  font-weight: 600;
+  background: rgba(26, 54, 93, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .main-layout {
@@ -1998,6 +2085,30 @@ watch(serverStatus, (online) => {
   padding: 12px 24px 16px;
   font-size: 0.85rem;
   color: var(--danger);
+}
+
+.guide-remote {
+  margin: 0 0 12px 0;
+  padding: 12px 14px;
+  background: var(--danger-light);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.guide-remote p {
+  margin: 6px 0 0 0;
+  color: var(--gray-700);
+}
+
+.guide-diag {
+  margin: 0;
+  padding: 0 24px 12px;
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  font-family: monospace;
 }
 
 .modal-footer {

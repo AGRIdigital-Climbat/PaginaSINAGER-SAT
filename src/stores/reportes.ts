@@ -6,6 +6,7 @@ import { useAuthStore } from './auth'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { edanV2Service } from '../api/edanV2'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
+import { normalizarLocalidadDocumento } from '../utils/edanGrupos'
 
 export const useReportesStore = defineStore('reportes', () => {
   const reportes = ref<ReporteResumen[]>([])
@@ -272,43 +273,28 @@ export const useReportesStore = defineStore('reportes', () => {
   }
 
   function localidadToReporte(localidad: any): ReporteResumen {
-    const estadoLocalidad = localidad.estadoLocalidad || localidad.estado
-    const estadoNombre = typeof estadoLocalidad === 'object'
-      ? estadoLocalidad.nombre
-      : estadoLocalidad
-    const nombresEstado: Record<string, string> = {
-      borrador: 'Borrador',
-      enviado_ugr: 'Enviado UGR',
-      aprobado: 'Aprobado',
-      rechazado_ugr: 'Rechazado UGR',
-      aprobado_ajuste_ugr: 'Aprobado con ajustes'
-    }
-    const estadoVisible = estadoNombre
-      ? nombresEstado[String(estadoNombre).toLowerCase()] || estadoNombre
-      : undefined
-    const estado = estadoNombre
-      ? {
-          id_estado: localidad.idEdanLocalidadEstado || 1,
-          nombre: estadoVisible
-        }
-      : undefined
+    // Deserialización canónica del documento "EDAN localidad" (paridad app
+    // models/edan.dart): estado desde id_edan_localidad_estado, secciones
+    // normalizadas por cardinalidad (1:1 → objeto, 1:N → array), nombres,
+    // responsable y aliases snake/camel.
+    const doc = normalizarLocalidadDocumento(localidad ?? {})
 
     // Extraer la primera coordenada disponible para el resumen
-    const markers = extractMapMarkers(localidad)
+    const markers = extractMapMarkers(doc)
     const firstMarker = markers.length > 0 ? markers[0] : null
 
     return {
-      ...localidad,
-      id_reporte: localidad.idEdanLocalidad || localidad.id_localidad,
-      id_usuario: localidad.idUsuario,
-      comunidad: localidad.localidad,
-      fecha_reporte: localidad.fechaModificacion || localidad.fechaLlenado || localidad.fechaEvento || '',
-      fecha_evento: localidad.fechaEvento,
-      id_tipo_evento: localidad.idTipoEvento,
-      tipo_evento: localidad.tipoEvento,
-      coordenada_lat: firstMarker?.lat || localidad.coordenadaLat || localidad.coordenada_lat,
-      coordenada_lon: firstMarker?.lon || localidad.coordenadaLon || localidad.coordenada_lon,
-      estado
+      ...doc,
+      id_reporte: Number(doc.id_reporte || doc.id_edan_localidad || doc.idEdanLocalidad || doc.id_localidad || 0),
+      id_usuario: doc.idUsuario || doc.id_usuario || null,
+      comunidad: doc.comunidad || doc.localidad || doc.nombre || '',
+      fecha_reporte: doc.fecha_reporte || doc.fechaModificacion || doc.fechaLlenado || doc.fechaEvento || '',
+      fecha_evento: doc.fechaEvento || doc.fecha_evento || '',
+      id_tipo_evento: doc.idTipoEvento || doc.id_tipo_evento || null,
+      tipo_evento: doc.tipo_evento || doc.tipoEvento || undefined,
+      coordenada_lat: firstMarker?.lat || doc.coordenadaLat || doc.coordenada_lat,
+      coordenada_lon: firstMarker?.lon || doc.coordenadaLon || doc.coordenada_lon,
+      estado: doc.estado
     } as ReporteResumen
   }
 

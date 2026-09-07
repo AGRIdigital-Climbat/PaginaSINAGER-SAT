@@ -6,7 +6,7 @@ const UI_KEYS = new Set(['marcado', 'expandido', 'personal', 'tipoOtros'])
 /* ---------- Registro de secciones (espejo de edan_secciones_registry.dart) ---------- */
 
 /** Checkbox de page01 → secciones que activa. */
-const CHECKBOX_SECCIONES: Record<string, string[]> = {
+export const CHECKBOX_SECCIONES: Record<string, string[]> = {
   poblacion: ['impacto_poblacion', 'primera_respuesta'],
   salud: ['salud_establecimientos', 'necesidad_salud'],
   infraestructura: ['danos_viales', 'danos_infra_publica'],
@@ -19,7 +19,7 @@ const CHECKBOX_SECCIONES: Record<string, string[]> = {
 }
 
 /** Sección → flags imp_* que setea (alineado a IMP_FLAG_POR_TABLA del backend). */
-const SECCION_FLAGS: Record<string, string[]> = {
+export const SECCION_FLAGS: Record<string, string[]> = {
   impacto_poblacion: ['imp_impacto_poblacion', 'imp_poblacion'],
   primera_respuesta: ['imp_primera_respuesta', 'imp_poblacion'],
   salud_establecimientos: ['imp_salud_establecimientos', 'imp_salud'],

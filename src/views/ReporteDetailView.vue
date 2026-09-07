@@ -46,15 +46,7 @@
             </div>
             <p class="doc-sub">Impactos</p>
             <div class="impact-tags">
-              <span v-if="reporte.impPoblacion" class="tag tag-orange">Población</span>
-              <span v-if="reporte.impSalud" class="tag tag-red">Salud</span>
-              <span v-if="reporte.impInfraestructura" class="tag tag-blue">Infraestructura</span>
-              <span v-if="reporte.impServicios" class="tag tag-yellow">Servicios</span>
-              <span v-if="reporte.impEducacion" class="tag tag-green">Educación</span>
-              <span v-if="reporte.impVivienda" class="tag tag-purple">Vivienda</span>
-              <span v-if="reporte.impAgropecuario" class="tag tag-orange">Agropecuario</span>
-              <span v-if="reporte.impProteccion" class="tag tag-red">Protección</span>
-              <span v-if="reporte.impNecesidades" class="tag tag-yellow">Necesidades</span>
+              <span v-for="g in gruposImpacto" :key="g.clave" class="tag" :class="tagClaseGrupo(g.clave)">{{ g.etiqueta }}</span>
             </div>
           </div>
 
@@ -145,7 +137,7 @@
             <p class="doc-sub">Vías y puentes ({{ reporte.danosViales?.length || 0 }})</p>
             <p v-if="!reporte.danosViales?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(d, i) in reporte.danosViales" :key="'vial-'+i" class="detail-card">
-              <div class="card-row"><span class="card-label">Vía</span><span>{{ d.viaPuente || d.tipo || d.puente ? (d.puente ? 'Puente' : (d.viaPuente || d.tipo || 'Vía')) : '-' }}</span></div>
+              <div class="card-row"><span class="card-label">Vía</span><span>{{ viaLabel(d) }}</span></div>
               <div class="doc-grid">
                 <div class="doc-field"><label>Tramo</label><span>{{ d.tramo || '-' }}</span></div>
                 <div class="doc-field"><label>Km dañados</label><span>{{ formatoKm(d.kmDanio) }}</span></div>
@@ -329,7 +321,7 @@
             <h3><span class="section-num">10</span> Impacto en protección</h3>
             <p v-if="!gruposProteccion.length" class="sin-registros">Sin registros.</p>
             <div v-for="(g, i) in gruposProteccion" :key="'prot-'+i" class="detail-card">
-              <div class="card-row"><span class="card-label">Grupo</span><span>{{ g.grupo || g.nombreGrupo || g.grupoVulnerable || 'Grupo ' + inc1(i) }}</span></div>
+              <div class="card-row"><span class="card-label">Grupo</span><span>{{ grupoLabel(g) || 'Grupo ' + inc1(i) }}</span></div>
               <div class="doc-grid">
                 <div class="doc-field"><label>Mujeres</label><span>{{ n(g.mujeres) }}</span></div>
                 <div class="doc-field"><label>Hombres</label><span>{{ n(g.hombres) }}</span></div>
@@ -440,6 +432,7 @@ import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass } from '../utils/estados'
 import { edanLocalidadesService } from '../api/edanLocalidades'
+import { gruposActivosDeDocumento } from '../utils/edanGrupos'
 import api from '../api/config'
 
 interface PhotoEntry {
@@ -498,6 +491,25 @@ const flags = computed(() => {
     s11: !!r.impNecesidadHumanitaria || !!r.impNecesidades
   }
 })
+
+const gruposImpacto = computed(() =>
+  gruposActivosDeDocumento(reporte.value || {}).filter((g) => g.activo)
+)
+
+function tagClaseGrupo(clave: string): string {
+  const mapa: Record<string, string> = {
+    poblacion: 'tag-orange',
+    salud: 'tag-red',
+    infraestructura: 'tag-blue',
+    servicios: 'tag-yellow',
+    educacion: 'tag-green',
+    vivienda: 'tag-purple',
+    agropecuario: 'tag-orange',
+    proteccion: 'tag-red',
+    necesidades: 'tag-yellow'
+  }
+  return mapa[clave] ?? ''
+}
 
 const gruposProteccion = computed(() => Array.isArray(reporte.value?.proteccion) ? reporte.value.proteccion : [])
 
@@ -696,6 +708,22 @@ function n(v: any) {
 
 function na(v: any) {
   return Number(v) || 0
+}
+
+// v2: `danos_viales` item trae `via`/`puente` (booleanos); legacy trae `viaPuente`/`tipo`
+function viaLabel(d: any): string {
+  const partes: string[] = []
+  if (d?.viaPuente) partes.push(typeof d.viaPuente === 'string' ? d.viaPuente : 'Vía')
+  else if (d?.tipo && typeof d.tipo === 'string') partes.push(d.tipo)
+  else if (d?.via === true) partes.push('Vía')
+  if (d?.puente === true) partes.push('Puente')
+  return partes.length ? partes.join(' y ') : '-'
+}
+
+// v2: `proteccion.grupo` es objeto catálogo {nombre,…}; legacy trae strings
+function grupoLabel(g: any): string {
+  if (g?.grupo && typeof g.grupo === 'object') return String(g.grupo.nombre ?? '')
+  return String(g?.grupo ?? g?.nombreGrupo ?? g?.grupoVulnerable ?? '')
 }
 
 function tipoLocalidadNombre(r: any): string {

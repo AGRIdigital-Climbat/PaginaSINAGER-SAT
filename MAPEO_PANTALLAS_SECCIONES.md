@@ -189,6 +189,66 @@ Regla de consistencia (dispositivo + web): si una localidad tiene un flag `imp_*
 necesidades, observaciones o fotos). El formulario marca los flags finos solo si hay
 datos (`seccionTieneDatos()` y `recalcularFlagsImpacto()`).
 
+---
+
+## 6a. Registro público de GRUPOS, PÁGINAS y helpers reutilizables
+
+Fuente: `src/utils/edanGrupos.ts` (importa `CHECKBOX_SECCIONES` / `SECCION_FLAGS` de
+`edanDocumento.ts`; espejo de `edan_secciones_registry.dart`). Pensado para reutilizarse
+en formularios, previews, detalle y reportes. **Cuando se mencione un grupo
+("poblacion", "salud", …) este es el mapeo de referencia.**
+
+### Grupo → página del wizard → secciones → flags `imp_*`
+
+| Grupo (web) | Flutter (`claveFlutter`) | Página | Secciones v2 | Flags `imp_*` |
+|---|---|---|---|---|
+| `poblacion` | `impPoblacion` | 03 | `impacto_poblacion`, `primera_respuesta` | `imp_impacto_poblacion`, `imp_primera_respuesta`, `imp_poblacion` |
+| `salud` | `impSalud` | 04 | `salud_establecimientos`, `necesidad_salud` | `imp_salud_establecimientos`, `imp_necesidad_salud`, `imp_salud`, `imp_necesidades` |
+| `infraestructura` | `impInfraestructura` | 05 | `danos_viales`, `danos_infra_publica` | `imp_danos_viales`, `imp_danos_infra_publica`, `imp_infraestructura` |
+| `servicios` | `impServicios` | 06 | `servicios_basicos` | `imp_servicios_basicos`, `imp_servicios` |
+| `educacion` | `impEducacion` | 07 | `unidades_educativas` | `imp_unidades_educativas`, `imp_educacion` |
+| `vivienda` | `impVivienda` | 08 | `danos_vivienda` | `imp_danos_vivienda`, `imp_vivienda` |
+| `agropecuario` | `impAgropecuario` | 09 | `danos_agricultura`, `danos_pecuarios`, `infra_productiva` | `imp_danos_agricultura`, `imp_danos_pecuarios`, `imp_infra_productiva`, `imp_agropecuario` |
+| `proteccion` | `impProteccion` | 10 | `proteccion` | `imp_proteccion` |
+| `necesidades` | `impNecesidades` | 11 | `necesidad_humanitaria` | `imp_necesidad_humanitaria`, `imp_necesidades` |
+
+### Páginas del wizard (orden de navegación)
+
+`intro · 01 · 02 · 03 · 04 · 05 · 06 · 07 · 08 · 09 · 10 · 11 · 13 · resumen`
+
+- Siempre visibles: `intro`, `01` (datos generales + checkboxes), `02` (población),
+  `13` (responsable), `resumen`.
+- Condicionales (solo si el grupo está activo): `03…11`, cada uno mapeado a su grupo
+  en la tabla anterior.
+
+### Helpers exportados
+
+| Helper | Descripción | Ejemplo |
+|---|---|---|
+| `GRUPOS` / `GRUPO_LIST` | Registro completo de grupos (orden page01). | `GRUPOS.poblacion.secciones` |
+| `PAGINAS_WIZARD` | Lista ordenada de páginas. | `PAGINAS_WIZARD` |
+| `grupoDePagina(p)` | Grupo de una página. | `grupoDePagina('05').clave === 'infraestructura'` |
+| `paginaDeGrupo(g)` | Página de un grupo. | `paginaDeGrupo('salud') === '04'` |
+| `seccionesDeGrupo(g)` | Secciones v2 que activa el grupo. | `seccionesDeGrupo('agropecuario')` |
+| `flagsDeGrupo(g)` | Flags `imp_*` que setea el grupo. | `flagsDeGrupo('poblacion')` |
+| `seccionesDePagina(p)` | Secciones de las páginas condicionales de `p`. | `seccionesDePagina('09')` |
+| `flagsDeSeccion(s)` | Flags de una sección. | `flagsDeSeccion('necesidad_salud')` |
+| `paginasVisiblesDeImpactos(imp)` | Páginas visibles según checkboxes activos. | `paginasVisiblesDeImpactos({poblacion:true})` |
+| `normalizarImpactosConAcople(imp)` | Acople Población⇔Protección (paridad Flutter page01). | ver nota abajo |
+
+**Acople Población ⇔ Protección** (`normalizarImpactosConAcople`, paridad
+`edan_page01.dart`): marcar uno de los dos activa el otro automáticamente; desmarcar
+uno desactiva ambos. Siempre aplicar este normalizador antes de usar los impactos de un
+formulario para mostrar/ocultar páginas.
+
+```ts
+import { paginasVisiblesDeImpactos, normalizarImpactosConAcople } from '@/utils/edanGrupos'
+const imp = normalizarImpactosConAcople({ poblacion: true })
+const paginas = paginasVisiblesDeImpactos(imp) // ['intro','01','02','03','10','13','resumen']
+```
+
+---
+
 ## 7. Secciones 1:N y slugs de API
 
 `GET /edan/localidades/{idLocalidad}/{slug}` — `getSection()` (con `con_foto=true`)
