@@ -64,7 +64,11 @@
         <div class="header-status">
           <div :class="['status-indicator', serverStatus ? 'online' : 'offline']">
             <span class="status-dot"></span>
-            <span>{{ serverStatus ? 'Conectado' : 'Desconectado' }}</span>
+            <span>
+              <template v-if="!serverStatus">Desconectado</template>
+              <template v-else-if="jacobitusMode === 'station'">Estación conectada</template>
+              <template v-else>Servicio local</template>
+            </span>
           </div>
           <span class="api-version">API v{{ apiVersion }}</span>
           <button class="btn-icon" @click="checkStatus" :disabled="loadingStatus" title="Verificar conexión">
@@ -77,17 +81,19 @@
       </div>
     </div>
 
-    <div v-if="remoteMode" class="remote-warning">
+    <div v-if="jacobitusMode === 'none'" class="remote-warning">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="12" cy="12" r="10"/>
         <line x1="12" y1="8" x2="12" y2="12"/>
         <line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
       <div>
-        <b>La firma digital no está disponible desde este enlace remoto.</b>
+        <b>No se detecta el servicio de Jacobitus en este equipo.</b>
         <p>
-          Jacobitus Escritorio corre en la <b>PC de la estación de firma</b> (donde está el token USB). Abra el sitio desde
-          esa estación — <span class="mono">http://localhost:{{ estacionPort }}</span> o por su IP local — para detectar y auto-lanzar Jacobitus.
+          <b>1.</b> Abra Jacobitus Escritorio desde el menú Inicio / escritorio (icono en la barra de tareas).
+          <b>2.</b> Si es la primera vez, acepte su certificado local abriendo
+          <span class="mono">{{ jacobitusServiceUrl }}</span> y pulsando <b>Continuar</b>.
+          <b>3.</b> Vuelva aquí y pulse <b>detectar</b>.
         </p>
       </div>
     </div>
@@ -482,35 +488,28 @@
           </button>
         </div>
         <div class="modal-body guide-body">
-          <div v-if="remoteMode" class="guide-remote">
-            <b>No se puede firmar desde este enlace remoto.</b>
-            <p>
-              El servicio de firma (Jacobitus Escritorio) corre en la <b>PC de la estación de firma</b>, donde está el token
-              USB. Abra el sitio desde esa estación — <span class="mono">http://localhost:{{ estacionPort }}</span> o su IP
-              local — para detectar y auto-lanzar Jacobitus.
-            </p>
-          </div>
-          <template v-else>
-            <p class="guide-text">
-              <b>Jacobitus Escritorio</b> debe estar instalado <b>y ejecutándose</b> en este equipo para firmar.
-            </p>
-            <ol class="guide-steps">
-              <li>
-                Pulse <b>Abrir Jacobitus</b> aquí abajo, o ejecútelo buscándolo en el menú <b>Inicio</b> / escritorio.
-              </li>
-              <li>
-                <b>Déjelo abierto</b> mientras firma (verá su icono en la barra de tareas).
-              </li>
-              <li>Conecte su token USB e ingrese el PIN cuando se le pida.</li>
-              <li>
-                <b>Vuelva a esta página</b>: la detección automática lo reconectará sola en unos segundos.
-              </li>
-            </ol>
-            <p class="guide-text">
-              Si ya lo tiene abierto y no reconecta, verifique que el servicio responda en
-              <a :href="jacobitusStatusUrl" target="_blank" rel="noopener">{{ jacobitusStatusUrl }}</a>.
-            </p>
-          </template>
+          <p class="guide-text">
+            <b>Jacobitus Escritorio</b> debe estar instalado <b>y ejecutándose</b> en este equipo para firmar.
+          </p>
+          <ol class="guide-steps">
+            <li>
+              <template v-if="jacobitusMode === 'station'">Pulse <b>Abrir Jacobitus</b>,</template>
+              <template v-else>Abra <b>Jacobitus Escritorio</b> desde el menú <b>Inicio</b> / escritorio</template>
+              o ejecútelo manualmente.
+            </li>
+            <li>
+              <b>Déjelo abierto</b> mientras firma (verá su icono en la barra de tareas).
+            </li>
+            <li>Conecte su token USB e ingrese el PIN cuando se le pida.</li>
+            <li>
+              <b>Vuelva a esta página</b>: la detección automática lo reconectará sola en unos segundos.
+            </li>
+          </ol>
+          <p class="guide-text">
+            Si es la primera vez, acepte el certificado del servicio local abriendo
+            <a :href="jacobitusServiceUrl" target="_blank" rel="noopener">{{ jacobitusServiceUrl }}</a>
+            y pulsando <b>Continuar</b> / <b>Avanzado</b>.
+          </p>
           <div class="guide-downloads">
             <a
               v-for="d in jacobitusDownloads"
@@ -529,15 +528,29 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" @click="abrirJacobitus" :disabled="jacobitusLaunching || remoteMode">
-            {{ jacobitusLaunching ? 'Abriendo Jacobitus...' : 'Abrir Jacobitus' }}
+          <button
+            class="btn btn-secondary"
+            @click="jacobitusMode === 'station' ? abrirJacobitus() : abrirServicioLocal()"
+            :disabled="jacobitusLaunching"
+          >
+            <template v-if="jacobitusMode === 'station'">{{ jacobitusLaunching ? 'Abriendo Jacobitus...' : 'Abrir Jacobitus' }}</template>
+            <template v-else>Abrir servicio local</template>
           </button>
           <button class="btn btn-primary" @click="reintentarDetectar" :disabled="detectInFlight || jacobitusLaunching">
-            {{ detectInFlight ? 'Detectando...' : 'Ya está abierto, detectar' }}
+            {{ detectInFlight ? 'Detectando...' : 'Reintentar detectar' }}
           </button>
         </div>
         <p v-if="jacobitusLaunchError" class="guide-error">{{ jacobitusLaunchError }}</p>
         <p v-if="lastDiag && !jacobitusLaunchError" class="guide-diag">Diagnóstico: {{ lastDiag }}</p>
+        <div class="guide-config">
+          <button class="guide-config-toggle" @click="showJacConfig = !showJacConfig">
+            {{ showJacConfig ? 'Ocultar' : 'Configuración (URL del servicio)' }}
+          </button>
+          <div v-if="showJacConfig" class="guide-config-body">
+            <input v-model="jacobitusUrlInput" placeholder="https://localhost:9000" class="guide-config-input" />
+            <button class="btn btn-secondary btn-sm" @click="guardarUrlJacobitus">Guardar y reintentar</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -556,6 +569,10 @@ import {
   launchJacobitus,
   fileToBase64,
   JacobitusError,
+  detectJacobitusMode,
+  getJacobitusServiceUrl,
+  getJacobitusUrl,
+  setJacobitusUrl,
 } from '../services/jacobitus/jacobitusApi'
 import {
   parsePkcs12ArrayBuffer,
@@ -568,7 +585,6 @@ const serverStatus = ref(false)
 const apiVersion = ref('')
 const loadingStatus = ref(false)
 const detectInFlight = ref(false)
-const estacionPort = ref('8080')
 
 const jacobitusDownloads = [
   {
@@ -588,14 +604,15 @@ const jacobitusDownloads = [
   },
 ]
 const jacobitusOficialUrl = 'https://firmadigital.bo/herramientas/jacobitus-escritorio/'
-const jacobitusStatusUrl = 'https://localhost:9000'
 
 const showDownloadMenu = ref(false)
 const showJacobitusModal = ref(false)
 const jacobitusLaunching = ref(false)
 const jacobitusLaunchError = ref('')
-const remoteMode = ref(false)
+const jacobitusMode = ref<'local' | 'station' | 'none'>('none')
 const lastDiag = ref('')
+const jacobitusUrlInput = ref('')
+const showJacConfig = ref(false)
 let detectTimer: ReturnType<typeof setInterval> | null = null
 let launchTimer: ReturnType<typeof setInterval> | null = null
 
@@ -651,6 +668,8 @@ const validateAccept = computed(() => {
   return map[validateType.value]
 })
 
+const jacobitusServiceUrl = computed(() => getJacobitusServiceUrl())
+
 const canSign = computed(() => {
   if (!documentFile.value || !documentBase64.value) return false
   if (signMethod.value === 'token') {
@@ -665,26 +684,25 @@ async function tickDetection() {
   detectInFlight.value = true
   const wasOnline = serverStatus.value
   try {
-    const data = await getStatus()
-    serverStatus.value = Boolean(data.finalizado)
-    apiVersion.value = data.datos?.api_version || apiVersion.value
-    remoteMode.value = false
-    lastDiag.value = ''
-  } catch (e: unknown) {
-    serverStatus.value = false
-    const err = e as JacobitusError
-    console.error('[Jacobitus] Verificación de estado falló:', err)
-    if (err.kind === 'not_json') {
-      remoteMode.value = true
-      lastDiag.value =
-        'Este sitio está siendo servido desde un enlace remoto; el servicio de Jacobitus vive en la estación de firma local.'
-    } else if (err.kind === 'network') {
-      remoteMode.value = false
-      lastDiag.value =
-        'La estación de firma (Jacobitus) no está disponible. Verifique que esté instalada y corriendo en este equipo.'
-    } else {
-      lastDiag.value = err.message
+    const det = await detectJacobitusMode()
+    jacobitusMode.value = det.mode
+    serverStatus.value = det.mode !== 'none'
+    lastDiag.value = det.mode === 'none'
+      ? 'No se encontró el servicio de Jacobitus (ni local ni estación de firma).'
+      : ''
+    if (serverStatus.value) {
+      try {
+        const data = await getStatus()
+        apiVersion.value = data.datos?.api_version || apiVersion.value
+      } catch (e: unknown) {
+        console.error('[Jacobitus] No se pudo leer la versión:', e)
+      }
     }
+  } catch (e: unknown) {
+    console.error('[Jacobitus] Verificación de estado falló:', e)
+    jacobitusMode.value = 'none'
+    serverStatus.value = false
+    lastDiag.value = (e as Error).message
   } finally {
     detectInFlight.value = false
   }
@@ -709,6 +727,21 @@ function reintentarDetectar() {
   tickDetection()
 }
 
+function abrirServicioLocal() {
+  const url = jacobitusServiceUrl.value
+  if (url) {
+    window.open(url, '_blank', 'noopener')
+  }
+}
+
+function guardarUrlJacobitus() {
+  const raw = jacobitusUrlInput.value.trim()
+  setJacobitusUrl(raw)
+  jacobitusUrlInput.value = getJacobitusUrl()
+  showJacConfig.value = false
+  reintentarDetectar()
+}
+
 function stopLaunchLoop() {
   if (launchTimer) {
     clearInterval(launchTimer)
@@ -718,6 +751,10 @@ function stopLaunchLoop() {
 
 async function abrirJacobitus() {
   if (jacobitusLaunching.value) return
+  if (jacobitusMode.value !== 'station') {
+    abrirServicioLocal()
+    return
+  }
   jacobitusLaunching.value = true
   jacobitusLaunchError.value = ''
   try {
@@ -728,16 +765,10 @@ async function abrirJacobitus() {
   } catch (e: unknown) {
     const err = e as JacobitusError
     console.error('[Jacobitus] Error al intentar abrir:', err)
-    if (err.kind === 'not_json') {
-      remoteMode.value = true
-      jacobitusLaunchError.value =
-        'No se pudo abrir Jacobitus: estás en un enlace remoto. El auto-lanzamiento solo funciona desde la estación de firma local.'
-    } else {
-      jacobitusLaunchError.value =
-        err.kind === 'network'
-          ? 'No se pudo conectar con la estación de firma. Verifique que Jacobitus esté instalado y corriendo en este equipo.'
-          : (err.message || 'No fue posible abrir Jacobitus automáticamente. Ábralo desde el menú Inicio.')
-    }
+    jacobitusLaunchError.value =
+      err.kind === 'network'
+        ? 'No se pudo conectar con la estación de firma. Verifique que Jacobitus esté instalado y corriendo en este equipo.'
+        : (err.message || 'No fue posible abrir Jacobitus automáticamente. Ábralo desde el menú Inicio.')
     jacobitusLaunching.value = false
     return
   }
@@ -1067,6 +1098,7 @@ function formatDate(date: any) {
 }
 
 onMounted(() => {
+  jacobitusUrlInput.value = getJacobitusUrl()
   checkStatus()
   fetchTokens()
   startAutoDetect()
@@ -2087,20 +2119,39 @@ watch(serverStatus, (online) => {
   color: var(--danger);
 }
 
-.guide-remote {
-  margin: 0 0 12px 0;
-  padding: 12px 14px;
-  background: var(--danger-light);
-  border: 1px solid var(--danger);
-  color: var(--danger);
-  border-radius: var(--radius);
-  font-size: 0.9rem;
-  line-height: 1.5;
+.guide-config {
+  padding: 0 24px 12px;
 }
 
-.guide-remote p {
-  margin: 6px 0 0 0;
-  color: var(--gray-700);
+.guide-config-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.guide-config-toggle:hover {
+  color: var(--primary-light);
+}
+
+.guide-config-body {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.guide-config-input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  font-family: monospace;
+  color: var(--gray-800);
 }
 
 .guide-diag {

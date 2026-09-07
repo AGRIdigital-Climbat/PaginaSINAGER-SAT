@@ -742,12 +742,10 @@ export function normalizarLocalidadDocumento(doc: Record<string, unknown>): Reco
       continue
     }
     if (relacionDeSeccion(seccion) === '1:1') {
-      // objeto único; array → primer ítem (espejo de `filas.first` en la app)
       out[camel] = Array.isArray(valor) ? (valor.length ? valor[0] : null) : valor
     } else if (Array.isArray(valor)) {
       out[camel] = valor
     } else if (_esObj(valor)) {
-      // 1:N: un solo objeto (con id_seccion) se envuelve en array
       const o = valor as Record<string, unknown>
       out[camel] = 'id_seccion' in o || 'idSeccion' in o ? [o] : Object.keys(o).length ? [o] : []
     } else {
@@ -800,6 +798,28 @@ export function normalizarLocalidadDocumento(doc: Record<string, unknown>): Reco
       cargo: String(u.cargo ?? ''),
       fono: String(u.celular ?? u.telefono ?? u.fono ?? ''),
       correo: String(u.correo ?? u.correo_electronico ?? '')
+    }
+  }
+
+  /* ---------- Aplanar objetos catálogo en ítems 1:N ----------
+   * Barrido genérico: recorre TODOS los arrays de `out` y reemplaza
+   * cualquier campo que sea un objeto con `{nombre}` por su string.
+   * Cubre especie, raza, tipo, tipoCultivo, grupo, etc. sin importar
+   * el nombre del campo. */
+  for (const key of Object.keys(out)) {
+    const val = out[key]
+    if (!Array.isArray(val)) continue
+    for (const item of val) {
+      if (!_esObj(item)) continue
+      const rec = item as Record<string, unknown>
+      for (const fk of Object.keys(rec)) {
+        const v = rec[fk]
+        if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+          const o = v as Record<string, unknown>
+          const n = o.nombre ?? o.nombre_grupo ?? o.nombre_establecimiento ?? o.nombre_grupo_vulnerable ?? ''
+          if (typeof n === 'string' && n.trim()) rec[fk] = n.trim()
+        }
+      }
     }
   }
 

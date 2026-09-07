@@ -160,7 +160,7 @@
             <div v-for="(d, i) in reporte.danosInfraPublica" :key="'infra-'+i" class="detail-card">
               <div class="doc-grid">
                 <div class="doc-field"><label>Comunidad</label><span>{{ d.comunidad || '-' }}</span></div>
-                <div class="doc-field"><label>Tipo</label><span>{{ d.tipoEstructura || '-' }}</span></div>
+                <div class="doc-field"><label>Tipo</label><span>{{ label(d.tipoEstructura) }}</span></div>
               </div>
               <div class="impact-tags" style="margin-top:6px">
                 <span v-if="d.danoParcial" class="tag">Parcial</span>
@@ -266,7 +266,7 @@
             <p v-if="!reporte.danosAgricultura?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(a, i) in reporte.danosAgricultura" :key="'agri-'+i" class="detail-card">
               <div class="doc-grid">
-                <div class="doc-field"><label>Cultivo</label><span>{{ a.tipoCultivo || '-' }}</span></div>
+                <div class="doc-field"><label>Cultivo</label><span>{{ label(a.tipoCultivo) }}</span></div>
                 <div class="doc-field"><label>Has afectadas</label><span>{{ n(a.hectareasAfectadas) }}</span></div>
                 <div class="doc-field"><label>Has perdidas</label><span class="danger">{{ n(a.hectareasPerdidas) }}</span></div>
               </div>
@@ -284,8 +284,8 @@
             <p v-if="!reporte.danosPecuarios?.length" class="sin-registros">Sin registros.</p>
             <div v-for="(p, i) in reporte.danosPecuarios" :key="'pec-'+i" class="detail-card">
               <div class="doc-grid">
-                <div class="doc-field"><label>Especie</label><span>{{ p.especie || '-' }}</span></div>
-                <div class="doc-field"><label>Raza</label><span>{{ p.raza || '-' }}</span></div>
+                <div class="doc-field"><label>Especie</label><span>{{ label(p.especie) }}</span></div>
+                <div class="doc-field"><label>Raza</label><span>{{ label(p.raza) }}</span></div>
                 <div class="doc-field"><label>Afectados</label><span>{{ n(p.animalesAfectados) }}</span></div>
                 <div class="doc-field"><label>Muertos</label><span class="danger">{{ n(p.animalesMuertos) }}</span></div>
               </div>
@@ -708,6 +708,18 @@ function n(v: any) {
 
 function na(v: any) {
   return Number(v) || 0
+}
+
+function label(v: unknown): string {
+  if (v === null || v === undefined) return '-'
+  if (typeof v === 'string') return v.trim() || '-'
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>
+    const n = o.nombre ?? o.nombre_grupo ?? o.nombre_establecimiento ?? o.nombre_grupo_vulnerable ?? ''
+    if (typeof n === 'string' && n.trim()) return n.trim()
+  }
+  return '-'
 }
 
 // v2: `danos_viales` item trae `via`/`puente` (booleanos); legacy trae `viaPuente`/`tipo`

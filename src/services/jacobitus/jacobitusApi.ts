@@ -1,4 +1,9 @@
-const BASE_URL = ''
+const DEFAULT_JACOBITUS_URL = 'https://localhost:9000'
+const STORAGE_KEY = 'jacobitus_url'
+
+export type JacobitusMode = 'local' | 'station' | 'none'
+
+let activeBaseUrl = resolveJacobitusUrl()
 
 interface ReqOptions {
   method?: string
@@ -22,8 +27,74 @@ export class JacobitusError extends Error {
   }
 }
 
+function resolveJacobitusUrl(): string {
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const query = params.get('jacobitus')
+    if (query && query.trim()) return normalizeBase(query)
+    const stored = localStorage.getItem(STORAGE_KEY)
+    if (stored && stored.trim()) return normalizeBase(stored)
+  } catch {
+    // entorno sin window/localStorage: ignorar
+  }
+  return DEFAULT_JACOBITUS_URL
+}
+
+function normalizeBase(url: string): string {
+  return url.trim().replace(/\/+$/, '')
+}
+
+export function getJacobitusUrl(): string {
+  return activeBaseUrl
+}
+
+export function getJacobitusServiceUrl(): string {
+  return activeBaseUrl || DEFAULT_JACOBITUS_URL
+}
+
+export function setJacobitusUrl(url: string): void {
+  const normalized = url.trim()
+  try {
+    if (normalized) {
+      localStorage.setItem(STORAGE_KEY, normalizeBase(normalized))
+    } else {
+      localStorage.removeItem(STORAGE_KEY)
+    }
+  } catch {
+    // localStorage no disponible: solo cambiar en memoria
+  }
+  activeBaseUrl = resolveJacobitusUrl()
+}
+
+async function ping(baseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${baseUrl}/api/status`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    })
+    const text = await response.text()
+    const data = JSON.parse(text)
+    return Boolean(data?.finalizado)
+  } catch {
+    return false
+  }
+}
+
+export async function detectJacobitusMode(): Promise<{ mode: JacobitusMode; url: string }> {
+  const directUrl = resolveJacobitusUrl()
+  if (await ping(directUrl)) {
+    activeBaseUrl = directUrl
+    return { mode: 'local', url: directUrl }
+  }
+  if (await ping('')) {
+    activeBaseUrl = ''
+    return { mode: 'station', url: '' }
+  }
+  return { mode: 'none', url: directUrl }
+}
+
 async function request(path: string, options: ReqOptions = {}) {
-  const url = `${BASE_URL}${path}`
+  const url = `${activeBaseUrl}${path}`
   const config: RequestInit = {
     headers: { 'Content-Type': 'application/json' },
     method: options.method || 'GET',
@@ -41,7 +112,7 @@ async function request(path: string, options: ReqOptions = {}) {
     response = await fetch(url, config)
   } catch (e: any) {
     throw new JacobitusError(
-      `No se pudo conectar con la estación de firma: ${e?.message || e}`,
+      `No se pudo conectar con el servicio de Jacobitus: ${e?.message || e}`,
       'network',
     )
   }
@@ -51,13 +122,9 @@ async function request(path: string, options: ReqOptions = {}) {
   try {
     data = JSON.parse(text)
   } catch {
-    // Respuesta NO es JSON: suele pasar cuando el sitio se sirve desde un
-    // servidor remoto/estático que responde index.html (fallback SPA) en
-    // vez del servicio local de Jacobitus.
     throw new JacobitusError(
       `El servidor respondió HTTP ${response.status} pero la respuesta no fue JSON. ` +
-        'Probablemente estás accediendo desde un enlace remoto y el endpoint /api no existe ahí. ' +
-        'Abra la estación de firma local para usar Jacobitus.',
+        'Verifique que Jacobitus Escritorio esté ejecutándose y que el navegador haya aceptado su certificado local.',
       'not_json',
       response.status,
     )
@@ -95,7 +162,7 @@ export async function launchJacobitus() {
   } catch {
     throw new JacobitusError(
       'El endpoint /__jacobitus-launch no existe en este servidor. ' +
-        'Estás en un enlace remoto; abra la estación de firma local para auto-lanzar Jacobitus.',
+        'El auto-lanzamiento solo está disponible en la estación de firma local.',
       'not_json',
       response.status,
     )
