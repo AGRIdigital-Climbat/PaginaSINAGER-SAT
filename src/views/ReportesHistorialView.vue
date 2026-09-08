@@ -53,48 +53,34 @@
     <!-- ═══════ LISTA DE TARJETAS ═══════ -->
     <div v-else class="admin-list">
       <article v-for="r in filtered" :key="r.id_reporte" class="loc-card" @click="goDetail(r)">
-        <div class="lc-body">
-          <div class="lc-head">
-            <h3 class="lc-title">{{ tituloLocalidad(r) }}</h3>
-            <span class="lc-badge" :style="badgeStyle(r)">
-              <span class="lc-dot" :style="{ background: estadoInfo(r).color }"></span>
-              {{ estadoInfo(r).label }}
-            </span>
-          </div>
+        <div class="lc-header">
+          <h3 class="lc-title">{{ tituloLocalidad(r) }}</h3>
+          <span class="lc-badge" :style="badgeStyle(r)">
+            <span class="lc-dot" :style="{ background: estadoInfo(r).color }"></span>
+            {{ estadoInfo(r).label }}
+          </span>
+        </div>
 
-          <p class="lc-meta">
-            Reportado por <strong>{{ reporterName(r) }}</strong>
-          </p>
-
-          <div class="lc-chips">
-            <span class="lc-chip">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              {{ tipoEvento(r) }}
-            </span>
-            <span class="lc-chip">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              {{ formatDate((r as any).fechaEvento || '') }}
-            </span>
+        <div class="lc-info">
+          <div class="lc-info-row">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>{{ tipoEvento(r) }}</span>
           </div>
-
-          <div v-if="seccionesActivas(r).length" class="lc-sections">
-            <span v-for="s in seccionesActivas(r)" :key="s" class="lc-seccion">{{ s }}</span>
+          <div class="lc-info-row">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>{{ formatDate((r as any).fechaEvento || '') }}</span>
           </div>
-
-          <div v-if="esPendienteEnvio(r)" class="lc-nota" :class="esCompleta(r) ? 'is-listo' : 'is-incompleto'">
-            {{ esCompleta(r)
-              ? 'Listo para enviar. Revise la localidad y envíe al UGR.'
-              : 'Incompleta. Revise la localidad para completarla o guardar el borrador.' }}
-          </div>
-          <div v-else class="lc-nota is-info">
-            La información debe ser enviada cuando esté completa desde la vista previa.
+          <div class="lc-info-row">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>{{ reporterName(r) }}</span>
           </div>
         </div>
 
-        <div class="lc-foot">
-          <span class="lc-link">Ver detalle
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-          </span>
+        <div v-if="seccionesActivas(r).length" class="lc-sections">
+          <span v-for="s in seccionesActivas(r)" :key="s" class="lc-seccion">{{ s }}</span>
+        </div>
+
+        <div class="lc-footer">
           <div class="lc-actions">
             <button v-if="esBorrador(r)" type="button" class="lc-btn lc-btn-edit" @click.stop="editLocalidad(r)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -105,6 +91,9 @@
               Eliminar
             </button>
           </div>
+          <span class="lc-link">Ver detalle
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </span>
         </div>
       </article>
     </div>
@@ -252,10 +241,6 @@ function esBorrador(r: any): boolean {
   return estadoInfo(r).key === 'borrador'
 }
 
-function esPendienteEnvio(r: any): boolean {
-  return esBorrador(r) && !r.sincronizado
-}
-
 const SECCION_LABELS: Array<[string, string]> = [
   ['impPoblacion', 'Población'],
   ['impSalud', 'Salud'],
@@ -270,87 +255,6 @@ const SECCION_LABELS: Array<[string, string]> = [
 
 function seccionesActivas(r: any): string[] {
   return SECCION_LABELS.filter(([flag]) => r[flag]).map(([, label]) => label)
-}
-
-function arr(r: any, key: string): any[] {
-  return Array.isArray(r[key]) ? r[key] : []
-}
-
-function num(v: any): number {
-  const n = Number(v)
-  return isNaN(n) ? 0 : n
-}
-
-function bool(v: any): boolean {
-  return v === true || v === 1
-}
-
-function esCompleta(r: any): boolean {
-  const faltan: string[] = []
-
-  if (!r.idDepartamento || !r.idProvincia || !r.idMunicipio) faltan.push('Ubicación')
-  if (!(r.fechaLlenado || r.fechaModificacion)) faltan.push('Fecha de llenado')
-  if (!r.fechaEvento) faltan.push('Fecha del evento')
-  if (!tipoEvento(r) || tipoEvento(r) === 'Sin evento') faltan.push('Tipo de evento')
-
-  const tieneAlcaldeDatos = r.idUsuarioAlcalde != null || (r.nombreAlcalde ?? '') !== '' || (r.fonoAlcalde ?? '') !== ''
-  if (tieneAlcaldeDatos && (!r.idUsuarioAlcalde || !String(r.nombreAlcalde || '').trim() || !String(r.fonoAlcalde || '').trim())) {
-    faltan.push('Alcalde responsable')
-  }
-
-  if (r.impPoblacion && !arr(r, 'impactoPoblacion').some((i: any) => bool(i.marcado) || num(i.fallecidos) > 0 || num(i.heridos) > 0 || num(i.desaparecidos) > 0)) {
-    faltan.push('Impacto en población')
-  }
-
-  if (r.impSalud) {
-    const haySalud = arr(r, 'establecimientosSalud').some((s: any) => String(s.nombreEstablecimiento || '').trim() !== '') ||
-      bool(r.necesidadSalud?.botiquines) || num(r.necesidadSalud?.numeroPersonas) > 0
-    if (!haySalud) faltan.push('Salud')
-  }
-
-  if (r.impInfraestructura) {
-    const hayInfra = arr(r, 'danosViales').some((d: any) => String(d.viaPuente || '').trim() !== '') ||
-      arr(r, 'danosInfraPublica').some((d: any) => String(d.tipoEstructura || '').trim() !== '')
-    if (!hayInfra) faltan.push('Infraestructura')
-  }
-
-  if (r.impServicios && !arr(r, 'serviciosBasicos').some((s: any) =>
-    bool(s.danoParcial) || bool(s.danoTotal) || bool(s.afectado) ||
-    String(s.observaciones || '').trim() !== '' || String(s.necesidadesInmediatas || '').trim() !== ''
-  )) {
-    faltan.push('Servicios básicos')
-  }
-
-  if (r.impEducacion && !arr(r, 'unidadesEducativas').some((u: any) =>
-    String(u.nombreEstablecimiento || '').trim() !== '' || num(u.estudiantes) > 0 || num(u.profesores) > 0 || num(u.administrativos) > 0
-  )) {
-    faltan.push('Educación')
-  }
-
-  if (r.impVivienda && !arr(r, 'danosVivienda').some((v: any) => num(v.danoParcial) > 0 || num(v.danoTotal) > 0)) {
-    faltan.push('Vivienda')
-  }
-
-  if (r.impAgropecuario) {
-    const hayAgro = arr(r, 'danosAgricultura').some((a: any) => String(a.tipoCultivo || '').trim() !== '') ||
-      arr(r, 'danosPecuarios').some((p: any) => String(p.especie || '').trim() !== '') ||
-      arr(r, 'infraProductiva').some((i: any) => String(i.tipo || '').trim() !== '')
-    if (!hayAgro) faltan.push('Agropecuario')
-  }
-
-  if (r.impProteccion && !arr(r, 'proteccion').some((g: any) =>
-    num(g.mujeres) > 0 || num(g.hombres) > 0 || bool(g.apoyoPsicologico) || bool(g.reposicionDocumentos) || String(g.observaciones || '').trim() !== ''
-  )) {
-    faltan.push('Protección')
-  }
-
-  if (r.impNecesidades && r.necesidadHumanitaria) {
-    const nh = r.necesidadHumanitaria
-    const elegida = Object.keys(nh).some((k) => k !== 'observaciones' && k !== 'obs' && bool(nh[k]))
-    if (!elegida) faltan.push('Necesidades humanitarias')
-  }
-
-  return faltan.length === 0
 }
 
 /* ══════════════ ACCIONES ══════════════ */
@@ -546,8 +450,8 @@ onMounted(() => {
 
 .admin-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
 }
 
 .loc-card {
@@ -568,13 +472,12 @@ onMounted(() => {
   transform: translateY(-1px);
 }
 
-.lc-body { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; flex: 1; }
-
-.lc-head {
+.lc-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  padding: 14px 14px 0;
 }
 
 .lc-title {
@@ -585,6 +488,8 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
 }
 
 .lc-badge {
@@ -604,33 +509,28 @@ onMounted(() => {
 
 .lc-dot { width: 6px; height: 6px; border-radius: 50%; }
 
-.lc-meta {
+.lc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 14px 0;
+}
+
+.lc-info-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--gray-500);
-  margin: -4px 0 0;
 }
-.lc-meta strong { font-weight: 700; color: var(--gray-700); }
-
-.lc-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.lc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--gray-500);
-}
-.lc-chip svg { color: var(--gray-400); }
+.lc-info-row svg { color: var(--gray-400); flex-shrink: 0; }
+.lc-info-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .lc-sections {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
+  padding: 10px 14px 0;
 }
 
 .lc-seccion {
@@ -638,52 +538,20 @@ onMounted(() => {
   font-size: 10px;
   font-weight: 600;
   color: var(--gray-500);
-  background: var(--gray-100);
+  background: var(--gray-50);
   border: 1px solid var(--gray-200);
   border-radius: 5px;
+  white-space: nowrap;
 }
 
-.lc-nota {
-  padding: 8px 10px;
-  border: 1px solid var(--gray-200);
-  border-radius: 6px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--gray-500);
-  background: var(--gray-50);
-}
-
-.lc-nota.is-listo {
-  border-color: #BFE3D4;
-  background: #F1F8F4;
-  color: #1F6B4E;
-}
-
-.lc-nota.is-incompleto {
-  border-color: #F0CDCD;
-  background: #FBF4F4;
-  color: #8E3030;
-}
-
-.lc-foot {
+.lc-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--gray-100);
+  padding: 10px 14px 12px;
+  margin-top: auto;
 }
-
-.lc-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
-  cursor: pointer;
-}
-.lc-link:hover { color: var(--primary-light); }
 
 .lc-actions { display: flex; gap: 6px; }
 
@@ -713,6 +581,17 @@ onMounted(() => {
   border-color: #E8D0D0;
 }
 .lc-btn-del:hover { background: #FBF4F4; }
+
+.lc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.lc-link svg { transition: transform 0.15s ease; }
+.loc-card:hover .lc-link svg { transform: translateX(2px); }
 
 /* ═══════ MODAL ═══════ */
 
@@ -748,7 +627,7 @@ onMounted(() => {
   .page-head { flex-direction: column; align-items: flex-start; }
   .filtros-bar { width: 100%; }
   .admin-list { grid-template-columns: 1fr; }
-  .lc-foot { flex-direction: column; align-items: stretch; }
+  .lc-footer { flex-direction: column; align-items: stretch; }
   .lc-actions { justify-content: flex-end; }
 }
 </style>

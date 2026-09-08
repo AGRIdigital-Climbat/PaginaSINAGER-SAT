@@ -558,6 +558,7 @@ import { useAuthStore } from '../stores/auth'
 import { useUgrStore } from '../stores/ugr'
 import { edanService } from '../api/edan'
 import { edanLocalidadesService } from '../api/edanLocalidades'
+import { downloadUrl } from '../api/config'
 
 interface PhotoEntry {
   url: string
@@ -865,7 +866,7 @@ function fotoDe(l: any, section: string, index: unknown): PhotoEntry[] {
   }
   if (item.fotografia && typeof item.fotografia === 'string') addPath(item.fotografia)
   return out.map(({ path, lat, lon, precision }) => ({
-    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || path),
+    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || downloadUrl(path, 2)),
     lat, lon, precision
   }))
 }

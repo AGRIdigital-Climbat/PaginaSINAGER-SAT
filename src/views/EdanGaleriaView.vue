@@ -103,7 +103,23 @@
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
         <div class="lb-bottom">
-          <span>{{ activaIdx + 1 }} / {{ fotosFiltradas.length }} — {{ activaFotos.localidad }} · {{ activaFotos.detalle || activaFotos.seccionLabel }}</span>
+          <div class="lb-bottom-left">
+            <span>{{ activaIdx + 1 }} / {{ fotosFiltradas.length }} — {{ activaFotos.localidad }} · {{ activaFotos.detalle || activaFotos.seccionLabel }}</span>
+            <span v-if="activaFotos.lat && activaFotos.lon" class="lb-coords">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              {{ activaFotos.lat.toFixed(5) }}, {{ activaFotos.lon.toFixed(5) }}
+            </span>
+          </div>
+          <a
+            v-if="activaFotos.lat && activaFotos.lon"
+            :href="`https://www.google.com/maps?q=${activaFotos.lat},${activaFotos.lon}`"
+            target="_blank"
+            rel="noopener"
+            class="lb-mapa"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            Ver en mapa
+          </a>
         </div>
       </div>
     </Teleport>
@@ -130,6 +146,8 @@ interface FotoEntry {
   pillLabel: string
   seccionLabel: string
   detalle: string
+  lat: number
+  lon: number
   idx: number
   localIdx: number
 }
@@ -265,6 +283,8 @@ const fotos = computed<FotoEntry[]>(() => {
     SECCIONES_IMPACTO.forEach(pill => {
       pill.secciones.forEach(g => {
         itemsDe(doc, g).forEach(it => {
+          const coordLat = Number(it?.coordenadaLat || it?.coordenada_lat || 0)
+          const coordLon = Number(it?.coordenadaLon || it?.coordenada_lon || 0)
           const push = (ruta: string) => {
             if (!ruta) return
             const k = `${localidadId}|${ruta}`
@@ -284,6 +304,8 @@ const fotos = computed<FotoEntry[]>(() => {
               pillLabel: pill.label,
               seccionLabel: g.label,
               detalle: detalleDe(it, g.detalleField),
+              lat: coordLat,
+              lon: coordLon,
               idx: 0,
               localIdx: 0
             })
@@ -683,10 +705,42 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   right: 0;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 16px 20px;
   color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
   font-weight: 500;
 }
+.lb-bottom-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.lb-coords {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.lb-mapa {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.lb-mapa:hover { background: rgba(255, 255, 255, 0.2); }
 </style>

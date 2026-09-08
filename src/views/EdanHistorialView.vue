@@ -46,7 +46,7 @@
       </div>
 
       <div v-else class="cards-grid">
-        <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/edan/${e.idEdan}`)">
+        <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/reportes/${e.idEdan}`)">
           <div class="card-top">
             <div class="card-badge" :class="getEstadoBadgeClass(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)">
               <span class="badge-icon" v-html="getEstadoIcon(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)"></span>

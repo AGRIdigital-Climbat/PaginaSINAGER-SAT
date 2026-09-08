@@ -564,6 +564,6 @@ export const useReportesStore = defineStore('reportes', () => {
   return {
     reportes, allReportes, isLoading, isLoadingAll, isSubmitting, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
     totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado, mapMarkers, mapExpedientes, SECCIONES_META,
-    loadReportes, loadReportesV2, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, deleteLocalidad, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch
+    loadReportes, loadReportesV2, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, deleteLocalidad, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch, localidadToReporte
   }
 })

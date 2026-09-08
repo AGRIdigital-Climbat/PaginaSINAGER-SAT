@@ -360,8 +360,21 @@ let panStartPanX = 0
 let panStartPanY = 0
 let lastTouchDist = 0
 
+function onGlobalClick(ev: Event) {
+  const target = (ev.target as HTMLElement)?.closest?.('.exp-btn-report') as HTMLElement | null
+  if (!target) return
+  ev.preventDefault()
+  ev.stopPropagation()
+  const id = target.getAttribute('data-id')
+  if (id) {
+    closeSheet()
+    router.push(`/reportes/${id}`)
+  }
+}
+
 onMounted(async () => {
   mapLoading.value = true
+  document.addEventListener('click', onGlobalClick, true)
   try {
     const ok = await reportes.loadReportesV2()
     if (!ok) await reportes.loadReportes()
@@ -379,6 +392,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', onGlobalClick, true)
   if (mapInstance) {
     mapInstance.remove()
     mapInstance = null
@@ -697,7 +711,8 @@ function seccionThumbsHtml(exp: any, s: any): string {
 }
 
 function buildExpedienteHtml(exp: any, activeClave?: string): string {
-  const ubica = [exp.municipio, exp.provincia, exp.departamento].filter(Boolean).join(' · ')
+  const loc = (o: any) => typeof o === 'string' ? o : o?.nombre || ''
+  const ubica = [loc(exp.municipio), loc(exp.provincia), loc(exp.departamento)].filter(Boolean).join(' · ')
   const estado = exp.estado_nombre
   const active = activeClave || exp.secciones[0]?.clave
 
@@ -730,12 +745,6 @@ function buildExpedienteHtml(exp: any, activeClave?: string): string {
       ${estado ? `<span class="exp-estado">${escHtml(estado)}</span>` : ''}
     </div>
 
-    <div class="exp-resumen">
-      <div class="exp-resumen-cell"><b>${exp.secciones.length}</b><span>secciones</span></div>
-      <div class="exp-resumen-cell"><b>${exp.puntos_con_coords ?? exp.total_items}</b><span>puntos</span></div>
-      <div class="exp-resumen-cell"><b>${exp.total_fotos}</b><span>fotos</span></div>
-    </div>
-
     ${exp.descripcion ? `<div class="exp-desc">${escHtml(exp.descripcion)}</div>` : ''}
 
     <div class="exp-chips">${chips}</div>
@@ -743,7 +752,7 @@ function buildExpedienteHtml(exp: any, activeClave?: string): string {
     <div class="exp-secciones">${secciones}</div>
 
     <div class="exp-foot">
-      <a href="#" class="exp-btn-report" style="--c:${exp.color}" onclick="__exp.report('${jsStr(String(exp.id_edan_localidad))}', event)">Ver reporte completo</a>
+      <a href="#" class="exp-btn-report" data-id="${escHtml(String(exp.id_edan_localidad))}" style="--c:${exp.color}">Ver reporte completo</a>
       <a href="${getMapUrlMarker(exp)}" target="_blank" rel="noopener" class="exp-btn-map">Abrir en maps</a>
     </div>
   </div>`
@@ -787,12 +796,6 @@ function itemRowHtml(exp: any, it: any): string {
   },
   foto(src: string, comunidad: string, seccion: string, lat: number, lon: number) {
     openFullscreen(src, comunidad, seccion, lat, lon)
-  },
-  report(id: string, ev: Event) {
-    ev.preventDefault()
-    ev.stopPropagation()
-    closeSheet()
-    router.push(`/reportes/${id}`)
   },
   punto(id: string, itemKey: string, ev: Event) {
     ev.preventDefault()
@@ -1124,6 +1127,10 @@ async function loadGeoJson(L: any, map: any) {
 :deep(.exp-popup) {
   min-width: 280px;
   max-width: 320px;
+  max-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   font-family: Inter, system-ui, sans-serif;
   color: #0f172a;
   font-size: 12px;
@@ -1134,6 +1141,7 @@ async function loadGeoJson(L: any, map: any) {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
+  flex-shrink: 0;
 }
 :deep(.exp-popup .exp-head-col) { min-width: 0; }
 :deep(.exp-popup .exp-title) {
@@ -1180,12 +1188,20 @@ async function loadGeoJson(L: any, map: any) {
   padding: 6px 8px;
   font-size: 11px;
   margin-bottom: 10px;
+  flex-shrink: 0;
+}
+:deep(.exp-popup .exp-secciones) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 :deep(.exp-popup .exp-chips) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+  flex-shrink: 0;
 }
 :deep(.exp-popup .exp-chip) {
   display: inline-flex;
@@ -1323,6 +1339,7 @@ async function loadGeoJson(L: any, map: any) {
   display: flex;
   gap: 6px;
   margin-top: 12px;
+  flex-shrink: 0;
 }
 :deep(.exp-popup .exp-btn-report) {
   flex: 1;

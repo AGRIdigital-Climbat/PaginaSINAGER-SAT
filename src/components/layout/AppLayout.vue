@@ -48,13 +48,23 @@
 
     <div class="main-area">
       <header class="topbar mobile-only">
-        <button class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"/>
-            <line x1="3" y1="12" x2="21" y2="12"/>
-            <line x1="3" y1="18" x2="21" y2="18"/>
-          </svg>
-        </button>
+        <div class="topbar-left">
+          <Transition name="back-fade">
+            <button v-if="showBack" class="btn-back-mobile" @click="goBack" title="Volver">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"/>
+                <polyline points="12 19 5 12 12 5"/>
+              </svg>
+            </button>
+          </Transition>
+          <button v-if="!showBack" class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+        </div>
          <div class="topbar-title">Eventos Adversos</div>
         <div class="topbar-actions">
           <button class="btn-ghost btn-icon" @click="handleSync" :disabled="reportes.isSyncing" title="Sincronizar">
@@ -69,7 +79,17 @@
       </header>
 
       <header class="content-header desktop-only">
-        <div class="content-header-title">{{ pageTitle }}</div>
+        <div class="content-header-left">
+          <Transition name="back-fade">
+            <button v-if="showBack" class="btn-back" @click="goBack" title="Volver">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12"/>
+                <polyline points="12 19 5 12 12 5"/>
+              </svg>
+            </button>
+          </Transition>
+          <div class="content-header-title">{{ pageTitle }}</div>
+        </div>
         <div class="content-header-actions">
           <router-link to="/perfil" class="user-chip" title="Mi Perfil">
             <div class="user-avatar">{{ userInitials }}</div>
@@ -122,6 +142,7 @@ const router = useRouter()
 
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
+const navDepth = ref(0)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 const openSections = ref<Record<string, boolean>>({
   'EDAN Localidad': true,
@@ -136,6 +157,18 @@ function toggleSection(title: string) {
 }
 
 const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+
+const showBack = computed(() => navDepth.value > 0)
+
+function goBack() {
+  router.back()
+}
+
+let firstRoute = true
+watch(() => route.fullPath, () => {
+  if (firstRoute) { firstRoute = false; return }
+  navDepth.value++
+})
 
 const pageTitle = computed(() => {
   const path = route.path
@@ -568,6 +601,33 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
+.content-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btn-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--gray-200);
+  background: var(--white);
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+.btn-back:hover {
+  background: var(--gray-50);
+  color: var(--primary);
+  border-color: var(--primary-200);
+}
+
 .content-header-title {
   font-size: 18px;
   font-weight: 700;
@@ -578,6 +638,37 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.btn-back-mobile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--gray-200);
+  background: var(--white);
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.btn-back-mobile:hover {
+  background: var(--gray-50);
+  color: var(--primary);
+}
+
+.back-fade-enter-active,
+.back-fade-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.back-fade-enter-from {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+.back-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-6px);
 }
 
 .user-chip {
@@ -645,6 +736,11 @@ onMounted(() => {
   padding: 12px 16px;
   background: var(--white);
   border-bottom: 1px solid var(--gray-100);
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
 }
 
 .topbar-title {

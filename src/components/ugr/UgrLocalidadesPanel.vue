@@ -358,7 +358,7 @@ async function onCardClick(l: any) {
     return
   }
   await store.pasarARevision(l)
-  detalleLocal.value = l
+  router.push(`/reportes/${idLoc(l)}`)
 }
 
 function cerrarDetalle() {

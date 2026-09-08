@@ -640,6 +640,7 @@ import { edanService } from '../api/edan'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { usuariosService } from '../api/usuarios'
 import { repositorioService } from '../api/repositorio'
+import { downloadUrl } from '../api/config'
 
 interface PhotoEntry {
   url: string
@@ -928,7 +929,7 @@ function fotoDe(l: any, section: string, index: unknown): PhotoEntry[] {
   const latBase = coordsToNum(item.coordenadaLat ?? item.coordenada_lat)
   const lonBase = coordsToNum(item.coordenadaLon ?? item.coordenada_lon)
   return paths.map(path => ({
-    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || path),
+    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || downloadUrl(path, 2)),
     lat: latBase,
     lon: lonBase,
     precision: 0
