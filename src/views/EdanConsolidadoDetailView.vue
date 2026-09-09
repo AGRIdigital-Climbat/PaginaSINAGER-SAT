@@ -60,8 +60,8 @@
                 :edan-id="edan.idEdan"
                 :id-municipio="Number(edan.idMunicipio ?? edan.id_municipio)"
                 :id-usuario-actual="edan.idUsuarioAlcalde"
-                :nombre-actual="respNombre"
-                :fono-actual="respFono"
+                :nombre-actual="edan.usuarioAlcalde?.nombre || edan.nombreAlcalde || ''"
+                :fono-actual="edan.usuarioAlcalde?.celular || edan.fonoAlcalde || ''"
                 @asignado="onAlcaldeAsignado"
               />
             </div>
@@ -634,6 +634,7 @@ import { downloadUrl } from '../api/config'
 import { GRUPO_LIST, gruposActivosDeDocumento, normalizarLocalidadDocumento } from '../utils/edanGrupos'
 import { toCamelCase } from '../utils/camelCase'
 import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
+import { catalogosService } from '../api/catalogos'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 
@@ -836,9 +837,6 @@ const aplicaNecesidadesSalud = computed(() => {
     .replace(/[ó]/g, 'o').replace(/[ú]/g, 'u')
   return t.includes('incendio') || t.includes('inundacion') || t.includes('sequia')
 })
-
-const respNombre = computed(() => edan.value?.usuarioAlcalde?.nombre || edan.value?.nombreAlcalde || '-')
-const respFono = computed(() => edan.value?.usuarioAlcalde?.celular || edan.value?.fonoAlcalde || '-')
 
 const ugrNombre = computed(() => edan.value?.usuarioUgr?.nombre || '-')
 const ugrCargo = computed(() => edan.value?.usuarioUgr?.cargo || '-')
@@ -1092,7 +1090,13 @@ async function exportarPdf() {
   pdfGenerando.value = true
   try {
     const raw = await edanV2Service.getEdan(Number(edan.value.idEdan), 'detallado')
-    const resultado = generarHtmlFormularioEdan(raw)
+    let tiposEvento: any[] | undefined
+    try {
+      tiposEvento = await catalogosService.getTiposEvento()
+    } catch {
+      tiposEvento = undefined
+    }
+    const resultado = generarHtmlFormularioEdan(raw, tiposEvento)
     pdfHtml.value = resultado.html
     pdfNombre.value = resultado.nombreArchivo + '.pdf'
     showPdfModal.value = true

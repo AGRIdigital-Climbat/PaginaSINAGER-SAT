@@ -590,6 +590,347 @@ export function gruposActivosDeDocumento(reporte: Record<string, unknown>): Grup
   }))
 }
 
+/* ---------- Matriz de grupos por localidad (agregación reutilizable) ---------- */
+
+export interface SeccionMatriz {
+  clave: string
+  activo: boolean
+  localidades: Record<string, boolean>
+}
+
+export interface GrupoMatriz {
+  clave: string
+  etiqueta: string
+  pagina: string
+  totalSecciones: number
+  seccionesActivas: number
+  activo: boolean
+  secciones: SeccionMatriz[]
+  datos?: Record<string, any>
+}
+
+export interface MatrizSecciones {
+  localidades: string[]
+  totalGruposActivos: number
+  grupos: GrupoMatriz[]
+}
+
+export interface CatalogosAgregacion {
+  gruposEtario?: Array<{ id: number; nombre: string }>
+  serviciosBasicos?: Array<{ key: string; name: string }>
+  proteccion?: Array<{ id: number; nombre: string }>
+  humanitariasIzq?: Array<[string, string, string]>
+  humanitariasDer?: Array<[string, string, string]>
+}
+
+function _catalogosPorDefecto(): CatalogosAgregacion {
+  return {
+    gruposEtario: [
+      { id: 1, nombre: 'Niño (a) 0-5 años' },
+      { id: 2, nombre: 'Escolar de 6-18 años' },
+      { id: 3, nombre: 'Adulto de 19-60 años' },
+      { id: 4, nombre: 'Adulto mayor de 60 años adelante' }
+    ],
+    serviciosBasicos: [
+      { key: 'energia_electrica', name: 'Luz eléctrica' },
+      { key: 'agua_potable', name: 'Agua Potable' },
+      { key: 'alcantarillado', name: 'Alcantarillado' },
+      { key: 'gas_domiciliario', name: 'Gas domiciliario' },
+      { key: 'telecomunicaciones', name: 'Telecomunicaciones' }
+    ],
+    proteccion: [
+      { id: 1, nombre: 'Niñas y Niños' },
+      { id: 2, nombre: 'Adolescentes' },
+      { id: 3, nombre: 'Mujeres Lactantes' },
+      { id: 4, nombre: 'Mujeres Embarazadas' },
+      { id: 5, nombre: 'Adultos Mayores' },
+      { id: 6, nombre: 'Per. con Discapacidad' },
+      { id: 7, nombre: 'Per. con Enfermedad Inhabilitante' }
+    ],
+    humanitariasIzq: [
+      ['alimentos', 'Alimentos', 'obs_alimentos'],
+      ['refugio_vivienda', 'Refugio y Vivienda', 'obs_refugio_vivienda'],
+      ['ropa_cama', 'Ropa de Cama', 'obs_ropa_cama'],
+      ['articulos_higiene', 'Artículos de Higiene', 'obs_articulos_higiene'],
+      ['articulos_cocina', 'Artículos de Cocina', 'obs_articulos_cocina']
+    ],
+    humanitariasDer: [
+      ['prendas_vestir', 'Prendas de Vestir', 'obs_prendas_vestir'],
+      ['herramientas', 'Herramientas y Accesorios', 'obs_herramientas'],
+      ['almacenamiento_agua', 'Almacenamiento de Agua', 'obs_almacenamiento_agua'],
+      ['banos', 'Baños', 'obs_banos']
+    ]
+  }
+}
+
+const CLAVES_META = new Set([
+  'id_seccion', 'idSeccion', 'fecha_modificacion', 'fechaModificacion',
+  'id_localidad', 'idLocalidad', 'id_edan_localidad', 'idEdanLocalidad'
+])
+
+function _leerItem(item: any, campo: string): unknown {
+  return item?.[campo] ?? item?.[_snakeToCamel(campo)]
+}
+
+function _num(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+function _join(lista?: Array<string | null | undefined>): string {
+  const unicos = new Set((lista ?? []).map((s) => String(s ?? '').trim()).filter(Boolean))
+  return [...unicos].join('; ')
+}
+
+function _itemTieneDatos(item: any): boolean {
+  if (!item || typeof item !== 'object') return false
+  return Object.entries(item).some(([k, v]) => {
+    if (CLAVES_META.has(k)) return false
+    if (v === null || v === undefined) return false
+    if (typeof v === 'string') return v.trim() !== ''
+    if (typeof v === 'number') return v !== 0
+    if (Array.isArray(v)) return v.length > 0
+    if (typeof v === 'object') return Object.keys(v).length > 0
+    return true
+  })
+}
+
+function _flattenItems(localidades: Record<string, any>[], seccion: string): any[] {
+  const campo = campoDocumentoDeSeccion(seccion) ?? seccion
+  const vistos = new Set<string>()
+  const out: any[] = []
+  for (const loc of localidades || []) {
+    const valor = _leerItem(loc, campo)
+    const items = Array.isArray(valor) ? valor : valor && typeof valor === 'object' ? [valor] : []
+    for (const it of items) {
+      if (!_itemTieneDatos(it)) continue
+      const id = it?.id_seccion ?? it?.idSeccion
+      if (id !== undefined && id !== null) {
+        if (vistos.has(String(id))) continue
+        vistos.add(String(id))
+      }
+      out.push(it)
+    }
+  }
+  return out
+}
+
+function _flagFinoExplicito(reporte: Record<string, any>, seccion: string): boolean | undefined {
+  const flags = SECCION_FLAGS[seccion] ?? []
+  const fino = flags[0]
+  if (!fino) return undefined
+  if (reporte[fino] === true || reporte[fino] === false) return reporte[fino] === true
+  const camel = _snakeToCamel(fino)
+  if (reporte[camel] === true || reporte[camel] === false) return reporte[camel] === true
+  return undefined
+}
+
+function _seccionActivaFina(reporte: Record<string, any>, seccion: string): boolean {
+  const explicito = _flagFinoExplicito(reporte, seccion)
+  if (explicito !== undefined) return explicito
+  const campo = campoDocumentoDeSeccion(seccion)
+  if (!campo) return false
+  const valor = _leerItem(reporte, campo)
+  if (Array.isArray(valor)) return valor.some((it) => _itemTieneDatos(it))
+  if (valor && typeof valor === 'object') return _itemTieneDatos(valor)
+  return false
+}
+
+function _agregarSeccion(
+  seccion: string,
+  localidades: Record<string, any>[],
+  cat: CatalogosAgregacion
+): any {
+  switch (seccion) {
+    case 'impacto_poblacion': {
+      const filas = (cat.gruposEtario ?? []).map((g) => ({
+        id: g.id,
+        nombre: g.nombre,
+        fallecidos: 0,
+        heridos: 0,
+        desaparecidos: 0,
+        observaciones: ''
+      }))
+      const obs: Record<number, string[]> = {}
+      for (const it of _flattenItems(localidades, 'impacto_poblacion')) {
+        const id = Number(_leerItem(it, 'id_grupo_etario'))
+        const fila = filas.find((f) => f.id === id)
+        if (!fila) continue
+        fila.fallecidos += _num(_leerItem(it, 'fallecidos'))
+        fila.heridos += _num(_leerItem(it, 'heridos'))
+        fila.desaparecidos += _num(_leerItem(it, 'desaparecidos'))
+        const o = String(_leerItem(it, 'observaciones') ?? '').trim()
+        if (o) (obs[id] ??= []).push(o)
+      }
+      filas.forEach((f) => { f.observaciones = _join(obs[f.id]) })
+      return filas
+    }
+    case 'primera_respuesta': {
+      const out: any = { busqueda: false, salvamento: false, evacuacion: false, observaciones: '' }
+      const obs: string[] = []
+      for (const loc of localidades || []) {
+        const valor = _leerItem(loc, 'necesidad_primera_respuesta')
+        const pr = Array.isArray(valor) ? valor[0] : valor
+        if (!pr) continue
+        if (pr.busqueda) out.busqueda = true
+        if (pr.salvamento) out.salvamento = true
+        if (pr.evacuacion) out.evacuacion = true
+        if (String(pr.observaciones || '').trim()) obs.push(String(pr.observaciones).trim())
+      }
+      out.observaciones = _join(obs)
+      return out
+    }
+    case 'necesidad_salud': {
+      const filas = (localidades || []).map((loc) => {
+        const valor = _leerItem(loc, 'necesidad_salud')
+        const ns = Array.isArray(valor) ? valor[0] : valor
+        return {
+          id_edan_localidad: loc?.id_edan_localidad ?? loc?.idEdanLocalidad ?? null,
+          localidad: String(loc?.localidad ?? loc?.localidad_nombre ?? '').trim(),
+          numero_personas: _num(ns ? _leerItem(ns, 'numero_personas') : 0),
+          otras_necesidades: ns ? String(_leerItem(ns, 'otras_necesidades') ?? '').trim() : '',
+          observaciones: ns ? String(_leerItem(ns, 'observaciones') ?? '').trim() : ''
+        }
+      })
+      return { localidades: filas, total_personas: filas.reduce((acc, f) => acc + f.numero_personas, 0) }
+    }
+    case 'danos_agricultura': {
+      const items = _flattenItems(localidades, 'danos_agricultura')
+      return {
+        items,
+        totales_agricultura: {
+          hectareas_afectadas: items.reduce((acc, it) => acc + _num(_leerItem(it, 'hectareas_afectadas')), 0),
+          hectareas_perdidas: items.reduce((acc, it) => acc + _num(_leerItem(it, 'hectareas_perdidas')), 0)
+        }
+      }
+    }
+    case 'servicios_basicos': {
+      const filas = (cat.serviciosBasicos ?? []).map((s) => ({
+        key: s.key,
+        name: s.name,
+        dano_parcial: false,
+        dano_total: false,
+        necesidades: '',
+        observaciones: ''
+      }))
+      const nec: Record<string, string[]> = {}
+      const obs: Record<string, string[]> = {}
+      for (const it of _flattenItems(localidades, 'servicios_basicos')) {
+        const tipo = String(_leerItem(it, 'tipo') ?? '')
+        const fila = filas.find((f) => f.key === tipo)
+        if (!fila) continue
+        if (it.dano_parcial) fila.dano_parcial = true
+        if (it.dano_total) fila.dano_total = true
+        const n = String(_leerItem(it, 'necesidades_inmediatas') ?? '').trim()
+        const o = String(_leerItem(it, 'observaciones') ?? '').trim()
+        if (n) (nec[tipo] ??= []).push(n)
+        if (o) (obs[tipo] ??= []).push(o)
+      }
+      filas.forEach((f) => { f.necesidades = _join(nec[f.key]); f.observaciones = _join(obs[f.key]) })
+      return filas
+    }
+    case 'proteccion': {
+      const filas = (cat.proteccion ?? []).map((g) => ({
+        id: g.id,
+        nombre: g.nombre,
+        mujeres: 0,
+        hombres: 0,
+        total: 0,
+        apoyo_psicologico: false,
+        reposicion_documentos: false,
+        observaciones: ''
+      }))
+      const obs: Record<number, string[]> = {}
+      for (const it of _flattenItems(localidades, 'proteccion')) {
+        const id = Number(_leerItem(it, 'id_grupo_vulnerable_catalogo') ?? _leerItem(it, 'id_grupo_vulnerable'))
+        const fila = filas.find((f) => f.id === id)
+        if (!fila) continue
+        fila.mujeres += _num(_leerItem(it, 'mujeres'))
+        fila.hombres += _num(_leerItem(it, 'hombres'))
+        if (it.apoyo_psicologico) fila.apoyo_psicologico = true
+        if (it.reposicion_documentos) fila.reposicion_documentos = true
+        const o = String(_leerItem(it, 'observaciones') ?? '').trim()
+        if (o) (obs[id] ??= []).push(o)
+      }
+      filas.forEach((f) => { f.total = f.mujeres + f.hombres; f.observaciones = _join(obs[f.id]) })
+      return filas
+    }
+    case 'necesidad_humanitaria': {
+      const out: any = {}
+      ;[...(cat.humanitariasIzq ?? []), ...(cat.humanitariasDer ?? [])].forEach(([key, name, _obsKey]) => {
+        out[key] = { key, name, active: false, observaciones: '' }
+      })
+      const obs: Record<string, string[]> = {}
+      for (const loc of localidades || []) {
+        const valor = _leerItem(loc, 'necesidad_humanitaria')
+        const nh = Array.isArray(valor) ? valor[0] : valor
+        if (!nh) continue
+        for (const k of Object.keys(out)) {
+          if (nh[k] === true) out[k].active = true
+          const o = String(nh[`obs_${k}`] || '').trim()
+          if (o) (obs[k] ??= []).push(o)
+        }
+      }
+      Object.keys(out).forEach((k) => { out[k].observaciones = _join(obs[k]) })
+      return out
+    }
+    default: {
+      return _flattenItems(localidades, seccion)
+    }
+  }
+}
+
+export function agregarDatosDeGrupo(
+  clave: string,
+  localidades: Record<string, any>[],
+  catalogos?: CatalogosAgregacion
+): Record<string, any> {
+  const cat: CatalogosAgregacion = { ..._catalogosPorDefecto(), ...(catalogos || {}) }
+  const list = localidades || []
+  const datos: Record<string, any> = {}
+  for (const seccion of seccionesDeGrupo(clave)) {
+    const activa = list.length > 0 && list.some((loc) => _seccionActivaFina(loc, seccion))
+    if (activa) datos[seccion] = _agregarSeccion(seccion, list, cat)
+  }
+  return datos
+}
+
+export function matrizGruposPorLocalidad(
+  localidades: Record<string, any>[],
+  catalogos?: CatalogosAgregacion
+): MatrizSecciones {
+  const list = localidades || []
+  const etiquetas = list.map((loc, i) => {
+    const n = String(loc?.localidad ?? loc?.localidad_nombre ?? '').trim()
+    return n || `Localidad ${i + 1}`
+  })
+  const grupos = GRUPO_LIST.map((g) => {
+    const secciones: SeccionMatriz[] = g.secciones.map((sec) => {
+      const porLoc: Record<string, boolean> = {}
+      list.forEach((loc, i) => { porLoc[etiquetas[i]] = _seccionActivaFina(loc, sec) })
+      const activo = list.length > 0 && Object.values(porLoc).some(Boolean)
+      return { clave: sec, activo, localidades: porLoc }
+    })
+    const activo = secciones.some((s) => s.activo)
+    const grupo: GrupoMatriz = {
+      clave: g.clave,
+      etiqueta: g.etiqueta,
+      pagina: g.pagina,
+      totalSecciones: g.secciones.length,
+      seccionesActivas: secciones.filter((s) => s.activo).length,
+      activo,
+      secciones
+    }
+    if (activo) grupo.datos = agregarDatosDeGrupo(g.clave, list, catalogos)
+    return grupo
+  })
+  return {
+    localidades: etiquetas,
+    totalGruposActivos: grupos.filter((g) => g.activo).length,
+    grupos
+  }
+}
+
 /* ---------- Deserialización del documento localidad (paridad app models/edan.dart) ---------- */
 
 /**

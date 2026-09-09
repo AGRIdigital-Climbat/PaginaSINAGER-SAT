@@ -1,4 +1,5 @@
 import plantillaHtml from './edanFormulario.html?raw'
+import { matrizGruposPorLocalidad } from '../utils/edanGrupos'
 
 const MARCA_DATOS = '__EDAN_DATA_JSON__'
 
@@ -125,8 +126,8 @@ function transformarLocalidad(loc: any): any {
 
 /* ---------- Agregación consolidada ---------- */
 
-/** Resumen agregado de necesidades de salud (tabla 4.2). */
-function construirResumenSalud(datos: any): any {
+/** Necesidades de salud por localidad (tabla 4.2). */
+function construirResumenSalud(datos: any): any[] {
   const localidades = Array.isArray(datos?.localidades) ? datos.localidades : []
   const tipo = String(datos?.tipo_evento?.nombre || '').toUpperCase()
   const bucket = tipo.includes('INCENDIO') ? 'incendio'
@@ -134,22 +135,17 @@ function construirResumenSalud(datos: any): any {
     : tipo.includes('SEQUIA') ? 'sequia'
     : 'otras'
 
-  const resumen: Record<string, any> = { incendio: 0, inundacion: 0, sequia: 0, otras: 0, otras_necesidades: '', observaciones: '' }
-  const otrasNecesidades: string[] = []
-  const observaciones: string[] = []
-
-  localidades.forEach((loc: any) => {
+  return localidades.map((loc: any) => {
     const ns = unico(loc?.necesidad_salud)
-    if (!ns) return
-    const personas = Number(ns.numero_personas || 0)
-    resumen[bucket] += personas
-    if ((ns.otras_necesidades || '').trim()) otrasNecesidades.push(String(ns.otras_necesidades).trim())
-    if ((ns.observaciones || '').trim()) observaciones.push(String(ns.observaciones).trim())
+    return {
+      id_edan_localidad: loc?.id_edan_localidad ?? null,
+      localidad: loc?.localidad || '',
+      bucket,
+      personas: Number(ns?.numero_personas || 0),
+      otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
+      observaciones: ns ? String(ns.observaciones || '').trim() : ''
+    }
   })
-
-  resumen.otras_necesidades = otrasNecesidades.join('; ')
-  resumen.observaciones = observaciones.join('; ')
-  return resumen
 }
 
 /**
@@ -324,14 +320,42 @@ function construirContenidoFormulario(datos: any): any {
   }
 }
 
+/* Catálogo de tipos de evento de respaldo (espejo de GET /api/v2/edan/tipo-evento). */
+const TIPOS_EVENTO_FALLBACK = [
+  { id_tipo_evento: 1, nombre: 'Inundación', descripcion: 'Inundación por desborde de ríos o lluvias' },
+  { id_tipo_evento: 2, nombre: 'Riada', descripcion: 'Crecida repentina de un cauce' },
+  { id_tipo_evento: 3, nombre: 'Deslizamiento', descripcion: 'Deslizamiento de laderas y taludes' },
+  { id_tipo_evento: 4, nombre: 'Helada', descripcion: 'Helada y bajas temperaturas' },
+  { id_tipo_evento: 5, nombre: 'Granizada', descripcion: 'Granizada' },
+  { id_tipo_evento: 6, nombre: 'Sequía', descripcion: 'Sequía y déficit hídrico' },
+  { id_tipo_evento: 7, nombre: 'Incendios', descripcion: 'Incendios (forestales, pastizales)' },
+  { id_tipo_evento: 8, nombre: 'Tormenta', descripcion: 'Fenómeno atmosférico con lluvia, actividad eléctrica y/o vientos fuertes que puede causar daños y afectaciones.' },
+  { id_tipo_evento: 10, nombre: 'Temperaturas extremas', descripcion: 'Temperaturas inusualmente altas o bajas que pueden afectar la salud, cultivos, ganado y servicios.' },
+  { id_tipo_evento: 11, nombre: 'Temporales de viento', descripcion: 'Vientos fuertes o persistentes que pueden causar daños a viviendas, infraestructura, cultivos y servicios.' },
+  { id_tipo_evento: 12, nombre: 'Nevada', descripcion: 'Precipitación de nieve que puede afectar la transitabilidad, población, ganado e infraestructura.' },
+  { id_tipo_evento: 13, nombre: 'Derretimiento de glaciares', descripcion: 'Pérdida progresiva de hielo glaciar que afecta los recursos hídricos y puede generar nuevos riesgos.' },
+  { id_tipo_evento: 14, nombre: 'Terremotos', descripcion: 'Movimiento brusco de la tierra que puede causar daños, pérdidas humanas y afectaciones a infraestructura.' },
+  { id_tipo_evento: 15, nombre: 'Erupcion volcanica', descripcion: 'Emisión de lava, ceniza y gases desde un volcán que puede afectar población, infraestructura y ambiente.' },
+  { id_tipo_evento: 16, nombre: 'Plagas', descripcion: 'Propagación de organismos que afectan cultivos, ganado, ecosistemas, infraestructura o salud.' },
+  { id_tipo_evento: 17, nombre: 'Contaminación', descripcion: 'Presencia de agentes nocivos en el ambiente que pueden afectar la salud, ecosistemas y recursos naturales.' },
+  { id_tipo_evento: 18, nombre: 'Degradación', descripcion: 'Deterioro progresivo de los recursos naturales o del ambiente por causas naturales o actividades humanas.' },
+  { id_tipo_evento: 19, nombre: 'Explosion', descripcion: 'Liberación súbita de energía que puede causar daños a personas, bienes, infraestructura y ambiente.' },
+  { id_tipo_evento: 20, nombre: 'Disturbios sociales', descripcion: 'Alteraciones del orden público que pueden afectar la seguridad, movilidad y funcionamiento de servicios.' },
+  { id_tipo_evento: 21, nombre: 'Accidentes', descripcion: 'Sucesos no intencionales que pueden causar lesiones, pérdidas humanas, daños materiales o ambientales.' },
+  { id_tipo_evento: 22, nombre: 'Fallas estructurales', descripcion: 'Daños o colapsos en estructuras que pueden afectar personas, infraestructura y servicios.' },
+  { id_tipo_evento: 23, nombre: 'Radiacion', descripcion: 'Exposición a radiación que puede generar riesgos para la salud, el ambiente y los materiales.' }
+]
+
 /**
  * Genera el HTML completo del formulario EDAN oficial (plantilla con todas las
  * librerías locales) con los datos reales del EDAN inyectados mediante `srcdoc`.
  * La plantilla renderiza `data.contenido`, ya agregado/sumado por esta función.
  */
-export function generarHtmlFormularioEdan(datos: any): ResultadoFormularioHtml {
+export function generarHtmlFormularioEdan(datos: any, catalogoEventos?: any[]): ResultadoFormularioHtml {
   const data = { ...(datos || {}) }
   data.contenido = construirContenidoFormulario(data)
+  data.matriz = matrizGruposPorLocalidad(Array.isArray(data?.localidades) ? data.localidades : [])
+  data.catalogo_eventos = (catalogoEventos && catalogoEventos.length) ? catalogoEventos : TIPOS_EVENTO_FALLBACK
 
   const envuelto = {
     success: true,

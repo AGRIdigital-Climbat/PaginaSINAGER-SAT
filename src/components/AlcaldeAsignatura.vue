@@ -1,5 +1,5 @@
 <template>
-  <div class="alcalde-banner" :class="{ 'alcalde-asignado': !!alcaldeSeleccionado, expanded }">
+  <div class="alcalde-banner" :class="{ 'alcalde-asignado': !!alcaldeSeleccionado, 'alcalde-pendiente': !alcaldeSeleccionado, expanded }">
     <div class="alcalde-header" @click="toggle">
       <span class="alcalde-icon-box">
         <svg v-if="alcaldeSeleccionado" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -23,6 +23,11 @@
           <polyline points="18 15 12 9 6 15"/>
         </svg>
       </span>
+    </div>
+
+    <div v-if="!alcaldeSeleccionado" class="alcalde-aviso">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Debe seleccionar o asignar un alcalde para este EDAN
     </div>
 
     <div v-if="expanded" class="alcalde-body">
@@ -188,6 +193,15 @@ async function seleccionar(u: AlcaldeInfo) {
 .alcalde-banner.alcalde-asignado {
   border-color: #22c55e;
   background: rgba(34, 197, 94, 0.04);
+}
+.alcalde-banner.alcalde-pendiente {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.04);
+}
+.alcalde-aviso {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; font-size: 12px; font-weight: 600;
+  color: #92400e; background: #fef3c7; border-top: 1px solid #fcd34d;
 }
 .alcalde-header {
   display: flex; align-items: center; gap: 10px;

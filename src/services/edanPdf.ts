@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 
 /* ── Paleta naranja institucional (EDAN) ── */
-const ORANGE = 'F0552D' /* naranja principal */
+const ORANGE = 'E67E22' /* naranja principal (paleta EDAN) */
 const ORANGE_DARK = '23313F' /* azul petróleo para encabezados de sección */
 const ORANGE_RED = 'C24A22' /* naranja oscuro (franja/acentos) */
 const ORANGE_SOFT = 'FBEAD9' /* celda suave naranja */
@@ -215,7 +215,6 @@ export async function generarPdfEdan(raw: any): Promise<EdanPdfResult> {
   const ugr = data.usuario_ugr || data.usuarioUgr || {}
   const alcalde = data.usuario_alcalde || data.usuarioAlcalde || {}
   const nombreAlcalde = alcalde.nombre || data.alc_nombre || ''
-  const alcaldeCarnet = alcalde.carnet || data.alc_carnet || ''
   const alcaldeFono = alcalde.celular || data.alc_celular || ''
 
   /* ── Drawer ── */
@@ -304,7 +303,7 @@ export async function generarPdfEdan(raw: any): Promise<EdanPdfResult> {
   const gG = [
     ['Departamento', data.departamento?.nombre || '', 'Municipio', data.municipio?.nombre || ''],
     ['N° Localidades afectadas', String(comunidades.length), 'Nombre Alcalde', nombreAlcalde || '__________________________'],
-    ['Carnet / Celular', [(alcaldeCarnet ? alcaldeCarnet + ' / ' : '') + (alcaldeFono || '')], 'Código EDAN', data.codigo_edan || String(data.id_edan ?? '')],
+    ['Celular', alcaldeFono || '', 'Código EDAN', data.codigo_edan || String(data.id_edan ?? '')],
     ['Fecha Llenado', fmtDate(data.fecha_llenado), 'Fecha Evento', fmtDate(data.fecha_evento)],
     ['Hora Evento', String(data.hora_evento || '').slice(0, 5), 'Provincia', data.provincia?.nombre || '']
   ] as Array<[string, any, string, any]>
