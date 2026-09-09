@@ -17,7 +17,7 @@
           <a href="#repositorio" class="nav-link">Repositorio</a>
           <router-link to="/motor-ia" class="nav-link nav-link-ia">Motor IA</router-link>
           <a href="#contacto" class="nav-link">Contacto</a>
-          <router-link to="/login" class="btn btn-primary btn-sm">Acceder al Sistema</router-link>
+          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
         </nav>
         <button class="btn btn-ghost btn-sm" @click="mobileOpen = !mobileOpen">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
@@ -29,7 +29,7 @@
         <a href="#repositorio" @click="mobileOpen=false">Repositorio</a>
         <router-link to="/motor-ia" @click="mobileOpen=false">Motor IA</router-link>
         <a href="#contacto" @click="mobileOpen=false">Contacto</a>
-        <router-link to="/login" class="btn btn-primary" style="width:100%;margin-top:8px">Acceder al Sistema</router-link>
+        <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="width:100%;margin-top:8px">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
       </div>
     </header>
 
@@ -43,9 +43,9 @@
           <h2>Plataforma oficial de gestión de riesgos y desastres</h2>
           <p>Digitalización de los procesos operativos para la mitigación, reporte oportuno y evaluación territorial de emergencias en el Estado Plurinacional de Bolivia.</p>
           <div class="hero-actions">
-            <router-link to="/login" class="btn btn-primary btn-lg btn-block">
+            <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-lg btn-block">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              Acceder al Sistema
+              {{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}
             </router-link>
             <a href="#herramientas" class="btn btn-ghost">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
@@ -238,6 +238,10 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const isAuthed = computed(() => auth.isAuthenticated)
 
 const mobileOpen = ref(false)
 const showModal = ref(false)

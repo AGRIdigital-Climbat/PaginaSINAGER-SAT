@@ -100,12 +100,13 @@
 
 <script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { getHomeRoute } from '../utils/roles'
 import logoSinager from '/images/logo_sinager.png'
 
 const auth = useAuthStore()
+const route = useRoute()
 const router = useRouter()
 
 const form = reactive({ usuario: '', contrasena: '' })
@@ -114,9 +115,15 @@ const showPassword = ref(false)
 
 onMounted(() => {
   if (auth.isAuthenticated) {
-    router.push(getHomeRoute(auth.idRol))
+    router.replace(getRedirectTarget())
   }
 })
+
+function getRedirectTarget(): string {
+  const q = route.query.redirect
+  if (typeof q === 'string' && q.startsWith('/') && !q.startsWith('//')) return q
+  return getHomeRoute(auth.idRol)
+}
 
 function validate(): boolean {
   errors.usuario = ''
@@ -138,7 +145,7 @@ async function handleLogin() {
   const ok = await auth.login(form.usuario.trim(), form.contrasena)
   if (ok) {
     auth.confirmarAlcance()
-    router.push(getHomeRoute(auth.idRol))
+    router.replace(getRedirectTarget())
   }
 }
 </script>

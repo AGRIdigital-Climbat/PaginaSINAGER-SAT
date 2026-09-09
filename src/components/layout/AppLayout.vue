@@ -345,7 +345,7 @@ function isActive(path: string) {
 
 function handleLogout() {
   auth.logout()
-  router.push('/login')
+  router.replace('/')
 }
 
 watch(() => route.path, () => {

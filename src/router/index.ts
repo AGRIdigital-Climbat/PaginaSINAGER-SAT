@@ -7,8 +7,7 @@ const router = createRouter({
     {
       path: '/',
       name: 'landing',
-      component: () => import('../views/LandingView.vue'),
-      meta: { requiresGuest: true }
+      component: () => import('../views/LandingView.vue')
     },
     {
       path: '/login',
@@ -186,7 +185,7 @@ const router = createRouter({
 router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    next({ name: 'login' })
+    next({ name: 'login', query: { redirect: to.fullPath } })
   } else if (to.meta.requiresAdmin && !(auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6)) {
     next({ name: 'edanlocal-graficos' })
   } else if (to.meta.requiresGuest && auth.isAuthenticated) {
