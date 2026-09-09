@@ -122,5 +122,118 @@ export const edanV2Service = {
     })
     const body = unwrap<Record<string, any>>(data)
     return body?.path ? String(body.path) : null
+  },
+
+  /* ═══════ EDAN CONSOLIDADOS (V2) ═══════ */
+
+  /** Resumen de mis EDANs: totales + por_estado. */
+  async misResumen() {
+    const { data } = await apiV2.get('/edan/mis-resumen')
+    return unwrap<any>(data)
+  },
+
+  /** Mis EDANs consolidados con localidades. */
+  async misReportes() {
+    const { data } = await apiV2.get('/edan/mis-reportes')
+    return unwrapList(data)
+  },
+
+  /** Lista ligera de estados de mis EDANs (para badges). */
+  async misEstados() {
+    const { data } = await apiV2.get('/edan/mis-estados')
+    return unwrapList(data)
+  },
+
+  /** EDAN completo o compacto. */
+  async getEdan(idEdan: number, modo: 'detallado' | 'compacto' = 'detallado') {
+    const { data } = await apiV2.get(`/edan/${idEdan}`, { params: { modo } })
+    return unwrap<any>(data)
+  },
+
+  /** Actualiza responsable/alcalde del EDAN. */
+  async updateEdan(idEdan: number, payload: Record<string, unknown>) {
+    const { data } = await apiV2.put(`/edan/${idEdan}`, payload)
+    return unwrap<any>(data)
+  },
+
+  /** Cambia estado del EDAN (borrador, enviado, aprobado, rechazado, cerrado). */
+  async cambiarEstadoEdan(idEdan: number, estado: string) {
+    const { data } = await apiV2.put(`/edan/${idEdan}/estado`, { estado })
+    return unwrap<any>(data)
+  },
+
+  /** Elimina EDAN (soft delete para sync). */
+  async eliminarEdan(idEdan: number) {
+    await apiV2.delete(`/edan/${idEdan}`, { params: { permanente: false } })
+  },
+
+  /** Localidades pendientes de consolidar por municipio. */
+  async pendientesConsolidar(idMunicipio?: number) {
+    const params: Record<string, any> = {}
+    if (idMunicipio) params.id_municipio = idMunicipio
+    const { data } = await apiV2.get('/edan/consolidar/pendientes', { params })
+    return unwrapList(data)
+  },
+
+  /** Consolida N localidades en un EDAN. */
+  async consolidar(idMunicipio: number, idTipoEvento: number, localidadIds: number[]) {
+    const { data } = await apiV2.post('/edan/consolidar', {
+      id_municipio: idMunicipio,
+      id_tipo_evento: idTipoEvento,
+      localidad_ids: localidadIds
+    })
+    return unwrap<any>(data)
+  },
+
+  /** Auto-consolida todas las localidades pendientes de un municipio. */
+  async consolidarAuto(idMunicipio: number) {
+    const { data } = await apiV2.post('/edan/consolidar/auto', {
+      id_municipio: idMunicipio
+    })
+    return unwrap<any>(data)
+  },
+
+  /** Deshace consolidación completa de un EDAN (solo borrador). */
+  async deshacerConsolidacion(idEdan: number) {
+    const { data } = await apiV2.put(`/edan/${idEdan}/deshacer`)
+    return unwrap<any>(data)
+  },
+
+  /** Desconsolida una localidad individual de un EDAN. */
+  async desconsolidarLocalidad(idLocalidad: number) {
+    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/desconsolidar`)
+    return unwrap<any>(data)
+  },
+
+  /** Cambia estado de una localidad individual (UGR). */
+  async cambiarEstadoLocalidad(idLocalidad: number, idEstado: number) {
+    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/estado`, { id_estado: idEstado })
+    return unwrap<any>(data)
+  },
+
+  /* ═══════ REPORTES AGREGADOS ═══════ */
+
+  /** Totales agregados de reportes locales. */
+  async reportesResumen() {
+    const { data } = await apiV2.get('/edan/reportes/resumen')
+    return unwrap<any>(data)
+  },
+
+  /** Reportes agrupados geográficamente. */
+  async reportesGeografico(filtros?: Record<string, any>) {
+    const { data } = await apiV2.get('/edan/reportes/geografico', { params: filtros })
+    return unwrapList(data)
+  },
+
+  /** Daños por cultivo. */
+  async reportesAgricultura(filtros?: Record<string, any>) {
+    const { data } = await apiV2.get('/edan/reportes/agricultura', { params: filtros })
+    return unwrapList(data)
+  },
+
+  /** Daños por especie pecuaria. */
+  async reportesPecuario(filtros?: Record<string, any>) {
+    const { data } = await apiV2.get('/edan/reportes/pecuario', { params: filtros })
+    return unwrapList(data)
   }
 }

@@ -368,7 +368,7 @@ function onGlobalClick(ev: Event) {
   const id = target.getAttribute('data-id')
   if (id) {
     closeSheet()
-    router.push(`/reportes/${id}`)
+    router.push(`/sinagersat/edanlocal/${id}`)
   }
 }
 

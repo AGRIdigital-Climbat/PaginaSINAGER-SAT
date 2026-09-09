@@ -32,7 +32,7 @@
                 :key="item.to"
                 :to="item.to"
                 class="nav-item"
-                 :class="{ active: isActive(item.to, section.title) }"
+                 :class="{ active: isActive(item.to) }"
                 :title="item.label"
                 @click="mobileOpen = false"
               >
@@ -50,11 +50,12 @@
       <header class="topbar mobile-only">
         <div class="topbar-left">
           <Transition name="back-fade">
-            <button v-if="showBack" class="btn-back-mobile" @click="goBack" title="Volver">
+            <button v-if="showBack" class="btn-back-mobile" @click="goBack">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"/>
                 <polyline points="12 19 5 12 12 5"/>
               </svg>
+              <span>Volver</span>
             </button>
           </Transition>
           <button v-if="!showBack" class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
@@ -81,17 +82,18 @@
       <header class="content-header desktop-only">
         <div class="content-header-left">
           <Transition name="back-fade">
-            <button v-if="showBack" class="btn-back" @click="goBack" title="Volver">
+            <button v-if="showBack" class="btn-back" @click="goBack">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"/>
                 <polyline points="12 19 5 12 12 5"/>
               </svg>
+              <span>Volver</span>
             </button>
           </Transition>
           <div class="content-header-title">{{ pageTitle }}</div>
         </div>
         <div class="content-header-actions">
-          <router-link to="/perfil" class="user-chip" title="Mi Perfil">
+          <router-link to="/sinagersat/perfil" class="user-chip" title="Mi Perfil">
             <div class="user-avatar">{{ userInitials }}</div>
             <div class="user-info">
               <span class="user-name">{{ auth.nombre }}</span>
@@ -142,7 +144,6 @@ const router = useRouter()
 
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
-const navDepth = ref(0)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 const openSections = ref<Record<string, boolean>>({
   'EDAN Localidad': true,
@@ -158,39 +159,48 @@ function toggleSection(title: string) {
 
 const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
 
-const showBack = computed(() => navDepth.value > 0)
+const showBack = computed(() => !ROOT_ROUTES.has(route.path))
 
 function goBack() {
   router.back()
 }
 
-let firstRoute = true
-watch(() => route.fullPath, () => {
-  if (firstRoute) { firstRoute = false; return }
-  navDepth.value++
-})
+const ROOT_ROUTES = new Set([
+  '/sinagersat/edanlocal/nuevo',
+  '/sinagersat/edanlocal/historial',
+  '/sinagersat/edanlocal/mapa',
+  '/sinagersat/edanlocal/graficos',
+  '/sinagersat/edanlocal/galeria',
+  '/sinagersat/edanmunicipal/consolidar',
+  '/sinagersat/edanmunicipal/consolidado',
+  '/sinagersat/edanmunicipal/firma',
+  '/sinagersat/rida/nuevo',
+  '/sinagersat/rida/historial',
+  '/sinagersat/ajustes/usuarios',
+  '/sinagersat/perfil'
+])
 
 const pageTitle = computed(() => {
   const path = route.path
-  if (path.startsWith('/reportes/nuevo')) return 'Nuevo Reporte'
-  if (path.startsWith('/reportes/preview')) return 'Vista previa Reporte'
-  if (path.startsWith('/reportes') && path !== '/reportes') return 'Detalle Reporte'
-  if (path === '/reportes') return 'Historial de Reportes'
-  if (path.startsWith('/mapa')) return 'Mapa'
-  if (path === '/' ) return 'Indicadores'
-  if (path.startsWith('/edan/indicadores/galeria')) return 'Galería'
-  if (path.startsWith('/edan/indicadores')) return 'Gráficos y tablas'
-  if (path.startsWith('/edan/consolidado')) return 'EDAN consolidado'
-  if (path.startsWith('/edan/localidades')) return 'Firma digital'
-  if (path.startsWith('/edan/localidades')) return 'Localidades'
-  if (path.startsWith('/edan/preview')) return 'Vista previa EDAN'
-  if (path.startsWith('/edan/nuevo')) return 'Nuevo EDAN'
-  if (path.startsWith('/edan') && path !== '/edan') return 'Detalle EDAN'
-  if (path === '/edan') return 'Historial EDAN'
-  if (path.startsWith('/rida/nuevo')) return 'Nuevo Registro RIDA'
-  if (path.startsWith('/rida')) return 'Historial RIDA'
-  if (path.startsWith('/admin/usuarios')) return 'Administración de Usuarios'
-  if (path.startsWith('/perfil')) return 'Mi Perfil'
+  if (path.includes('/edanlocal/nuevo')) return 'Nuevo Reporte'
+  if (path.includes('/edanlocal/preview')) return 'Vista previa Reporte'
+  if (path.match(/\/sinagersat\/edanlocal\/[^/]+$/)) return 'Detalle Reporte'
+  if (path.endsWith('/edanlocal/historial')) return 'Historial de Reportes'
+  if (path.endsWith('/edanlocal/mapa')) return 'Mapa'
+  if (path.endsWith('/edanlocal/graficos')) return 'Gráficos y tablas'
+  if (path.endsWith('/edanlocal/galeria')) return 'Galería'
+  if (path.includes('/edanmunicipal/consolidado/preview')) return 'Vista previa consolidado'
+  if (path.match(/\/sinagersat\/edanmunicipal\/consolidado\/[^/]+$/)) return 'Detalle consolidado'
+  if (path.endsWith('/edanmunicipal/consolidado')) return 'EDAN consolidado'
+  if (path.endsWith('/edanmunicipal/consolidar')) return 'Consolidar EDAN'
+  if (path.endsWith('/edanmunicipal/nuevo')) return 'Nuevo EDAN'
+  if (path.includes('/edanmunicipal/preview')) return 'Vista previa EDAN'
+  if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
+  if (path.endsWith('/edanmunicipal/firma')) return 'Firma digital'
+  if (path.endsWith('/rida/nuevo')) return 'Nuevo Registro RIDA'
+  if (path.endsWith('/rida/historial')) return 'Historial RIDA'
+  if (path.endsWith('/ajustes/usuarios')) return 'Administración de Usuarios'
+  if (path.endsWith('/perfil')) return 'Mi Perfil'
   return ''
 })
 
@@ -246,28 +256,28 @@ const menuSections = computed(() => {
       visible: canRea,
       items: [
         {
-          to: '/reportes/nuevo',
+          to: '/sinagersat/edanlocal/nuevo',
           label: 'Nuevo Reporte',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
-          to: '/reportes',
+          to: '/sinagersat/edanlocal/historial',
           label: 'Historial',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
           badge: reportes.totalReportes > 0 ? String(reportes.totalReportes) : undefined
         },
         {
-          to: '/mapa',
+          to: '/sinagersat/edanlocal/mapa',
           label: 'Mapa',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>'
         },
         {
-          to: '/edan/indicadores',
+          to: '/sinagersat/edanlocal/graficos',
           label: 'Gráficos y tablas',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/><path d="M4 20h16"/></svg>'
         },
         {
-          to: '/edan/indicadores/galeria',
+          to: '/sinagersat/edanlocal/galeria',
           label: 'Galería',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>'
         }
@@ -278,17 +288,17 @@ const menuSections = computed(() => {
       visible: canEdan,
       items: [
         {
-          to: '/edan',
+          to: '/sinagersat/edanmunicipal/consolidar',
           label: 'Consolidar',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
-          to: '/edan/consolidado',
+          to: '/sinagersat/edanmunicipal/consolidado',
           label: 'EDAN consolidado',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
         },
         ...(rol === 6 ? [{
-          to: '/edan/localidades',
+          to: '/sinagersat/edanmunicipal/firma',
           label: 'Firma digital',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
         }] : [])
@@ -299,19 +309,14 @@ const menuSections = computed(() => {
       visible: canRida,
       items: [
         {
-          to: '/rida/nuevo',
+          to: '/sinagersat/rida/nuevo',
           label: 'Nuevo Registro',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
-          to: '/rida',
+          to: '/sinagersat/rida/historial',
           label: 'Historial',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
-        },
-        {
-          to: '/',
-          label: 'Indicadores',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
         }
       ]
     },
@@ -320,12 +325,12 @@ const menuSections = computed(() => {
       visible: canAdmin,
       items: [
         {
-          to: '/admin/usuarios',
+          to: '/sinagersat/ajustes/usuarios',
           label: 'Usuarios',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
         },
         {
-          to: '/perfil',
+          to: '/sinagersat/perfil',
           label: 'Mi Perfil',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
         }
@@ -334,18 +339,8 @@ const menuSections = computed(() => {
   ]
 })
 
-function isActive(path: string, _sectionTitle: string) {
-  if (path === '/') return route.path === '/'
-
-  if (route.path === path) return true
-
-  if (path === '/edan/indicadores' && route.path.startsWith('/edan/indicadores/galeria')) return false
-
-  return route.path.startsWith(`${path}/`)
-    && !route.path.endsWith('/nuevo')
-    && !route.path.endsWith('/indicadores')
-    && !route.path.endsWith('/consolidar')
-    && !route.path.endsWith('/localidades')
+function isActive(path: string) {
+  return route.path === path || route.path.startsWith(`${path}/`)
 }
 
 function handleLogout() {
@@ -611,9 +606,8 @@ onMounted(() => {
 .btn-back {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
+  gap: 6px;
+  padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--gray-200);
   background: var(--white);
@@ -621,6 +615,10 @@ onMounted(() => {
   cursor: pointer;
   transition: var(--transition);
   flex-shrink: 0;
+}
+.btn-back span {
+  font-size: 13px;
+  font-weight: 600;
 }
 .btn-back:hover {
   background: var(--gray-50);
@@ -643,15 +641,18 @@ onMounted(() => {
 .btn-back-mobile {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
+  gap: 6px;
+  padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--gray-200);
   background: var(--white);
   color: var(--gray-600);
   cursor: pointer;
   transition: var(--transition);
+}
+.btn-back-mobile span {
+  font-size: 13px;
+  font-weight: 600;
 }
 .btn-back-mobile:hover {
   background: var(--gray-50);

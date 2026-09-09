@@ -5,10 +5,6 @@
         <h1 class="page-title">Vista Previa del Reporte</h1>
         <p class="page-subtitle">Revise los datos antes de enviar</p>
       </div>
-      <button class="btn btn-secondary" @click="goBack">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        Volver y Editar
-      </button>
     </div>
 
     <div class="preview-layout">
@@ -99,9 +95,6 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 Confirmar y Enviar
               </template>
-            </button>
-            <button class="btn btn-ghost" style="width:100%; margin-top:8px" @click="goBack">
-              Volver a editar
             </button>
           </div>
         </div>
@@ -399,7 +392,7 @@ async function confirmSend() {
     sessionStorage.removeItem('reporte_preview')
     sessionStorage.removeItem('localidad_edit')
     clearPendingPhotos()
-    router.push('/reportes')
+    router.push('/sinagersat/edanlocal/historial')
   } catch (e: any) {
     const detail = e.response?.data?.detail
     submitError.value = Array.isArray(detail)
@@ -408,10 +401,6 @@ async function confirmSend() {
   } finally {
     isSubmitting.value = false
   }
-}
-
-function goBack() {
-  router.back()
 }
 </script>
 

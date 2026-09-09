@@ -1494,7 +1494,7 @@ async function salirPagina() {
       return
     }
   }
-  await router.push({ name: 'reportes' })
+  await router.push({ name: 'edanlocal-historial' })
 }
 
 function onCancelar() {
@@ -1511,7 +1511,7 @@ function onCancelar() {
 
 function salirSinGuardar() {
   confirm.open = false
-  void router.push({ name: 'reportes' })
+  void router.push({ name: 'edanlocal-historial' })
 }
 
 function abrirEnviar() {
@@ -1552,7 +1552,7 @@ async function enviarFormulario() {
   } catch {
     /* el historial se refrescará al entrar */
   }
-  await router.push({ name: 'reportes' })
+  await router.push({ name: 'edanlocal-historial' })
 }
 
 /* ══════════════ CARGA / EDICIÓN ══════════════ */

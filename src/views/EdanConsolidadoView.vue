@@ -48,7 +48,7 @@
         v-for="e in filtered"
         :key="e.idEdan"
         class="edan-card"
-        @click="router.push(`/edan/consolidado/${e.idEdan}`)"
+        @click="router.push(`/sinagersat/edanmunicipal/consolidado/${e.idEdan}`)"
       >
         <div class="card-row-top">
           <span class="estado-dot" :style="{ background: estadoColor(e) }"></span>
@@ -83,7 +83,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 import { getEstadoBadgeClass, getEstadoColor } from '../utils/estados'
 
 const router = useRouter()
@@ -189,7 +189,7 @@ async function load() {
     return
   }
   try {
-    edanes.value = await edanService.getByMunicipio(idMunicipio)
+    edanes.value = await edanV2Service.misReportes()
   } catch (e: any) {
     loadError.value = e.response?.data?.detail || e.message || 'Error al cargar los EDANs del municipio.'
   } finally {
@@ -213,6 +213,10 @@ onMounted(load)
   top: 50%;
   transform: translateY(-50%);
   color: var(--gray-400);
+  transition: color 0.15s;
+}
+.search-bar:focus-within .search-icon {
+  color: var(--primary);
 }
 .search-input {
   width: 100%;
@@ -224,7 +228,7 @@ onMounted(load)
   background: var(--white);
   color: var(--gray-900);
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,54,93,0.08); }
 
@@ -241,23 +245,34 @@ onMounted(load)
 .empty-state-title { font-size: 15px; font-weight: 600; color: var(--gray-700); margin-top: 12px; }
 .empty-state-text { font-size: 13px; color: var(--gray-400); margin-top: 4px; }
 
-.cards-list { display: flex; flex-direction: column; gap: 10px; }
+.cards-list { display: flex; flex-direction: column; gap: 8px; }
 
 .edan-card {
   background: var(--white);
-  border: 1px solid var(--gray-100);
+  border: 1px solid var(--gray-200);
   border-radius: var(--radius-lg);
-  padding: 14px;
+  padding: 16px;
   cursor: pointer;
-  transition: box-shadow 0.15s, border-color 0.15s;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 .edan-card:hover {
   box-shadow: var(--shadow-md);
-  border-color: var(--gray-200);
+  border-color: var(--primary-200);
+  transform: translateY(-1px);
+}
+.edan-card:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
 }
 
 .card-row-top { display: flex; align-items: center; gap: 10px; }
-.estado-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.estado-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+}
 .card-tipo {
   flex: 1;
   min-width: 0;
@@ -268,8 +283,20 @@ onMounted(load)
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card-badge { flex-shrink: 0; }
-.chevron { color: var(--gray-400); flex-shrink: 0; }
+.card-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.chevron {
+  color: var(--gray-300);
+  flex-shrink: 0;
+  transition: color 0.15s, transform 0.15s;
+}
+.edan-card:hover .chevron {
+  color: var(--primary);
+  transform: translateX(2px);
+}
 
 .card-codigo {
   padding-left: 20px;
@@ -285,15 +312,15 @@ onMounted(load)
 .card-row-meta {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding-left: 20px;
   margin-top: 4px;
   font-size: 12px;
   color: var(--gray-500);
   min-width: 0;
 }
-.card-row-meta svg { flex-shrink: 0; }
+.card-row-meta svg { flex-shrink: 0; opacity: 0.7; }
 .card-row-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; }
-.meta-sep { color: var(--gray-400); }
+.meta-sep { color: var(--gray-300); }
 </style>

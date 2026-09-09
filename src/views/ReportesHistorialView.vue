@@ -6,7 +6,7 @@
         <h1 class="page-title">Reportes EDAN</h1>
         <p class="page-subtitle">{{ isMunicipalUser ? 'Localidades EDAN de su municipio' : 'Localidades EDAN registradas por su equipo' }}</p>
       </div>
-      <router-link to="/reportes/nuevo" class="btn btn-primary btn-head">
+      <router-link to="/sinagersat/edanlocal/nuevo" class="btn btn-primary btn-head">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nuevo Reporte
       </router-link>
@@ -260,12 +260,12 @@ function seccionesActivas(r: any): string[] {
 /* ══════════════ ACCIONES ══════════════ */
 
 function goDetail(r: any) {
-  router.push(`/reportes/${r.id_reporte}`)
+  router.push(`/sinagersat/edanlocal/${r.id_reporte}`)
 }
 
 function editLocalidad(reporte: ReporteResumen) {
   sessionStorage.setItem('localidad_edit', JSON.stringify(reporte))
-  router.push({ name: 'reporte-nuevo', query: { editar: String(reporte.id_reporte) } })
+  router.push({ name: 'edanlocal-nuevo', query: { editar: String(reporte.id_reporte) } })
 }
 
 function pedirEliminar(r: any) {

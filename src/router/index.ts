@@ -33,107 +33,115 @@ const router = createRouter({
       component: () => import('../views/MotorIaView.vue')
     },
 
+    /* ═══════ APLICACIÓN AUTHENTICADA ═══════ */
     {
-      path: '',
+      path: '/sinagersat',
       component: () => import('../components/layout/AppLayout.vue'),
       meta: { requiresAuth: true },
       children: [
         {
           path: '',
-          redirect: '/reportes'
+          redirect: '/sinagersat/edanlocal/graficos'
+        },
+
+        /* ── EDAN Localidad ── */
+        {
+          path: 'edanlocal',
+          name: 'edanlocal',
+          redirect: '/sinagersat/edanlocal/graficos'
         },
         {
-          path: 'reportes',
-          name: 'reportes',
-          component: () => import('../views/ReportesHistorialView.vue')
-        },
-        {
-          path: 'reportes/nuevo',
-          name: 'reporte-nuevo',
+          path: 'edanlocal/nuevo',
+          name: 'edanlocal-nuevo',
           component: () => import('../views/ReporteFormView.vue')
         },
         {
-          path: 'reportes/preview',
-          name: 'reporte-preview',
+          path: 'edanlocal/historial',
+          name: 'edanlocal-historial',
+          component: () => import('../views/ReportesHistorialView.vue')
+        },
+        {
+          path: 'edanlocal/mapa',
+          name: 'edanlocal-mapa',
+          component: () => import('../views/MapaView.vue')
+        },
+        {
+          path: 'edanlocal/graficos',
+          name: 'edanlocal-graficos',
+          component: () => import('../views/DashboardEdanView.vue')
+        },
+        {
+          path: 'edanlocal/galeria',
+          name: 'edanlocal-galeria',
+          component: () => import('../views/EdanGaleriaView.vue')
+        },
+        {
+          path: 'edanlocal/preview',
+          name: 'edanlocal-preview',
           component: () => import('../views/ReportePreviewView.vue'),
           props: true
         },
         {
-          path: 'reportes/:id',
-          name: 'reporte-detalle',
+          path: 'edanlocal/:id',
+          name: 'edanlocal-detalle',
           component: () => import('../views/ReporteDetailView.vue'),
           props: true
         },
+
+        /* ── EDAN Municipal ── */
         {
-          path: 'perfil',
-          name: 'perfil',
-          component: () => import('../views/PerfilView.vue')
+          path: 'edanmunicipal',
+          name: 'edanmunicipal',
+          redirect: '/sinagersat/edanmunicipal/consolidar'
         },
         {
-          path: 'mapa',
-          name: 'mapa',
-          component: () => import('../views/MapaView.vue')
+          path: 'edanmunicipal/consolidar',
+          name: 'edanmunicipal-consolidar',
+          component: () => import('../views/EdanHistorialView.vue')
         },
         {
-          path: 'edan/indicadores',
-          name: 'edan-indicadores',
-          component: () => import('../views/DashboardEdanView.vue')
-        },
-        {
-          path: 'edan/indicadores/galeria',
-          name: 'edan-galeria',
-          component: () => import('../views/EdanGaleriaView.vue')
-        },
-        {
-          path: 'edan/consolidar',
-          redirect: '/edan'
-        },
-        {
-          path: 'edan/consolidado',
-          name: 'edan-consolidado',
+          path: 'edanmunicipal/consolidado',
+          name: 'edanmunicipal-consolidado',
           component: () => import('../views/EdanConsolidadoView.vue')
         },
         {
-          path: 'edan/consolidado/preview',
-          name: 'edan-consolidado-preview',
+          path: 'edanmunicipal/consolidado/preview',
+          name: 'edanmunicipal-consolidado-preview',
           component: () => import('../views/EdanConsolidadoPreviewView.vue')
         },
         {
-          path: 'edan/consolidado/:id',
-          name: 'edan-consolidado-detalle',
+          path: 'edanmunicipal/consolidado/:id',
+          name: 'edanmunicipal-consolidado-detalle',
           component: () => import('../views/EdanConsolidadoDetailView.vue'),
           props: true
         },
         {
-          path: 'edan/localidades',
-          name: 'firma-digital',
-          component: () => import('../views/FirmaDigitalView.vue')
-        },
-        {
-          path: 'edan',
-          name: 'edan',
-          component: () => import('../views/EdanHistorialView.vue')
-        },
-        {
-          path: 'edan/nuevo',
-          name: 'edan-nuevo',
+          path: 'edanmunicipal/nuevo',
+          name: 'edanmunicipal-nuevo',
           component: () => import('../views/EdanFormView.vue')
         },
         {
-          path: 'edan/:id',
-          name: 'edan-detalle',
+          path: 'edanmunicipal/preview',
+          name: 'edanmunicipal-preview',
+          component: () => import('../views/EdanPreviewView.vue')
+        },
+        {
+          path: 'edanmunicipal/:id',
+          name: 'edanmunicipal-detalle',
           component: () => import('../views/EdanDetailView.vue'),
           props: true
         },
         {
-          path: 'edan/preview',
-          name: 'edan-preview',
-          component: () => import('../views/EdanPreviewView.vue')
+          path: 'edanmunicipal/firma',
+          name: 'edanmunicipal-firma',
+          component: () => import('../views/FirmaDigitalView.vue')
         },
+
+        /* ── RIDA ── */
         {
           path: 'rida',
           name: 'rida',
-          component: () => import('../views/RidaPlaceholderView.vue')
+          redirect: '/sinagersat/rida/historial'
         },
         {
           path: 'rida/nuevo',
@@ -141,13 +149,33 @@ const router = createRouter({
           component: () => import('../views/RidaPlaceholderView.vue')
         },
         {
-          path: 'admin/usuarios',
-          name: 'admin-usuarios',
+          path: 'rida/historial',
+          name: 'rida-historial',
+          component: () => import('../views/RidaPlaceholderView.vue')
+        },
+
+        /* ── Ajustes / Administración ── */
+        {
+          path: 'ajustes',
+          name: 'ajustes',
+          redirect: '/sinagersat/ajustes/usuarios'
+        },
+        {
+          path: 'ajustes/usuarios',
+          name: 'ajustes-usuarios',
           component: () => import('../views/UsuariosAdminView.vue'),
           meta: { requiresAdmin: true }
+        },
+
+        /* ── Perfil ── */
+        {
+          path: 'perfil',
+          name: 'perfil',
+          component: () => import('../views/PerfilView.vue')
         }
       ]
     },
+
     {
       path: '/:pathMatch(.*)*',
       redirect: '/'
@@ -160,9 +188,9 @@ router.beforeEach((to, _from, next) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     next({ name: 'login' })
   } else if (to.meta.requiresAdmin && !(auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6)) {
-    next({ name: 'reportes' })
+    next({ name: 'edanlocal-graficos' })
   } else if (to.meta.requiresGuest && auth.isAuthenticated) {
-    next({ name: 'reportes' })
+    next({ name: 'edanlocal-graficos' })
   } else {
     next()
   }

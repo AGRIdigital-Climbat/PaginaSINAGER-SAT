@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useAuthStore } from './auth'
-import { edanLocalidadesService } from '../api/edanLocalidades'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
@@ -57,7 +56,7 @@ export const useUgrStore = defineStore('ugr', () => {
     error.value = ''
     try {
       if (auth.idMunicipio) {
-        localidades.value = await edanLocalidadesService.getByMunicipio(auth.idMunicipio)
+        localidades.value = await edanV2Service.getByMunicipio(auth.idMunicipio)
       }
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar localidades'
@@ -176,7 +175,7 @@ export const useUgrStore = defineStore('ugr', () => {
     const id = l.idEdanLocalidad || l.id_edan_localidad
     if (!id) return true
     try {
-      await edanLocalidadesService.updateState(id, 6)
+      await edanV2Service.cambiarEstadoLocalidad(id, 6)
       l.idEdanLocalidadEstado = 6
       return true
     } catch {
@@ -190,7 +189,7 @@ export const useUgrStore = defineStore('ugr', () => {
     try {
       const id = l.idEdanLocalidad || l.id_edan_localidad
       if (!id) throw new Error('Localidad sin identificador')
-      await edanLocalidadesService.updateState(id, nuevoEstado)
+      await edanV2Service.cambiarEstadoLocalidad(id, nuevoEstado)
       const estadoFinal = ESTADOS_LOCALIDAD[nuevoEstado] || ESTADOS_LOCALIDAD[1]
       mensaje.value = `Localidad "${nombreLocalidad(l)}" quedó como ${estadoFinal.label.toLowerCase()}`
       mensajeTipo.value = 'ok'
@@ -260,7 +259,7 @@ export const useUgrStore = defineStore('ugr', () => {
       const ids = lista
         .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
         .filter(Boolean)
-      const edanCreado = await edanService.consolidar(
+      const edanCreado = await edanV2Service.consolidar(
         auth.idMunicipio || 0,
         idTipoEvento,
         ids

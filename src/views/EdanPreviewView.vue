@@ -5,10 +5,6 @@
         <h1 class="page-title">Vista Previa EDAN</h1>
         <p class="page-subtitle">Revise los datos antes de enviar</p>
       </div>
-      <button class="btn btn-secondary" @click="goBack">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        Volver y Editar
-      </button>
     </div>
 
     <div v-if="data" class="preview-document">
@@ -147,7 +143,6 @@
     </div>
 
     <div class="actions-bar">
-      <button class="btn btn-secondary" @click="goBack">Volver y Editar</button>
       <button class="btn btn-primary btn-lg" @click="submitEdan" :disabled="submitting">
         <span v-if="submitting" class="loading-spinner" style="width:16px;height:16px;border-width:2px;"></span>
         {{ submitting ? 'Enviando...' : 'Confirmar y Enviar Evaluacion' }}
@@ -189,15 +184,11 @@ onMounted(() => {
   const raw = sessionStorage.getItem('edan_preview')
   catalogos.fetchCatalogs()
   if (!raw) {
-    router.push({ name: 'edan-nuevo' })
+    router.push({ name: 'edanmunicipal-nuevo' })
     return
   }
   data.value = JSON.parse(raw)
 })
-
-function goBack() {
-  router.push({ name: 'edan-nuevo' })
-}
 
 async function submitEdan() {
   if (!data.value) return
@@ -238,7 +229,7 @@ async function submitEdan() {
     } as any)
     sessionStorage.removeItem('edan_preview')
     sessionStorage.removeItem('consolidar_data')
-    router.push('/edan')
+    router.push('/sinagersat/edanmunicipal/consolidar')
   } catch (e: any) {
     const detail = e.response?.data?.detail
     alert(typeof detail === 'string' ? detail : 'Error al guardar')

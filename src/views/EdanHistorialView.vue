@@ -5,27 +5,15 @@
         <h1 class="page-title">Evaluaciones EDAN</h1>
         <p class="page-subtitle">{{ isMunicipalUser ? 'Localidades del municipio: revise, apruebe, rechace o consolide' : 'Evaluacion de Danos y Analisis de Necesidades' }}</p>
       </div>
-      <router-link to="/edan/nuevo" class="btn btn-primary" v-if="!isMunicipalUser">
+      <router-link to="/sinagersat/edanmunicipal/nuevo" class="btn btn-primary" v-if="!isMunicipalUser">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nueva Evaluacion
       </router-link>
     </div>
 
-    <div class="filter-tabs edan-tabs" v-if="isMunicipalUser">
-      <button
-        v-for="t in tabs"
-        :key="t.value"
-        class="btn-filter"
-        :class="{ active: tab === t.value }"
-        @click="tab = t.value"
-      >
-        {{ t.label }}
-      </button>
-    </div>
+    <UgrLocalidadesPanel v-if="isMunicipalUser" />
 
-    <UgrLocalidadesPanel v-if="isMunicipalUser && tab === 'localidades'" />
-
-    <template v-if="!isMunicipalUser || tab === 'consolidados'">
+    <template v-if="!isMunicipalUser">
       <div class="filter-tabs">
         <button v-for="tab2 in filterTabs" :key="tab2.value" class="btn-filter" :class="{ active: activeFilter === tab2.value }" @click="activeFilter = tab2.value">
           {{ tab2.label }}
@@ -46,7 +34,7 @@
       </div>
 
       <div v-else class="cards-grid">
-        <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(`/reportes/${e.idEdan}`)">
+        <div v-for="e in filteredEvaluaciones" :key="e.idEdan" class="reporte-card" @click="$router.push(isMunicipalUser ? `/sinagersat/edanmunicipal/consolidado/${e.idEdan}` : `/sinagersat/edanlocal/${e.idEdan}`)">
           <div class="card-top">
             <div class="card-badge" :class="getEstadoBadgeClass(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)">
               <span class="badge-icon" v-html="getEstadoIcon(typeof e.estado === 'string' ? e.estado : e.estado?.nombre)"></span>
@@ -97,12 +85,6 @@ const store = useEdanStore()
 const auth = useAuthStore()
 const isMunicipalUser = computed(() => auth.idRol === 6)
 const activeFilter = ref('todos')
-const tab = ref<'localidades' | 'consolidados'>(isMunicipalUser.value ? 'localidades' : 'consolidados')
-
-const tabs = computed(() => [
-  { label: 'Localidades', value: 'localidades' as const },
-  { label: 'Consolidados', value: 'consolidados' as const }
-])
 
 onMounted(() => {
   store.loadEvaluaciones()
@@ -160,11 +142,6 @@ function formatDate(d?: string) {
   background: var(--white); border-radius: var(--radius-md); padding: 4px;
   border: 1px solid var(--gray-100); box-shadow: var(--shadow-sm);
   overflow-x: auto;
-}
-
-.edan-tabs .btn-filter[class*="active"] {
-  background: var(--primary);
-  color: #fff;
 }
 
 .cards-grid {

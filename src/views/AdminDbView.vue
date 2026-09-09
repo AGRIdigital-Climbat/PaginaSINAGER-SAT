@@ -26,7 +26,7 @@
         <div class="panel-body">
           <h3>Usuarios y Permisos</h3>
           <p>Gestion de cuentas, roles y permisos de acceso a nivel global.</p>
-          <router-link to="/admin/usuarios" class="btn btn-primary"
+          <router-link to="/sinagersat/ajustes/usuarios" class="btn btn-primary"
             >Gestionar usuarios</router-link
           >
         </div>
@@ -51,7 +51,7 @@
           <p>
             Departamentos, provincias, municipios, tipos de evento y categorías.
           </p>
-          <router-link to="/reportes" class="btn btn-secondary"
+          <router-link to="/sinagersat/edanlocal/historial" class="btn btn-secondary"
             >Ver catálogos</router-link
           >
         </div>
@@ -73,7 +73,7 @@
         <div class="panel-body">
           <h3>Reportes Nacionales</h3>
           <p>Acceso a todos los reportes del pais para auditoria y control.</p>
-          <router-link to="/reportes" class="btn btn-secondary"
+          <router-link to="/sinagersat/edanlocal/historial" class="btn btn-secondary"
             >Ver reportes</router-link
           >
         </div>
@@ -98,7 +98,7 @@
         <div class="panel-body">
           <h3>EDAN Consolidado</h3>
           <p>Registros EDAN municipales consolidados y su documentación.</p>
-          <router-link to="/consolidado" class="btn btn-secondary"
+          <router-link to="/sinagersat/edanmunicipal/consolidado" class="btn btn-secondary"
             >Ver consolidado</router-link
           >
         </div>

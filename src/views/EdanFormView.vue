@@ -16,7 +16,7 @@
           <span v-if="isSyncing" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
           {{ isSyncing ? 'Sincronizando...' : syncLabel }}
         </button>
-        <router-link to="/edan" class="btn btn-secondary">Cancelar</router-link>
+        <router-link to="/sinagersat/edanmunicipal/consolidar" class="btn btn-secondary">Cancelar</router-link>
       </div>
     </div>
 
@@ -490,7 +490,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 import { catalogosService } from '../api/catalogos'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import type {
   EdanEstablecimientoSalud, EdanDanoVial, EdanDanoInfraPublica,
@@ -828,7 +828,7 @@ onMounted(async () => {
 
   if (auth.idMunicipio) {
     try {
-      const municipioEval = await edanService.getByMunicipio(auth.idMunicipio)
+      const municipioEval = await edanV2Service.misReportes()
       const delAnio = municipioEval.filter(e => e.fechaEvento && new Date(e.fechaEvento).getFullYear() === currentYear)
       siguienteNumero.value = delAnio.length + 1
     } catch { siguienteNumero.value = 1 }
@@ -857,7 +857,7 @@ async function goToPreview() {
     nombresNecesidades
   }
   sessionStorage.setItem('edan_preview', JSON.stringify(previewData))
-  router.push({ name: 'edan-preview' })
+  router.push({ name: 'edanmunicipal-preview' })
 }
 </script>
 

@@ -86,7 +86,7 @@
         </div>
         <div class="card-footer">
           <span class="card-date">{{ formatDate(e.fechaEvento) }}</span>
-          <router-link :to="`/edan/${e.idEdan}`" class="btn btn-secondary">
+          <router-link :to="`/sinagersat/edanmunicipal/consolidado/${e.idEdan}`" class="btn btn-secondary">
             Ver detalle / trazabilidad
             <svg
               width="14"
@@ -109,7 +109,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useAuthStore } from "../stores/auth";
-import { edanService } from "../api/edan";
+import { edanV2Service } from "../api/edanV2";
 import PageHeader from "../components/dashboard/DashboardHeader.vue";
 import type { Edan } from "../types";
 
@@ -129,7 +129,7 @@ const extraText = computed(() => {
 onMounted(async () => {
   isLoading.value = true;
   try {
-    const all = await edanService.getAll();
+    const all = await edanV2Service.misReportes();
     evaluaciones.value = filterByAlcance(all);
   } catch {
     evaluaciones.value = [];

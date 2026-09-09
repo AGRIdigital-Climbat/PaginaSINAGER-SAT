@@ -399,7 +399,6 @@
   </div>
   <div v-else class="empty-page">
     <p>{{ loadError || 'Reporte no encontrado' }}</p>
-    <router-link to="/reportes" class="btn btn-secondary">Volver al historial</router-link>
   </div>
 </template>
 
@@ -410,7 +409,7 @@ import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass } from '../utils/estados'
 import { edanLocalidadesService } from '../api/edanLocalidades'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 import { gruposActivosDeDocumento } from '../utils/edanGrupos'
 import { apiV2 } from '../api/config'
 
@@ -552,7 +551,7 @@ onMounted(async () => {
     reporte.value = fromStore
   } else {
     try {
-      const edanDoc = await edanService.getById(id)
+      const edanDoc = await edanV2Service.getEdan(id, 'detallado')
       reporte.value = reportes.localidadToReporte(edanDoc)
     } catch {
       loadError.value = `Reporte #${id} no encontrado`
@@ -777,7 +776,7 @@ function imgFallback(e: Event) {
 function handleEdit() {
   if (!reporte.value?.id_reporte) return
   sessionStorage.setItem('localidad_edit', JSON.stringify(reporte.value))
-  router.push({ name: 'reporte-nuevo', query: { editar: String(reporte.value.id_reporte) } })
+  router.push({ name: 'edanlocal-nuevo', query: { editar: String(reporte.value.id_reporte) } })
 }
 
 function onKeydown(e: KeyboardEvent) {

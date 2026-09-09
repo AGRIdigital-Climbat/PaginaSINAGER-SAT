@@ -314,7 +314,7 @@ function goToPreview() {
     const fd = new FormData()
     fd.append('imagen', imageFile.value)
   }
-  router.push({ name: 'reporte-preview', params: { data: JSON.stringify(previewData) } })
+  router.push({ name: 'edanlocal-preview', params: { data: JSON.stringify(previewData) } })
 }
 </script>
 

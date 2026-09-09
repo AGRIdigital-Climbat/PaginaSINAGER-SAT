@@ -5,12 +5,6 @@
         <h1 class="page-title">Vista previa del EDAN consolidado</h1>
         <p class="page-subtitle">Revise los datos antes de consolidar</p>
       </div>
-      <div style="display:flex; gap:8px; align-items:center">
-        <button type="button" class="btn btn-secondary" @click="goBack">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-          Volver
-        </button>
-      </div>
     </div>
 
     <div class="detail-layout">
@@ -508,7 +502,6 @@
         <p v-if="!puedeConsolidar" class="sin-tipo-aviso">Para consolidar se requiere un tipo de evento válido en las localidades seleccionadas.</p>
 
         <div class="doc-footer-actions">
-          <button type="button" class="btn btn-secondary" @click="goBack">Volver</button>
           <button type="button" class="btn btn-primary" :disabled="consolidando || !puedeConsolidar" @click="consolidar">
             {{ consolidando ? 'Consolidando...' : 'Consolidar EDAN' }}
           </button>
@@ -556,7 +549,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUgrStore } from '../stores/ugr'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { downloadUrl } from '../api/config'
 
@@ -999,10 +992,6 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === 'ArrowRight') nextFoto()
 }
 
-function goBack() {
-  router.push('/edan')
-}
-
 async function consolidar() {
   if (!puedeConsolidar.value || consolidando.value) return
   const ok = window.confirm(
@@ -1014,12 +1003,12 @@ async function consolidar() {
     const ids = localidades.value
       .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
       .filter(Boolean)
-    const creado = await edanService.consolidar(idMunicipio, idTipoEvento.value as number, ids)
+    const creado = await edanV2Service.consolidar(idMunicipio, idTipoEvento.value as number, ids)
     const idEdan = Number(creado?.idEdan || creado?.id_edan)
     sessionStorage.removeItem('edan_consolidar_preview')
     ugr.salir()
-    if (idEdan) router.replace('/edan/consolidado/' + idEdan)
-    else router.replace('/edan')
+    if (idEdan) router.replace('/sinagersat/edanmunicipal/consolidado/' + idEdan)
+    else router.replace('/sinagersat/edanmunicipal/consolidar')
   } catch (e: any) {
     window.alert(e.response?.data?.detail || 'Error al consolidar el EDAN.')
   } finally {
@@ -1051,7 +1040,7 @@ onMounted(async () => {
     if (sel.length) localidades.value = sel.slice()
   }
   if (!localidades.value.length) {
-    router.replace('/edan')
+    router.replace('/sinagersat/edanmunicipal/consolidar')
     return
   }
   const idsLoc = localidades.value

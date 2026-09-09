@@ -358,7 +358,7 @@ async function onCardClick(l: any) {
     return
   }
   await store.pasarARevision(l)
-  router.push(`/reportes/${idLoc(l)}`)
+  router.push(`/sinagersat/edanlocal/${idLoc(l)}`)
 }
 
 function cerrarDetalle() {
@@ -383,7 +383,7 @@ function abrirPreviewConsolidacion() {
   const lista = store.seleccionadas
   if (lista.length === 0) return
   sessionStorage.setItem('edan_consolidar_preview', JSON.stringify(lista))
-  router.push({ name: 'edan-consolidado-preview' })
+  router.push({ name: 'edanmunicipal-consolidado-preview' })
 }
 
 function activarConsolidacion() {

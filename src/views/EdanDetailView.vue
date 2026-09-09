@@ -5,12 +5,6 @@
         <h1 class="page-title">Evaluacion EDAN #{{ evaluacion.idEdan }}</h1>
         <p class="page-subtitle">{{ evaluacion.municipio?.nombre }} - {{ formatDate(evaluacion.fechaEvento || undefined) }}</p>
       </div>
-      <div class="header-actions">
-        <router-link to="/edan" class="btn btn-secondary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-          Volver
-        </router-link>
-      </div>
     </div>
 
     <div class="detail-header-card">
@@ -269,14 +263,13 @@
   <div v-else-if="isLoading" class="loading-page"><div class="loading-spinner"></div></div>
   <div v-else class="loading-page">
     <p>Evaluacion no encontrada</p>
-    <router-link to="/edan" class="btn btn-secondary" style="margin-top:16px">Volver al historial</router-link>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { edanService } from '../api/edan'
+import { edanV2Service } from '../api/edanV2'
 import type { Edan } from '../types'
 
 const route = useRoute()
@@ -286,7 +279,7 @@ const isLoading = ref(true)
 onMounted(async () => {
   const id = Number(route.params.id)
   try {
-    evaluacion.value = await edanService.getById(id)
+    evaluacion.value = await edanV2Service.getEdan(id, 'detallado')
   } catch { evaluacion.value = null }
   isLoading.value = false
 })
