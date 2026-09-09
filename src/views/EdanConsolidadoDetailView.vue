@@ -5,6 +5,13 @@
         <h1 class="page-title">EDAN consolidado #{{ edan.idEdan }}</h1>
         <p class="page-subtitle">{{ nombreTipoEvento || 'Sin tipo de evento' }} - {{ formatDate(verFechaEvento) }}</p>
       </div>
+      <div class="page-header-actions">
+        <button class="btn btn-primary" :disabled="pdfGenerando" @click="exportarPdf">
+          <div v-if="pdfGenerando" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></div>
+          <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          {{ pdfGenerando ? 'Generando...' : 'Exportar PDF' }}
+        </button>
+      </div>
     </div>
 
     <div class="detail-layout">
@@ -599,6 +606,13 @@
       </div>
     </div>
 
+    <EdanPdfPreview
+      :visible="showPdfModal"
+      :html="pdfHtml"
+      :nombre-archivo="pdfNombre"
+      @cerrar="cerrarPdf"
+    />
+
   </div>
   <div v-else-if="isLoading" class="loading-page">
     <div class="loading-spinner" style="width:40px;height:40px"></div>
@@ -617,9 +631,11 @@ import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { repositorioService } from '../api/repositorio'
 import { downloadUrl } from '../api/config'
-import { GRUPOS, gruposActivosDeDocumento, flagsDeGrupo, normalizarLocalidadDocumento } from '../utils/edanGrupos'
+import { GRUPO_LIST, gruposActivosDeDocumento, normalizarLocalidadDocumento } from '../utils/edanGrupos'
 import { toCamelCase } from '../utils/camelCase'
+import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
+import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 
 interface PhotoEntry {
   url: string
@@ -657,6 +673,11 @@ const uploadError = ref('')
 const tipos = ref<any[]>([])
 const uploadFile = ref<File | null>(null)
 const uploadForm = ref({ nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' })
+
+const showPdfModal = ref(false)
+const pdfHtml = ref('')
+const pdfNombre = ref('EDAN.pdf')
+const pdfGenerando = ref(false)
 
 const SECTION_SLUGS: Record<string, string> = {
   establecimientosSalud: 'salud-establecimientos',
@@ -704,20 +725,30 @@ const ubicacion = computed(() => {
   return [d, p, m].filter(s => s).join(' / ') || '-'
 })
 
-/* ── Grupos activos usando edanGrupos.ts ── */
+/* ── Grupos activos: deserialización por localidad (gruposActivosDeDocumento) ── */
 
-const gruposActivos = computed(() => edan.value ? gruposActivosDeDocumento(edan.value) : [])
+function gruposActivosDeLocalidad(l: any): string[] {
+  return gruposActivosDeDocumento(l as Record<string, unknown>)
+    .filter((g) => g.activo)
+    .map((g) => g.clave)
+}
+
+const gruposActivos = computed(() => {
+  const set = new Set<string>()
+  localidades.value.forEach((l: any) => {
+    gruposActivosDeLocalidad(l).forEach((clave) => set.add(clave))
+  })
+  return set
+})
 
 function grupoTieneDatos(grupoKey: string): boolean {
-  const flags = flagsDeGrupo(grupoKey)
-  return localidades.value.some((l: any) => flags.some(f => !!l[f]))
+  return gruposActivos.value.has(grupoKey)
 }
 
 const locsPorGrupo = computed(() => {
   const map: Record<string, any[]> = {}
-  for (const g of GRUPOS) {
-    const flags = flagsDeGrupo(g.clave)
-    map[g.clave] = localidades.value.filter((l: any) => flags.some(f => !!l[f]))
+  for (const g of GRUPO_LIST) {
+    map[g.clave] = localidades.value.filter((l: any) => gruposActivosDeLocalidad(l).includes(g.clave))
   }
   return map
 })
@@ -807,9 +838,7 @@ const aplicaNecesidadesSalud = computed(() => {
 })
 
 const respNombre = computed(() => edan.value?.usuarioAlcalde?.nombre || edan.value?.nombreAlcalde || '-')
-const respCargo = computed(() => edan.value?.usuarioAlcalde?.cargo || '-')
 const respFono = computed(() => edan.value?.usuarioAlcalde?.celular || edan.value?.fonoAlcalde || '-')
-const respCorreo = computed(() => edan.value?.usuarioAlcalde?.correo || '-')
 
 const ugrNombre = computed(() => edan.value?.usuarioUgr?.nombre || '-')
 const ugrCargo = computed(() => edan.value?.usuarioUgr?.cargo || '-')
@@ -838,10 +867,6 @@ async function onAlcaldeAsignado(payload: { idUsuario: number; nombre: string; f
 }
 
 /* ── Fotos ── */
-
-function claveLocalidad(l: any): string {
-  return String(l?.idLocalidad ?? l?.id ?? l?.id_localidad ?? l?.idLocal ?? '')
-}
 
 function locId(l: any): number | null {
   const v = l?.idLocalidad ?? l?.id ?? l?.id_localidad ?? l?.id_reporte ?? l?.id_reporte_localidad
@@ -1062,6 +1087,27 @@ async function abrirSubir() {
 }
 function cerrarSubir() { modalSubir.value = false }
 
+async function exportarPdf() {
+  if (!edan.value?.idEdan || pdfGenerando.value) return
+  pdfGenerando.value = true
+  try {
+    const raw = await edanV2Service.getEdan(Number(edan.value.idEdan), 'detallado')
+    const resultado = generarHtmlFormularioEdan(raw)
+    pdfHtml.value = resultado.html
+    pdfNombre.value = resultado.nombreArchivo + '.pdf'
+    showPdfModal.value = true
+  } catch (e: any) {
+    window.alert(e.response?.data?.detail || e.message || 'Error al generar el PDF.')
+  } finally {
+    pdfGenerando.value = false
+  }
+}
+
+function cerrarPdf() {
+  showPdfModal.value = false
+  pdfHtml.value = ''
+}
+
 function onFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   uploadFile.value = input.files?.[0] || null
@@ -1101,7 +1147,6 @@ function coordsToNum(v: any): number { const num = Number(v); return (!isNaN(num
 function inc1(v: unknown): number { return (Number(v) || 0) + 1 }
 function fmtCoord(v: number): string { return v ? v.toFixed(6) : '' }
 function n(v: any): number { return Number(v) || 0 }
-function na(v: any): number { return Number(v) || 0 }
 function formatoKm(v: any) { const num = Number(v) || 0; return num ? (num === Math.round(num) ? String(num) : num.toFixed(2)) : '0' }
 function formatDate(d?: string) {
   if (!d) return '-'
@@ -1109,15 +1154,6 @@ function formatDate(d?: string) {
 }
 function formatHora(h?: string) { if (!h) return '-'; const t = String(h).trim(); return /^\d{1,2}:\d{2}(:\d{2})?$/.test(t) ? t.slice(0,5) : t }
 function imgFallback(e: Event) { const img = e.target as HTMLImageElement; img.style.display = 'none'; img.onerror = null }
-
-function getEstadoIcon(nombre?: string) {
-  const n2 = (nombre || '').toLowerCase()
-  if (n2.includes('aprob')) return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>'
-  if (n2.includes('rechaz')) return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
-  if (n2.includes('revis') || n2.includes('ajuste')) return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="8"/><polyline points="12 8 12 12 15 14"/></svg>'
-  if (n2.includes('envi') || n2.includes('pendiente') || n2.includes('borrador')) return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>'
-  return ''
-}
 
 function onKeydown(e: KeyboardEvent) {
   if (!activa.value) return
@@ -1190,6 +1226,7 @@ onUnmounted(() => {
 .card-label { flex-shrink: 0; width: 150px; font-size: 11px; color: var(--gray-500); }
 .card-subtitle { font-size: 13px; font-weight: 700; color: var(--gray-800); margin-bottom: 8px; }
 .danger { color: var(--danger) !important; }
+.sin-registros { font-size: 12px; color: var(--gray-400); font-style: italic; padding: 2px 0 6px; }
 
 .bloque-localidad { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 12px; margin-bottom: 10px; }
 .lugar-tag { font-size: 12px; font-weight: 800; color: var(--gray-800); margin-bottom: 8px; }

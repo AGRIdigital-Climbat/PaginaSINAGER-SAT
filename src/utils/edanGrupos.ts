@@ -554,14 +554,19 @@ export interface GrupoActivo {
 
 /**
  * `true` si una sección v2 está activa en un documento de localidad (ya
- * normalizado a camelCase). Una sección activa = algún flag `imp_*` propio
- * (`SECCION_FLAGS[seccion]`) es `true` ó trae datos reales (array 1:N con
- * ítems / objeto 1:1 presente).
+ * normalizado a camelCase). Una sección activa = flag fino `imp_*` de la
+ * sección (`SECCION_FLAGS[seccion][0]`, el que gobierna su
+ * inclusión/exclusión en el documento) es `true`, ó trae datos reales
+ * (array 1:N con ítems / objeto 1:1 con contenido). Los flags gruesos
+ * compartidos (`imp_poblacion`, `imp_necesidades`, …) no se usan aquí:
+ * son ambiguos entre secciones.
  */
 export function seccionActivaEnDocumento(reporte: Record<string, unknown>, seccion: string): boolean {
   const flags = SECCION_FLAGS[seccion] ?? []
-  for (const f of flags) {
-    if (reporte[_snakeToCamel(f)] === true || reporte[f] === true) return true
+  const fino = flags[0]
+  if (fino) {
+    const finoCamel = _snakeToCamel(fino)
+    if (reporte[finoCamel] === true || reporte[fino] === true) return true
   }
   const campo = campoDocumentoDeSeccion(seccion)
   if (!campo) return false
@@ -642,6 +647,17 @@ function _val(doc: Record<string, unknown>, ...nombres: string[]): unknown {
 
 function _esObj(v: unknown, descartarArray = true): boolean {
   return v !== null && typeof v === 'object' && (descartarArray ? !Array.isArray(v) : true)
+}
+
+/** `true` si un objeto 1:1 no porta ningún valor sustantivo (solo metadatos/ceros). */
+function _1a1Vacio(v: unknown): boolean {
+  if (v === null || v === undefined || typeof v !== 'object' || Array.isArray(v)) return v === null || v === undefined
+  for (const k of Object.keys(v)) {
+    if (k === 'id_seccion' || k === 'fecha_modificacion') continue
+    const campoVal = (v as Record<string, unknown>)[k]
+    if (campoVal !== null && campoVal !== undefined && campoVal !== '' && campoVal !== 0 && campoVal !== false) return false
+  }
+  return true
 }
 
 /**
@@ -742,7 +758,8 @@ export function normalizarLocalidadDocumento(doc: Record<string, unknown>): Reco
       continue
     }
     if (relacionDeSeccion(seccion) === '1:1') {
-      out[camel] = Array.isArray(valor) ? (valor.length ? valor[0] : null) : valor
+      const obj = Array.isArray(valor) ? (valor.length ? valor[0] : null) : valor
+      out[camel] = _1a1Vacio(obj) ? null : obj
     } else if (Array.isArray(valor)) {
       out[camel] = valor
     } else if (_esObj(valor)) {
@@ -750,6 +767,14 @@ export function normalizarLocalidadDocumento(doc: Record<string, unknown>): Reco
       out[camel] = 'id_seccion' in o || 'idSeccion' in o ? [o] : Object.keys(o).length ? [o] : []
     } else {
       out[camel] = valor
+    }
+  }
+
+  /* ---------- Preservar flags imp_* en snake_case (para flagsDeGrupo/grupoTieneDatos) ---------- */
+  for (const key of Object.keys(out)) {
+    if (/^imp[A-Z]/.test(key)) {
+      const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase()
+      if (!(snake in out)) out[snake] = out[key]
     }
   }
 

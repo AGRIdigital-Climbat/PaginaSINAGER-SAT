@@ -1325,6 +1325,7 @@ function edanApiGetBlob(ruta: string): Promise<Blob> {
   margin-bottom: 10px;
 }
 .lugar-tag { font-size: 12px; font-weight: 800; color: var(--gray-800); margin-bottom: 8px; }
+.sin-registros { font-size: 12px; color: var(--gray-400); font-style: italic; padding: 2px 0 6px; }
 
 .impact-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 

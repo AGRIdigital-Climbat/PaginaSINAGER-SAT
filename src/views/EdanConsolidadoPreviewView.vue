@@ -502,8 +502,12 @@
         <p v-if="!puedeConsolidar" class="sin-tipo-aviso">Para consolidar se requiere un tipo de evento válido en las localidades seleccionadas.</p>
 
         <div class="doc-footer-actions">
-          <button type="button" class="btn btn-primary" :disabled="consolidando || !puedeConsolidar" @click="consolidar">
-            {{ consolidando ? 'Consolidando...' : 'Consolidar EDAN' }}
+          <button type="button" class="btn btn-ghost" @click="salirPreview">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Salir
+          </button>
+          <button type="button" class="btn btn-success" :disabled="consolidando || !puedeConsolidar" @click="consolidar">
+            {{ consolidando ? 'Consolidando...' : 'Confirmar consolidación' }}
           </button>
         </div>
       </div>
@@ -540,6 +544,29 @@
         <span v-if="activaFoto.precision > 0"> ±{{ Math.round(activaFoto.precision) }}m</span>
       </div>
       <span v-if="activaFotos.length > 1" class="visor-count">{{ activa.pIdx + 1 }} / {{ activaFotos.length }}</span>
+    </div>
+  </div>
+
+  <!-- ═══════ MODAL CONFIRMAR CONSOLIDACIÓN ═══════ -->
+  <div v-if="showConfirmModal" class="modal-overlay" @click.self="showConfirmModal = false">
+    <div class="confirm-modal">
+      <div class="confirm-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <h3 class="confirm-title">Consolidar EDAN</h3>
+      <p class="confirm-text">
+        Se consolidará un EDAN municipal con <b>{{ localidades.length }} localidad{{ localidades.length === 1 ? '' : 'es' }}</b> del evento
+        <b>{{ nombreTipoEvento }}</b>.
+      </p>
+      <p class="confirm-subtext">Esta acción creará un documento EDAN consolidado que podrá ser revisado y descargado desde la lista de EDANs.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-ghost" @click="showConfirmModal = false">Cancelar</button>
+        <button type="button" class="btn btn-success" :disabled="consolidando" @click="confirmarConsolidacion">
+          <svg v-if="!consolidando" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <div v-else class="loading-spinner" style="width:14px;height:14px;border-width:2px"></div>
+          {{ consolidando ? 'Consolidando...' : 'Confirmar' }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -992,23 +1019,30 @@ function onKeydown(e: KeyboardEvent) {
   else if (e.key === 'ArrowRight') nextFoto()
 }
 
-async function consolidar() {
+function salirPreview() {
+  sessionStorage.removeItem('edan_consolidar_preview')
+  router.replace('/sinagersat/edanmunicipal/consolidar')
+}
+
+const showConfirmModal = ref(false)
+
+function consolidar() {
   if (!puedeConsolidar.value || consolidando.value) return
-  const ok = window.confirm(
-    `Se consolidará el EDAN con ${localidades.value.length} localidades. ¿Continúa?`)
-  if (!ok) return
+  showConfirmModal.value = true
+}
+
+async function confirmarConsolidacion() {
+  showConfirmModal.value = false
   consolidando.value = true
   try {
     const idMunicipio = auth.idMunicipio || Number(localidades.value[0]?.idMunicipio ?? 0)
     const ids = localidades.value
       .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
       .filter(Boolean)
-    const creado = await edanV2Service.consolidar(idMunicipio, idTipoEvento.value as number, ids)
-    const idEdan = Number(creado?.idEdan || creado?.id_edan)
+    await edanV2Service.consolidar(idMunicipio, idTipoEvento.value as number, ids)
     sessionStorage.removeItem('edan_consolidar_preview')
     ugr.salir()
-    if (idEdan) router.replace('/sinagersat/edanmunicipal/consolidado/' + idEdan)
-    else router.replace('/sinagersat/edanmunicipal/consolidar')
+    router.replace('/sinagersat/edanmunicipal/consolidado')
   } catch (e: any) {
     window.alert(e.response?.data?.detail || 'Error al consolidar el EDAN.')
   } finally {
@@ -1123,6 +1157,7 @@ onUnmounted(() => {
   margin-bottom: 10px;
 }
 .lugar-tag { font-size: 12px; font-weight: 800; color: var(--gray-800); margin-bottom: 8px; }
+.sin-registros { font-size: 12px; color: var(--gray-400); font-style: italic; padding: 2px 0 6px; }
 
 .impact-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -1225,6 +1260,56 @@ onUnmounted(() => {
 .info-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .info-label { color: var(--gray-500); font-size: 12px; }
 .info-value { color: var(--gray-800); font-weight: 600; }
+
+/* ═══════ MODAL CONFIRMAR ═══════ */
+
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+
+.confirm-modal {
+  background: var(--white);
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  max-width: 420px; width: 100%;
+  padding: 32px;
+  text-align: center;
+}
+
+.confirm-icon {
+  width: 56px; height: 56px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  border-radius: 14px;
+  color: white;
+}
+
+.confirm-title {
+  font-size: 18px; font-weight: 800; color: var(--gray-900);
+  margin: 0 0 8px;
+}
+
+.confirm-text {
+  font-size: 14px; color: var(--gray-600);
+  margin: 0 0 4px; line-height: 1.5;
+}
+
+.confirm-subtext {
+  font-size: 12px; color: var(--gray-400);
+  margin: 0 0 24px; line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex; gap: 10px; justify-content: center;
+}
+
+.confirm-actions .btn {
+  min-width: 120px; justify-content: center;
+}
 
 @media (max-width: 900px) {
   .detail-layout { grid-template-columns: 1fr; }

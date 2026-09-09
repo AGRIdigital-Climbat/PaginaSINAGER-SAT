@@ -6,9 +6,9 @@ import { edanV2Service } from '../api/edanV2'
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
   2: { key: 'enviadoUgr', label: 'Enviado UGR', color: '#475569' },
-  6: { key: 'enRevisionUgr', label: 'En revisión', color: '#D97706' },
-  3: { key: 'aprobadoUgr', label: 'Aprobado', color: '#047857' },
-  4: { key: 'rechazadoUgr', label: 'Rechazado', color: '#B91C1C' },
+  6: { key: 'enRevisionUgr', label: 'En revisión UGR', color: '#D97706' },
+  3: { key: 'aprobadoUgr', label: 'Aprobado UGR', color: '#047857' },
+  4: { key: 'rechazadoUgr', label: 'Rechazado UGR', color: '#B91C1C' },
   5: { key: 'aprobadoAjuste', label: 'Aprobado con ajuste', color: '#047857' }
 }
 

@@ -53,7 +53,7 @@
         <div class="card-row-top">
           <span class="estado-dot" :style="{ background: estadoColor(e) }"></span>
           <span class="card-tipo">{{ tipoEvento(e) || codigo(e) }}</span>
-          <span class="card-badge" :class="getEstadoBadgeClass(estadoNombre(e))">
+          <span class="card-badge" :class="estadoBadgeClass(estadoNombre(e))">
             {{ estadoNombre(e) }}
           </span>
           <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -84,10 +84,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { edanV2Service } from '../api/edanV2'
-import { getEstadoBadgeClass, getEstadoColor } from '../utils/estados'
+import { useEstadosEdan } from '../composables/useEstadosEdan'
 
 const router = useRouter()
 const auth = useAuthStore()
+const { color: estadoColorDinamico, badgeClass: estadoBadgeClass, cargar: cargarEstados } = useEstadosEdan()
 
 const edanes = ref<any[]>([])
 const query = ref('')
@@ -134,7 +135,7 @@ function localidades(e: any): number {
 }
 
 function estadoColor(e: any): string {
-  return getEstadoColor(estadoNombre(e).toLowerCase())
+  return estadoColorDinamico(estadoNombre(e))
 }
 
 function formatFecha(fecha: string, hora?: string): string {
@@ -197,7 +198,10 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  cargarEstados()
+  load()
+})
 </script>
 
 <style scoped>

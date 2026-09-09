@@ -144,6 +144,12 @@ export const edanV2Service = {
     return unwrapList(data)
   },
 
+  /** Catálogo de estados de EDAN (para badges dinámicos). */
+  async getEstadosEdan() {
+    const { data } = await apiV2.get('/edan/estados')
+    return unwrapList(data)
+  },
+
   /** EDAN completo o compacto. */
   async getEdan(idEdan: number, modo: 'detallado' | 'compacto' = 'detallado') {
     const { data } = await apiV2.get(`/edan/${idEdan}`, { params: { modo } })
@@ -207,7 +213,7 @@ export const edanV2Service = {
 
   /** Cambia estado de una localidad individual (UGR). */
   async cambiarEstadoLocalidad(idLocalidad: number, idEstado: number) {
-    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/estado`, { id_estado: idEstado })
+    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/estado`, { id_edan_localidad_estado: idEstado })
     return unwrap<any>(data)
   },
 
