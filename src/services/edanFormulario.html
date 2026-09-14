@@ -28,10 +28,10 @@
 
         /* Printable Sheet Styling */
         .page-sheet {
-            width: 210mm;
-            min-height: 297mm;
+            width: 215.9mm;
+            min-height: 279mm;
             padding: 8mm 10mm;
-            margin: 0 auto 20px auto;
+            margin: 0 auto 24px auto;
             background: #ffffff;
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
             box-sizing: border-box;
@@ -39,6 +39,45 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+        }
+
+        /* Flujo controlado por JS: las secciones viven aquí, se miden y se empaquetan en hojas carta */
+        #edan-flow-host {
+            width: 215.9mm;
+            margin: 0 auto;
+            padding: 8mm 10mm;
+            background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+            box-sizing: border-box;
+            display: block;
+        }
+        #edan-flow-host > div {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        /* Hojas reales generadas por JS: altura fija carta para que html2pdf calcule las páginas */
+        .edan-dyn-page {
+            height: 279.4mm;
+            min-height: 0;
+        }
+        .page-sheet > .edan-page-content,
+        .edan-dyn-page .edan-page-content {
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+        .edan-dyn-page .edan-page-footer {
+            margin-top: 8px;
+        }
+
+        /* Durante la exportación se elimina el espaciado entre hojas para que html2pdf
+           alinee cada hoja = 1 página sin bandas ni cortes */
+        #pdf-container.is-exporting .page-sheet {
+            margin: 0 auto !important;
+        }
+        #pdf-container.is-exporting .edan-dyn-page,
+        #pdf-container.is-exporting .page-sheet {
+            height: 279.4mm !important;
+            min-height: 279.4mm !important;
         }
 
         /* Exact Orange Palette for EDAN Bolivia */
@@ -129,7 +168,7 @@
         /* Print media overrides */
         @media print {
             @page {
-                size: A4 portrait;
+                size: letter portrait;
                 margin: 0;
             }
             body {
@@ -141,7 +180,7 @@
             }
             .page-sheet {
                 width: 100% !important;
-                min-height: 297mm !important;
+                min-height: 279mm !important;
                 height: auto !important;
                 max-height: none !important;
                 padding: 6mm 8mm !important;
@@ -152,6 +191,22 @@
             }
             .page-sheet:last-child {
                 page-break-after: auto !important;
+            }
+            #edan-flow-host > div {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .edan-dyn-page {
+                height: 279.4mm !important;
+                min-height: 279.4mm !important;
+                max-height: none !important;
+                padding: 8mm 10mm !important;
+                page-break-after: always !important;
+                overflow: visible !important;
+            }
+            .edan-dyn-page .edan-page-content,
+            .edan-dyn-page .edan-page-footer {
+                page-break-inside: avoid !important;
             }
             .edan-table {
                 page-break-inside: auto !important;
@@ -186,20 +241,6 @@
                         <button @click="zoomIn" class="p-1.5 text-slate-300 hover:text-white text-xs" title="Aumentar"><i class="fa-solid fa-plus"></i></button>
                     </div>
 
-                    <!-- Direct Browser Print Button -->
-                    <button @click="printPDF"
-                            class="px-4 py-1.5 rounded text-xs font-bold bg-edan-orange hover:bg-edan-orange text-white shadow flex items-center gap-2 transition">
-                        <i class="fa-solid fa-print"></i>
-                        <span>Imprimir / Guardar PDF</span>
-                    </button>
-
-                    <!-- Download PDF File -->
-                    <button @click="downloadPDF"
-                            :disabled="isGeneratingPdf"
-                            class="px-4 py-1.5 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow flex items-center gap-2 transition disabled:opacity-50">
-                        <i class="fa-solid" :class="isGeneratingPdf ? 'fa-spinner fa-spin' : 'fa-download'"></i>
-                        <span>{{ isGeneratingPdf ? 'Generando...' : 'Descargar PDF' }}</span>
-                    </button>
                 </div>
             </div>
         </header>
@@ -211,10 +252,10 @@
                 <div class="edan-document transition-transform origin-top" :style="{ transform: `scale(${zoomLevel})` }" id="pdf-container">
 
                     <!-- PAGE 1 OF 4 -->
-                    <div class="page-sheet">
-                        <div>
+                    <div class="page-sheet" id="edan-page1-sheet">
+                        <div id="edan-page1-body" class="edan-page-content">
                             <!-- Header Bar / Logos -->
-                            <div class="border-b-2 border-black pb-1 mb-2">
+                            <div class="border-b-2 border-black pb-1 mb-2 edan-sheet-header">
                                 <!-- Fila 1: logos -->
                                 <div class="flex items-center justify-between">
                                     <img src="__BASE_URL__images/logo1.png" alt="Logo 1" class="h-12 w-12 object-contain">
@@ -234,7 +275,7 @@
                             </div>
 
                             <!-- 1. DATOS GENERALES -->
-                            <div class="mb-2">
+                            <div class="mb-2 edan-block">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     1. DATOS GENERALES
                                 </div>
@@ -267,7 +308,7 @@
                             </div>
 
                             <!-- 2. INFORMACIÓN DE POBLACIÓN AFECTADA Y DAMNIFICADA -->
-                            <div class="mb-2">
+                            <div class="mb-2 edan-block">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     2. INFORMACIÓN DE POBLACIÓN AFECTADA Y DAMNIFICADA
                                 </div>
@@ -288,7 +329,7 @@
                             </div>
 
                             <!-- 3. INFORMACIÓN DEL MUNICIPIO AFECTADO -->
-                            <div class="mb-2">
+                            <div class="mb-2 edan-block">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     3. INFORMACIÓN DEL MUNICIPIO AFECTADO
                                 </div>
@@ -304,9 +345,10 @@
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
                                 <!-- 3.2. Impacto en la Población por el Desastre o Emergencia -->
-                                <div class="mb-2" v-if="seccionActiva(0, 0)">
+                                <div class="mb-2 edan-block" v-if="seccionActiva(0, 0)">
                                     <p class="field-subtitle mb-1">3.2. Impacto en la Población por el Desastre o Emergencia.</p>
                                     <table class="edan-table">
                                         <thead>
@@ -331,7 +373,7 @@
                                 </div>
 
                                 <!-- 3.3. Necesidades en Primera Respuesta -->
-                                <div class="mb-2" v-if="seccionActiva(0, 1)">
+                                <div class="mb-2 edan-block" v-if="seccionActiva(0, 1)">
                                     <p class="field-subtitle mb-1">3.3. Necesidades en Primera Respuesta</p>
                                     <table class="edan-table">
                                         <thead>
@@ -352,10 +394,9 @@
                                         </tbody>
                                     </table>
                                 </div>
-                            </div>
 
                             <!-- 4. SALUD -->
-                            <div class="mb-2" v-if="grupoActivo(1)">
+                            <div class="mb-2 edan-block" v-if="grupoActivo(1)">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     4. SALUD
                                 </div>
@@ -437,36 +478,20 @@
                             </div>
                         </div>
 
-                        <!-- PAGE FOOTER / SEAL AREA -->
-                        <div class="mt-4 pt-2 border-t border-slate-300 flex justify-end items-end">
-                            <div class="w-48 h-20 border-2 border-dashed border-slate-400 rounded flex flex-col items-center justify-center text-center p-1 bg-slate-50">
-                                <span class="text-[7pt] font-bold text-slate-500 uppercase">Sello del Gobierno Autónomo Municipal</span>
+                        <div class="pt-2 border-t border-slate-300 flex justify-between items-end edan-page-footer">
+                            <div class="text-[7pt] text-slate-500 font-mono">
+                                Código EDAN: {{ edanData.data?.codigo_edan || 'S/C' }} | Fecha Impresión: {{ new Date().toLocaleDateString('es-BO') }}
+                            </div>
+                            <div class="w-40 h-12 border border-dashed border-slate-300 rounded flex flex-col items-center justify-center text-center px-2 bg-slate-100/40">
+                                <svg class="text-slate-300 mb-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4M18.7 5.3l-1.4 1.4M6.7 16.3l-1.4 1.4"/></svg>
+                                <span class="text-[6px] font-semibold text-slate-400 uppercase tracking-wide">Sello del Gobierno Autónomo Municipal</span>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- PAGE 2 OF 4 -->
-                    <div class="page-sheet">
-                        <div>
-                            <!-- Header Bar -->
-                            <div class="border-b-2 border-black pb-1 mb-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-2 w-1/3">
-                                        <div class="text-[7pt] uppercase font-bold leading-tight">
-                                            <p class="text-slate-800">Ministerio de Defensa</p>
-                                            <p class="text-slate-600 text-[6pt]">Estado Plurinacional de Bolivia</p>
-                                        </div>
-                                    </div>
-                                    <div class="text-center w-1/3">
-                                        <span class="bg-edan-orange text-white text-[8.5pt] font-extrabold uppercase py-0.5 px-3 rounded shadow-sm">
-                                            HOJA 2 DE 4
-                                        </span>
-                                    </div>
-                                    <div class="text-right text-[7pt] font-extrabold uppercase leading-tight w-1/3">
-                                        <p class="text-slate-900">DEFENSA CIVIL <span class="text-orange-600">DC</span></p>
-                                    </div>
-                                </div>
-                            </div>
+                        </div>
+
+                    <!-- SECCIONES DE IMPACTO (5-12): JS las mide y las empaqueta en hojas carta -->
+                    <div id="edan-flow-host">
 
                             <!-- 5. IMPACTO EN INFRAESTRUCTURAS -->
                             <div class="mb-3" v-if="grupoActivo(2)">
@@ -638,41 +663,9 @@
                                     </table>
                                 </div>
                             </div>
-                        </div>
-
-                        <!-- PAGE FOOTER -->
-                        <div class="mt-4 pt-2 border-t border-slate-300 flex justify-end items-end">
-                            <div class="w-48 h-20 border-2 border-dashed border-slate-400 rounded flex flex-col items-center justify-center text-center p-1 bg-slate-50">
-                                <span class="text-[7pt] font-bold text-slate-500 uppercase">Sello del Gobierno Autónomo Municipal</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- PAGE 3 OF 4 -->
-                    <div class="page-sheet">
-                        <div>
-                            <!-- Header Bar -->
-                            <div class="border-b-2 border-black pb-1 mb-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-2 w-1/3">
-                                        <div class="text-[7pt] uppercase font-bold leading-tight">
-                                            <p class="text-slate-800">Ministerio de Defensa</p>
-                                            <p class="text-slate-600 text-[6pt]">Estado Plurinacional de Bolivia</p>
-                                        </div>
-                                    </div>
-                                    <div class="text-center w-1/3">
-                                        <span class="bg-edan-orange text-white text-[8.5pt] font-extrabold uppercase py-0.5 px-3 rounded shadow-sm">
-                                            HOJA 3 DE 4
-                                        </span>
-                                    </div>
-                                    <div class="text-right text-[7pt] font-extrabold uppercase leading-tight w-1/3">
-                                        <p class="text-slate-900">DEFENSA CIVIL <span class="text-orange-600">DC</span></p>
-                                    </div>
-                                </div>
-                            </div>
 
                             <!-- 8. IMPACTO EN VIVIENDA -->
-                            <div class="mb-3" v-if="grupoActivo(5)">
+                            <div class="mb-3 edan-section" v-if="grupoActivo(5)">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     8. IMPACTO EN VIVIENDA
                                 </div>
@@ -825,41 +818,9 @@
                                     </table>
                                 </div>
                             </div>
-                        </div>
-
-                        <!-- PAGE FOOTER -->
-                        <div class="mt-4 pt-2 border-t border-slate-300 flex justify-end items-end">
-                            <div class="w-48 h-20 border-2 border-dashed border-slate-400 rounded flex flex-col items-center justify-center text-center p-1 bg-slate-50">
-                                <span class="text-[7pt] font-bold text-slate-500 uppercase">Sello del Gobierno Autónomo Municipal</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- PAGE 4 OF 4 -->
-                    <div class="page-sheet">
-                        <div>
-                            <!-- Header Bar -->
-                            <div class="border-b-2 border-black pb-1 mb-2">
-                                <div class="flex items-center justify-between">
-                                    <div class="flex items-center gap-2 w-1/3">
-                                        <div class="text-[7pt] uppercase font-bold leading-tight">
-                                            <p class="text-slate-800">Ministerio de Defensa</p>
-                                            <p class="text-slate-600 text-[6pt]">Estado Plurinacional de Bolivia</p>
-                                        </div>
-                                    </div>
-                                    <div class="text-center w-1/3">
-                                        <span class="bg-edan-orange text-white text-[8.5pt] font-extrabold uppercase py-0.5 px-3 rounded shadow-sm">
-                                            HOJA 4 DE 4
-                                        </span>
-                                    </div>
-                                    <div class="text-right text-[7pt] font-extrabold uppercase leading-tight w-1/3">
-                                        <p class="text-slate-900">DEFENSA CIVIL <span class="text-orange-600">DC</span></p>
-                                    </div>
-                                </div>
-                            </div>
 
                             <!-- 11. NECESIDADES HUMANITARIAS -->
-                            <div class="mb-3" v-if="grupoActivo(8)">
+                            <div class="mb-3 edan-section" v-if="grupoActivo(8)">
                                 <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">
                                     11. NECESIDADES HUMANITARIAS
                                 </div>
@@ -909,50 +870,42 @@
                                     <thead>
                                         <tr>
                                             <th class="w-[5%]">N°</th>
-                                            <th class="w-[28%]">Com./Loc./Barrio</th>
-                                            <th class="w-[5%]">N°</th>
-                                            <th class="w-[28%]">Com./Loc./Barrio</th>
-                                            <th class="w-[5%]">N°</th>
-                                            <th class="w-[29%]">Com./Loc./Barrio</th>
+                                            <th class="w-[95%]">Com./Loc./Barrio</th>
                                         </tr>
                                     </thead>
-<tbody>
-                                        <tr v-if="affectedLocalitiesList.length === 0" class="empty"><td colspan="5"></td></tr>
-                                        <tr v-if="affectedLocalitiesList.length > 0" v-for="rowIdx in Math.max(3, Math.ceil(affectedLocalitiesList.length / 3))" :key="rowIdx">
-                                            <!-- Col 1 -->
-                                            <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 1 }}</td>
-                                            <td>{{ affectedLocalitiesList[(rowIdx-1)*3]?.nombre || '' }}</td>
-
-                                            <!-- Col 2 -->
-                                            <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 2 <= affectedLocalitiesList.length ? (rowIdx-1)*3 + 2 : '' }}</td>
-                                            <td>{{ affectedLocalitiesList[(rowIdx-1)*3 + 1]?.nombre || '' }}</td>
-
-                                            <!-- Col 3 -->
-                                            <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 3 <= affectedLocalitiesList.length ? (rowIdx-1)*3 + 3 : '' }}</td>
-                                            <td>{{ affectedLocalitiesList[(rowIdx-1)*3 + 2]?.nombre || '' }}</td>
+                                    <tbody>
+                                        <tr v-if="affectedLocalitiesList.length === 0" class="empty"><td colspan="2"></td></tr>
+                                        <tr v-for="(l, i) in affectedLocalitiesList" :key="i">
+                                            <td class="text-center font-bold bg-slate-50">{{ i + 1 }}</td>
+                                            <td>{{ l?.nombre || l?.etiqueta_lugar || l?.etiqueta || '' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
 
-                            <!-- RESPONSABLE DE LLENADO -->
-                            <div class="mb-4 border-[0.5px] border-slate-900 bg-slate-50 p-2">
-                                <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[8.5pt]">
-                                    <div>
-                                        <span class="font-bold">Nombre y apellido del responsable de llenar el formulario:</span>
-                                        <span class="ml-1 font-semibold text-slate-900 underline">{{ edanData.data?.usuario_ugr?.nombre || '---------------------------------' }}</span>
-                                    </div>
-                                    <div>
-                                        <span class="font-bold">Cargo:</span>
-                                        <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.cargo || 'UGR Municipal' }}</span>
-                                    </div>
-                                    <div>
-                                        <span class="font-bold">Fono/Celular:</span>
-                                        <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.celular || '----------' }}</span>
-                                    </div>
-                                    <div>
-                                        <span class="font-bold">E-mail:</span>
-                                        <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.correo || 'Sin correo registrado' }}</span>
+                            <!-- RESPONSABLE DE LLENADO DEL FORMULARIO -->
+                            <div class="mb-4">
+                                <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-1 mb-1">
+                                    RESPONSABLE DE LLENADO DEL FORMULARIO
+                                </div>
+                                <div class="border-[0.5px] border-slate-900">
+                                    <div class="grid grid-cols-2">
+                                        <div class="p-2 border-b border-r border-slate-900">
+                                            <p class="text-[7pt] font-bold uppercase tracking-wide text-slate-500">Nombre y apellido</p>
+                                            <p class="mt-0.5 text-[9pt] font-bold text-slate-900">{{ responsableUgr.nombre }}</p>
+                                        </div>
+                                        <div class="p-2 border-b border-slate-900">
+                                            <p class="text-[7pt] font-bold uppercase tracking-wide text-slate-500">Cargo</p>
+                                            <p class="mt-0.5 text-[9pt] font-bold text-slate-900">{{ responsableUgr.cargo }}</p>
+                                        </div>
+                                        <div class="p-2 border-r border-slate-900">
+                                            <p class="text-[7pt] font-bold uppercase tracking-wide text-slate-500">Fono / Celular</p>
+                                            <p class="mt-0.5 text-[9pt] font-bold text-slate-900">{{ responsableUgr.celular }}</p>
+                                        </div>
+                                        <div class="p-2">
+                                            <p class="text-[7pt] font-bold uppercase tracking-wide text-slate-500">Correo electrónico</p>
+                                            <p class="mt-0.5 text-[9pt] font-bold text-slate-900">{{ responsableUgr.correo }}</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -961,17 +914,6 @@
                             <div class="p-2 border-2 border-black text-center font-extrabold text-[7.5pt] uppercase leading-snug bg-amber-50 text-slate-900 mb-4">
                                 EL PRESENTE DOCUMENTO TIENE CARÁCTER DE DECLARACIÓN JURADA, SIENDO DE EXCLUSIVA RESPONSABILIDAD DEL RESPONSABLE DEL LLENADO, LA AUTENTICIDAD Y VERACIDAD DE LA INFORMACIÓN INCLUIDA EN EL MISMO
                             </div>
-                        </div>
-
-                        <!-- PAGE FOOTER WITH SEAL -->
-                        <div class="pt-2 border-t border-slate-300 flex justify-between items-end">
-                            <div class="text-[7pt] text-slate-500 font-mono">
-                                Código EDAN: {{ edanData.data?.codigo_edan || 'S/C' }} | Fecha Impresión: {{ new Date().toLocaleDateString('es-BO') }}
-                            </div>
-                            <div class="w-48 h-20 border-2 border-dashed border-slate-400 rounded flex flex-col items-center justify-center text-center p-1 bg-slate-50">
-                                <span class="text-[7pt] font-bold text-slate-500 uppercase">Sello del Gobierno Autónomo Municipal</span>
-                            </div>
-                        </div>
                     </div>
 
                 </div>
@@ -983,7 +925,7 @@
         // Datos EDAN inyectados por SINAGER-SAT
         const initialJsonSample = __EDAN_DATA_JSON__;
 
-        const { createApp, ref, computed, onMounted } = Vue;
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
 
         createApp({
             setup() {
@@ -1082,10 +1024,274 @@
                 // 12. Affected Localities List (pre-agregado)
                 const affectedLocalitiesList = computed(() => edanData.value.data?.contenido?.localidades || []);
 
+                // Responsable de llenado del formulario
+                const responsableUgr = computed(() => {
+                    const u = edanData.value.data?.usuario_ugr || {};
+                    return {
+                        nombre: u.nombre || '---------------------------------',
+                        cargo: u.cargo || 'UGR Municipal',
+                        celular: u.celular || '----------',
+                        correo: u.correo || 'Sin correo registrado'
+                    };
+                });
+
                 // Matriz de grupos: controla qué bloques del formulario se muestran
                 const matriz = computed(() => edanData.value.data?.matriz || { grupos: [] });
                 const grupoActivo = (idx) => Boolean(matriz.value.grupos[idx]?.activo);
                 const seccionActiva = (grupoIdx, seccionIdx) => Boolean(matriz.value.grupos?.[grupoIdx]?.secciones?.[seccionIdx]?.activo);
+
+                // ── Paginación ROBUSTA: mide las secciones reales y las empaqueta en hojas carta ──
+                const MM_TO_PX = 96 / 25.4;
+                const PAGE_MM = 279.4;
+                const PAD_T_MM = 8;
+                const PAD_B_MM = 8;
+                const SAFE_PX = 6;
+                const OVERFLOW_TOL = 2;
+                const BOTTOM_SAFE_PX = 10;
+                const sheetHeaderHtml = `
+                    <div class="border-b-2 border-black pb-1 mb-2">
+                        <div class="flex items-center justify-between">
+                            <img src="__BASE_URL__images/logo1.png" alt="Logo 1" class="h-10 w-10 object-contain">
+                            <img src="__BASE_URL__images/logo2.png" alt="Logo 2" class="h-12 w-12 object-contain">
+                            <img src="__BASE_URL__images/logo3.png" alt="Logo 3" class="h-10 w-10 object-contain">
+                        </div>
+                    </div>`;
+                const sheetFooterHtml = (code, fecha) => `
+                    <div class="pt-2 border-t border-slate-300 flex justify-between items-end edan-page-footer">
+                        <div class="text-[7pt] text-slate-500 font-mono">
+                            Código EDAN: ${code} | Fecha Impresión: ${fecha}
+                        </div>
+                        <div class="w-40 h-12 border border-dashed border-slate-300 rounded flex flex-col items-center justify-center text-center px-2 bg-slate-100/40">
+                            <svg class="text-slate-300 mb-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4M18.7 5.3l-1.4 1.4M6.7 16.3l-1.4 1.4"/></svg>
+                            <span class="text-[6px] font-semibold text-slate-400 uppercase tracking-wide">Sello del Gobierno Autónomo Municipal</span>
+                        </div>
+                    </div>`;
+
+                let flowBlocksSnapshot = null;
+                let flowPaginated = false;
+
+                const paginateFlow = () => {
+                    const container = document.getElementById('pdf-container');
+                    const host = document.getElementById('edan-flow-host');
+                    const page1 = document.getElementById('edan-page1-sheet');
+                    const page1Body = document.getElementById('edan-page1-body');
+                    if (!container || !host || !page1 || !page1Body) return;
+
+                    // Idempotente: eliminar hojas generadas y restaurar los bloques originales para re-medir
+                    container.querySelectorAll('.edan-dyn-page').forEach((p) => p.remove());
+                    host.style.display = 'block';
+                    if (flowBlocksSnapshot) {
+                        const hdr = page1Body.querySelector('.edan-sheet-header');
+                        Array.from(page1Body.children).filter((el) => el !== hdr).forEach((el) => el.remove());
+                        flowBlocksSnapshot.forEach((b) => {
+                            if (b.container === 'page1') page1Body.appendChild(b.el);
+                            else host.appendChild(b.el);
+                        });
+                    } else {
+                        flowBlocksSnapshot = Array.from(page1Body.children)
+                            .filter((el) => !el.classList.contains('edan-sheet-header'))
+                            .map((el) => ({ el, container: 'page1' }))
+                            .concat(Array.from(host.children).map((el) => ({ el, container: 'flow' })));
+                    }
+
+                    // Hoja 1 con altura fija = misma que las hojas generadas (1 hoja = 1 página)
+                    page1.style.height = '279.4mm';
+
+                    const code = edanData.value.data?.codigo_edan || 'S/C';
+                    const fecha = new Date().toLocaleDateString('es-BO');
+
+                    const makeSheet = (secs) => {
+                        const sheet = document.createElement('div');
+                        sheet.className = 'page-sheet edan-dyn-page';
+                        sheet.style.pageBreakAfter = 'always';
+                        sheet.insertAdjacentHTML('beforeend', sheetHeaderHtml);
+                        const content = document.createElement('div');
+                        content.className = 'edan-page-content';
+                        secs.forEach((sec) => content.appendChild(sec));
+                        sheet.appendChild(content);
+                        sheet.insertAdjacentHTML('beforeend', sheetFooterHtml(code, fecha));
+                        return { sheet, content };
+                    };
+
+                    const measure = (el) => {
+                        if (!el) return 0;
+                        const cs = getComputedStyle(el);
+                        return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+                    };
+
+                    // Probe: alto REAL de contenido disponible dentro de una hoja (descuenta header/footer)
+                    const probe = makeSheet([]);
+                    probe.sheet.style.cssText += ';position:absolute;visibility:hidden;left:-99999px;top:0;pointer-events:none;';
+                    document.body.appendChild(probe.sheet);
+                    let availPx = probe.content.clientHeight;
+                    if (!availPx || availPx < 200) {
+                        const full = Math.floor(PAGE_MM * MM_TO_PX);
+                        const pad = Math.floor((PAD_T_MM + PAD_B_MM) * MM_TO_PX);
+                        const headerH = probe.sheet.firstElementChild?.offsetHeight || 80;
+                        const footerH = probe.sheet.querySelector('.edan-page-footer')?.offsetHeight || 60;
+                        availPx = full - pad - headerH - footerH;
+                    }
+                    availPx = Math.max(200, availPx - SAFE_PX - BOTTOM_SAFE_PX);
+                    document.body.removeChild(probe.sheet);
+
+                    // Dividir una sección que excede una hoja moviendo filas del tbody más largo.
+                    // Trabaja sobre un CLONE al empaquetar (los originales del snapshot quedan intactos,
+                    // así la re-paginación es idempotente); en reparación recibe el nodo ya situado.
+                    const splitSection = (sec) => {
+                        if (measure(sec) <= availPx) return [sec];
+                        const tables = Array.from(sec.querySelectorAll('table'));
+                        let targetIdx = -1;
+                        let maxRows = 1;
+                        tables.forEach((t, i) => {
+                            const n = t.tBodies[0]?.rows.length || 0;
+                            if (n > maxRows) { maxRows = n; targetIdx = i; }
+                        });
+                        if (targetIdx === -1) {
+                            sec.style.pageBreakInside = 'auto';
+                            sec.style.breakInside = 'auto';
+                            return [sec];
+                        }
+                        const tbody = tables[targetIdx].tBodies[0];
+                        const cont = sec.cloneNode(true);
+                        const cloneTbody = cont.querySelectorAll('table')[targetIdx].tBodies[0];
+                        cloneTbody.innerHTML = '';
+                        while (tbody.rows.length > 1 && measure(sec) > availPx) {
+                            const lastRow = tbody.rows[tbody.rows.length - 1];
+                            tbody.removeChild(lastRow);
+                            cloneTbody.insertBefore(lastRow, cloneTbody.firstChild);
+                        }
+                        if (cloneTbody.rows.length === 0) {
+                            sec.style.pageBreakInside = 'auto';
+                            sec.style.breakInside = 'auto';
+                            return [sec];
+                        }
+                        return [sec, ...splitSection(cont)];
+                    };
+
+                    const sections = flowBlocksSnapshot.filter((b) => (b.el.offsetHeight || 0) > 0);
+                    if (!sections.length) {
+                        page1.style.pageBreakAfter = 'auto';
+                        host.style.display = 'none';
+                        flowPaginated = false;
+                        return;
+                    }
+
+                    // Empaquetado avaro sobre TODOS los bloques (hoja 1 + flujo) en orden DOM.
+                    // availPx ya reserva BOTTOM_SAFE_PX: una tabla "cerca del borde" pasa entera
+                    // a la siguiente hoja en vez de quedar recortada.
+                    const used = new Set();
+                    const pages = [];
+                    let cur = [];
+                    let curH = 0;
+                    const flush = () => { if (cur.length) { pages.push(cur); cur = []; curH = 0; } };
+
+                    for (const entry of sections) {
+                        const el = entry.el;
+                        const h = measure(el);
+                        if (h <= availPx) {
+                            if (cur.length && curH + h > availPx) flush();
+                            cur.push(el);
+                            used.add(el);
+                            curH += h;
+                        } else {
+                            flush();
+                            const pieces = splitSection(el.cloneNode(true));
+                            for (const piece of pieces) {
+                                const ph = measure(piece);
+                                if (cur.length && curH + ph > availPx) flush();
+                                cur.push(piece);
+                                used.add(piece);
+                                curH += ph;
+                            }
+                        }
+                    }
+                    flush();
+
+                    // Primera hoja = hoja 1 (bloques tras el header); el resto son hojas generadas
+                    const headerEl = page1Body.querySelector('.edan-sheet-header');
+                    Array.from(page1Body.children)
+                        .filter((el) => el !== headerEl)
+                        .forEach((el) => el.remove());
+
+                    const allSheets = [{ content: page1Body, sheet: page1 }];
+                    let lastInserted = page1;
+                    pages.forEach((group, idx) => {
+                        if (idx === 0) {
+                            group.forEach((sec) => page1Body.appendChild(sec));
+                        } else {
+                            const s = makeSheet(group);
+                            lastInserted.insertAdjacentElement('afterend', s.sheet);
+                            lastInserted = s.sheet;
+                            allSheets.push(s);
+                        }
+                    });
+
+                    // Descartar originales sobrantes (los divididos quedaron reemplazados por clones)
+                    [...page1Body.children].forEach((el) => { if (el !== headerEl && !used.has(el)) el.remove(); });
+                    [...host.children].forEach((el) => { if (!used.has(el)) el.remove(); });
+
+                    // Reparación: ninguna hoja (incluida la 1) puede desbordar su contenido.
+                    // >1 hijo → mover el último; 1 hijo → intentar dividirlo.
+                    let repaired = true;
+                    let guard = 0;
+                    while (repaired && guard < 30) {
+                        repaired = false;
+                        guard++;
+                        for (let i = 0; i < allSheets.length; i++) {
+                            const content = allSheets[i].content;
+                            if (content.scrollHeight <= content.clientHeight + OVERFLOW_TOL) continue;
+                            if (content.children.length > 1) {
+                                const moved = content.lastElementChild;
+                                let target = allSheets[i + 1];
+                                if (!target) {
+                                    target = makeSheet([]);
+                                    allSheets[i].sheet.insertAdjacentElement('afterend', target.sheet);
+                                    allSheets.splice(i + 1, 0, target);
+                                }
+                                target.content.insertBefore(moved, target.content.firstChild);
+                                repaired = true;
+                            } else if (content.children.length === 1) {
+                                const only = content.firstElementChild;
+                                if (!only) continue;
+                                const pieces = splitSection(only);
+                                if (pieces.length > 1) {
+                                    content.innerHTML = '';
+                                    content.appendChild(pieces[0]);
+                                    let insertAfter = allSheets[i].sheet;
+                                    for (let k = 1; k < pieces.length; k++) {
+                                        const ns = makeSheet([]);
+                                        ns.content.appendChild(pieces[k]);
+                                        insertAfter.insertAdjacentElement('afterend', ns.sheet);
+                                        insertAfter = ns.sheet;
+                                        allSheets.splice(i + k, 0, ns);
+                                    }
+                                    repaired = true;
+                                } else {
+                                    only.style.pageBreakInside = 'auto';
+                                    only.style.breakInside = 'auto';
+                                }
+                            }
+                        }
+                    }
+
+                    // Control de saltos: sin hoja blanca al final
+                    if (allSheets.length > 1) {
+                        page1.style.pageBreakAfter = 'always';
+                        allSheets[allSheets.length - 1].sheet.style.pageBreakAfter = 'auto';
+                    } else {
+                        page1.style.pageBreakAfter = 'auto';
+                    }
+
+                    host.style.display = 'none';
+                    flowPaginated = true;
+                };
+
+                onMounted(() => {
+                    nextTick(paginateFlow);
+                    if (document.fonts?.ready) document.fonts.ready.then(() => paginateFlow());
+                    window.addEventListener('load', paginateFlow);
+                    window.addEventListener('resize', () => { if (flowPaginated) paginateFlow(); });
+                });
 
                 // Print PDF directly
                 const printPDF = () => {
@@ -1094,28 +1300,37 @@
 
                 const downloadPDF = async () => {
                     isGeneratingPdf.value = true;
+                    let originalTransform = '';
                     try {
                         const element = document.getElementById('pdf-container');
-                        const originalTransform = element.style.transform;
+                        originalTransform = element.style.transform;
                         element.style.transform = 'none';
+                        element.classList.add('is-exporting');
 
                         const opt = {
                             margin: 0,
                             filename: `EDAN_${edanData.value.data?.codigo_edan?.replace(/\//g, '-') || 'Bolivia'}.pdf`,
                             image: { type: 'jpeg', quality: 0.98 },
                             html2canvas: { scale: 2, useCORS: true, logging: false },
-                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+                            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+                            pagebreak: { mode: [], avoid: ['tr'] }
                         };
 
                         await html2pdf().set(opt).from(element).save();
-                        element.style.transform = originalTransform;
                     } catch (err) {
                         console.error('PDF Generation Error:', err);
                     } finally {
+                        const el = document.getElementById('pdf-container');
+                        if (el) {
+                            el.classList.remove('is-exporting');
+                            el.style.transform = originalTransform;
+                        }
                         isGeneratingPdf.value = false;
                     }
                 };
+
+                window.__edanDownloadPDF = downloadPDF;
+                window.__edanIsGenerating = isGeneratingPdf;
 
                 return {
                     edanData,
@@ -1148,6 +1363,7 @@
                     humanitarianItemsLeft,
                     humanitarianItemsRight,
                     affectedLocalitiesList,
+                    responsableUgr,
                     matriz,
                     grupoActivo,
                     seccionActiva,
