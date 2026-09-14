@@ -22,6 +22,7 @@
               <a href="#dewetra">DEWETRA</a>
             </div>
           </div>
+          <router-link to="/motor-ia" class="menu-link menu-link-ia">Motor IA</router-link>
           <a href="#contacto" class="menu-link">Contacto</a>
           <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
         </nav>
@@ -39,6 +40,7 @@
         <a href="#geosinager" @click="mobileOpen=false">· GeoSINAGER</a>
         <a href="#bivapad" @click="mobileOpen=false">· BIVAPAD</a>
         <a href="#dewetra" @click="mobileOpen=false">· DEWETRA</a>
+        <router-link to="/motor-ia" @click="mobileOpen=false">Motor IA</router-link>
         <a href="#contacto" @click="mobileOpen=false">Contacto</a>
         <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
       </div>
@@ -79,6 +81,7 @@
               </li>
             </ul>
           </details>
+          <router-link v-if="c.link" :to="c.link" class="card-action-link">Abrir Motor IA &rarr;</router-link>
         </article>
       </div>
     </section>
@@ -100,6 +103,7 @@
             <a href="https://defensacivil.gob.bo" target="_blank" rel="noopener">Defensa Civil Bolivia</a>
             <a href="https://www.gob.bo" target="_blank" rel="noopener">Portal Gob.bo</a>
             <a href="https://defensacivil.gob.bo/index.php/sinager-sat/" target="_blank" rel="noopener">SINAGER-SAT oficial</a>
+            <router-link to="/motor-ia">Motor IA: Asistente Jurídico</router-link>
             <router-link to="/login">Acceder al Sistema</router-link>
           </div>
           <div>
@@ -184,6 +188,16 @@ const cards = [
       { label: 'Página oficial DEWETRA', href: 'https://defensacivil.gob.bo/index.php/plataforma-dewetra/' }
     ],
     icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 116.71-9h1.79a4.5 4.5 0 110 9Z"/></svg>'
+  },
+  {
+    id: 'motoria',
+    sigla: 'Motor IA',
+    tag: 'Asistente Jurídico con Inteligencia Artificial',
+    desc: 'Sistema RAG que responde consultas jurídicas citando leyes, decretos y normativas de Bolivia.',
+    full: 'Asistente jurídico basado en IA que busca en la normativa boliviana y responde preguntas citando fuentes. Incluye chat con respuestas en tiempo real, búsqueda semántica, biblioteca de PDFs y evaluación de calidad del sistema.',
+    links: [],
+    link: '/motor-ia',
+    icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>'
   }
 ]
 </script>
@@ -203,6 +217,8 @@ const cards = [
 .menu { display: flex; align-items: center; gap: 20px; }
 .menu-link { font-size: 13px; font-weight: 500; color: var(--gray-600); text-decoration: none; }
 .menu-link:hover { color: var(--primary); }
+.menu-link-ia { color: #6366f1; font-weight: 600; }
+.menu-link-ia:hover { color: #4f46e5; }
 .dropdown { position: relative; }
 .dropdown-toggle::after { content: " ▾"; font-size: 10px; }
 .dropdown-menu { position: absolute; top: 100%; left: 0; min-width: 180px; background: white; border: 1px solid var(--gray-200); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.12); padding: 8px; display: none; flex-direction: column; }
@@ -245,6 +261,8 @@ summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--prima
 .links { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .links a { font-size: 13px; font-weight: 600; color: var(--primary-light); text-decoration: none; }
 .links a:hover { color: var(--primary); }
+.card-action-link { display: inline-block; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--gray-100); font-size: 13px; font-weight: 700; color: #6366f1; text-decoration: none; }
+.card-action-link:hover { color: #4f46e5; }
 
 .footer { background: var(--primary-dark); color: var(--gray-400); margin-top: auto; padding: 32px 24px 18px; }
 .footer-inner { max-width: 1100px; margin: 0 auto; }
