@@ -1,4 +1,3 @@
-import apiV1 from './config'
 import { apiV2 } from './edanV2'
 import type {
   Departamento,
@@ -6,7 +5,6 @@ import type {
   Municipio,
   TipoEvento,
   Estado,
-  Categoria,
   Rol,
   TipoLocalidad,
   CultivoCatalogo,
@@ -70,27 +68,22 @@ export const catalogosService = {
   },
 
   async getEstados(): Promise<Estado[]> {
-    const { data } = await apiV1.get('/rea/estados')
-    return sortByName(data.data || data)
-  },
-
-  async getCategorias(): Promise<Categoria[]> {
-    const { data } = await apiV1.get('/rea/categorias')
+    const { data } = await apiV2.get('/edan/estados')
     return sortByName(data.data || data)
   },
 
   async getRoles(): Promise<Rol[]> {
-    const { data } = await apiV1.get('/usuarios/roles')
+    const { data } = await apiV2.get('/usuarios/roles')
     return sortByName(data.data || data)
   },
 
   async getGeoJson(): Promise<any> {
-    const { data } = await apiV1.get('/shared/municipios/geojson')
+    const { data } = await apiV2.get('/shared/municipios/geojson')
     return data
   },
 
   async getMunicipioGeoJson(idMunicipio: number): Promise<any> {
-    const { data } = await apiV1.get(`/shared/municipios/${idMunicipio}/geojson`)
+    const { data } = await apiV2.get(`/shared/municipios/${idMunicipio}/geojson`)
     return data
   }
 }

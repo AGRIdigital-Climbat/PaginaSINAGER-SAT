@@ -29,7 +29,7 @@ function citationChips(html: string): string {
   return html.replace(CITATION_RE, (_, nums: string) => {
     return nums
       .split(',')
-      .map((n: string) => `<span class="cita-chip">${n.trim()}</span>`)
+      .map((n: string) => `<span class="cita-chip" data-fuente="${n.trim()}">${n.trim()}</span>`)
       .join(' ')
   })
 }

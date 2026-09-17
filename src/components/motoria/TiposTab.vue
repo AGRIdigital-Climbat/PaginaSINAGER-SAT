@@ -1,198 +1,209 @@
-﻿<template>
-  <div class="tab-pane">
-    <header class="tab-header">
-      <div>
-        <h3>Tipos de Norma</h3>
-        <div class="sub">Gestiona la jerarquia normativa del sistema</div>
-      </div>
-      <div class="header-actions">
-        <button class="btn btn-ghost" @click="loadAdmin">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-          Actualizar
-        </button>
-        <button class="btn btn-primary" @click="nuevoTipo">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-          Nuevo tipo
-        </button>
-      </div>
-    </header>
-
-    <div v-if="cargando" class="loading-area"><div class="spinner"></div></div>
-    <div v-else-if="error" class="error-msg">{{ error }}</div>
-
-    <div v-else class="tipos-list">
-      <div v-for="t in todos" :key="t.id" class="tipo-item" :class="{ inactive: t.activo === false }">
-        <div class="tipo-info">
-          <span class="m-badge" :class="badgeClass(t.prioridad)">{{ nivel(t.prioridad) }}</span>
-          <strong>{{ t.nombre }}</strong>
-          <span class="tipo-prioridad">Prioridad {{ t.prioridad }}</span>
-          <span v-if="t.activo === false" class="tipo-inactivo">Inactivo</span>
-        </div>
-        <div class="tipo-actions">
-          <button class="btn btn-ghost btn-sm" @click="editarTipo(t)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-          </button>
-          <button class="btn btn-ghost btn-sm btn-danger" @click="borrar(t)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div v-if="mostrarModal" class="modal-overlay" @click.self="mostrarModal = false">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3>{{ editando ? 'Editar Tipo' : 'Nuevo Tipo de Norma' }}</h3>
-          <button class="btn-close" @click="mostrarModal = false">&times;</button>
-        </div>
-        <form @submit.prevent="guardar" class="modal-body">
-          <div v-if="modalError" class="error-msg">{{ modalError }}</div>
-          <div class="input-group">
-            <label class="required">Nombre</label>
-            <input v-model="tipoForm.nombre" type="text" class="form-input" required />
-          </div>
-          <div class="input-group">
-            <label class="required">Prioridad (1 = mas alta)</label>
-            <input v-model.number="tipoForm.prioridad" type="number" min="1" max="99" class="form-input" required />
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="btn btn-ghost" @click="mostrarModal = false">Cancelar</button>
-            <button type="submit" class="btn btn-primary" :disabled="guardando">
-              {{ guardando ? 'Guardando...' : (editando ? 'Guardar cambios' : 'Crear tipo') }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-</template>
-
-<script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+﻿<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
 import { motoriaApi } from '../../api/motoria'
-import { badgeClass } from '../../utils/motoria'
+import { useModals } from '../../composables/useModals'
+import { useTipos } from '../../composables/useTipos'
+import { useConfirm } from '../../composables/useConfirm'
+import AppIcon from './AppIcon.vue'
 
-interface Tipo { id: number; nombre: string; prioridad: number; activo?: boolean }
+const { openTipoModal, state } = useModals()
+const { loadTipos, claseDe } = useTipos()
+const { confirmar } = useConfirm()
 
-const todos = ref<Tipo[]>([])
+const todos = ref<any[]>([])
 const cargando = ref(false)
 const error = ref('')
-const mostrarModal = ref(false)
-const editando = ref<Tipo | null>(null)
-const guardando = ref(false)
-const modalError = ref('')
-const tipoForm = reactive({ nombre: '', prioridad: 1 })
 
-function nivel(prioridad: number): string {
-  if (prioridad === 1) return 'Constitucion'
-  if (prioridad <= 3) return 'Nacional'
-  if (prioridad <= 5) return 'Decreto / RM'
+const busqueda = ref('')
+const filtroEstado = ref('todos')
+
+function nivel(prioridad: number) {
+  if (prioridad === 1) return 'Constitución'
+  if (prioridad <= 3) return 'Leyes nacionales'
+  if (prioridad <= 5) return 'Decretos / RS'
   if (prioridad <= 8) return 'Departamental'
-  if (prioridad <= 13) return 'Reglamento / Guia'
+  if (prioridad <= 13) return 'Reglamento / Guía'
   return 'Municipal'
 }
 
+const NIVELES = ['Constitución', 'Leyes nacionales', 'Decretos / RS', 'Departamental', 'Reglamento / Guía', 'Municipal']
+
+const tiposFiltrados = computed(() => {
+  let lista = [...todos.value]
+  if (busqueda.value.trim()) {
+    const q = busqueda.value.trim().toLowerCase()
+    lista = lista.filter(t => t.nombre.toLowerCase().includes(q))
+  }
+  if (filtroEstado.value === 'activos') lista = lista.filter(t => t.activo !== false)
+  else if (filtroEstado.value === 'inactivos') lista = lista.filter(t => t.activo === false)
+  else if (filtroEstado.value.startsWith('nivel:')) {
+    const n = filtroEstado.value.slice(6)
+    lista = lista.filter(t => nivel(t.prioridad) === n)
+  }
+  return lista
+})
+
+const segmentos = computed(() => {
+  const activos = todos.value.filter(t => t.activo !== false).length
+  const list: Array<{ key: string; label: string; count: number }> = [
+    { key: 'todos', label: 'Todos', count: todos.value.length },
+    { key: 'activos', label: 'Activos', count: activos },
+    { key: 'inactivos', label: 'Inactivos', count: todos.value.length - activos }
+  ]
+  const porNivel = new Map<string, number>()
+  for (const t of todos.value) {
+    const n = nivel(t.prioridad)
+    porNivel.set(n, (porNivel.get(n) ?? 0) + 1)
+  }
+  for (const n of NIVELES) {
+    const count = porNivel.get(n) ?? 0
+    if (count > 0) list.push({ key: 'nivel:' + n, label: n, count })
+  }
+  return list
+})
+
 async function loadAdmin() {
-  cargando.value = true
-  error.value = ''
+  cargando.value = true; error.value = ''
   try {
-    const r = await motoriaApi.tipos(true)
-    const d = await r.json()
+    const r = await motoriaApi.tipos(true); const d = await r.json()
     todos.value = d.tipos || []
   } catch { error.value = 'Error al cargar los tipos de norma' }
   finally { cargando.value = false }
 }
 
-onMounted(() => { loadAdmin() })
+function nuevoTipo() { openTipoModal(null) }
 
-function nuevoTipo() {
-  editando.value = null
-  tipoForm.nombre = ''
-  tipoForm.prioridad = 1
-  modalError.value = ''
-  mostrarModal.value = true
-}
-
-function editarTipo(t: Tipo) {
-  editando.value = t
-  tipoForm.nombre = t.nombre
-  tipoForm.prioridad = t.prioridad
-  modalError.value = ''
-  mostrarModal.value = true
-}
-
-async function guardar() {
-  guardando.value = true
-  modalError.value = ''
+async function borrar(t: any) {
+  const ok = await confirmar({
+    titulo: 'Eliminar tipo',
+    mensaje: `Eliminar o desactivar el tipo "${t.nombre}"?`,
+    confirmText: 'Eliminar',
+    danger: true
+  })
+  if (!ok) return
   try {
-    let r: Response
-    if (editando.value) {
-      r = await motoriaApi.editarTipo(editando.value.id, { nombre: tipoForm.nombre, prioridad: tipoForm.prioridad })
-    } else {
-      r = await motoriaApi.crearTipo({ nombre: tipoForm.nombre, prioridad: tipoForm.prioridad })
-    }
-    const d = await r.json()
-    if (d.error) { modalError.value = d.error; return }
-    mostrarModal.value = false
-    await loadAdmin()
-  } catch (err: any) { modalError.value = 'Error: ' + err.message }
-  finally { guardando.value = false }
+    const r = await motoriaApi.borrarTipo(t.id); const d = await r.json()
+    if (!r.ok) { alert(d.detail || d.mensaje || 'Error al eliminar el tipo'); return }
+    await loadTipos(); await loadAdmin()
+  } catch { alert('Error de conexion al eliminar el tipo') }
 }
 
-async function borrar(t: Tipo) {
-  if (!confirm(`Eliminar o desactivar el tipo "${t.nombre}"?`)) return
-  try {
-    const r = await motoriaApi.borrarTipo(t.id)
-    const d = await r.json()
-    alert(d.mensaje || 'Tipo eliminado')
-    await loadAdmin()
-  } catch { alert('Error al eliminar el tipo') }
-}
+watch(() => state.tipo.show, (show) => { if (!show) loadAdmin() })
+onMounted(async () => { await loadTipos(); await loadAdmin() })
 </script>
 
+<template>
+  <div class="mi-pane-tipos">
+    <header class="mi-header">
+      <div class="mi-header-left">
+        <h2>Tipos de norma</h2>
+        <div class="mi-sub">Jerarquia de la normativa boliviana. La prioridad 1 es la de mayor jerarquia</div>
+      </div>
+      <div class="mi-header-right">
+        <button class="mi-btn mi-btn-primary" @click="nuevoTipo">
+          <AppIcon name="plus" :size="16" />
+          Nuevo tipo
+        </button>
+      </div>
+    </header>
+
+    <!-- ═══ FILTROS (incluye la jerarquia como segmentos) ═══ -->
+    <template v-if="!cargando && todos.length">
+      <div class="mi-filtros-card">
+        <div class="mi-filtros-row">
+          <div class="mi-filtro-group" style="flex:2">
+            <label>Buscar</label>
+            <div class="mi-search-bar" style="margin-bottom:0">
+              <AppIcon name="search" :size="16" class="mi-search-icon" />
+              <input v-model="busqueda" class="mi-search-input" placeholder="Buscar por nombre..." />
+            </div>
+          </div>
+          <div class="mi-filtros-actions">
+            <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="busqueda = ''; filtroEstado = 'todos'" :disabled="!busqueda && filtroEstado === 'todos'">Limpiar</button>
+          </div>
+        </div>
+      </div>
+      <div class="mi-filtros-bar">
+        <button
+          v-for="s in segmentos"
+          :key="s.key"
+          class="mi-filtro-item"
+          :class="{ active: filtroEstado === s.key }"
+          @click="filtroEstado = s.key"
+        >
+          {{ s.label }}
+          <span class="mi-filtro-count">{{ s.count }}</span>
+        </button>
+      </div>
+    </template>
+
+    <div v-if="cargando" class="mi-skeleton" style="height:200px;border-radius:var(--radius-md)"></div>
+    <p v-else-if="error" class="mi-alert mi-alert--error">{{ error }}</p>
+
+    <div v-else-if="!todos.length" class="mi-empty">
+      <div class="mi-empty-icon"><AppIcon name="scale" :size="26" /></div>
+      <strong>Sin tipos de norma</strong>
+      <p>Agregue tipos para clasificar los documentos de la biblioteca.</p>
+      <button class="mi-btn mi-btn-primary" @click="nuevoTipo" style="margin-top:12px">
+        <AppIcon name="plus" :size="16" /> Crear el primero
+      </button>
+    </div>
+
+    <div v-else-if="!tiposFiltrados.length" class="mi-empty">
+      <div class="mi-empty-icon"><AppIcon name="search" :size="26" /></div>
+      <strong>Sin resultados</strong>
+      <p>No se encontraron tipos con los filtros aplicados.</p>
+      <button class="mi-btn mi-btn-ghost" style="margin-top:12px" @click="busqueda = ''; filtroEstado = 'todos'">Limpiar filtros</button>
+    </div>
+
+    <div v-else class="mi-table-wrap">
+      <table class="mi-table">
+        <thead>
+          <tr>
+            <th>Prioridad</th>
+            <th>Tipo de norma</th>
+            <th>Nivel</th>
+            <th>Estado</th>
+            <th style="text-align:right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="t in tiposFiltrados" :key="t.id" :style="!t.activo ? 'opacity:.5' : ''">
+            <td><span class="prio-badge">{{ t.prioridad }}</span></td>
+            <td><span class="mi-badge" :class="claseDe(t.prioridad)">{{ t.nombre }}</span></td>
+            <td style="color:var(--gray-400)">{{ nivel(t.prioridad) }}</td>
+            <td><span class="mi-badge" :class="t.activo ? 'mi-badge--ok' : 'mi-badge--no'">{{ t.activo ? 'Activo' : 'Inactivo' }}</span></td>
+            <td>
+              <div class="mi-actions" style="justify-content:flex-end">
+                <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="openTipoModal(t)">
+                  <AppIcon name="pencil" :size="14" />
+                  Editar
+                </button>
+                <button class="mi-btn mi-btn-danger mi-btn-sm" @click="borrar(t)">
+                  <AppIcon name="trash" :size="14" />
+                  Eliminar
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
 <style scoped>
-.tab-pane { max-width: 900px; margin: 0 auto; padding: 24px 0; }
-.tab-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-.tab-header h3 { font-size: 20px; font-weight: 800; color: var(--gray-900); }
-.tab-header .sub { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
-.header-actions { display: flex; gap: 8px; }
-
-
-.loading-area { display: flex; justify-content: center; padding: 60px; }
-.spinner { width: 32px; height: 32px; border: 3px solid var(--gray-200); border-top-color: var(--primary-light); border-radius: 50%; animation: spin 0.6s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.error-msg { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(225,29,72,0.09); border: 1px solid rgba(225,29,72,0.3); border-radius: 10px; color: var(--danger); font-size: 13px; }
-
-.tipos-list { display: flex; flex-direction: column; gap: 8px; }
-.tipo-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; transition: box-shadow 0.15s; }
-.tipo-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
-.tipo-item.inactive { opacity: 0.5; }
-.tipo-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.tipo-info strong { font-size: 14px; color: var(--gray-900); }
-.tipo-prioridad { font-size: 11px; color: var(--gray-400); }
-.tipo-inactivo { font-size: 10px; font-weight: 700; color: var(--danger); background: rgba(225,29,72,0.09); padding: 2px 6px; border-radius: 4px; }
-.tipo-actions { display: flex; gap: 4px; }
-
-.m-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; }
-.m-badge--lvl1 { background: rgba(180,83,9,0.1); color: var(--accent); }
-.m-badge--lvl2 { background: rgba(194,65,12,0.1); color: #c2410c; }
-.m-badge--lvl3 { background: rgba(3,105,161,0.1); color: var(--info); }
-.m-badge--lvl4 { background: rgba(21,128,61,0.1); color: var(--success-dark); }
-.m-badge--lvl5 { background: rgba(109,40,217,0.1); color: var(--purple); }
-.m-badge--lvl6 { background: rgba(162,28,175,0.1); color: var(--danger); }
-
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
-.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--gray-200); }
-.modal-header h3 { font-size: 18px; font-weight: 700; }
-
-.modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--gray-200); }
-
-.input-group { display: flex; flex-direction: column; gap: 6px; }
-.input-group label { font-size: 13px; font-weight: 600; color: var(--gray-500); }
-.input-group .required::after { content: ' *'; color: var(--danger); }
-.form-input { width: 100%; padding: 10px 14px; border: 1.5px solid var(--gray-200); border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--gray-900); background: #fff; outline: none; transition: border-color 0.15s; }
-.form-input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
+.prio-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  font-family: monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--primary);
+}
 </style>

@@ -8,7 +8,7 @@ import axios from 'axios'
 export const API_HOST = 'https://api.climbat.net'
 export const API_BASE_URL = `${API_HOST}/api/v1`
 export const API_V2_BASE_URL = `${API_HOST}/api/v2`
-export const API_MOTORIA_BASE_URL = 'https://discrimination-skills-hamburg-warriors.trycloudflare.com'
+export const API_MOTORIA_BASE_URL = 'https://sci-supporting-vienna-skins.trycloudflare.com'
 
 /** URL de descarga de una foto/adjunto según versión de API. */
 export function downloadUrl(ruta: string, version: 1 | 2 = 2): string {
@@ -50,16 +50,16 @@ api.interceptors.response.use(
   }
 )
 
-const apiV2Config = {
+export default api
+
+const apiV2 = axios.create({
   baseURL: API_V2_BASE_URL,
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json'
   }
-}
-
-const apiV2 = axios.create(apiV2Config)
+})
 
 apiV2.interceptors.request.use((config) => {
   const token = localStorage.getItem('rea_token')
@@ -84,7 +84,7 @@ apiV2.interceptors.response.use(
   }
 )
 
-export default api
+export { apiV2 }
 
 export const publicApi = axios.create({
   baseURL: API_BASE_URL,
@@ -94,5 +94,3 @@ export const publicApi = axios.create({
     'Accept': 'application/json'
   }
 })
-
-export { apiV2 }

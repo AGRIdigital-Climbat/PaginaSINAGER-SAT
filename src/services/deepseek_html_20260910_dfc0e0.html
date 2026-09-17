@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador Formulario EDAN Bolivia - PDF Oficial</title>
+    <script src="__BASE_URL__vendor-edan/js/tailwind.js"></script>
+    <script src="__BASE_URL__vendor-edan/js/vue.global.js"></script>
+    <link rel="stylesheet" href="__BASE_URL__vendor-edan/css/fontawesome.min.css">
+    <script src="__BASE_URL__vendor-edan/js/html2pdf.bundle.min.js"></script>
+
+    <style>
+        @import url('__BASE_URL__vendor-edan/css/roboto.css');
+        body { font-family: 'Roboto', sans-serif; background-color: #334155; color: #0f172a; }
+        .edan-document { font-family: 'Roboto Condensed', 'Roboto', sans-serif; }
+
+        .page-sheet {
+            width: 215.9mm; min-height: 279mm; padding: 8mm 10mm;
+            margin: 0 auto 24px auto; background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,.3), 0 8px 10px -6px rgba(0,0,0,.2);
+            box-sizing: border-box; position: relative;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        #edan-flow-host {
+            width: 215.9mm; margin: 0 auto; padding: 8mm 10mm; background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,.3), 0 8px 10px -6px rgba(0,0,0,.2);
+            box-sizing: border-box; display: block;
+        }
+        #edan-flow-host > div { page-break-inside: avoid; break-inside: avoid; }
+        .edan-dyn-page { height: 279.4mm; min-height: 0; }
+        .edan-dyn-page .edan-page-content { flex: 1 1 auto; min-height: 0; }
+        .edan-dyn-page .edan-page-footer { margin-top: 8px; }
+
+        #pdf-container.is-exporting .page-sheet { margin: 0 auto !important; }
+        #pdf-container.is-exporting .edan-dyn-page,
+        #pdf-container.is-exporting .page-sheet { height: 279.4mm !important; min-height: 279.4mm !important; }
+
+        .bg-edan-orange { background-color: #E67E22 !important; }
+        .text-edan-orange { color: #E67E22 !important; }
+        .border-edan-orange { border-color: #E67E22 !important; }
+        .bg-edan-light-orange { background-color: #FFF7ED !important; }
+
+        :root {
+            --edan-enunciado-color: #475569; --edan-enunciado-size: 8.5pt;
+            --edan-respuesta-color: #000000; --edan-respuesta-size: 9pt;
+        }
+        .edan-table { border-collapse: collapse; width: 100%; font-size: 8.5pt; }
+        .edan-table th, .edan-table td { border: 0.5px solid #1e293b; padding: 2.5px 4px; vertical-align: middle; }
+        .edan-table th { background-color: #FBEAD9; color: var(--edan-enunciado-color); font-weight: 700; text-align: center; }
+        .edan-table td { color: var(--edan-respuesta-color); font-size: var(--edan-respuesta-size); font-weight: 600; }
+        .edan-table td.bg-slate-50 { background-color: #f1f5f9; color: var(--edan-enunciado-color); font-size: var(--edan-enunciado-size); font-weight: 700; }
+        .edan-table td.text-\[7\.5pt\] { font-size: 7.5pt; font-weight: 400; }
+
+        .field-label { font-weight: 700; font-size: var(--edan-enunciado-size); color: var(--edan-enunciado-color); }
+        .field-subtitle { font-weight: 700; font-size: var(--edan-enunciado-size); color: var(--edan-enunciado-color); }
+        .field-value { font-size: var(--edan-respuesta-size); color: var(--edan-respuesta-color); font-weight: 600; }
+
+        .edan-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1.5px solid #000; font-weight: bold; font-size: 9pt; line-height: 1; }
+
+        @media print {
+            @page { size: letter portrait; margin: 0; }
+            body { background: white !important; padding: 0 !important; }
+            .no-print { display: none !important; }
+            .page-sheet {
+                width: 100% !important; min-height: 279mm !important; height: auto !important;
+                max-height: none !important; padding: 6mm 8mm !important; margin: 0 !important;
+                box-shadow: none !important; page-break-after: always !important; page-break-inside: auto !important;
+            }
+            .page-sheet:last-child { page-break-after: auto !important; }
+            #edan-flow-host > div { page-break-inside: avoid !important; break-inside: avoid !important; }
+            .edan-dyn-page {
+                height: 279.4mm !important; min-height: 279.4mm !important; max-height: none !important;
+                padding: 8mm 10mm !important; page-break-after: always !important; overflow: visible !important;
+            }
+            .edan-dyn-page .edan-page-content,
+            .edan-dyn-page .edan-page-footer { page-break-inside: avoid !important; }
+            .edan-table { page-break-inside: auto !important; }
+            .edan-table tr { page-break-inside: avoid !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <div id="app" class="flex flex-col min-h-screen">
+        <!-- ══════════════════════ TOOLBAR (sin cambios) ══════════════════════ -->
+        <header class="no-print bg-slate-900 text-white border-b border-slate-700 sticky top-0 z-50 shadow-md">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-edan-orange flex items-center justify-center font-bold text-lg shadow">
+                        <i class="fa-solid fa-file-pdf"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base md:text-lg leading-tight">Generador EDAN Bolivia - Vista PDF</h1>
+                        <p class="text-xs text-slate-400">Evaluación de Daños y Análisis de Necesidades (Formulario Oficial)</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-slate-800 rounded border border-slate-700 px-1">
+                        <button @click="zoomOut" class="p-1.5 text-slate-300 hover:text-white text-xs" title="Reducir"><i class="fa-solid fa-minus"></i></button>
+                        <span class="text-xs px-2 text-slate-300 font-mono">{{ Math.round(zoomLevel * 100) }}%</span>
+                        <button @click="zoomIn" class="p-1.5 text-slate-300 hover:text-white text-xs" title="Aumentar"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                    <button @click="printPDF" class="px-4 py-1.5 rounded text-xs font-bold bg-edan-orange hover:bg-edan-orange text-white shadow flex items-center gap-2 transition">
+                        <i class="fa-solid fa-print"></i><span>Imprimir / Guardar PDF</span>
+                    </button>
+                    <button @click="downloadPDF" :disabled="isGeneratingPdf"
+                            class="px-4 py-1.5 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow flex items-center gap-2 transition disabled:opacity-50">
+                        <i class="fa-solid" :class="isGeneratingPdf ? 'fa-spinner fa-spin' : 'fa-download'"></i>
+                        <span>{{ isGeneratingPdf ? 'Generando...' : 'Descargar PDF' }}</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden">
+            <main class="flex-1 overflow-y-auto p-4 md:p-8 flex justify-center bg-slate-700">
+                <div class="edan-document transition-transform origin-top" :style="{ transform: `scale(${zoomLevel})` }" id="pdf-container">
+
+                    <!-- ═══════════════ HOJA 1 (contenido intacto) ═══════════════ -->
+                    <div class="page-sheet">
+                        <div>
+                            <div class="border-b-2 border-black pb-1 mb-2">
+                                <div class="flex items-center justify-between">
+                                    <img src="__BASE_URL__images/logo1.png" alt="Logo 1" class="h-12 w-12 object-contain">
+                                    <img src="__BASE_URL__images/logo2.png" alt="Logo 2" class="h-14 w-14 object-contain mx-auto">
+                                    <img src="__BASE_URL__images/logo3.png" alt="Logo 3" class="h-12 w-12 object-contain">
+                                </div>
+                                <div class="mt-1 flex items-center justify-between">
+                                    <div class="bg-edan-orange text-white text-[9.5pt] font-extrabold uppercase py-1 px-2 rounded tracking-tight leading-tight shadow-sm">
+                                        EVALUACIÓN DE DAÑOS Y ANÁLISIS DE NECESIDADES (EDAN)
+                                    </div>
+                                    <div class="flex items-center gap-1 text-[8.5pt] font-bold whitespace-nowrap">
+                                        <span class="text-slate-700">Código EDAN:</span>
+                                        <span class="px-2 py-0.5 bg-slate-100 border border-slate-400 rounded font-mono">{{ edanData.data?.codigo_edan || 'S/C' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">1. DATOS GENERALES</div>
+                                <table class="edan-table">
+                                    <tr>
+                                        <td class="w-[16.6%] font-bold bg-slate-50">Departamento:</td>
+                                        <td class="w-[16.6%] font-semibold">{{ edanData.data?.departamento?.nombre || '----------------' }}</td>
+                                        <td class="w-[16.6%] font-bold bg-slate-50">Provincia:</td>
+                                        <td class="w-[16.6%] font-semibold">{{ edanData.data?.provincia?.nombre || '----------------' }}</td>
+                                        <td class="w-[16.6%] font-bold bg-slate-50">Municipio:</td>
+                                        <td class="w-[16.6%] font-semibold">{{ edanData.data?.municipio?.nombre || '----------------' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="font-bold bg-slate-50">Alcalde Municipal:</td>
+                                        <td class="font-semibold">{{ edanData.data?.usuario_alcalde?.nombre || edanData.data?.alc_nombre || 'Sin registrar' }}</td>
+                                        <td class="font-bold bg-slate-50">Celular:</td>
+                                        <td class="font-semibold text-center">{{ edanData.data?.usuario_alcalde?.celular || edanData.data?.alc_celular || '---' }}</td>
+                                        <td class="font-bold bg-slate-50">N° Localidades afectadas:</td>
+                                        <td class="font-semibold text-center">{{ edanData.data?.num_localidades || 0 }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="font-bold bg-slate-50">Fecha llenado formulario:</td>
+                                        <td class="font-semibold text-center">{{ formatDate(edanData.data?.fecha_llenado) }}</td>
+                                        <td class="font-bold bg-slate-50">Fecha evento adverso:</td>
+                                        <td class="font-semibold text-center">{{ formatDate(edanData.data?.fecha_evento) }}</td>
+                                        <td class="font-bold bg-slate-50">Hora del evento:</td>
+                                        <td class="font-semibold text-center">{{ edanData.data?.hora_evento || '--:--' }}</td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">2. INFORMACIÓN DE POBLACIÓN AFECTADA Y DAMNIFICADA</div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div class="border-[0.5px] border-slate-900 p-1.5 flex items-center justify-between bg-slate-50">
+                                        <span class="field-label">2.1. Total Población Afectada:</span>
+                                        <span class="field-value font-bold text-base px-2 py-0.5 bg-white border border-slate-300 rounded">{{ edanData.data?.total_poblacion_afectada || 0 }}</span>
+                                    </div>
+                                    <div class="border-[0.5px] border-slate-900 p-1.5 flex items-center justify-between bg-slate-50">
+                                        <span class="field-label">2.2. Total de Familias Afectadas:</span>
+                                        <span class="field-value font-bold text-base px-2 py-0.5 bg-white border border-slate-300 rounded">{{ edanData.data?.total_familias_afectadas || 0 }}</span>
+                                    </div>
+                                    <div class="border-[0.5px] border-slate-900 p-1.5 flex items-center justify-between bg-slate-50">
+                                        <span class="field-label">2.3. Total de Familias damnificadas:</span>
+                                        <span class="field-value font-bold text-base px-2 py-0.5 bg-white border border-slate-300 rounded">{{ edanData.data?.total_familias_damnificadas || 0 }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">3. INFORMACIÓN DEL MUNICIPIO AFECTADO</div>
+                                <div class="mb-2">
+                                    <p class="field-subtitle mb-1">3.1. Tipo de Evento Adverso.</p>
+                                    <div class="grid grid-cols-2 border-[0.5px] border-slate-900 divide-x-[0.5px] divide-slate-900 divide-y-[0.5px]">
+                                        <div v-for="evt in catalogEvents" :key="evt.id_tipo_evento" class="flex items-center gap-1.5 px-1.5 py-1 bg-slate-50" :class="isEventTypeActive(evt) ? 'bg-white' : ''">
+                                            <div class="edan-checkbox bg-white shrink-0">{{ isEventTypeActive(evt) ? 'X' : '' }}</div>
+                                            <span :class="isEventTypeActive(evt) ? 'font-extrabold text-black' : ''">{{ evt.nombre }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mb-2" v-if="seccionActiva(0, 0)">
+                                    <p class="field-subtitle mb-1">3.2. Impacto en la Población por el Desastre o Emergencia.</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-[30%]">Grupo Etario</th>
+                                                <th class="w-[15%]">Nro. Fallecidos</th>
+                                                <th class="w-[15%]">Nro. Heridos</th>
+                                                <th class="w-[15%]">Nro. Desaparecidos</th>
+                                                <th class="w-[25%]">Observaciones:</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="group in populationImpactData" :key="group.id">
+                                                <td class="font-medium bg-slate-50">{{ group.nombre }}</td>
+                                                <td class="text-center font-bold">{{ group.fallecidos }}</td>
+                                                <td class="text-center font-bold">{{ group.heridos }}</td>
+                                                <td class="text-center font-bold">{{ group.desaparecidos }}</td>
+                                                <td class="text-[7.5pt]">{{ group.observaciones }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="mb-2" v-if="seccionActiva(0, 1)">
+                                    <p class="field-subtitle mb-1">3.3. Necesidades en Primera Respuesta</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-[35%]">Equipo</th>
+                                                <th class="w-[25%]">Requerimiento (Si/No)</th>
+                                                <th class="w-[40%]">Observaciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="req in firstResponseReqs" :key="req.name">
+                                                <td class="font-medium bg-slate-50">{{ req.name }}</td>
+                                                <td class="text-center font-bold">
+                                                    <span :class="req.value ? 'text-black' : 'text-slate-400'">{{ req.value ? 'SI' : 'NO' }}</span>
+                                                </td>
+                                                <td class="text-[7.5pt]">{{ req.obs }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="mb-2" v-if="grupoActivo(1)">
+                                <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">4. SALUD</div>
+                                <div class="mb-2" v-if="seccionActiva(1, 0)">
+                                    <p class="field-subtitle mb-1">4.1. Daños en Servicios de Salud.</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th rowspan="2" class="w-[4%]">N°</th>
+                                                <th rowspan="2" class="w-[22%]">Nombre del Establecimiento de Salud</th>
+                                                <th rowspan="2" class="w-[18%]">Localidad/Comunidad</th>
+                                                <th colspan="3" class="w-[18%]">Nivel de Atención</th>
+                                                <th rowspan="2" class="w-[8%]">Daño Parcial</th>
+                                                <th rowspan="2" class="w-[8%]">Daño Total</th>
+                                                <th colspan="3" class="w-[22%]">Personal de Salud Afectado</th>
+                                            </tr>
+                                            <tr>
+                                                <th class="w-[6%]">1er</th><th class="w-[6%]">2do</th><th class="w-[6%]">3er</th>
+                                                <th class="w-[7%]">N° Med.</th><th class="w-[7%]">N° Enf.</th><th class="w-[8%]">N° Otros</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(item, idx) in healthServicesList" :key="idx">
+                                                <td class="text-center">{{ idx + 1 }}</td>
+                                                <td>{{ item.nombre }}</td>
+                                                <td>{{ item.localidad }}</td>
+                                                <td class="text-center">{{ item.nivel1 ? 'X' : '' }}</td>
+                                                <td class="text-center">{{ item.nivel2 ? 'X' : '' }}</td>
+                                                <td class="text-center">{{ item.nivel3 ? 'X' : '' }}</td>
+                                                <td class="text-center">{{ item.dano_parcial ? 'X' : '' }}</td>
+                                                <td class="text-center">{{ item.dano_total ? 'X' : '' }}</td>
+                                                <td class="text-center">{{ item.medicos || 0 }}</td>
+                                                <td class="text-center">{{ item.enfermeras || 0 }}</td>
+                                                <td class="text-center">{{ item.otros || 0 }}</td>
+                                            </tr>
+                                            <tr v-if="healthServicesList.length === 0" class="empty"><td colspan="11"></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div v-if="seccionActiva(1, 1) && isSaludRelevantEvent">
+                                    <p class="field-subtitle mb-1">4.2 Necesidades en Salud.</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th rowspan="2" class="w-[22%]">Localidad / Comunidad</th>
+                                                <th colspan="4" class="w-[28%]">Botiquín (Nro. Personas que requieren atención inmediata)</th>
+                                                <th rowspan="2" class="w-[25%]">Otras Necesidades</th>
+                                                <th rowspan="2" class="w-[25%]">Observaciones</th>
+                                            </tr>
+                                            <tr>
+                                                <th class="w-[7%]">Incendio</th><th class="w-[7%]">Inundación</th><th class="w-[7%]">Sequia</th><th class="w-[7%]">Otras</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(item, index) in healthNeedsList" :key="item.id_edan_localidad ?? index">
+                                                <td class="font-medium bg-slate-50">{{ item.localidad }}</td>
+                                                <td class="text-center font-bold">{{ item.bucket === 'incendio' ? item.personas : 0 }}</td>
+                                                <td class="text-center font-bold">{{ item.bucket === 'inundacion' ? item.personas : 0 }}</td>
+                                                <td class="text-center font-bold">{{ item.bucket === 'sequia' ? item.personas : 0 }}</td>
+                                                <td class="text-center font-bold">{{ item.bucket === 'otras' ? item.personas : 0 }}</td>
+                                                <td class="text-[7.5pt]">{{ item.otras_necesidades || 'Ninguna' }}</td>
+                                                <td class="text-[7.5pt]">{{ item.observaciones || '' }}</td>
+                                            </tr>
+                                            <tr v-if="healthNeedsList.length === 0" class="empty"><td colspan="7"></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ═══════════════ SECCIONES 5-12 (flujo paginable) ═══════════════ -->
+                    <div id="edan-flow-host">
+                        <!-- 5 -->
+                        <div class="mb-3" v-if="grupoActivo(2)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">5. IMPACTO EN INFRAESTRUCTURAS</div>
+                            <div class="mb-2" v-if="seccionActiva(2, 0)">
+                                <p class="field-subtitle mb-1">5.1 Daños en Infraestructura Vial.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[22%]">Vias de Acceso/Puentes</th>
+                                            <th class="w-[20%]">Tramo Loc./Loc.</th>
+                                            <th class="w-[12%]">Daño Parcial (Km.)</th>
+                                            <th class="w-[12%]">Daño Total (Km.)</th>
+                                            <th class="w-[17%]">Necesidades Inmediatas</th>
+                                            <th class="w-[17%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in vialDamageList" :key="idx">
+                                            <td class="font-medium bg-slate-50">{{ item.via ? 'Vía de Acceso' : (item.puente ? 'Puente' : 'Camino Principal') }}</td>
+                                            <td>{{ item.tramo }}</td>
+                                            <td class="text-center font-bold">{{ item.dano_parcial ? item.km_danio : '-' }}</td>
+                                            <td class="text-center font-bold">{{ item.dano_total ? item.km_danio : '-' }}</td>
+                                            <td class="text-[7.5pt]">{{ item.necesidades_inmediatas }}</td>
+                                            <td class="text-[7.5pt]">{{ item.observaciones }}</td>
+                                        </tr>
+                                        <tr v-if="vialDamageList.length === 0" class="empty"><td colspan="6"></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div v-if="seccionActiva(2, 1)">
+                                <p class="field-subtitle mb-1">5.2 Daños en Infraestructura Pública.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[5%]">N°</th>
+                                            <th class="w-[25%]">Localidad / Comunidad</th>
+                                            <th class="w-[25%]">Tipo de Estructura</th>
+                                            <th class="w-[12%]">Daño Parcial</th>
+                                            <th class="w-[12%]">Daño Total</th>
+                                            <th class="w-[21%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in publicInfraList" :key="idx">
+                                            <td class="text-center">{{ idx + 1 }}</td>
+                                            <td>{{ item.comunidad }}</td>
+                                            <td class="font-semibold">{{ item.tipo_estructura }}</td>
+                                            <td class="text-center font-bold">{{ item.dano_parcial ? 'X' : '' }}</td>
+                                            <td class="text-center font-bold">{{ item.dano_total ? 'X' : '' }}</td>
+                                            <td class="text-[7.5pt]">{{ item.observaciones }}</td>
+                                        </tr>
+                                        <tr v-if="publicInfraList.length === 0" class="empty"><td colspan="6"></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 6 -->
+                        <div class="mb-3" v-if="grupoActivo(3)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">6. IMPACTO EN SERVICIOS BÁSICOS</div>
+                            <div v-if="seccionActiva(3, 0)">
+                                <p class="field-subtitle mb-1">6.1. Daño en Servicios Básicos.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[25%]">Descripción</th>
+                                            <th class="w-[12%]">Daño Parcial</th>
+                                            <th class="w-[12%]">Daño Total</th>
+                                            <th class="w-[26%]">Necesidades Inmediatas</th>
+                                            <th class="w-[25%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="srv in basicServicesData" :key="srv.key">
+                                            <td class="font-medium bg-slate-50">{{ srv.name }}</td>
+                                            <td class="text-center font-bold">{{ srv.dano_parcial ? 'X' : '' }}</td>
+                                            <td class="text-center font-bold">{{ srv.dano_total ? 'X' : '' }}</td>
+                                            <td class="text-[7.5pt]">{{ srv.necesidades }}</td>
+                                            <td class="text-[7.5pt]">{{ srv.observaciones }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 7 -->
+                        <div class="mb-3" v-if="grupoActivo(4)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">7. IMPACTO EN EDUCACIÓN</div>
+                            <div class="mb-2" v-if="seccionActiva(4, 0)">
+                                <p class="field-subtitle mb-1">7.1. Daños en Unidades Educativas.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2" class="w-[4%]">N°</th>
+                                            <th rowspan="2" class="w-[25%]">Nombre del Establecimiento Educativo</th>
+                                            <th rowspan="2" class="w-[20%]">Comunidad</th>
+                                            <th rowspan="2" class="w-[9%]">Daño Parcial</th>
+                                            <th rowspan="2" class="w-[8%]">Daño Total</th>
+                                            <th colspan="2" class="w-[12%]">Suspensión de clases</th>
+                                            <th colspan="2" class="w-[12%]">Se perdió material ed.</th>
+                                            <th colspan="2" class="w-[10%]">Funciona albergue</th>
+                                        </tr>
+                                        <tr>
+                                            <th class="w-[6%]">SI</th><th class="w-[6%]">NO</th>
+                                            <th class="w-[6%]">SI</th><th class="w-[6%]">NO</th>
+                                            <th class="w-[5%]">SI</th><th class="w-[5%]">NO</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in educationDamageList" :key="idx">
+                                            <td class="text-center">{{ idx + 1 }}</td>
+                                            <td>{{ item.nombre }}</td>
+                                            <td>{{ item.comunidad }}</td>
+                                            <td class="text-center">{{ item.dano_parcial ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ item.dano_total ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ item.suspension_clases ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ !item.suspension_clases ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ item.perdida_material ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ !item.perdida_material ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ item.funciona_albergue ? 'X' : '' }}</td>
+                                            <td class="text-center">{{ !item.funciona_albergue ? 'X' : '' }}</td>
+                                        </tr>
+                                        <tr v-if="educationDamageList.length === 0" class="empty"><td colspan="11"></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div v-if="seccionActiva(4, 0)">
+                                <p class="field-subtitle mb-1">7.2. Afectación a Alumnos, Profesores y Administrativos.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[30%]">Establecimiento Educativo</th>
+                                            <th class="w-[15%]">N° Estudiantes</th>
+                                            <th class="w-[15%]">N° Profesores</th>
+                                            <th class="w-[15%]">N° Adminis.</th>
+                                            <th class="w-[10%]">Total afectados</th>
+                                            <th class="w-[15%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in educationPeopleList" :key="idx">
+                                            <td>{{ item.nombre }}</td>
+                                            <td class="text-center">{{ item.estudiantes || 0 }}</td>
+                                            <td class="text-center">{{ item.profesores || 0 }}</td>
+                                            <td class="text-center">{{ item.administrativos || 0 }}</td>
+                                            <td class="text-center font-bold">{{ (item.estudiantes || 0) + (item.profesores || 0) + (item.administrativos || 0) }}</td>
+                                            <td class="text-[7.5pt]">{{ item.observaciones }}</td>
+                                        </tr>
+                                        <tr v-if="educationPeopleList.length === 0" class="empty"><td colspan="6"></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 8 -->
+                        <div class="mb-3 edan-section" v-if="grupoActivo(5)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">8. IMPACTO EN VIVIENDA</div>
+                            <p class="field-subtitle mb-1">8.1. Daños en Vivienda.</p>
+                            <table class="edan-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-[30%]">Comunidad</th>
+                                        <th class="w-[18%]">N° Viviendas Daño Parcial</th>
+                                        <th class="w-[18%]">N° Viviendas Daño Total</th>
+                                        <th class="w-[17%]">Necesidades Inmediatas</th>
+                                        <th class="w-[17%]">Observaciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="(item, idx) in housingDamageList" :key="idx">
+                                        <td class="font-medium bg-slate-50">{{ item.comunidad }}</td>
+                                        <td class="text-center font-bold text-amber-700">{{ item.dano_parcial || 0 }}</td>
+                                        <td class="text-center font-bold text-rose-700">{{ item.dano_total || 0 }}</td>
+                                        <td class="text-[7.5pt]">{{ item.necesidades_inmediatas }}</td>
+                                        <td class="text-[7.5pt]">{{ item.observaciones }}</td>
+                                    </tr>
+                                    <tr v-if="housingDamageList.length === 0" class="empty"><td colspan="5"></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- 9 -->
+                        <div class="mb-3" v-if="grupoActivo(6)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">9. IMPACTO AGROPECUARIO</div>
+                            <div class="mb-2" v-if="seccionActiva(6, 0)">
+                                <p class="field-subtitle mb-1">9.1. Daños y Necesidades en Agricultura.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[5%]">N°</th>
+                                            <th class="w-[25%]">Tipo Cultivo</th>
+                                            <th class="w-[15%]">Has. Afectadas</th>
+                                            <th class="w-[15%]">Has. Perdidas</th>
+                                            <th class="w-[20%]">Necesidades Inmediatas</th>
+                                            <th class="w-[20%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(item, idx) in agricultureDamageList" :key="idx">
+                                            <td class="text-center">{{ idx + 1 }}</td>
+                                            <td class="font-semibold">{{ item.tipo_cultivo }}</td>
+                                            <td class="text-center font-bold text-amber-700">{{ item.hectareas_afectadas || 0 }}</td>
+                                            <td class="text-center font-bold text-rose-700">{{ item.hectareas_perdidas || 0 }}</td>
+                                            <td class="text-[7.5pt]">{{ item.necesidades_inmediatas }}</td>
+                                            <td class="text-[7.5pt]">{{ item.observaciones }}</td>
+                                        </tr>
+                                        <tr v-if="agricultureDamageList.length === 0" class="empty"><td colspan="6"></td></tr>
+                                        <tr v-if="agricultureDamageList.length > 0" class="bg-slate-100 font-bold">
+                                            <td colspan="2" class="text-right uppercase px-2">TOTAL Has.</td>
+                                            <td class="text-center text-amber-800">{{ totalAgriAfectadas }}</td>
+                                            <td class="text-center text-rose-800">{{ totalAgriPerdidas }}</td>
+                                            <td colspan="2"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                                <div class="md:col-span-2" v-if="seccionActiva(6, 1)">
+                                    <p class="field-subtitle mb-1">9.2. Daños y Necesidades Pecuarias.</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-[25%]">Tipo (Especie)</th>
+                                                <th class="w-[18%]">Raza</th>
+                                                <th class="w-[18%]">N° Animales Afectados</th>
+                                                <th class="w-[18%]">N° Animales Muertos</th>
+                                                <th class="w-[21%]">Necesidades Inmediatas</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(item, idx) in livestockDamageList" :key="idx">
+                                                <td class="font-medium bg-slate-50">{{ item.especie?.nombre || item.tipo || 'Especie' }}</td>
+                                                <td>{{ item.raza || 'Criolla' }}</td>
+                                                <td class="text-center font-bold text-amber-700">{{ item.animales_afectados || 0 }}</td>
+                                                <td class="text-center font-bold text-rose-700">{{ item.animales_muertos || 0 }}</td>
+                                                <td class="text-[7.5pt]">{{ item.necesidades_inmediatas }}</td>
+                                            </tr>
+                                            <tr v-if="livestockDamageList.length === 0" class="empty"><td colspan="5"></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div v-if="seccionActiva(6, 2)">
+                                    <p class="field-subtitle mb-1">9.3. Daño Infra. Productiva.</p>
+                                    <table class="edan-table">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-[40%]">Tipo</th>
+                                                <th class="w-[30%]">N° Daño Parcial</th>
+                                                <th class="w-[30%]">N° Daño Total</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="(item, idx) in productiveInfraList" :key="idx">
+                                                <td class="font-medium bg-slate-50">{{ item.tipo }}</td>
+                                                <td class="text-center font-bold">{{ item.dano_parcial || 0 }}</td>
+                                                <td class="text-center font-bold">{{ item.dano_total || 0 }}</td>
+                                            </tr>
+                                            <tr v-if="productiveInfraList.length === 0" class="empty"><td colspan="3"></td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 10 -->
+                        <div class="mb-3" v-if="grupoActivo(7)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">10. IMPACTO EN PROTECCIÓN</div>
+                            <div v-if="seccionActiva(7, 0)">
+                                <p class="field-subtitle mb-1">10.1. Necesidades de Protección.</p>
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[4%]">N°</th>
+                                            <th class="w-[28%]">Población en situación de mayor vulnerabilidad</th>
+                                            <th class="w-[10%]">N° Mujeres</th>
+                                            <th class="w-[10%]">N° Hombres</th>
+                                            <th class="w-[8%]">Total</th>
+                                            <th class="w-[12%]">Apoyo Psicosocial</th>
+                                            <th class="w-[14%]">Necesidad Reposición Doc.</th>
+                                            <th class="w-[14%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(vun, idx) in protectionCatalog" :key="vun.id">
+                                            <td class="text-center font-bold bg-slate-50">{{ idx + 1 }}</td>
+                                            <td class="font-medium bg-slate-50">{{ vun.nombre }}</td>
+                                            <td class="text-center font-bold">{{ getProtectionGroupData(vun.id).mujeres }}</td>
+                                            <td class="text-center font-bold">{{ getProtectionGroupData(vun.id).hombres }}</td>
+                                            <td class="text-center font-bold bg-slate-100">{{ getProtectionGroupData(vun.id).total }}</td>
+                                            <td class="text-center font-semibold">{{ getProtectionGroupData(vun.id).apoyo ? 'SI' : 'NO' }}</td>
+                                            <td class="text-center font-semibold">{{ getProtectionGroupData(vun.id).reposicion ? 'SI' : 'NO' }}</td>
+                                            <td class="text-[7.5pt]">{{ getProtectionGroupData(vun.id).observaciones }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 11 -->
+                        <div class="mb-3 edan-section" v-if="grupoActivo(8)">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">11. NECESIDADES HUMANITARIAS</div>
+                            <div v-if="humanitarianItemsLeft.length > 0 || humanitarianItemsRight.length > 0">
+                                <table class="edan-table">
+                                    <thead>
+                                        <tr>
+                                            <th class="w-[20%]">Ayuda Humanitaria</th>
+                                            <th class="w-[6%]">SI</th>
+                                            <th class="w-[24%]">Observaciones</th>
+                                            <th class="w-[20%]">Ayuda Humanitaria</th>
+                                            <th class="w-[6%]">SI</th>
+                                            <th class="w-[24%]">Observaciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="i in 5" :key="i">
+                                            <template v-if="humanitarianItemsLeft[i-1]">
+                                                <td class="font-medium bg-slate-50">{{ humanitarianItemsLeft[i-1].name }}</td>
+                                                <td class="text-center font-bold">{{ humanitarianItemsLeft[i-1].active ? 'X' : '' }}</td>
+                                                <td class="text-[7.5pt]">{{ humanitarianItemsLeft[i-1].obs }}</td>
+                                            </template>
+                                            <template v-else><td></td><td></td><td></td></template>
+                                            <template v-if="humanitarianItemsRight[i-1]">
+                                                <td class="font-medium bg-slate-50">{{ humanitarianItemsRight[i-1].name }}</td>
+                                                <td class="text-center font-bold">{{ humanitarianItemsRight[i-1].active ? 'X' : '' }}</td>
+                                                <td class="text-[7.5pt]">{{ humanitarianItemsRight[i-1].obs }}</td>
+                                            </template>
+                                            <template v-else><td></td><td></td><td></td></template>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 12 -->
+                        <div class="mb-4">
+                            <div class="bg-edan-orange text-white text-[8.5pt] font-bold uppercase px-2 py-0.5 mb-1">12. NOMBRE DE LAS COMUNIDADES/LOCALIDADES/BARRIOS AFECTADOS</div>
+                            <table class="edan-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-[5%]">N°</th><th class="w-[28%]">Com./Loc./Barrio</th>
+                                        <th class="w-[5%]">N°</th><th class="w-[28%]">Com./Loc./Barrio</th>
+                                        <th class="w-[5%]">N°</th><th class="w-[29%]">Com./Loc./Barrio</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-if="affectedLocalitiesList.length === 0" class="empty"><td colspan="5"></td></tr>
+                                    <tr v-if="affectedLocalitiesList.length > 0" v-for="rowIdx in Math.max(3, Math.ceil(affectedLocalitiesList.length / 3))" :key="rowIdx">
+                                        <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 1 }}</td>
+                                        <td>{{ affectedLocalitiesList[(rowIdx-1)*3]?.nombre || '' }}</td>
+                                        <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 2 <= affectedLocalitiesList.length ? (rowIdx-1)*3 + 2 : '' }}</td>
+                                        <td>{{ affectedLocalitiesList[(rowIdx-1)*3 + 1]?.nombre || '' }}</td>
+                                        <td class="text-center font-bold bg-slate-50">{{ (rowIdx-1)*3 + 3 <= affectedLocalitiesList.length ? (rowIdx-1)*3 + 3 : '' }}</td>
+                                        <td>{{ affectedLocalitiesList[(rowIdx-1)*3 + 2]?.nombre || '' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- RESPONSABLE -->
+                        <div class="mb-4 border-[0.5px] border-slate-900 bg-slate-50 p-2">
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[8.5pt]">
+                                <div>
+                                    <span class="font-bold">Nombre y apellido del responsable de llenar el formulario:</span>
+                                    <span class="ml-1 font-semibold text-slate-900 underline">{{ edanData.data?.usuario_ugr?.nombre || '---------------------------------' }}</span>
+                                </div>
+                                <div>
+                                    <span class="font-bold">Cargo:</span>
+                                    <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.cargo || 'UGR Municipal' }}</span>
+                                </div>
+                                <div>
+                                    <span class="font-bold">Fono/Celular:</span>
+                                    <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.celular || '----------' }}</span>
+                                </div>
+                                <div>
+                                    <span class="font-bold">E-mail:</span>
+                                    <span class="ml-1 font-semibold text-slate-900">{{ edanData.data?.usuario_ugr?.correo || 'Sin correo registrado' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-2 border-2 border-black text-center font-extrabold text-[7.5pt] uppercase leading-snug bg-amber-50 text-slate-900 mb-4">
+                            EL PRESENTE DOCUMENTO TIENE CARÁCTER DE DECLARACIÓN JURADA, SIENDO DE EXCLUSIVA RESPONSABILIDAD DEL RESPONSABLE DEL LLENADO, LA AUTENTICIDAD Y VERACIDAD DE LA INFORMACIÓN INCLUIDA EN EL MISMO
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const initialJsonSample = __EDAN_DATA_JSON__;
+
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const edanData = ref(initialJsonSample);
+                const zoomLevel = ref(0.95);
+                const isGeneratingPdf = ref(false);
+
+                const catalogEvents = computed(() => {
+                    const lista = edanData.value.data?.catalogo_eventos;
+                    return (Array.isArray(lista) && lista.length) ? lista : [];
+                });
+
+                const protectionCatalog = [
+                    { id: 1, nombre: 'Niñas y Niños' },
+                    { id: 2, nombre: 'Adolescentes' },
+                    { id: 3, nombre: 'Mujeres Lactantes' },
+                    { id: 4, nombre: 'Mujeres Embarazadas' },
+                    { id: 5, nombre: 'Adultos Mayores' },
+                    { id: 6, nombre: 'Per. con Discapacidad' },
+                    { id: 7, nombre: 'Per. con Enfermedad Inhabilitante' }
+                ];
+
+                const zoomIn = () => { if (zoomLevel.value < 1.4) zoomLevel.value += 0.05; };
+                const zoomOut = () => { if (zoomLevel.value > 0.5) zoomLevel.value -= 0.05; };
+
+                const formatDate = (str) => {
+                    if (!str) return '----/--/--';
+                    const parts = str.split('T')[0].split('-');
+                    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+                    return str;
+                };
+
+                const isEventTypeActive = (evt) => {
+                    const currentEvt = edanData.value.data?.tipo_evento?.nombre?.toUpperCase() || '';
+                    return String(evt?.nombre || evt || '').toUpperCase() === currentEvt;
+                };
+
+                const populationImpactData = computed(() => edanData.value.data?.contenido?.impacto_poblacion || []);
+                const firstResponseReqs = computed(() => edanData.value.data?.contenido?.primera_respuesta || []);
+                const healthServicesList = computed(() => edanData.value.data?.contenido?.danos_salud || []);
+                const healthNeedsList = computed(() => edanData.value.data?.contenido?.necesidad_salud || []);
+                const isSaludRelevantEvent = computed(() => {
+                    const evt = edanData.value.data?.tipo_evento?.nombre || '';
+                    return /INCENDIO|INUNDACION|SEQUIA/i.test(evt);
+                });
+                const vialDamageList = computed(() => edanData.value.data?.contenido?.danos_viales || []);
+                const publicInfraList = computed(() => edanData.value.data?.contenido?.danos_infra_publica || []);
+                const basicServicesData = computed(() => edanData.value.data?.contenido?.servicios_basicos || []);
+                const educationDamageList = computed(() => edanData.value.data?.contenido?.unidades_educativas || []);
+                const educationPeopleList = computed(() => edanData.value.data?.contenido?.afectacion_educacion || []);
+                const housingDamageList = computed(() => edanData.value.data?.contenido?.danos_vivienda || []);
+                const agricultureDamageList = computed(() => edanData.value.data?.contenido?.danos_agricultura || []);
+                const totalAgriAfectadas = computed(() => edanData.value.data?.contenido?.totales_agricultura?.hectareas_afectadas || 0);
+                const totalAgriPerdidas = computed(() => edanData.value.data?.contenido?.totales_agricultura?.hectareas_perdidas || 0);
+                const livestockDamageList = computed(() => edanData.value.data?.contenido?.danos_pecuarios || []);
+                const productiveInfraList = computed(() => edanData.value.data?.contenido?.infra_productiva || []);
+                const protectionData = computed(() => edanData.value.data?.contenido?.proteccion || []);
+                const getProtectionGroupData = (catId) => {
+                    const found = (edanData.value.data?.contenido?.proteccion || []).find(p => p.id === catId);
+                    return found || { mujeres: 0, hombres: 0, total: 0, apoyo: false, reposicion: false, observaciones: '' };
+                };
+                const humanitarianItemsLeft = computed(() => edanData.value.data?.contenido?.humanitarias_izq || []);
+                const humanitarianItemsRight = computed(() => edanData.value.data?.contenido?.humanitarias_der || []);
+                const affectedLocalitiesList = computed(() => edanData.value.data?.contenido?.localidades || []);
+
+                const matriz = computed(() => edanData.value.data?.matriz || { grupos: [] });
+                const grupoActivo = (idx) => Boolean(matriz.value.grupos[idx]?.activo);
+                const seccionActiva = (grupoIdx, seccionIdx) => Boolean(matriz.value.grupos?.[grupoIdx]?.secciones?.[seccionIdx]?.activo);
+
+                /* ══════════════════════════════════════════════════════════════
+                   PAGINACIÓN ROBUSTA
+                   ─────────────────────────────────────────────────────────────
+                   1. Mide el ALTO REAL disponible dentro de una hoja (probe).
+                   2. Empaqueta secciones evitando desbordes.
+                   3. Si una sección es más alta que una hoja, la divide por filas.
+                   4. Reparación posterior + red de seguridad anti-desborde.
+                   5. Nunca deja hojas blancas.
+                ══════════════════════════════════════════════════════════════ */
+                const MM_TO_PX = 96 / 25.4;
+                const PAGE_MM = 279.4;
+                const PAD_T_MM = 8;
+                const PAD_B_MM = 8;
+                const SAFE_PX = 6;                // margen de seguridad contra redondeos
+                const OVERFLOW_TOL = 2;           // tolerancia al detectar desborde
+
+                const sheetHeaderHtml = `
+                    <div class="border-b-2 border-black pb-1 mb-2">
+                        <div class="flex items-center justify-between">
+                            <img src="__BASE_URL__images/logo1.png" alt="Logo 1" class="h-10 w-10 object-contain">
+                            <img src="__BASE_URL__images/logo2.png" alt="Logo 2" class="h-12 w-12 object-contain">
+                            <img src="__BASE_URL__images/logo3.png" alt="Logo 3" class="h-10 w-10 object-contain">
+                        </div>
+                    </div>`;
+                const sheetFooterHtml = (code, fecha) => `
+                    <div class="pt-2 border-t border-slate-300 flex justify-between items-end edan-page-footer">
+                        <div class="text-[7pt] text-slate-500 font-mono">
+                            Código EDAN: ${code} | Fecha Impresión: ${fecha}
+                        </div>
+                        <div class="w-40 h-12 border border-dashed border-slate-300 rounded flex flex-col items-center justify-center text-center px-2 bg-slate-100/40">
+                            <svg class="text-slate-300 mb-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2m0 15v2M2.5 12h2m15 0h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4M18.7 5.3l-1.4 1.4M6.7 16.3l-1.4 1.4"/></svg>
+                            <span class="text-[6px] font-semibold text-slate-400 uppercase tracking-wide">Sello del Gobierno Autónomo Municipal</span>
+                        </div>
+                    </div>`;
+
+                let flowSectionsSnapshot = null;
+                let flowPaginated = false;
+
+                const paginateFlow = () => {
+                    const host = document.getElementById('edan-flow-host');
+                    const page1 = document.querySelector('.page-sheet');
+                    if (!host || !page1) return;
+
+                    /* ── 1. Reset: devolver todas las secciones al host ── */
+                    host.style.display = 'block';
+                    host.querySelectorAll(':scope > .edan-dyn-page').forEach((p) => p.remove());
+                    if (flowSectionsSnapshot) {
+                        flowSectionsSnapshot.forEach((sec) => host.appendChild(sec));
+                    } else {
+                        flowSectionsSnapshot = Array.from(host.children);
+                    }
+
+                    /* ── 2. Ajustar hoja 1: desborde → host ── */
+                    page1.style.height = '279.4mm';
+                    const p1Content = page1.firstElementChild;
+                    if (p1Content && p1Content.scrollHeight > p1Content.clientHeight + OVERFLOW_TOL) {
+                        while (p1Content.children.length > 1 && p1Content.scrollHeight > p1Content.clientHeight + OVERFLOW_TOL) {
+                            host.insertBefore(p1Content.removeChild(p1Content.lastElementChild), host.firstChild);
+                        }
+                    }
+                    flowSectionsSnapshot = Array.from(host.children);
+
+                    const sections = flowSectionsSnapshot.filter((el) => (el.offsetHeight || 0) > 0);
+                    if (!sections.length) {
+                        page1.style.pageBreakAfter = 'auto';
+                        host.style.display = 'none';
+                        flowPaginated = false;
+                        return;
+                    }
+
+                    const code = edanData.value.data?.codigo_edan || 'S/C';
+                    const fecha = new Date().toLocaleDateString('es-BO');
+
+                    /* ── 3. Fábrica de hojas (header + content + footer) ── */
+                    const makeSheet = () => {
+                        const sheet = document.createElement('div');
+                        sheet.className = 'page-sheet edan-dyn-page';
+                        sheet.style.pageBreakAfter = 'always';
+                        sheet.insertAdjacentHTML('beforeend', sheetHeaderHtml);
+                        const content = document.createElement('div');
+                        content.className = 'edan-page-content';
+                        sheet.appendChild(content);
+                        sheet.insertAdjacentHTML('beforeend', sheetFooterHtml(code, fecha));
+                        return { sheet, content };
+                    };
+
+                    /* ── 4. Medir ALTO REAL disponible dentro de una hoja ── */
+                    const probe = makeSheet();
+                    probe.sheet.style.cssText += 'position:absolute;visibility:hidden;left:-99999px;top:0;pointer-events:none;';
+                    document.body.appendChild(probe.sheet);
+                    let availPx = probe.content.clientHeight;
+                    if (!availPx || availPx < 200) {
+                        const full = Math.floor(PAGE_MM * MM_TO_PX);
+                        const pad = Math.floor((PAD_T_MM + PAD_B_MM) * MM_TO_PX);
+                        const headerH = probe.sheet.firstElementChild?.offsetHeight || 80;
+                        const footerH = probe.sheet.querySelector('.edan-page-footer')?.offsetHeight || 60;
+                        availPx = full - pad - headerH - footerH;
+                    }
+                    availPx = Math.max(200, availPx - SAFE_PX);
+                    document.body.removeChild(probe.sheet);
+
+                    /* ── 5. Medición de una sección (con márgenes) ── */
+                    const measure = (el) => {
+                        if (!el) return 0;
+                        const cs = getComputedStyle(el);
+                        return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+                    };
+
+                    /* ── 6. Dividir una sección que excede una hoja ──
+                       Estrategia: mover filas del último <tbody> con más filas
+                       hacia un clon, hasta que la original quepa. Recursivo. */
+                    const splitSection = (sec) => {
+                        if (measure(sec) <= availPx) return [sec];
+
+                        const tables = Array.from(sec.querySelectorAll('table'));
+                        let targetIdx = -1;
+                        let maxRows = 1;
+                        tables.forEach((t, i) => {
+                            const n = t.tBodies[0]?.rows.length || 0;
+                            if (n > maxRows) { maxRows = n; targetIdx = i; }
+                        });
+
+                        if (targetIdx === -1) {
+                            sec.style.pageBreakInside = 'auto';
+                            sec.style.breakInside = 'auto';
+                            return [sec];
+                        }
+
+                        const tbody = tables[targetIdx].tBodies[0];
+                        const cont = sec.cloneNode(true);
+                        const cloneTbody = cont.querySelectorAll('table')[targetIdx].tBodies[0];
+                        cloneTbody.innerHTML = '';
+
+                        // Mover filas de abajo hacia arriba hasta que la original quepa
+                        while (tbody.rows.length > 1 && measure(sec) > availPx) {
+                            const lastRow = tbody.rows[tbody.rows.length - 1];
+                            tbody.removeChild(lastRow);
+                            cloneTbody.insertBefore(lastRow, cloneTbody.firstChild);
+                        }
+
+                        if (cloneTbody.rows.length === 0) {
+                            sec.style.pageBreakInside = 'auto';
+                            sec.style.breakInside = 'auto';
+                            return [sec];
+                        }
+
+                        // Recursivo por si el clon sigue siendo más alto que una hoja
+                        const rest = splitSection(cont);
+                        return [sec, ...rest];
+                    };
+
+                    /* ── 7. Empaquetado en páginas ── */
+                    const pages = [];
+                    let cur = [];
+                    let curH = 0;
+                    const flush = () => { if (cur.length) { pages.push(cur); cur = []; curH = 0; } };
+
+                    for (const sec of sections) {
+                        const h = measure(sec);
+                        if (h <= availPx) {
+                            if (cur.length && curH + h > availPx) flush();
+                            cur.push(sec);
+                            curH += h;
+                        } else {
+                            flush();
+                            const pieces = splitSection(sec);
+                            for (const piece of pieces) {
+                                const ph = measure(piece);
+                                if (cur.length && curH + ph > availPx) flush();
+                                cur.push(piece);
+                                curH += ph;
+                            }
+                        }
+                    }
+                    flush();
+
+                    /* ── 8. Construir las hojas ── */
+                    let lastInserted = page1;
+                    const sheets = [];
+                    pages.forEach((group) => {
+                        const s = makeSheet();
+                        group.forEach((sec) => s.content.appendChild(sec));
+                        lastInserted.insertAdjacentElement('afterend', s.sheet);
+                        lastInserted = s.sheet;
+                        sheets.push(s);
+                    });
+
+                    /* ── 9. Reparación posterior (red de seguridad) ── */
+                    let repaired = true;
+                    let guard = 0;
+                    while (repaired && guard < 30) {
+                        repaired = false;
+                        guard++;
+                        for (let i = 0; i < sheets.length; i++) {
+                            const content = sheets[i].content;
+                            if (content.scrollHeight <= content.clientHeight + OVERFLOW_TOL) continue;
+
+                            if (content.children.length > 1) {
+                                // Mover la última sección a la siguiente hoja
+                                const moved = content.lastElementChild;
+                                let target = sheets[i + 1];
+                                if (!target) {
+                                    target = makeSheet();
+                                    sheets[i].sheet.insertAdjacentElement('afterend', target.sheet);
+                                    sheets.splice(i + 1, 0, target);
+                                }
+                                target.content.insertBefore(moved, target.content.firstChild);
+                                repaired = true;
+                            } else if (content.children.length === 1) {
+                                // Una sola sección: intentar dividirla
+                                const only = content.firstElementChild;
+                                if (!only) continue;
+                                const pieces = splitSection(only);
+                                if (pieces.length > 1) {
+                                    content.innerHTML = '';
+                                    content.appendChild(pieces[0]);
+                                    let insertAfter = sheets[i].sheet;
+                                    for (let k = 1; k < pieces.length; k++) {
+                                        const ns = makeSheet();
+                                        ns.content.appendChild(pieces[k]);
+                                        insertAfter.insertAdjacentElement('afterend', ns.sheet);
+                                        insertAfter = ns.sheet;
+                                        sheets.splice(i + k, 0, ns);
+                                    }
+                                    repaired = true;
+                                } else {
+                                    only.style.pageBreakInside = 'auto';
+                                    only.style.breakInside = 'auto';
+                                }
+                            }
+                        }
+                    }
+
+                    /* ── 10. Control de saltos de página (evitar hoja blanca al final) ── */
+                    if (sheets.length) {
+                        page1.style.pageBreakAfter = 'always';
+                        sheets[sheets.length - 1].sheet.style.pageBreakAfter = 'auto';
+                    } else {
+                        page1.style.pageBreakAfter = 'auto';
+                    }
+
+                    host.style.display = 'none';
+                    flowPaginated = true;
+                };
+
+                onMounted(() => {
+                    nextTick(paginateFlow);
+                    if (document.fonts?.ready) document.fonts.ready.then(() => paginateFlow());
+                    window.addEventListener('load', paginateFlow);
+                    window.addEventListener('resize', () => { if (flowPaginated) paginateFlow(); });
+                });
+
+                const printPDF = () => { window.print(); };
+
+                const downloadPDF = async () => {
+                    isGeneratingPdf.value = true;
+                    let originalTransform = '';
+                    try {
+                        const element = document.getElementById('pdf-container');
+                        originalTransform = element.style.transform;
+                        element.style.transform = 'none';
+                        element.classList.add('is-exporting');
+
+                        const opt = {
+                            margin: 0,
+                            filename: `EDAN_${edanData.value.data?.codigo_edan?.replace(/\//g, '-') || 'Bolivia'}.pdf`,
+                            image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 2, useCORS: true, logging: false },
+                            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+                            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+                        };
+
+                        await html2pdf().set(opt).from(element).save();
+                    } catch (err) {
+                        console.error('PDF Generation Error:', err);
+                    } finally {
+                        const el = document.getElementById('pdf-container');
+                        if (el) {
+                            el.classList.remove('is-exporting');
+                            el.style.transform = originalTransform;
+                        }
+                        isGeneratingPdf.value = false;
+                    }
+                };
+
+                return {
+                    edanData, zoomLevel, isGeneratingPdf,
+                    catalogEvents, protectionCatalog, protectionData,
+                    zoomIn, zoomOut, formatDate, isEventTypeActive,
+                    populationImpactData, firstResponseReqs,
+                    healthServicesList, healthNeedsList, isSaludRelevantEvent,
+                    vialDamageList, publicInfraList,
+                    basicServicesData,
+                    educationDamageList, educationPeopleList,
+                    housingDamageList,
+                    agricultureDamageList, totalAgriAfectadas, totalAgriPerdidas,
+                    livestockDamageList, productiveInfraList,
+                    getProtectionGroupData,
+                    humanitarianItemsLeft, humanitarianItemsRight,
+                    affectedLocalitiesList,
+                    matriz, grupoActivo, seccionActiva,
+                    printPDF, downloadPDF
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

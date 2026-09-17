@@ -90,13 +90,18 @@ export interface DashboardFilters {
 /** Fila aplanada de una localidad (toda la base de datos en una sola tabla). */
 export interface LocalidadPlana {
   id: number | string
+  idEdan: number | string
+  idLocal: string
   localidad: string
+  tipoLocalidad: string
   municipio: string
   departamento: string
   provincia: string
   tipoEvento: string
   fechaEvento: string
+  fechaLlenado: string
   estado: string
+  usuario: string
   poblacion: number
   familiasAfectadas: number
   familiasDamnificadas: number
@@ -106,12 +111,31 @@ export interface LocalidadPlana {
   viasKm: number
   infraPublica: number
   educacion: number
+  serviciosBasicos: number
   viviendasParcial: number
   viviendasTotal: number
   hectareasAfectadas: number
   hectareasPerdidas: number
   animalesAfectados: number
   animalesMuertos: number
+  infraProductiva: number
+  gruposVulnerables: number
+  impPoblacion: boolean
+  impSalud: boolean
+  impVias: boolean
+  impInfraPublica: boolean
+  impServicios: boolean
+  impEducacion: boolean
+  impVivienda: boolean
+  impAgricultura: boolean
+  impPecuario: boolean
+  impInfraProductiva: boolean
+  impPrimeraRespuesta: boolean
+  impNecesidadSalud: boolean
+  impNecesidadHumanitaria: boolean
+  primeraRespuesta: string
+  necesidadSalud: string
+  necesidadHumanitaria: string
 }
 
 export interface SeccionRow {

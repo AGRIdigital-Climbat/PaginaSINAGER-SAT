@@ -1,4 +1,4 @@
-import api from './config'
+import { apiV2 as api } from './config'
 import { toSnakeCase, toCamelCase } from '../utils/camelCase'
 
 export type EdanLocalidadPayload = Record<string, unknown>
@@ -86,6 +86,32 @@ export const edanLocalidadesService = {
   async deleteLocalidad(idLocalidad: number) {
     const { data } = await api.delete(`/edan/localidades/${idLocalidad}`)
     return data
+  },
+
+  /**
+   * GET /edan/localidades/filtrar (v2). Devuelve TODAS las localidades dentro
+   * del alcance del rol (la API escopea por autenticación). Pagina hasta
+   * maxItems para no recortar por el limit de la API.
+   */
+  async getFiltradasPaginado(params: Record<string, any> = {}, maxItems = 2000) {
+    const out: any[] = []
+    const chunk = 500
+    const q: Record<string, any> = {}
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') q[k] = v
+    })
+    let skip = 0
+    while (skip < maxItems) {
+      const { data } = await api.get('/edan/localidades/filtrar', {
+        params: { skip, limit: chunk, ...q }
+      })
+      const rawItems = data.data ?? data
+      const items = Array.isArray(rawItems) ? rawItems : rawItems ? [rawItems] : []
+      out.push(...items.map(toCamelCase))
+      if (!items.length || items.length < chunk) break
+      skip += items.length
+    }
+    return out
   },
 
   async getResumen(idUsuario: number) {

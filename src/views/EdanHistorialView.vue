@@ -12,7 +12,58 @@
       </button>
     </div>
 
-    <!-- ═══════ FILTROS SEGMENTADOS ═══════ -->
+    <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
+    <div class="filtros-card">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+        </div>
+        <div class="filtro-group">
+          <label>Tipo Evento</label>
+          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
+            <option :value="null">Todos</option>
+            <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Desde</label>
+          <input type="date" v-model="filtroDesde" @change="onFechasChange" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Hasta</label>
+          <input type="date" v-model="filtroHasta" @change="onFechasChange" class="input" />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ FILTROS SEGMENTADOS (ESTADOS) ═══════ -->
     <div class="filtros-bar">
       <button
         v-for="s in stats"
@@ -80,10 +131,17 @@
       <div class="loading-spinner" style="width:34px;height:34px"></div>
     </div>
 
-    <div v-else-if="filtradas.length === 0" class="cp-empty">
+    <div v-else-if="store.error" class="cp-empty cp-empty-error">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <p class="cp-empty-title">{{ store.error }}</p>
+      <p class="cp-empty-text">Revisa tu sesión y vuelve a cargar la pantalla.</p>
+      <button type="button" class="btn btn-secondary btn-sm cp-retry" @click="store.cargar()">Reintentar</button>
+    </div>
+
+    <div v-else-if="listaVacia" class="cp-empty">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      <p class="cp-empty-title">{{ busquedaLocal ? 'Sin resultados' : 'No hay localidades registradas' }}</p>
-      <p class="cp-empty-text">{{ busquedaLocal ? 'Intente con otro término' : 'Las localidades del municipio aparecerán aquí' }}</p>
+      <p class="cp-empty-title">{{ busquedaLocal ? 'Sin resultados' : (modoConsolidacion ? 'No hay localidades aprobadas para consolidar' : 'No hay localidades registradas') }}</p>
+      <p class="cp-empty-text">{{ busquedaLocal ? 'Intente con otro término' : (modoConsolidacion ? 'Solo las aprobadas y sin consolidar aparecen aquí' : 'Las localidades de tu área aparecerán aquí') }}</p>
     </div>
 
     <!-- ═══════ MODO NORMAL: TIMELINE ═══════ -->
@@ -98,7 +156,6 @@
           :key="idLoc(l)"
           class="tl-card"
           :class="{ 'tl-card-pending': esRevisable(l) }"
-          :style="{ borderLeftColor: colorEstado(l) }"
           @click="onCardClick(l)"
         >
           <span class="tl-dot" :style="{ background: colorEstado(l) }"></span>
@@ -108,7 +165,13 @@
                 <span class="tl-id">#{{ idLoc(l) }}</span>
                 <span v-if="tipoLocalidad(l)" class="tl-tag">{{ tipoLocalidad(l) }}</span>
               </div>
-              <span class="tl-badge" :style="badgeStyle(l)">{{ labelEstado(l) }}</span>
+              <div class="tl-badges">
+                <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+                  Consolidada
+                </span>
+                <span class="tl-badge" :style="badgeStyle(l)">{{ labelEstado(l) }}</span>
+              </div>
             </div>
             <h4 class="tl-nombre">{{ nombreLoc(l) }}</h4>
             <div class="tl-meta">
@@ -167,18 +230,23 @@
           v-for="l in grupo.items"
           :key="idLoc(l)"
           class="tl-card tl-card-selectable"
-          :class="{ 'tl-card-selected': seleccionadas.has(idLoc(l)) }"
+          :class="{ 'tl-card-selected': seleccionadas.has(idLoc(l)), 'tl-card-disabled': consolidada(l) }"
         >
           <input
             type="checkbox"
             class="tl-checkbox"
             :checked="seleccionadas.has(idLoc(l))"
+            :disabled="consolidada(l)"
             @change="toggle(idLoc(l))"
           />
           <span class="tl-dot" :style="{ background: colorEstado(l) }"></span>
           <div class="tl-body">
             <div class="tl-top">
               <span class="tl-codigo-inline">#{{ idLoc(l) }} · {{ nombreLoc(l) }}</span>
+              <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+                Consolidada
+              </span>
             </div>
             <div class="tl-meta">
               <span class="tl-meta-item">
@@ -206,17 +274,47 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUgrStore, ESTADOS_LOCALIDAD } from '../stores/ugr'
+import { useAuthStore } from '../stores/auth'
+import { useCatalogosStore } from '../stores/catalogos'
+import { edanV2Service } from '../api/edanV2'
 
 const router = useRouter()
 const store = useUgrStore()
+const auth = useAuthStore()
+const catalogos = useCatalogosStore()
+
+/** Catálogo de estados de localidad cargado desde /edan/localidades-estado. */
+const localidadEstados = ref<any[]>([])
 
 const busquedaLocal = ref('')
-const vistaLocal = ref<'todas' | 'sinConsolidar' | 'consolidadas'>('todas')
+const vistaLocal = ref<string | number>('todos')
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroTipoEvento = ref<number | null>(null)
+const filtroDesde = ref('')
+const filtroHasta = ref('')
 const modoConsolidacion = ref(false)
 const seleccionadas = ref<Set<number>>(new Set())
 
-onMounted(() => { store.cargar() })
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+onMounted(() => {
+  store.cargar()
+  if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  edanV2Service.getLocalidadesEstados()
+    .then((d) => { localidadEstados.value = d || [] })
+    .catch(() => { localidadEstados.value = [] })
+})
 onUnmounted(() => {
+  if (debounceTimer) clearTimeout(debounceTimer)
   if (!store.modoConsolidacion) store.salir()
 })
 
@@ -279,7 +377,7 @@ function badgeStyle(l: any): Record<string, string> {
 
 function esRevisable(l: any): boolean {
   const id = estadoId(l)
-  return id === 2 || id === 6
+  return (id === 2 || id === 6) && !consolidada(l)
 }
 
 function consolidada(l: any): boolean {
@@ -316,37 +414,144 @@ function fecha(l: any): string {
   } catch { return raw }
 }
 
+/* ── Filtros (geo/tipo → servidor, fechas → cliente) ── */
+
+let debounceTimer: ReturnType<typeof setTimeout> | undefined
+
+function filtrosServer(): Record<string, number> {
+  const p: Record<string, number> = {}
+  if (alcanceGeo.value === 'nacional') {
+    if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  }
+  if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
+  return p
+}
+
+function programarRefetch() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    store.cargar(filtrosServer())
+  }, 350)
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+  programarRefetch()
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  programarRefetch()
+}
+
+function onMunChange() {
+  programarRefetch()
+}
+
+function onTipoEventoChange() {
+  programarRefetch()
+}
+
+function onFechasChange() {
+  /* cambio reactivo, no requiere nada más */
+}
+
+function limpiarFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+  programarRefetch()
+}
+
+function matchFiltros(l: any): boolean {
+  if (!filtroDesde.value && !filtroHasta.value) return true
+  const fe = fechaTSDe(l)
+  if (!fe) return false
+  if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
+  if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  return true
+}
+
+function fechaTSDe(l: any): number {
+  const raw = l.fechaEvento ?? l.fecha_evento ?? l.fechaModificacion ?? l.fecha_modificacion ?? l.fechaLlenado ?? l.fecha_llenado ?? ''
+  const t = raw ? new Date(raw).getTime() : 0
+  return Number.isFinite(t) ? t : 0
+}
+
 /* ── Datos ── */
 
 const loading = computed(() => store.loading)
 
+/** Base ya filtrada: geo/tipo llegan filtrados del servidor (store) y las fechas se aplican aquí. */
+const baseLocalidades = computed(() => store.localidades.filter(matchFiltros))
+
 const aprobadasSinConsolidar = computed(() =>
-  store.localidades.filter(l => estadoId(l) === 3 && !(Number(l.idEdan || l.id_edan) > 0))
+  baseLocalidades.value.filter(l => estadoId(l) === 3 && !(Number(l.idEdan || l.id_edan) > 0))
 )
 
-const pendientesRevision = computed(() =>
-  store.localidades.filter(l => {
-    const id = estadoId(l)
-    return (id === 2 || id === 6) && !(Number(l.idEdan || l.id_edan) > 0)
+const consolidadoras = computed(() => {
+  const q = busquedaLocal.value.trim().toLowerCase()
+  let lista = aprobadasSinConsolidar.value.filter(matchFiltros)
+  if (q) {
+    lista = lista.filter(l =>
+      nombreLoc(l).toLowerCase().includes(q) ||
+      tipoEvento(l).toLowerCase().includes(q) ||
+      municipio(l).toLowerCase().includes(q)
+    )
+  }
+  return [...lista].sort((a, b) => {
+    const fa = String(a.fechaModificacion || a.fechaLlenado || a.fechaEvento || '')
+    const fb = String(b.fechaModificacion || b.fechaLlenado || b.fechaEvento || '')
+    return fb.localeCompare(fa)
   })
+})
+
+const pendientesRevision = computed(() =>
+  baseLocalidades.value.filter(l => esRevisable(l))
 )
 
 const resumen = computed(() => ({
-  total: store.localidades.length,
-  sinConsolidar: store.localidades.filter(l => !(Number(l.idEdan || l.id_edan) > 0)).length,
-  consolidadas: store.localidades.filter(l => Number(l.idEdan || l.id_edan) > 0).length
+  total: baseLocalidades.value.length,
+  sinConsolidar: baseLocalidades.value.filter(l => !(Number(l.idEdan || l.id_edan) > 0)).length,
+  consolidadas: baseLocalidades.value.filter(l => Number(l.idEdan || l.id_edan) > 0).length
 }))
 
-const stats = computed(() => [
-  { key: 'todas' as const, label: 'Todas', count: resumen.value.total },
-  { key: 'sinConsolidar' as const, label: 'Sin consolidar', count: resumen.value.sinConsolidar },
-  { key: 'consolidadas' as const, label: 'Consolidadas', count: resumen.value.consolidadas }
-])
+const stats = computed(() => {
+  const base = baseLocalidades.value
+  const contadores = new Map<number, number>()
+  for (const l of base) {
+    const id = estadoId(l)
+    contadores.set(id, (contadores.get(id) ?? 0) + 1)
+  }
+  const items: Array<{ key: string | number; label: string; count: number }> = []
+  const catalogo = [...localidadEstados.value].sort((a, b) => (Number(a?.orden ?? 0)) - (Number(b?.orden ?? 0)))
+  if (catalogo.length) {
+    for (const est of catalogo) {
+      const id = Number(est?.idEdanLocalidadEstado ?? est?.id_edan_localidad_estado ?? est?.id ?? 0)
+      if (!id) continue
+      items.push({ key: id, label: String(est?.nombre ?? ESTADOS_LOCALIDAD[id]?.label ?? `Estado ${id}`), count: contadores.get(id) ?? 0 })
+    }
+  } else {
+    for (const [id, e] of Object.entries(ESTADOS_LOCALIDAD)) {
+      const nid = Number(id)
+      items.push({ key: nid, label: e.label, count: contadores.get(nid) ?? 0 })
+    }
+  }
+  items.unshift({ key: 'todos' as const, label: 'Todas', count: base.length })
+  return items
+})
 
 const filtradas = computed(() => {
-  let lista = [...store.localidades]
-  if (vistaLocal.value === 'sinConsolidar') lista = lista.filter(l => !(Number(l.idEdan || l.id_edan) > 0))
-  else if (vistaLocal.value === 'consolidadas') lista = lista.filter(l => Number(l.idEdan || l.id_edan) > 0)
+  let lista = [...baseLocalidades.value]
+  if (typeof vistaLocal.value === 'number') lista = lista.filter(l => estadoId(l) === vistaLocal.value)
 
   const q = busquedaLocal.value.trim().toLowerCase()
   if (q) {
@@ -416,7 +621,11 @@ function agruparPorTipoEvento(items: any[]): GrupoTipo[] {
   return Array.from(map.values()).sort((a, b) => b.items.length - a.items.length)
 }
 
-const gruposPorTipoEvento = computed(() => agruparPorTipoEvento(filtradas.value))
+const gruposPorTipoEvento = computed(() => agruparPorTipoEvento(consolidadoras.value))
+
+const listaVacia = computed(() =>
+  modoConsolidacion.value ? consolidadoras.value.length === 0 : filtradas.value.length === 0
+)
 
 /* ── Acciones ── */
 
@@ -478,7 +687,7 @@ function vistaPreviaConsolidacion() {
 </script>
 
 <style scoped>
-.consolidar-page { max-width: 1080px; margin: 0 auto; }
+.consolidar-page { max-width: 1400px; margin: 0 auto; }
 
 /* ═══════ HEADER ═══════ */
 
@@ -542,6 +751,74 @@ function vistaPreviaConsolidacion() {
 
 .filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
+/* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */
+
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 768px) {
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
+}
+
 /* ═══════ TOOLBAR ═══════ */
 
 .toolbar {
@@ -601,16 +878,20 @@ function vistaPreviaConsolidacion() {
 .cp-alert {
   display: flex; align-items: flex-start; gap: 12px;
   padding: 14px 16px; margin-bottom: 16px;
-  background: #FFFBEB; border: 1px solid #FCD34D; border-radius: var(--radius-md);
+  background: rgba(255, 247, 237, 0.9);
+  border: 1px solid rgba(234, 88, 12, 0.35);
+  border-left: 4px solid #ea580c;
+  border-radius: 10px;
+  color: var(--gray-800);
 }
 .cp-alert-icon {
-  flex-shrink: 0; width: 32px; height: 32px;
+  flex-shrink: 0; width: 36px; height: 36px;
   display: flex; align-items: center; justify-content: center;
-  background: #FEF3C7; border-radius: 50%; color: #D97706;
+  background: #ea580c; border-radius: 9px; color: #fff;
 }
-.cp-alert-body { flex: 1; }
-.cp-alert-title { font-size: 13px; font-weight: 700; color: #92400E; display: block; margin-bottom: 2px; }
-.cp-alert-text { font-size: 12px; color: #A16207; margin: 0; line-height: 1.5; }
+.cp-alert-body { flex: 1; min-width: 0; }
+.cp-alert-title { font-size: 13.5px; font-weight: 700; color: #7c2d12; display: block; margin-bottom: 3px; }
+.cp-alert-text { font-size: 12.5px; color: #57534e; margin: 0; line-height: 1.5; }
 
 /* ═══════ BANNER CONSOLIDACIÓN ═══════ */
 
@@ -642,8 +923,11 @@ function vistaPreviaConsolidacion() {
 
 .cp-loading { display: flex; justify-content: center; padding: 60px 0; }
 .cp-empty { text-align: center; padding: 60px 16px; background: var(--white); border: 1px solid var(--gray-100); border-radius: var(--radius-lg); }
+.cp-empty-error { border-color: #fecaca; }
 .cp-empty-title { font-size: 15px; font-weight: 600; color: var(--gray-700); margin-top: 12px; }
+.cp-empty-error .cp-empty-title { color: #b91c1c; }
 .cp-empty-text { font-size: 13px; color: var(--gray-400); margin-top: 4px; }
+.cp-retry { margin-top: 14px; }
 
 /* ═══════ TIMELINE ═══════ */
 
@@ -673,7 +957,7 @@ function vistaPreviaConsolidacion() {
 .tl-card {
   display: flex; align-items: flex-start; gap: 12px;
   padding: 14px 16px; background: var(--white);
-  border: 1px solid var(--gray-200); border-left: 3px solid var(--gray-200);
+  border: 1px solid var(--gray-200);
   border-radius: var(--radius-lg);
   cursor: pointer; transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
@@ -686,9 +970,12 @@ function vistaPreviaConsolidacion() {
 .tl-card-selected { border-color: var(--primary); background: var(--primary-50); }
 .tl-card-selected:hover { border-color: var(--primary); }
 
+.tl-card-disabled { opacity: 0.55; cursor: not-allowed; }
+.tl-card-disabled:hover { transform: none; box-shadow: none; }
+.tl-card-disabled.tl-card-selected { border-color: var(--gray-200); background: var(--white); }
+
 /* Card pendiente de revisión (enviado UGR / en revisión UGR) */
 .tl-card-pending {
-  border-left: 4px solid #D97706;
   box-shadow: 0 1px 3px rgba(217, 119, 6, 0.1);
 }
 .tl-card-pending:hover {
@@ -729,6 +1016,13 @@ function vistaPreviaConsolidacion() {
   padding: 3px 8px; border-radius: 10px;
   font-size: 11px; font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0;
 }
+
+.tl-badges { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.tl-badge-consolidada {
+  background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;
+}
+.tl-badge-consolidada svg { flex-shrink: 0; }
 
 .tl-meta {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;

@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { ReporteResumen, ReporteFormData, ReporteEstadoFiltro } from '../types'
-import { reportesService } from '../api/reportes'
+import type { ReporteResumen, ReporteEstadoFiltro } from '../types'
 import { useAuthStore } from './auth'
 import { edanLocalidadesService } from '../api/edanLocalidades'
+import { scopeParamsPorRol } from '../utils/scope'
 import { edanV2Service } from '../api/edanV2'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
 import { normalizarLocalidadDocumento } from '../utils/edanGrupos'
@@ -12,10 +12,9 @@ export const useReportesStore = defineStore('reportes', () => {
   const reportes = ref<ReporteResumen[]>([])
   const allReportes = ref<ReporteResumen[]>([])
   const isLoading = ref(false)
-  const isLoadingAll = ref(false)
-  const isSubmitting = ref(false)
-  const isSyncing = ref(false)
-  const lastSyncTime = ref<string | null>(localStorage.getItem('rea_last_sync'))
+const isLoadingAll = ref(false)
+const isSyncing = ref(false)
+  const lastSyncTime = ref<string | null>(localStorage.getItem('edan_last_sync'))
   const syncMessage = ref<string | null>(null)
   const error = ref<string | null>(null)
   const filtroEstado = ref<ReporteEstadoFiltro>('todos')
@@ -299,10 +298,31 @@ export const useReportesStore = defineStore('reportes', () => {
   }
 
 
+  /**
+   * Carga el historial desde `GET /edan/localidades/filtrar` (v2). La API ya
+   * escopea por rol (nacional/departamento/municipio) según la autenticación;
+   * los filtros geo/tipo-evento se pasan como parámetros y el resto
+   * (fecha del evento, estado, búsqueda) se aplica en el componente.
+   */
+  async function loadLocalidadesFiltradas(params: Record<string, unknown> = {}) {
+    isLoading.value = true
+    error.value = null
+    try {
+      const localidades = await edanLocalidadesService.getFiltradasPaginado({ ...scopeParamsPorRol(), ...params as Record<string, any> })
+      reportes.value = localidades.map(localidadToReporte)
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al cargar localidades'
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   async function loadReportes() {
     const auth = useAuthStore()
     if (!auth.userId) return
 
+    isLoading.value = true
+    error.value = null
     try {
       let localidades: any[]
       if (auth.idRol === 6 && auth.idMunicipio) {
@@ -311,41 +331,6 @@ export const useReportesStore = defineStore('reportes', () => {
         localidades = await edanLocalidadesService.getMine()
       }
       reportes.value = localidades.map(localidadToReporte)
-      return
-    } catch {
-      // Fall back to legacy reports while the locality endpoint is unavailable.
-    }
-
-    if (auth.idRol === 1) {
-      isLoading.value = true
-      error.value = null
-      try {
-        reportes.value = await reportesService.getReportesAll()
-      } catch (e: any) {
-        error.value = e.response?.data?.detail || 'Error al cargar todos los reportes'
-      } finally {
-        isLoading.value = false
-      }
-      return
-    }
-
-    if (auth.idRol === 6 && auth.idMunicipio) {
-      isLoading.value = true
-      error.value = null
-      try {
-        reportes.value = await reportesService.getReportesMunicipio(auth.idMunicipio)
-      } catch (e: any) {
-        error.value = e.response?.data?.detail || 'Error al cargar reportes del municipio'
-      } finally {
-        isLoading.value = false
-      }
-      return
-    }
-
-    isLoading.value = true
-    error.value = null
-    try {
-      reportes.value = await reportesService.getMisReportes(auth.userId)
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar reportes'
     } finally {
@@ -382,100 +367,18 @@ export const useReportesStore = defineStore('reportes', () => {
     isLoadingAll.value = true
     error.value = null
     try {
-      allReportes.value = await reportesService.getReportesAll()
+      const auth = useAuthStore()
+      let localidades: any[]
+      if (auth.idRol === 6 && auth.idMunicipio) {
+        localidades = await edanV2Service.getByMunicipio(auth.idMunicipio)
+      } else {
+        localidades = await edanV2Service.listarMisReportes({})
+      }
+      allReportes.value = localidades.map(localidadToReporte)
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar reportes del sistema'
     } finally {
       isLoadingAll.value = false
-    }
-  }
-
-  async function crearReporte(formData: ReporteFormData, imagen?: File | null) {
-    isSubmitting.value = true
-    error.value = null
-    const auth = useAuthStore()
-    try {
-      if (imagen) {
-        const fd = new FormData()
-        fd.append('file', imagen)
-        fd.append('id_usuario', String(auth.userId))
-        fd.append('id_departamento', String(formData.id_departamento))
-        fd.append('id_provincia', String(formData.id_provincia))
-        fd.append('id_municipio', String(formData.id_municipio))
-        fd.append('comunidad', formData.comunidad)
-        fd.append('fecha_evento', formData.fecha_evento)
-        fd.append('hora_evento', formData.hora_evento)
-        fd.append('id_tipo_evento', String(formData.id_tipo_evento))
-        fd.append('descripcion', formData.descripcion || '')
-        fd.append('id_estado', String(formData.id_estado))
-        if (formData.coordenada_lat) fd.append('coordenada_lat', String(formData.coordenada_lat))
-        if (formData.coordenada_lon) fd.append('coordenada_lon', String(formData.coordenada_lon))
-        if (formData.categoria_ids.length) {
-          fd.append('categorias', JSON.stringify(formData.categoria_ids))
-        }
-        await reportesService.createReporteConFoto(fd)
-      } else {
-        await reportesService.createReporte({
-          id_usuario: auth.userId!,
-          ...formData
-        })
-      }
-      await loadReportes()
-      return true
-    } catch (e: any) {
-      error.value = e.response?.data?.detail || 'Error al crear reporte'
-      return false
-    } finally {
-      isSubmitting.value = false
-    }
-  }
-
-  async function cambiarEstado(id: number, idEstado: number): Promise<boolean> {
-    isLoading.value = true
-    error.value = null
-    try {
-      const updated = await reportesService.actualizarEstado(id, idEstado)
-      const idx = reportes.value.findIndex(r => r.id_reporte === id)
-      if (idx !== -1) {
-        reportes.value[idx] = { ...reportes.value[idx], estado: updated.estado, id_estado: idEstado }
-      }
-      return true
-    } catch (e: any) {
-      const detail = e.response?.data?.detail
-      error.value = Array.isArray(detail) ? detail.map((d: any) => d.msg).join(', ') : detail || e.response?.data?.message || 'Error al cambiar estado del reporte'
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function eliminarReporte(id: number) {
-    isLoading.value = true
-    error.value = null
-    try {
-      await reportesService.deleteReporte(id)
-      reportes.value = reportes.value.filter(r => r.id_reporte !== id)
-      return true
-    } catch (e: any) {
-      error.value = e.response?.data?.detail || 'Error al eliminar reporte'
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function deleteLocalidad(idLocalidad: number): Promise<boolean> {
-    isLoading.value = true
-    error.value = null
-    try {
-      await edanLocalidadesService.deleteLocalidad(idLocalidad)
-      reportes.value = reportes.value.filter(r => r.id_reporte !== idLocalidad)
-      return true
-    } catch (e: any) {
-      error.value = e.response?.data?.detail || 'Error al eliminar la localidad'
-      return false
-    } finally {
-      isLoading.value = false
     }
   }
 
@@ -498,21 +401,16 @@ export const useReportesStore = defineStore('reportes', () => {
     }
   }
 
-  async function refreshAll() {
-    const auth = useAuthStore()
-    if (!auth.userId) return
+  async function deleteLocalidad(idLocalidad: number): Promise<boolean> {
     isLoading.value = true
     error.value = null
     try {
-      if (auth.idRol === 1) {
-        reportes.value = await reportesService.getReportesAll()
-      } else if (auth.idRol === 6 && auth.idMunicipio) {
-        reportes.value = await reportesService.getReportesMunicipio(auth.idMunicipio)
-      } else {
-        reportes.value = await reportesService.getMisReportes(auth.userId)
-      }
+      await edanLocalidadesService.deleteLocalidad(idLocalidad)
+      reportes.value = reportes.value.filter(r => r.id_reporte !== idLocalidad)
+      return true
     } catch (e: any) {
-      error.value = e.response?.data?.detail || 'Error al actualizar'
+      error.value = e.response?.data?.detail || 'Error al eliminar la localidad'
+      return false
     } finally {
       isLoading.value = false
     }
@@ -539,7 +437,7 @@ export const useReportesStore = defineStore('reportes', () => {
       const timeStr = now.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })
       const dateStr = now.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
       lastSyncTime.value = `${dateStr} ${timeStr}`
-      localStorage.setItem('rea_last_sync', lastSyncTime.value)
+      localStorage.setItem('edan_last_sync', lastSyncTime.value)
 
       const diff = newCount - prevCount
       let msg = `Sincronizacion completada. ${newCount} reportes obtenidos.`
@@ -562,8 +460,8 @@ export const useReportesStore = defineStore('reportes', () => {
   }
 
   return {
-    reportes, allReportes, isLoading, isLoadingAll, isSubmitting, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
+    reportes, allReportes, isLoading, isLoadingAll, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
     totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado, mapMarkers, mapExpedientes, SECCIONES_META,
-    loadReportes, loadReportesV2, loadAllReportes, crearReporte, cambiarEstado, eliminarReporte, deleteLocalidad, actualizarLocalidad, refreshAll, syncAll, setFiltro, setSearch, localidadToReporte
+    loadReportes, loadReportesV2, loadLocalidadesFiltradas, loadAllReportes, deleteLocalidad, actualizarLocalidad, syncAll, setFiltro, setSearch, localidadToReporte
   }
 })

@@ -146,35 +146,6 @@
       </div>
 
       <div class="form-sidebar">
-        <div class="card">
-          <div class="card-header">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <h3 class="required">Categorias de Afectacion</h3>
-          </div>
-          <div class="card-body">
-            <div class="categories-list">
-              <label
-                v-for="cat in catalogos.categorias"
-                :key="cat.id_categoria"
-                class="category-check"
-                :class="{ active: form.categoria_ids.includes(cat.id_categoria) }"
-              >
-                <input
-                  type="checkbox"
-                  :value="cat.id_categoria"
-                  v-model="form.categoria_ids"
-                  class="hidden-check"
-                />
-                <span class="check-indicator">
-                  <svg v-if="form.categoria_ids.includes(cat.id_categoria)" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                </span>
-                <span>{{ cat.nombre }}</span>
-              </label>
-            </div>
-            <span v-if="errors.categoria_ids" class="error-text" style="margin-top:8px;display:block">{{ errors.categoria_ids }}</span>
-          </div>
-        </div>
-
         <div class="card" style="margin-top: 16px">
           <div class="card-body">
             <div class="verify-banner">
@@ -320,7 +291,7 @@ function goToPreview() {
 
 <style scoped>
 .report-form-page {
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 

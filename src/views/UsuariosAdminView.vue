@@ -5,10 +5,46 @@
         <h1 class="page-title">{{ isUgrMunicipio ? 'Responsables Locales' : 'Gestion de Usuarios' }}</h1>
         <p class="page-subtitle">{{ isUgrMunicipio ? 'Crear responsables locales de su municipio' : 'Registrar y administrar usuarios del sistema' }}</p>
       </div>
-      <button class="btn btn-primary" @click="openCreateModal">
+      <button v-if="puedeCrear" class="btn btn-primary" @click="openCreateModal">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         {{ isUgrMunicipio ? 'Nuevo Responsable' : 'Nuevo Usuario' }}
       </button>
+    </div>
+
+    <!-- ═══════ FILTROS GEOGRAFIA (espejo de historial) ═══════ -->
+    <div class="filtros-card">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearGeograficos" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="loading" class="loading-area">
@@ -82,7 +118,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Departamento</span>
-                  <button v-if="filters.id_departamento" class="btn-icon-sm" @click="filters.id_departamento = ''">
+                  <button v-if="filters.id_departamento && !isLockedGeo" class="btn-icon-sm" @click="filters.id_departamento = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -94,11 +130,11 @@
               <th>
                 <div class="th-filterable">
                   <span>Provincia</span>
-                  <button v-if="filters.id_provincia" class="btn-icon-sm" @click="filters.id_provincia = ''">
+                  <button v-if="filters.id_provincia && !isLockedGeo" class="btn-icon-sm" @click="filters.id_provincia = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
-                <select v-model="filters.id_provincia" class="column-filter" :disabled="!filters.id_departamento">
+                <select v-model="filters.id_provincia" class="column-filter" @change="onFilterProvinciaChange" :disabled="!filters.id_departamento">
                   <option value="">Todas</option>
                   <option v-for="p in provinciasFiltro" :key="p.id" :value="p.id">{{ p.nombre }}</option>
                 </select>
@@ -106,7 +142,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Municipio</span>
-                  <button v-if="filters.id_municipio" class="btn-icon-sm" @click="filters.id_municipio = ''">
+                  <button v-if="filters.id_municipio && !isLockedGeo" class="btn-icon-sm" @click="filters.id_municipio = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -153,12 +189,12 @@
               </td>
               <td>
                 <div class="actions-cell">
-                  <button v-if="!isUgrMunicipio" class="btn-icon-sm" @click="openEditModal(u)" title="Editar">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <button v-if="puedeEditar(u)" class="action-btn" @click="openEditModal(u)" title="Editar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
                   </button>
-                  <button class="btn-icon-sm" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
-                    <svg v-if="u.activo !== false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                    <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  <button v-if="puedeToggle(u)" class="action-btn" :class="u.activo !== false ? 'warn' : 'ok'" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
+                    <svg v-if="u.activo !== false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg>
+                    <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
                   </button>
                 </div>
               </td>
@@ -236,9 +272,9 @@
               </div>
               <div class="input-group">
                 <label class="required">Rol</label>
-                <select v-model="form.id_rol" class="input" required :disabled="isUgrMunicipio">
+                <select v-model="form.id_rol" class="input" required :disabled="isUgrMunicipio && !!editingUser">
                   <option value="" disabled>Seleccione un rol</option>
-                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
+                  <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.nombre }}</option>
                 </select>
               </div>
             </div>
@@ -299,6 +335,29 @@ const catalogos = useCatalogosStore()
 const auth = useAuthStore()
 
 const isUgrMunicipio = computed(() => auth.idRol === 6)
+const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const puedeCrear = computed(() => esAdminGlobal.value || isUgrMunicipio.value)
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+function puedeEditar(u: Usuario): boolean {
+  if (esAdminGlobal.value) return true
+  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  return false
+}
+
+function puedeToggle(u: Usuario): boolean {
+  if (u.id_usuario === auth.userId) return false
+  if (esAdminGlobal.value) return true
+  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  return false
+}
 
 const usuarios = ref<Usuario[]>([])
 const loading = ref(true)
@@ -319,6 +378,11 @@ const filters = reactive({
   id_municipio: '' as string | number,
   activo: undefined as boolean | undefined
 })
+
+// Filtros geograficos de la tarjeta (espejo de historial)
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
 
 const provinciasFiltro = computed(() => {
   if (!filters.id_departamento) return []
@@ -375,6 +439,15 @@ const filteredByColumns = computed(() => {
   if (filters.id_municipio) {
     result = result.filter(u => u.id_municipio === Number(filters.id_municipio))
   }
+  if (filtroDepto.value) {
+    result = result.filter(u => u.id_departamento === filtroDepto.value)
+  }
+  if (filtroProv.value) {
+    result = result.filter(u => u.id_provincia === filtroProv.value)
+  }
+  if (filtroMun.value) {
+    result = result.filter(u => u.id_municipio === filtroMun.value)
+  }
   if (filters.activo !== undefined) {
     result = result.filter(u => u.activo === filters.activo)
   }
@@ -421,7 +494,10 @@ const hasActiveFilters = computed(() => {
     filters.id_departamento !== '' || 
     filters.id_provincia !== '' || 
     filters.id_municipio !== '' || 
-    filters.activo !== undefined
+    filters.activo !== undefined ||
+    filtroDepto.value !== null ||
+    filtroProv.value !== null ||
+    filtroMun.value !== null
 })
 
 const activeFiltersCount = computed(() => {
@@ -432,6 +508,9 @@ const activeFiltersCount = computed(() => {
   if (filters.id_provincia) count++
   if (filters.id_municipio) count++
   if (filters.activo !== undefined) count++
+  if (filtroDepto.value) count++
+  if (filtroProv.value) count++
+  if (filtroMun.value) count++
   return count
 })
 
@@ -442,12 +521,44 @@ function clearAllFilters() {
   filters.id_provincia = ''
   filters.id_municipio = ''
   filters.activo = undefined
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
   currentPage.value = 1
 }
 
-function onFilterDepartamentoChange() {
+async function onFilterDepartamentoChange() {
   filters.id_provincia = ''
   filters.id_municipio = ''
+  if (filters.id_departamento) await catalogos.fetchProvincias(Number(filters.id_departamento))
+}
+
+async function onFilterProvinciaChange() {
+  filters.id_municipio = ''
+  if (filters.id_provincia && filters.id_departamento) {
+    await catalogos.fetchMunicipios(Number(filters.id_provincia), Number(filters.id_departamento))
+  }
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) {
+    await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  }
+}
+
+function onMunChange() {}
+
+function clearGeograficos() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
 }
 
 // Exportar a CSV
@@ -488,10 +599,12 @@ const roles = computed(() => {
       { id: 8, nombre: 'Alcalde' }
     ]
   }
-  if (isUgrMunicipio.value) {
-    return apiRoles.filter(r => r.id === 7 || r.id === 8)
-  }
   return apiRoles
+})
+
+const rolesCreables = computed(() => {
+  if (isUgrMunicipio.value) return roles.value.filter(r => r.id === 7 || r.id === 8)
+  return roles.value
 })
 
 const form = reactive({
@@ -508,6 +621,14 @@ const form = reactive({
 })
 
 onMounted(async () => {
+  if (isLockedGeo.value) {
+    filtroDepto.value = auth.idDepartamento
+    filtroProv.value = auth.idProvincia
+    filtroMun.value = auth.idMunicipio
+    filters.id_departamento = auth.idDepartamento || ''
+    filters.id_provincia = auth.idProvincia || ''
+    filters.id_municipio = auth.idMunicipio || ''
+  }
   const tasks: Promise<any>[] = [loadUsuarios()]
   if (!catalogos.departamentos.length) tasks.push(catalogos.fetchDepartamentos())
   if (!catalogos.tiposEvento.length) tasks.push(catalogos.fetchCatalogs())
@@ -517,12 +638,16 @@ onMounted(async () => {
 async function loadUsuarios() {
   loading.value = true
   try {
+    const rol = auth.idRol
     let data: Usuario[]
-    if (isUgrMunicipio.value && auth.idMunicipio) {
-      data = await usuariosService.getUsuarios({ id_municipio: auth.idMunicipio })
-      data = data.filter(u => u.id_municipio === auth.idMunicipio)
-    } else {
+    if (rol === 1 || rol === 2) {
       data = await usuariosService.getUsuarios()
+    } else if (rol === 3 || rol === 4 || rol === 5) {
+      data = await usuariosService.getUsuarios({ id_departamento: auth.idDepartamento ?? undefined })
+      data = data.filter(u => u.id_departamento === auth.idDepartamento)
+    } else {
+      data = await usuariosService.getUsuarios({ id_municipio: auth.idMunicipio ?? undefined })
+      data = data.filter(u => u.id_municipio === auth.idMunicipio)
     }
     usuarios.value = data
   } catch (e: any) {
@@ -632,22 +757,28 @@ async function handleSubmit() {
     if (editingUser.value) {
       const payload: any = {
         nombre: form.nombre,
-        id_rol: Number(form.id_rol),
         id_departamento: Number(form.id_departamento),
         id_provincia: Number(form.id_provincia),
         id_municipio: Number(form.id_municipio),
         comunidad: form.comunidad || undefined,
         carnet: form.carnet || undefined,
         celular: form.celular || undefined,
+        correo: form.correo || undefined,
+        cargo: form.cargo || undefined
       }
-      if (form.contrasena) payload.contrasena = form.contrasena
       await usuariosService.updateUsuario(editingUser.value.id_usuario, payload)
+      const cuenta: any = {}
+      if (esAdminGlobal.value && form.id_rol) cuenta.id_rol = Number(form.id_rol)
+      if (esAdminGlobal.value && form.contrasena) cuenta.contrasena = form.contrasena
+      if (Object.keys(cuenta).length) {
+        await usuariosService.updateCuenta(editingUser.value.id_usuario, cuenta)
+      }
     } else {
       await usuariosService.createUsuario({
         usuario: form.usuario.trim(),
         contrasena: form.contrasena,
         nombre: form.nombre.trim(),
-        id_rol: isUgrMunicipio.value ? 7 : Number(form.id_rol),
+        id_rol: isUgrMunicipio.value ? Number(form.id_rol || 7) : Number(form.id_rol),
         carnet: form.carnet || undefined,
         celular: form.celular || undefined, correo: form.correo || undefined, cargo: form.cargo || undefined,
         id_departamento: Number(form.id_departamento),
@@ -666,10 +797,11 @@ async function handleSubmit() {
 }
 
 async function toggleActive(user: Usuario) {
+  if (!puedeToggle(user)) return
   const action = user.activo !== false ? 'desactivar' : 'activar'
   if (!confirm(`Desea ${action} al usuario ${user.nombre}?`)) return
   try {
-    await usuariosService.updateUsuario(user.id_usuario, { activo: user.activo === false })
+    await usuariosService.updateCuenta(user.id_usuario, { activo: user.activo === false })
     await loadUsuarios()
   } catch (e: any) {
     alert(e.response?.data?.detail || 'Error al actualizar usuario')
@@ -692,6 +824,68 @@ function getRolBadgeClass(id?: number) {
 
 <style scoped>
 .usuarios-page { max-width: 1400px; margin: 0 auto; }
+
+/* ═══════ FILTROS CARD (GEOGRAFIA) ═══════ */
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
 
 /* Toolbar */
 .table-toolbar {
@@ -839,7 +1033,42 @@ function getRolBadgeClass(id?: number) {
 
 .actions-cell {
   display: flex;
-  gap: 4px;
+  gap: 6px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--gray-100);
+  color: var(--gray-500);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.action-btn:hover {
+  background: var(--gray-200);
+  color: var(--gray-800);
+}
+.action-btn.warn {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+.action-btn.warn:hover {
+  background: var(--danger);
+  color: var(--white);
+}
+.action-btn.ok {
+  background: var(--success-light);
+  color: var(--success);
+}
+.action-btn.ok:hover {
+  background: var(--success);
+  color: var(--white);
 }
 
 .actions-column {
@@ -937,6 +1166,8 @@ function getRolBadgeClass(id?: number) {
   .form-grid { grid-template-columns: 1fr; }
   .reports-table-container { overflow-x: auto; }
   .reports-table { min-width: 1400px; }
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
 }
 </style>
 

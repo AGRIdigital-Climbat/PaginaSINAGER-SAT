@@ -1,0 +1,353 @@
+export interface CampoCatalogo {
+  key: string
+  label: string
+  tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool'
+  requerido?: boolean
+  opciones?: Array<{ value: any; label: string }>
+  fuente?: 'departamentos' | 'provincias'
+  dependeDe?: string
+  defecto?: any
+  hint?: string
+}
+
+export interface ColumnaCatalogo {
+  key: string
+  label: string
+  formato?: 'bool' | 'bytes'
+  resolver?: (item: any) => string
+}
+
+export interface CatalogoDef {
+  key: string
+  label: string
+  labelSingular: string
+  grupo: string
+  idField: string
+  endpoint: string
+  columnas: ColumnaCatalogo[]
+  campos: CampoCatalogo[]
+  nombreParaRegistro?: (item: any) => string
+}
+
+const opcionesCultivo = ['Cereales', 'Estimulantes', 'Frutales', 'Hortalizas', 'Industriales', 'Tuberculos', 'Forrajes']
+  .map(g => ({ value: g, label: g }))
+
+const opcionesPecuario = ['Ganado mayor', 'Ganado menor', 'Camélidos', 'Aves de corral', 'Piscicultura', 'Otros']
+  .map(g => ({ value: g, label: g }))
+
+export const CATALOGOS: CatalogoDef[] = [
+  /* ═══════════ GEOLOGRAFA ═══════════ */
+  {
+    key: 'departamentos',
+    label: 'Departamentos',
+    labelSingular: 'Departamento',
+    grupo: 'Geografía',
+    idField: 'id',
+    endpoint: '/shared/departamentos',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'codigo_ine', label: 'Código INE' },
+      { key: 'nombre', label: 'Nombre' }
+    ],
+    campos: [
+      { key: 'codigo_ine', label: 'Código INE', tipo: 'text', requerido: true, hint: 'Código numérico oficial, ej. 01' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre oficial, ej. Departamento de Chuquisaca' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id}`
+  },
+  {
+    key: 'provincias',
+    label: 'Provincias',
+    labelSingular: 'Provincia',
+    grupo: 'Geografía',
+    idField: 'id',
+    endpoint: '/shared/provincias',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'codigo_ine', label: 'Código INE' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'id_departamento', label: 'Departamento', resolver: (i) => i.departamento?.nombre || i.departamento_nombre || String(i.id_departamento ?? '-') }
+    ],
+    campos: [
+      { key: 'codigo_ine', label: 'Código INE', tipo: 'text', requerido: true, hint: 'Código numérico oficial, ej. 0110' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre oficial, ej. Oropeza' },
+      { key: 'id_departamento', label: 'Departamento', tipo: 'select', fuente: 'departamentos', requerido: true, hint: 'Seleccione el departamento al que pertenece la provincia' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id}`
+  },
+  {
+    key: 'municipios',
+    label: 'Municipios',
+    labelSingular: 'Municipio',
+    grupo: 'Geografía',
+    idField: 'id',
+    endpoint: '/shared/municipios',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'codigo_ine', label: 'Código INE' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'id_departamento', label: 'Departamento', resolver: (i) => i.departamento?.nombre || i.departamento_nombre || String(i.id_departamento ?? '-') },
+      { key: 'id_provincia', label: 'Provincia', resolver: (i) => i.provincia?.nombre || i.provincia_nombre || String(i.id_provincia ?? '-') }
+    ],
+    campos: [
+      { key: 'codigo_ine', label: 'Código INE', tipo: 'text', requerido: true, hint: 'Código numérico oficial, ej. 011001' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre oficial, ej. Sucre' },
+      { key: 'id_departamento', label: 'Departamento', tipo: 'select', fuente: 'departamentos', requerido: true, hint: 'Seleccione primero el departamento' },
+      { key: 'id_provincia', label: 'Provincia', tipo: 'select', fuente: 'provincias', dependeDe: 'id_departamento', requerido: true, hint: 'Se mostrarán solo las provincias del departamento elegido' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id}`
+  },
+
+  /* ═══════════ EDAN ═══════════ */
+  {
+    key: 'tiposEvento',
+    label: 'Tipos de evento',
+    labelSingular: 'Tipo de evento',
+    grupo: 'EDAN',
+    idField: 'id_tipo_evento',
+    endpoint: '/edan/tipo-evento',
+    columnas: [
+      { key: 'id_tipo_evento', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Tipo de evento, ej. Inundación, Sequía, Incendio' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Explique brevemente en qué consiste este tipo de evento' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_tipo_evento}`
+  },
+  {
+    key: 'estados',
+    label: 'Estados EDAN',
+    labelSingular: 'Estado EDAN',
+    grupo: 'EDAN',
+    idField: 'id_estado',
+    endpoint: '/edan/estados',
+    columnas: [
+      { key: 'id_estado', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'orden', label: 'Orden' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Estado del evento, ej. Activo, En proceso, Finalizado' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa qué significa este estado' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_estado}`
+  },
+  {
+    key: 'tiposLocalidad',
+    label: 'Tipos de localidad',
+    labelSingular: 'Tipo de localidad',
+    grupo: 'EDAN',
+    idField: 'id_tipo_localidad',
+    endpoint: '/edan/tipo-localidad',
+    columnas: [
+      { key: 'id_tipo_localidad', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'orden', label: 'Orden' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Tipo de localidad, ej. Comunidad, Barrio, OTB' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa qué tipo de localidad es' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_tipo_localidad}`
+  },
+  {
+    key: 'localidadesEstado',
+    label: 'Estados de localidad',
+    labelSingular: 'Estado de localidad',
+    grupo: 'EDAN',
+    idField: 'id_edan_localidad_estado',
+    endpoint: '/edan/localidades-estado',
+    columnas: [
+      { key: 'id_edan_localidad_estado', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'orden', label: 'Orden' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Estado de la localidad, ej. Registrada, Verificada, Atendida' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa qué significa este estado' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_edan_localidad_estado}`
+  },
+  {
+    key: 'gruposVulnerables',
+    label: 'Grupos vulnerables',
+    labelSingular: 'Grupo vulnerable',
+    grupo: 'EDAN',
+    idField: 'id_grupo_vulnerable',
+    endpoint: '/edan/grupo-vulnerable',
+    columnas: [
+      { key: 'id_grupo_vulnerable', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. GV-01' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Grupo vulnerable, ej. Mujeres embarazadas, Adultos mayores' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa al grupo y su situación de vulnerabilidad' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para usar en los reportes' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_grupo_vulnerable}`
+  },
+  {
+    key: 'gruposEtarios',
+    label: 'Grupos etarios',
+    labelSingular: 'Grupo etario',
+    grupo: 'EDAN',
+    idField: 'id_grupo_etario',
+    endpoint: '/edan/grupo-etario',
+    columnas: [
+      { key: 'id_grupo_etario', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. GE-01' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Rango de edad, ej. 0-4 años, 5-17 años, 18-59 años' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa el grupo etario' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para usar en los reportes' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_grupo_etario}`
+  },
+
+  /* ═══════════ AGRICULTURA Y PECUARIA ═══════════ */
+  {
+    key: 'cultivos',
+    label: 'Cultivos agrícolas',
+    labelSingular: 'Cultivo',
+    grupo: 'Agricultura y Pecuaria',
+    idField: 'id',
+    endpoint: '/shared/cultivos',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'grupo', label: 'Grupo' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Cultivo, ej. Maíz, Papa, Trigo, Quinua' },
+      { key: 'grupo', label: 'Grupo', tipo: 'select', requerido: true, opciones: opcionesCultivo, hint: 'Seleccione el grupo agrícola al que pertenece el cultivo' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id}`
+  },
+  {
+    key: 'pecuario',
+    label: 'Especies pecuarias',
+    labelSingular: 'Especie pecuaria',
+    grupo: 'Agricultura y Pecuaria',
+    idField: 'id',
+    endpoint: '/shared/pecuario',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'grupo', label: 'Grupo' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Especie, ej. Ganado bovino, Oveja, Llama' },
+      { key: 'grupo', label: 'Grupo', tipo: 'select', requerido: true, opciones: opcionesPecuario, hint: 'Seleccione el grupo pecuario al que pertenece la especie' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id}`
+  },
+
+  /* ═══════════ REPOSITORIO ═══════════ */
+  {
+    key: 'tiposDocumento',
+    label: 'Tipos de documento',
+    labelSingular: 'Tipo de documento',
+    grupo: 'Repositorio',
+    idField: 'id_tipo_documento',
+    endpoint: '/repositorio/tipos',
+    columnas: [
+      { key: 'id_tipo_documento', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' },
+      { key: 'tamano_maximo_bytes', label: 'Tamaño máx.', formato: 'bytes' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. REA_EDAN' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre del tipo de documento, ej. Reporte EDAN Localidad' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Indique para qué se usa este tipo de documento' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0, hint: 'Posición de visualización, ej. 1, 2, 3 (menor = primero)' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: se puede adjuntar documentos de este tipo' },
+      { key: 'requiere_versionado', label: 'Requiere versionado', tipo: 'bool', defecto: false, hint: 'Sí: el sistema guardará versiones históricas del documento' },
+      { key: 'extensiones_permitidas', label: 'Extensiones permitidas', tipo: 'text', defecto: 'pdf', hint: 'Sin punto y separadas por coma, ej. pdf, jpg, png' },
+      { key: 'tamano_maximo_bytes', label: 'Tamaño máximo (bytes)', tipo: 'number', defecto: 52428800, hint: 'Límite en bytes, ej. 52428800 = 50 MB, 10485760 = 10 MB' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_tipo_documento}`
+  },
+
+  /* ═══════════ SEGURIDAD ═══════════ */
+  {
+    key: 'roles',
+    label: 'Roles',
+    labelSingular: 'Rol',
+    grupo: 'Seguridad',
+    idField: 'id_rol',
+    endpoint: '/usuarios/roles',
+    columnas: [
+      { key: 'id_rol', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre del rol, ej. Super Administrador, Operador' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa qué puede hacer un usuario con este rol' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_rol}`
+  },
+  {
+    key: 'aplicaciones',
+    label: 'Aplicaciones',
+    labelSingular: 'Aplicación',
+    grupo: 'Seguridad',
+    idField: 'id_aplicacion',
+    endpoint: '/usuarios/aplicaciones',
+    columnas: [
+      { key: 'id_aplicacion', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. SINAGER_SAT' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre de la aplicación, ej. Sistema de Gestión de Riesgos' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa la finalidad de la aplicación' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: la aplicación se encuentra operativa' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_aplicacion}`
+  },
+  {
+    key: 'acciones',
+    label: 'Acciones',
+    labelSingular: 'Acción',
+    grupo: 'Seguridad',
+    idField: 'id_accion',
+    endpoint: '/usuarios/acciones',
+    columnas: [
+      { key: 'id_accion', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código de la acción, ej. CREATE, READ, UPDATE, DELETE' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre descriptivo, ej. Crear, Leer, Actualizar, Eliminar' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_accion}`
+  }
+]

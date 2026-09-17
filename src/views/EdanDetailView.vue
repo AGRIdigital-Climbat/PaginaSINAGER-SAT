@@ -324,7 +324,7 @@ function formatDate(d?: string) {
 </script>
 
 <style scoped>
-.detail-page { max-width: 1100px; margin: 0 auto; }
+.detail-page { max-width: 1400px; margin: 0 auto; }
 
 .detail-header-card {
   background: linear-gradient(135deg, var(--primary-dark), var(--primary));

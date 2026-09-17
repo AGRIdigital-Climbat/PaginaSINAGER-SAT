@@ -1,5 +1,56 @@
 <template>
   <div class="mapa-page rea-theme">
+    <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
+    <div class="filtros-card filtros-card-mapa">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? auth.departamentoNombre ?? '' : auth.municipioNombre ?? ''" disabled />
+        </div>
+        <div class="filtro-group">
+          <label>Tipo Evento</label>
+          <select v-model="filtroTipoEvento" class="input">
+            <option :value="null">Todos</option>
+            <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Desde</label>
+          <input type="date" v-model="filtroDesde" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Hasta</label>
+          <input type="date" v-model="filtroHasta" class="input" />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
     <div class="mapa-wrapper">
       <!-- Controles superiores -->
       <div class="map-top-controls">
@@ -49,8 +100,8 @@
       <!-- Estado vacío sobre el mapa -->
       <div v-if="mapReady && expedientesFiltrados.length === 0" class="empty-state-map">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        <p class="empty-state-title">Sin coordenadas</p>
-        <p class="empty-state-text">No hay reportes con coordenadas GPS para mostrar</p>
+        <p class="empty-state-title">{{ hayFiltrosMapa ? 'Sin resultados' : 'Sin coordenadas' }}</p>
+        <p class="empty-state-text">{{ hayFiltrosMapa ? 'No hay localidades con los filtros seleccionados' : 'No hay reportes con coordenadas GPS para mostrar' }}</p>
       </div>
 
       <!-- Galeria inferior: un naipe por localidad, clic = filtrar mapa -->
@@ -94,7 +145,7 @@
       </div>
 
       <!-- Filtro por fecha -->
-      <div v-if="fechasConReportes.length > 0" class="map-date-filter">
+      <div v-if="fechasConReportes.length > 0" ref="dateFilterEl" class="map-date-filter">
         <button
           v-for="fecha in fechasConReportes"
           :key="fecha.key"
@@ -167,22 +218,111 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
-import { catalogosService } from '../api/catalogos'
-import { edanV2Service, fotoUrlV2 } from '../api/edanV2'
+import { useCatalogosStore } from '../stores/catalogos'
+import { fotoUrlV2 } from '../api/edanV2'
 import { API_BASE_URL } from '../api/config'
+import { getMunicipiosGeoJson, filtrarGeoJson, type GeoScope } from '../utils/geojsonCache'
 
 const router = useRouter()
 const reportes = useReportesStore()
 const auth = useAuthStore()
+const catalogos = useCatalogosStore()
 
 const mapContainer = ref<HTMLDivElement | null>(null)
 const mapLoading = ref(false)
 const mapReady = ref(false)
-const mapLayer = ref<'street' | 'satellite'>('satellite')
+const mapLayer = ref<'street' | 'satellite'>('street')
 const fechaSeleccionada = ref<string | null>(null)
 const legendOpen = ref(false)
 const refreshing = ref(false)
 const fullscreenEl = ref<HTMLDivElement | null>(null)
+const dateFilterEl = ref<HTMLDivElement | null>(null)
+
+/* ══════════════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ══════════════ */
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroTipoEvento = ref<number | null>(null)
+const filtroDesde = ref('')
+const filtroHasta = ref('')
+
+const hayFiltrosMapa = computed(() =>
+  !!filtroTipoEvento.value || !!filtroDesde.value || !!filtroHasta.value ||
+  !!fechaSeleccionada.value || filtroDepto.value != null ||
+  filtroProv.value != null || filtroMun.value != null
+)
+
+/* Alcance efectivo para los polígonos: unidad mínima = municipio */
+const scopeGeo = computed<GeoScope>(() => {
+  if (alcanceGeo.value === 'municipio') return { idMunicipio: auth.idMunicipio }
+  if (alcanceGeo.value === 'departamento') return { idDepartamento: auth.idDepartamento }
+  return {
+    idDepartamento: filtroDepto.value ?? null,
+    idProvincia: filtroProv.value ?? null,
+    idMunicipio: filtroMun.value ?? null
+  }
+})
+
+let debounceGeo: ReturnType<typeof setTimeout> | null = null
+
+function paramsFiltrosGeo(): Record<string, unknown> {
+  const p: Record<string, unknown> = {}
+  if (alcanceGeo.value === 'nacional') {
+    if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  }
+  return p
+}
+
+async function cargarFiltradas() {
+  await reportes.loadLocalidadesFiltradas(paramsFiltrosGeo())
+  await prefetchFotos()
+}
+
+function programarRefetch() {
+  if (debounceGeo) clearTimeout(debounceGeo)
+  debounceGeo = setTimeout(() => {
+    void cargarFiltradas()
+  }, 350)
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+  programarRefetch()
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  programarRefetch()
+}
+
+function onMunChange() {
+  programarRefetch()
+}
+
+function clearFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+  fechaSeleccionada.value = null
+  programarRefetch()
+}
 
 const selectedExpediente = ref<any>(null)
 const sheetVisible = ref(false)
@@ -192,6 +332,7 @@ let clusterGroup: any = null
 let streetLayer: any = null
 let satelliteLayer: any = null
 let leafletLib: any = null
+let municipioLayer: any = null
 
 const fotoCache = new Map<string, string>()
 const fotoCacheReady = ref(0)
@@ -232,9 +373,23 @@ const fechasConReportes = computed(() => {
     .map(([key, data]) => ({ key, ...data }))
 })
 
+function matchRangoFecha(e: any): boolean {
+  if (!filtroDesde.value && !filtroHasta.value) return true
+  const fe = e.fecha_evento ? new Date(e.fecha_evento).getTime() : 0
+  if (!fe) return false
+  if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
+  if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  return true
+}
+
 const expedientesFiltrados = computed(() => {
-  if (!fechaSeleccionada.value) return expedientes.value
-  return expedientes.value.filter(e => (e.fecha_evento || '') === fechaSeleccionada.value)
+  return expedientes.value.filter(e => {
+    if (fechaSeleccionada.value && (e.fecha_evento || '') !== fechaSeleccionada.value) return false
+    if (filtroTipoEvento.value != null &&
+        String(e.tipo_evento?.id_tipo_evento ?? e.tipo_evento?.idTipoEvento ?? '') !== String(filtroTipoEvento.value)) return false
+    if (!matchRangoFecha(e)) return false
+    return true
+  })
 })
 
 function getFotoUrl(ruta: string): string {
@@ -376,9 +531,9 @@ onMounted(async () => {
   mapLoading.value = true
   document.addEventListener('click', onGlobalClick, true)
   try {
-    const ok = await reportes.loadReportesV2()
-    if (!ok) await reportes.loadReportes()
-    await prefetchFotos()
+    if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
+    if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+    await cargarFiltradas()
     if (fechasConReportes.value.length > 0) {
       fechaSeleccionada.value = fechasConReportes.value[fechasConReportes.value.length - 1].key
     }
@@ -392,6 +547,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  if (debounceGeo) clearTimeout(debounceGeo)
   document.removeEventListener('click', onGlobalClick, true)
   if (mapInstance) {
     mapInstance.remove()
@@ -402,12 +558,28 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onEscKey)
 })
 
-watch(fechaSeleccionada, async () => {
+watch(expedientesFiltrados, async () => {
   clearFocus()
   if (mapInstance && clusterGroup) {
     await rebuildMarkers()
     fitMapBounds()
   }
+})
+
+watch(scopeGeo, async () => {
+  if (mapInstance && leafletLib) {
+    await loadGeoJson(leafletLib, mapInstance)
+  }
+})
+
+function scrollChipsAlFinal() {
+  const el = dateFilterEl.value
+  if (el) el.scrollLeft = el.scrollWidth
+}
+
+watch(fechasConReportes, async () => {
+  await nextTick()
+  scrollChipsAlFinal()
 })
 
 watch(mapLayer, (newLayer) => {
@@ -570,9 +742,7 @@ async function updateMarkersOnly() {
   refreshing.value = true
   focusedLocalidad.value = null
   try {
-    const ok = await reportes.loadReportesV2()
-    if (!ok) await reportes.loadReportes()
-    await prefetchFotos()
+    await cargarFiltradas()
     await rebuildMarkers()
     fitMapBounds()
   } catch (e) {
@@ -613,18 +783,14 @@ async function initMap() {
       zoomAnimation: true
     })
 
-    streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      subdomains: ['a', 'b', 'c', 'd'], maxZoom: 19, crossOrigin: true
+    streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, crossOrigin: true
     })
     satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19, crossOrigin: true
     })
-    const labelsLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-      subdomains: ['a', 'b', 'c', 'd'], maxZoom: 19, pane: 'overlayPane', crossOrigin: true
-    })
 
-    satelliteLayer.addTo(map)
-    labelsLayer.addTo(map)
+    streetLayer.addTo(map)
 
     clusterGroup = L.markerClusterGroup({
       maxClusterRadius: 60,
@@ -883,7 +1049,10 @@ function fitMapBounds() {
     })
   })
   const validos = puntos.filter(([lat, lon]) => !isNaN(lat) && !isNaN(lon) && isFinite(lat) && isFinite(lon))
-  if (validos.length === 0) return
+  if (validos.length === 0) {
+    poligonosFitBounds()
+    return
+  }
   if (validos.length === 1) {
     mapInstance.setView(validos[0], 14)
   } else {
@@ -898,24 +1067,32 @@ function formatDate(d: string) {
 
 async function loadGeoJson(L: any, map: any) {
   try {
-    const municipioId = auth.idMunicipio
-    if (!municipioId) return
-    let geoJson: any = null
-    try {
-      geoJson = await edanV2Service.getMunicipioGeoJson(municipioId)
-    } catch { /* v2 falla */ }
-    if (!geoJson) {
-      try {
-        geoJson = await catalogosService.getMunicipioGeoJson(municipioId)
-      } catch { /* v1 falla */ }
+    if (municipioLayer) {
+      map.removeLayer(municipioLayer)
+      municipioLayer = null
     }
-    if (!geoJson) return
-    L.geoJSON(geoJson, {
-      style: { color: '#EA580C', weight: 2.5, opacity: 0.8, fillColor: '#FFEDD5', fillOpacity: 0.15, interactive: false }
-    }).addTo(map)
+    const geo = await getMunicipiosGeoJson()
+    if (!geo || !Array.isArray(geo.features)) return
+    if (!municipioLayer) {
+      municipioLayer = L.geoJSON(null, {
+        style: { color: '#EA580C', weight: 2.5, opacity: 0.8, fillColor: '#FFEDD5', fillOpacity: 0.15, interactive: false }
+      }).addTo(map)
+    }
+    municipioLayer.clearLayers()
+    municipioLayer.addData(filtrarGeoJson(geo, scopeGeo.value))
   } catch (e) {
     console.error('[MapaView] loadGeoJson: error', e)
   }
+}
+
+function poligonosFitBounds() {
+  if (!municipioLayer || !mapInstance) return
+  try {
+    const bounds = municipioLayer.getBounds()
+    if (bounds && bounds.isValid()) {
+      mapInstance.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 })
+    }
+  } catch { /* noop */ }
 }
 </script>
 
@@ -925,6 +1102,75 @@ async function loadGeoJson(L: any, map: any) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */
+
+.filtros-card-mapa {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 768px) {
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
 }
 
 .mapa-wrapper {
@@ -1043,11 +1289,21 @@ async function loadGeoJson(L: any, map: any) {
 .empty-state-text { font-size: 13px; color: var(--gray-500); }
 
 .map-date-filter {
-  position: absolute; bottom: 12px; left: 12px; right: 12px;
-  display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px;
-  z-index: 1000; max-width: calc(100% - 24px); scrollbar-width: none;
+  position: absolute; bottom: 10px; left: 12px; right: 12px;
+  display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden;
+  padding: 10px 12px 2px;
+  z-index: 1000; max-width: calc(100% - 24px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(156, 163, 175, 0.6) transparent;
+  overscroll-behavior-x: contain;
 }
-.map-date-filter::-webkit-scrollbar { display: none; }
+.map-date-filter::-webkit-scrollbar { height: 5px; }
+.map-date-filter::-webkit-scrollbar-track { background: transparent; }
+.map-date-filter::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.6);
+  border-radius: 999px;
+}
+.map-date-filter::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.85); }
 .map-date-filter .btn-date-chip {
   background: rgba(255,255,255,0.82);
   backdrop-filter: blur(6px);
@@ -1055,6 +1311,7 @@ async function loadGeoJson(L: any, map: any) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  flex-shrink: 0;
 }
 .chip-date { font-weight: 600; }
 .chip-count {

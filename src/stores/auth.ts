@@ -29,6 +29,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const alcanceConfirmado = ref(false)
+  const welcomeToast = ref<string | null>(null)
+  const expiresAt = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!token.value)
   const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2)
@@ -58,6 +60,7 @@ export const useAuthStore = defineStore('auth', () => {
         idMunicipio.value = userData.idMunicipio
         municipioNombre.value = userData.municipioNombre
         alcanceConfirmado.value = userData.alcanceConfirmado ?? false
+        expiresAt.value = userData.expiresAt ?? null
       } catch {
         logout()
       }
@@ -83,7 +86,8 @@ export const useAuthStore = defineStore('auth', () => {
       provinciaNombre: provinciaNombre.value,
       idMunicipio: idMunicipio.value,
       municipioNombre: municipioNombre.value,
-      alcanceConfirmado: alcanceConfirmado.value
+      alcanceConfirmado: alcanceConfirmado.value,
+      expiresAt: expiresAt.value
     }))
   }
 
@@ -106,6 +110,9 @@ export const useAuthStore = defineStore('auth', () => {
     idMunicipio.value = data.municipio?.id ?? null
     municipioNombre.value = data.municipio?.nombre ?? null
     alcanceConfirmado.value = false
+    expiresAt.value = data.expires_at ?? null
+    welcomeToast.value = `Bienvenido, ${data.nombre || usuario.value || 'Usuario'}`
+    if (data.rol) welcomeToast.value += ` — ${data.rol}`
     saveToStorage()
   }
 
@@ -164,14 +171,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function updateProfile(updates: Partial<{
     nombre: string
+    correo: string
     celular: string
+    cargo: string
     comunidad: string
-    id_departamento: number
-    id_provincia: number
-    id_municipio: number
-    departamentoNombre: string
-    provinciaNombre: string
-    municipioNombre: string
   }>) {
     if (!userId.value) return false
     isLoading.value = true
@@ -179,23 +182,18 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const apiPayload: Record<string, any> = {}
       if (updates.nombre) apiPayload.nombre = updates.nombre
+      if (updates.correo !== undefined) apiPayload.correo = updates.correo
       if (updates.celular !== undefined) apiPayload.celular = updates.celular
+      if (updates.cargo !== undefined) apiPayload.cargo = updates.cargo
       if (updates.comunidad !== undefined) apiPayload.comunidad = updates.comunidad
-      if (updates.id_departamento) apiPayload.id_departamento = updates.id_departamento
-      if (updates.id_provincia) apiPayload.id_provincia = updates.id_provincia
-      if (updates.id_municipio) apiPayload.id_municipio = updates.id_municipio
 
       await authService.updateUsuario(userId.value, apiPayload)
 
       if (updates.nombre) nombre.value = updates.nombre
+      if (updates.correo !== undefined) correo.value = updates.correo
       if (updates.celular !== undefined) celular.value = updates.celular
+      if (updates.cargo !== undefined) cargo.value = updates.cargo
       if (updates.comunidad !== undefined) comunidad.value = updates.comunidad
-      if (updates.id_departamento) idDepartamento.value = updates.id_departamento
-      if (updates.id_provincia) idProvincia.value = updates.id_provincia
-      if (updates.id_municipio) idMunicipio.value = updates.id_municipio
-      if (updates.departamentoNombre) departamentoNombre.value = updates.departamentoNombre
-      if (updates.provinciaNombre) provinciaNombre.value = updates.provinciaNombre
-      if (updates.municipioNombre) municipioNombre.value = updates.municipioNombre
 
       saveToStorage()
       return true
@@ -226,8 +224,21 @@ export const useAuthStore = defineStore('auth', () => {
     idMunicipio.value = null
     municipioNombre.value = null
     alcanceConfirmado.value = false
+    expiresAt.value = null
     localStorage.removeItem(STORAGE_KEY_TOKEN)
     localStorage.removeItem(STORAGE_KEY_USER)
+  }
+
+  /** true si hay fecha de expiración registrada y ya venció. */
+  function estaExpirada(): boolean {
+    if (!expiresAt.value) return false
+    return Date.now() >= new Date(expiresAt.value).getTime()
+  }
+
+  /** true si la sesión en memoria quedó huérfana (localStorage borrado). */
+  function cacheEliminado(): boolean {
+    if (!token.value) return false
+    return !localStorage.getItem(STORAGE_KEY_TOKEN) && !localStorage.getItem(STORAGE_KEY_USER)
   }
 
   function confirmarAlcance() {
@@ -235,11 +246,18 @@ export const useAuthStore = defineStore('auth', () => {
     saveToStorage()
   }
 
+  function consumeWelcomeToast(): string | null {
+    const msg = welcomeToast.value
+    welcomeToast.value = null
+    return msg
+  }
+
   return {
     token, userId, usuario, nombre, idRol, rol, celular, carnet,
     comunidad, cargo, correo, idDepartamento, departamentoNombre, idProvincia,
-    provinciaNombre, idMunicipio, municipioNombre,
-    isLoading, error, isAuthenticated, isAdmin, alcance, alcanceConfirmado,
-    loadFromStorage, login, register, updateProfile, logout, confirmarAlcance
+    provinciaNombre, idMunicipio, municipioNombre, expiresAt,
+    isLoading, error, isAuthenticated, isAdmin, alcance, alcanceConfirmado, welcomeToast,
+    loadFromStorage, login, register, updateProfile, logout, confirmarAlcance, consumeWelcomeToast,
+    estaExpirada, cacheEliminado
   }
 })

@@ -4,7 +4,7 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">Reportes EDAN</h1>
-        <p class="page-subtitle">{{ isMunicipalUser ? 'Localidades EDAN de su municipio' : 'Localidades EDAN registradas por su equipo' }}</p>
+        <p class="page-subtitle">{{ subtitle }}</p>
       </div>
       <router-link to="/sinagersat/edanlocal/nuevo" class="btn btn-primary btn-head">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -12,7 +12,58 @@
       </router-link>
     </div>
 
-    <!-- ═══════ FILTROS SEGMENTADOS ═══════ -->
+    <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
+    <div class="filtros-card">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? auth.departamentoNombre ?? '' : auth.municipioNombre ?? ''" disabled />
+        </div>
+        <div class="filtro-group">
+          <label>Tipo Evento</label>
+          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
+            <option :value="null">Todos</option>
+            <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Desde</label>
+          <input type="date" v-model="filtroDesde" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Hasta</label>
+          <input type="date" v-model="filtroHasta" class="input" />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ FILTROS SEGMENTADOS (ESTADOS) ═══════ -->
     <div class="filtros-bar">
       <button
         v-for="s in stats"
@@ -46,8 +97,8 @@
 
     <div v-else-if="filtered.length === 0" class="empty-state">
       <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-      <p class="empty-title">{{ searchInput ? 'Sin resultados' : 'No hay localidades registradas' }}</p>
-      <p class="empty-text">{{ searchInput ? 'Pruebe con otro nombre o tipo de localidad' : 'Cree su primer reporte desde "Nuevo Reporte"' }}</p>
+      <p class="empty-title">{{ hayFiltros ? 'Sin resultados' : 'No hay localidades registradas' }}</p>
+      <p class="empty-text">{{ hayFiltros ? 'Pruebe con otros filtros o nombre de localidad' : 'Cree su primer reporte desde "Nuevo Reporte"' }}</p>
     </div>
 
     <!-- ═══════ LISTA DE TARJETAS ═══════ -->
@@ -123,14 +174,46 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
+import { useCatalogosStore } from '../stores/catalogos'
+import { edanV2Service } from '../api/edanV2'
 import type { ReporteResumen } from '../types'
 
 const router = useRouter()
 const reportes = useReportesStore()
 const auth = useAuthStore()
+const catalogos = useCatalogosStore()
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+const subtitle = computed(() => {
+  if (alcanceGeo.value === 'nacional') return 'Localidades EDAN de todo el país'
+  if (alcanceGeo.value === 'departamento') return 'Localidades EDAN de su departamento'
+  return 'Localidades EDAN de su municipio'
+})
 
 const searchInput = ref('')
-const filtro = ref<'todos' | 'borrador' | 'enviadoUgr' | 'aprobadoUgr' | 'rechazadoUgr'>('todos')
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroTipoEvento = ref<number | null>(null)
+const filtroDesde = ref('')
+const filtroHasta = ref('')
+
+const hayFiltros = computed(() =>
+  !!searchInput.value || !!filtroDesde.value || !!filtroHasta.value ||
+  filtroTipoEvento.value != null || filtroDepto.value != null ||
+  filtroProv.value != null || filtroMun.value != null
+)
+const filtro = ref<string | number>('todos')
+
+/** Catálogo de estados de localidad cargado desde /edan/localidades-estado. */
+const localidadEstados = ref<any[]>([])
 const confirm = ref<{ open: boolean; titulo: string; mensaje: string; id: number | null }>({ open: false, titulo: '', mensaje: '', id: null })
 const deleting = ref(false)
 const toast = ref<{ visible: boolean; message: string; error?: boolean }>({ visible: false, message: '' })
@@ -154,14 +237,7 @@ const ESTADOS: Record<number, EstadoInfo> = {
   5: { key: 'aprobadoAjuste', label: 'Aprobado con ajuste', color: '#047857' }
 }
 
-const FILTRO_A_ESTADO: Record<string, string> = {
-  borrador: 'borrador',
-  enviadoUgr: 'enviadoUgr',
-  aprobadoUgr: 'aprobadoUgr',
-  rechazadoUgr: 'rechazadoUgr'
-}
-
-function estadoInfo(r: any): EstadoInfo {
+function estadoNum(r: any): number {
   let id = r.idEdanLocalidadEstado ?? r.id_estado ?? r.estado?.id_estado
   if (id == null) {
     const n = String(r.estado?.nombre || r.estadoLocalidad || '').toLowerCase()
@@ -172,16 +248,28 @@ function estadoInfo(r: any): EstadoInfo {
     else if (n.includes('enviado')) id = 2
     else id = 1
   }
-  return ESTADOS[Number(id)] || ESTADOS[1]
+  return Number(id) || 1
+}
+
+function estadoInfo(r: any): EstadoInfo {
+  return ESTADOS[estadoNum(r)] || ESTADOS[1]
 }
 
 /* ══════════════ LISTA FILTRADA ══════════════ */
 
+function matchFechas(r: any): boolean {
+  if (!filtroDesde.value && !filtroHasta.value) return true
+  const fe = r.fechaEvento ? new Date(r.fechaEvento).getTime() : 0
+  if (!fe) return false
+  if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
+  if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  return true
+}
+
 const filtered = computed(() => {
-  let list = reportes.reportes.filter((r: any) => !r.pendienteEliminacion)
-  if (filtro.value !== 'todos') {
-    const target = FILTRO_A_ESTADO[filtro.value]
-    list = list.filter((r: any) => estadoInfo(r).key === target)
+  let list = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && matchFechas(r))
+  if (typeof filtro.value === 'number') {
+    list = list.filter((r: any) => estadoNum(r) === filtro.value)
   }
   const q = searchInput.value.trim().toLowerCase()
   if (q) {
@@ -195,18 +283,32 @@ const filtered = computed(() => {
   )
 })
 
-type FiltroKey = 'todos' | 'borrador' | 'enviadoUgr' | 'aprobadoUgr' | 'rechazadoUgr'
-
 const stats = computed(() => {
-  const base = reportes.reportes.filter((r: any) => !r.pendienteEliminacion)
-  const contar = (keys: string[]) => base.filter((r: any) => keys.includes(estadoInfo(r).key)).length
-  const items: Array<{ key: FiltroKey; label: string; count: number }> = [
-    { key: 'todos', label: 'Todas', count: base.length },
-    { key: 'borrador', label: 'Borrador', count: contar(['borrador']) },
-    { key: 'enviadoUgr', label: 'Enviado', count: contar(['enviadoUgr', 'enRevisionUgr']) },
-    { key: 'aprobadoUgr', label: 'Aprobado', count: contar(['aprobadoUgr', 'aprobadoAjuste']) },
-    { key: 'rechazadoUgr', label: 'Rechazado', count: contar(['rechazadoUgr']) }
-  ]
+  const base = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && matchFechas(r))
+  const contadores = new Map<number, number>()
+  for (const r of base) {
+    const id = estadoNum(r)
+    contadores.set(id, (contadores.get(id) ?? 0) + 1)
+  }
+  const items: Array<{ key: string | number; label: string; count: number }> = []
+  const catalogo = [...localidadEstados.value].sort((a, b) => Number(a?.orden ?? 0) - Number(b?.orden ?? 0))
+  if (catalogo.length) {
+    for (const est of catalogo) {
+      const id = Number(est?.idEdanLocalidadEstado ?? est?.id_edan_localidad_estado ?? est?.id ?? 0)
+      if (!id) continue
+      items.push({
+        key: id,
+        label: String(est?.nombre ?? ESTADOS[id]?.label ?? `Estado ${id}`),
+        count: contadores.get(id) ?? 0
+      })
+    }
+  } else {
+    for (const [id, e] of Object.entries(ESTADOS).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      const nid = Number(id)
+      items.push({ key: nid, label: e.label, count: contadores.get(nid) ?? 0 })
+    }
+  }
+  items.unshift({ key: 'todos', label: 'Todas', count: base.length })
   return items
 })
 
@@ -303,15 +405,71 @@ function formatDate(d: string) {
   return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-const isMunicipalUser = computed(() => auth.idRol === 6)
+/* ══════════════ FILTROS GEOGRAFÍA / TIPO EVENTO (vía API) ══════════════ */
 
-onMounted(() => {
-  reportes.loadReportes()
+let debounceFiltros: ReturnType<typeof setTimeout> | null = null
+
+function paramsFiltros(): Record<string, any> {
+  const p: Record<string, any> = {}
+  if (alcanceGeo.value === 'nacional') {
+    if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  }
+  if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
+  return p
+}
+
+function aplicarFiltros() {
+  if (debounceFiltros) clearTimeout(debounceFiltros)
+  debounceFiltros = setTimeout(() => {
+    reportes.loadLocalidadesFiltradas(paramsFiltros())
+  }, 350)
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+  aplicarFiltros()
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  aplicarFiltros()
+}
+
+function onMunChange() {
+  aplicarFiltros()
+}
+
+function onTipoEventoChange() {
+  aplicarFiltros()
+}
+
+function clearFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+  aplicarFiltros()
+}
+
+onMounted(async () => {
+  if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
+  if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+  reportes.loadLocalidadesFiltradas()
+  edanV2Service.getLocalidadesEstados()
+    .then((d) => { localidadEstados.value = d || [] })
+    .catch(() => { localidadEstados.value = [] })
 })
 </script>
 
 <style scoped>
-.historial-page { max-width: 1080px; margin: 0 auto; }
+.historial-page { max-width: 1400px; margin: 0 auto; }
 
 .page-head {
   display: flex;
@@ -372,6 +530,74 @@ onMounted(() => {
 }
 
 .filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+/* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */
+
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 768px) {
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
+}
 
 /* ═══════ TOOLBAR ═══════ */
 

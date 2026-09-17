@@ -29,3 +29,31 @@ export function getHomeRoute(idRol: number | null): string {
 export function getNombreRol(idRol: number | null): string {
   return (idRol && ROLES[idRol]) || 'Operador'
 }
+
+export interface AlcanceFiltro {
+  idRol: number | null
+  idMunicipio?: number | null
+  idDepartamento?: number | null
+  userId?: number | null
+}
+
+export function filterByAlcance<T extends Record<string, any>>(
+  items: T[],
+  { idRol, idMunicipio, idDepartamento, userId }: AlcanceFiltro
+): T[] {
+  const a = getAlcance(idRol)
+  if (a === 'municipio') {
+    return items.filter((e) => e.municipio?.id === idMunicipio)
+  }
+  if (a === 'departamento') {
+    return items.filter(
+      (e) => (e.municipio?.id_departamento ?? e.municipio?.idDepartamento) === idDepartamento
+    )
+  }
+  if (a === 'propio') {
+    return items.filter(
+      (e) => (e.idUsuario ?? e.id_usuario) === userId
+    )
+  }
+  return items
+}

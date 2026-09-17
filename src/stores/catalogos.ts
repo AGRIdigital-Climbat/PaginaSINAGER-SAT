@@ -6,7 +6,6 @@ import type {
   Municipio,
   TipoEvento,
   Estado,
-  Categoria,
   Rol,
   TipoLocalidad,
   CultivoCatalogo,
@@ -27,8 +26,10 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   const gruposEtarios = ref<GrupoEtarioCatalogo[]>([])
   const gruposVulnerables = ref<GrupoVulnerableCatalogo[]>([])
   const estados = ref<Estado[]>([])
-  const categorias = ref<Categoria[]>([])
   const roles = ref<Rol[]>([])
+
+  const porNombre = (a: { nombre?: string }, b: { nombre?: string }) =>
+    String(a.nombre ?? '').localeCompare(String(b.nombre ?? ''), 'es')
 
   const isLoadingDepartamentos = ref(false)
   const isLoadingProvincias = ref(false)
@@ -38,7 +39,7 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   async function fetchDepartamentos() {
     isLoadingDepartamentos.value = true
     try {
-      departamentos.value = await catalogosService.getDepartamentos()
+      departamentos.value = [...(await catalogosService.getDepartamentos())].sort(porNombre)
     } catch {
       departamentos.value = []
     } finally {
@@ -51,7 +52,7 @@ export const useCatalogosStore = defineStore('catalogos', () => {
     provincias.value = []
     municipios.value = []
     try {
-      provincias.value = await catalogosService.getProvincias(idDepartamento)
+      provincias.value = [...(await catalogosService.getProvincias(idDepartamento))].sort(porNombre)
     } catch {
       provincias.value = []
     } finally {
@@ -63,7 +64,7 @@ export const useCatalogosStore = defineStore('catalogos', () => {
     isLoadingMunicipios.value = true
     municipios.value = []
     try {
-      municipios.value = await catalogosService.getMunicipios(idProvincia, idDepartamento)
+      municipios.value = [...(await catalogosService.getMunicipios(idProvincia, idDepartamento))].sort(porNombre)
     } catch {
       municipios.value = []
     } finally {
@@ -74,15 +75,13 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   async function fetchCatalogs() {
     isLoadingCatalogs.value = true
     try {
-      const [tipos, eds, cats, rolesList] = await Promise.all([
+      const [tipos, eds, rolesList] = await Promise.all([
         catalogosService.getTiposEvento(),
         catalogosService.getEstados(),
-        catalogosService.getCategorias(),
         catalogosService.getRoles()
       ])
-      tiposEvento.value = tipos
+      tiposEvento.value = [...tipos].sort(porNombre)
       estados.value = eds
-      categorias.value = cats
       roles.value = rolesList
     } catch {
     } finally {
@@ -149,7 +148,7 @@ export const useCatalogosStore = defineStore('catalogos', () => {
   return {
     departamentos, provincias, municipios, tiposEvento, tiposLocalidad,
     cultivos, pecuario, gruposEtarios, gruposVulnerables,
-    estados, categorias, roles,
+    estados, roles,
     isLoadingDepartamentos, isLoadingProvincias, isLoadingMunicipios, isLoadingCatalogs,
     fetchDepartamentos, fetchProvincias, fetchMunicipios, fetchCatalogs, fetchRoles,
     fetchTiposLocalidad, fetchCultivos, fetchPecuario, fetchGruposEtarios, fetchGruposVulnerables,

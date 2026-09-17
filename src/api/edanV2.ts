@@ -133,9 +133,44 @@ export const edanV2Service = {
   },
 
   /** Mis EDANs consolidados con localidades. */
-  async misReportes() {
-    const { data } = await apiV2.get('/edan/mis-reportes')
+  async misReportes(opts: { idUsuario?: number | null; limit?: number } = {}) {
+    const { data } = await apiV2.get('/edan/mis-reportes', {
+      params: {
+        id_usuario: opts.idUsuario ?? undefined,
+        limit: opts.limit ?? undefined
+      }
+    })
     return unwrapList(data)
+  },
+
+  /**
+   * GET /edan/ (v2): lista EDANs con filtros server-side.
+   * La API pagina en chunks de 500; se recorre hasta maxItems.
+   * Envelope: `{data:[...]}` o `{data:{items:[...]}}` (también
+   * localidades/results/records según endpoint).
+   */
+  async listarEdanes(params: Record<string, any> = {}, maxItems = 10000) {
+    const out: any[] = []
+    const chunk = 500
+    const q: Record<string, any> = {}
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') q[k] = v
+    })
+    let skip = 0
+    while (skip < maxItems) {
+      const { data } = await apiV2.get('/edan/', {
+        params: { skip, limit: chunk, ...q }
+      })
+      const body = data?.data ?? data
+      const rawItems = Array.isArray(body)
+        ? body
+        : body?.items ?? body?.localidades ?? body?.results ?? body?.records ?? body?.data
+      const items = Array.isArray(rawItems) ? rawItems : []
+      out.push(...items.map(toCamelCase))
+      if (!items.length || items.length < chunk) break
+      skip += items.length
+    }
+    return out
   },
 
   /** Lista ligera de estados de mis EDANs (para badges). */
@@ -147,6 +182,12 @@ export const edanV2Service = {
   /** Catálogo de estados de EDAN (para badges dinámicos). */
   async getEstadosEdan() {
     const { data } = await apiV2.get('/edan/estados')
+    return unwrapList(data)
+  },
+
+  /** Catálogo de estados de localidad (resp UGR): {id_edan_localidad_estado, nombre, ...}. */
+  async getLocalidadesEstados() {
+    const { data } = await apiV2.get('/edan/localidades-estado')
     return unwrapList(data)
   },
 

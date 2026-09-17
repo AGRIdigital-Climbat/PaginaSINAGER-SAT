@@ -3,8 +3,10 @@ import { createPinia } from 'pinia'
 import router from './router'
 import App from './App.vue'
 import { useAuthStore } from './stores/auth'
+import { iniciarVigilanciaSesion } from './utils/sessionWatcher'
 import 'leaflet/dist/leaflet.css'
 import './styles/global.css'
+import './styles/motoria-shared.css'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -27,5 +29,6 @@ if (typeof window !== 'undefined') {
 
 const auth = useAuthStore()
 auth.loadFromStorage()
+iniciarVigilanciaSesion()
 
 app.mount('#app')
