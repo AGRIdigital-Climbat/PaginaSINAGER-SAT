@@ -19,6 +19,13 @@
       </div>
     </div>
 
+    <AprobacionTimeline
+      v-if="edan?.idEdan"
+      :id-edan="Number(edan.idEdan)"
+      :edan-id-departamento="edanDepartamentoId"
+      :edan-id-municipio="edanMunicipioId"
+    />
+
     <div class="detail-layout">
       <div class="detail-main">
         <div class="detail-document">
@@ -28,9 +35,6 @@
             <div class="doc-header-top">
               <div>
                 <h2>EDAN MUNICIPAL</h2>
-              </div>
-              <div class="doc-header-right">
-                <span class="badge" :class="getEstadoBadgeClass(estadoNombre)">{{ estadoNombre }}</span>
               </div>
             </div>
             <div class="doc-header-codigo" v-if="codigoEdan && codigoEdan !== 'Sin código'">
@@ -691,7 +695,9 @@
       :visible="showPdfModal"
       :html="pdfHtml"
       :nombre-archivo="pdfNombre"
+      :modo-prueba="pdfModoPrueba"
       @cerrar="cerrarPdf"
+      @modo-prueba-cambio="cambiarModoPrueba"
     />
 
   </div>
@@ -707,7 +713,6 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getEstadoBadgeClass } from '../utils/estados'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { repositorioService, parseResultadoFirma } from '../api/repositorio'
@@ -719,6 +724,7 @@ import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
 import { catalogosService } from '../api/catalogos'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
+import AprobacionTimeline from '../components/edan/AprobacionTimeline.vue'
 
 interface PhotoEntry {
   url: string
@@ -771,6 +777,9 @@ const showPdfModal = ref(false)
 const pdfHtml = ref('')
 const pdfNombre = ref('EDAN.pdf')
 const pdfGenerando = ref(false)
+const pdfModoPrueba = ref(true)
+const pdfRaw = ref<Record<string, any> | null>(null)
+const pdfTiposEvento = ref<any[] | undefined>(undefined)
 
 const SECTION_SLUGS: Record<string, string> = {
   establecimientosSalud: 'salud-establecimientos',
@@ -797,6 +806,22 @@ const SECTION_LABELS: Record<string, string> = {
 }
 
 const localidades = computed(() => Array.isArray(edan.value?.localidades) ? edan.value.localidades : [])
+
+const edanMunicipioId = computed(() => {
+  const v = edan.value?.idMunicipio ?? edan.value?.id_municipio
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+const edanDepartamentoId = computed(() => {
+  const v =
+    edan.value?.idDepartamento ??
+    edan.value?.id_departamento ??
+    edan.value?.municipio?.idDepartamento ??
+    edan.value?.municipio?.id_departamento ??
+    edan.value?.departamento?.id
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
 
 const estadoNombre = computed(() => {
   const s = edan.value?.estado
@@ -1243,7 +1268,9 @@ async function exportarPdf() {
     } catch {
       tiposEvento = undefined
     }
-    const resultado = generarHtmlFormularioEdan(raw, tiposEvento)
+    pdfRaw.value = raw
+    pdfTiposEvento.value = tiposEvento
+    const resultado = generarHtmlFormularioEdan({ ...raw, modoPrueba: pdfModoPrueba.value }, tiposEvento)
     pdfHtml.value = resultado.html
     pdfNombre.value = resultado.nombreArchivo + '.pdf'
     showPdfModal.value = true
@@ -1257,6 +1284,18 @@ async function exportarPdf() {
 function cerrarPdf() {
   showPdfModal.value = false
   pdfHtml.value = ''
+}
+
+async function cambiarModoPrueba(valor: boolean) {
+  pdfModoPrueba.value = valor
+  if (!pdfRaw.value) return
+  try {
+    const resultado = generarHtmlFormularioEdan({ ...pdfRaw.value, modoPrueba: valor }, pdfTiposEvento.value)
+    pdfHtml.value = resultado.html
+    pdfNombre.value = resultado.nombreArchivo + '.pdf'
+  } catch (error: any) {
+    window.alert(error?.message || 'No se pudo regenerar la vista previa.')
+  }
 }
 
 function onFileChange(e: Event) {

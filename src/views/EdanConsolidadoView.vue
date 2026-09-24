@@ -129,9 +129,12 @@
         <div class="card-row-top">
           <span class="estado-dot" :style="{ background: estadoColor(e) }"></span>
           <span class="card-tipo">{{ tipoEvento(e) || codigo(e) }}</span>
-          <span class="card-badge" :class="estadoBadgeClass(estadoNombre(e))">
-            {{ estadoNombre(e) }}
-          </span>
+          <div class="card-aprob" @click.stop>
+            <AprobacionMini
+              :id-edan="Number(e.idEdan ?? e.id_edan)"
+              :data="aprobPorEdan[Number(e.idEdan ?? e.id_edan)] ?? null"
+            />
+          </div>
           <button
             class="card-expand"
             :class="{ 'is-open': expandedId === e.idEdan }"
@@ -237,21 +240,23 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { edanV2Service } from '../api/edanV2'
+import { edanV2Service, type AprobacionesEdan } from '../api/edanV2'
 import { repositorioService } from '../api/repositorio'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { useCatalogosStore } from '../stores/catalogos'
 import { scopeParamsPorRol } from '../utils/scope'
+import AprobacionMini from '../components/edan/AprobacionMini.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
-const { color: estadoColorDinamico, badgeClass: estadoBadgeClass, cargar: cargarEstados, estados: estadosCatalog } = useEstadosEdan()
+const { color: estadoColorDinamico, cargar: cargarEstados, estados: estadosCatalog } = useEstadosEdan()
 
 const edanes = ref<any[]>([])
 const query = ref('')
 const loading = ref(true)
 const loadError = ref('')
+const aprobPorEdan = ref<Record<number, AprobacionesEdan>>({})
 
 const tipos = ref<any[]>([])
 const docsPorEdan = ref<Record<number, any[]>>({})
@@ -563,6 +568,7 @@ async function cargarCatalogosYDocumentos() {
     tipos.value = []
   }
   docsPorEdan.value = {}
+  aprobPorEdan.value = {}
   const ids = edanes.value
     .map((e) => Number(e?.idEdan ?? e?.id_edan))
     .filter((id) => isFinite(id) && id > 0)
@@ -577,6 +583,21 @@ async function cargarCatalogosYDocumentos() {
   const results = await Promise.allSettled(tasks)
   results.forEach((r) => {
     if (r.status === 'fulfilled') docsPorEdan.value[r.value.id] = r.value.docs
+  })
+
+  const aprobTasks = ids.map(async (id) => {
+    try {
+      const ap = await edanV2Service.getAprobaciones(id)
+      return { id, ap }
+    } catch {
+      return null
+    }
+  })
+  const aprobResults = await Promise.allSettled(aprobTasks)
+  aprobResults.forEach((r) => {
+    if (r.status === 'fulfilled' && r.value) {
+      aprobPorEdan.value[r.value.id] = r.value.ap
+    }
   })
 }
 
@@ -819,11 +840,6 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card-badge {
-  flex-shrink: 0;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-}
 .card-expand {
   flex-shrink: 0;
   display: inline-flex;
@@ -890,6 +906,13 @@ onUnmounted(() => {
 .status-chip svg { flex-shrink: 0; }
 .status-chip.done { color: #16a34a; }
 .status-chip.warn { color: #dc2626; }
+
+.card-aprob {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
 
 .fill-list {
   margin-top: 12px;

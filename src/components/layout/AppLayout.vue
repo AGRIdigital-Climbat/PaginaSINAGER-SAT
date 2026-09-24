@@ -204,6 +204,7 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/motor-ia/uso',
   '/sinagersat/ajustes/usuarios',
   '/sinagersat/ajustes/catalogos',
+  '/sinagersat/censo',
   '/sinagersat/perfil'
 ])
 
@@ -235,6 +236,7 @@ const pageTitle = computed(() => {
   if (path.endsWith('/motor-ia/uso')) return 'Métricas de uso'
   if (path.endsWith('/ajustes/usuarios')) return 'Administración de Usuarios'
   if (path.endsWith('/ajustes/catalogos')) return 'Catálogos del sistema'
+  if (path.endsWith('/censo')) return 'Datos Censo 2024'
   if (path.endsWith('/perfil')) return 'Mi Perfil'
   return ''
 })
@@ -412,6 +414,11 @@ const menuSections = computed(() => {
           label: 'Catálogos',
           visible: rol === 1,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>'
+        },
+        {
+          to: '/sinagersat/censo',
+          label: 'Datos Censo 2024',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
         },
         {
           to: '/sinagersat/perfil',

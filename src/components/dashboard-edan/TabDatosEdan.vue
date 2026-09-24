@@ -142,7 +142,7 @@ const ITEM_COLS: Col[] = [
 const TOT_COLS = ['items', 'poblacion', 'familiasAfectadas', 'familiasDamnificadas', 'fotos']
 const IMP_KEYS = ['impPoblacion', 'impSalud', 'impVias', 'impInfraPublica', 'impServicios', 'impEducacion', 'impVivienda', 'impAgricultura', 'impPecuario', 'impInfraProductiva', 'impPrimeraRespuesta', 'impNecesidadSalud', 'impNecesidadHumanitaria']
 const METRIC_KEYS = ['saludEstablecimientos', 'viasKm', 'infraPublica', 'educacion', 'serviciosBasicos', 'viviendasParcial', 'viviendasTotal', 'hectareasAfectadas', 'hectareasPerdidas', 'animalesAfectados', 'animalesMuertos', 'infraProductiva', 'gruposVulnerables', 'primeraRespuesta', 'necesidadSalud', 'necesidadHumanitaria']
-const IDENT_KEYS = ['localidad', 'idEdan', 'idLocal', 'municipio', 'departamento', 'provincia', 'tipoLocalidad']
+const IDENT_KEYS = ['localidad', 'idEdan', 'idLocal', 'departamento', 'codigoIneDepartamento', 'provincia', 'codigoIneProvincia', 'municipio', 'codigoIneMunicipio', 'tipoLocalidad']
 const GEN_KEYS = ['tipoEvento', 'fechaEvento', 'fechaLlenado', 'estado', 'usuario']
 
 const GRUPOS: { label: string; keys: string[] }[] = [
@@ -160,14 +160,22 @@ const PRESETS: { label: string; keys: string[] }[] = [
 ]
 
 const COL_SC_KEY = 'edan-datos-columnas-full'
+const GEO_INE_KEYS = ['codigoIneMunicipio', 'codigoIneDepartamento', 'codigoIneProvincia']
 
 function cargarSetCols(): Set<string> {
   try {
     const raw = localStorage.getItem(COL_SC_KEY)
     if (raw) {
-      const arr = JSON.parse(raw)
-      if (Array.isArray(arr) && arr.length) {
-        return new Set(arr.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+      const parsed = JSON.parse(raw)
+      // Formato v1: array plano de claves (set guardado antes de agregar columnas INE).
+      if (Array.isArray(parsed) && parsed.length) {
+        const set = new Set(parsed.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+        GEO_INE_KEYS.forEach(k => { if (FULL_COLS.some(c => c.key === k)) set.add(k) })
+        return set
+      }
+      // Formato v2: { v, keys } — respeta lo que el usuario ocultó.
+      if (parsed && Array.isArray(parsed.keys)) {
+        return new Set(parsed.keys.filter((k: string) => FULL_COLS.some(c => c.key === k)))
       }
     }
   } catch { /* ignore */ }
@@ -178,7 +186,7 @@ const columnasAbierta = ref(false)
 const colSet = ref<Set<string>>(cargarSetCols())
 
 function guardarSetCols() {
-  try { localStorage.setItem(COL_SC_KEY, JSON.stringify([...colSet.value])) } catch { /* ignore */ }
+  try { localStorage.setItem(COL_SC_KEY, JSON.stringify({ v: 2, keys: [...colSet.value] })) } catch { /* ignore */ }
 }
 
 function toggleCol(key: string) {

@@ -514,6 +514,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
   // ─── Base de datos aplanada ──────────────────────────────────────────────
   const localidadesPlanas = computed<LocalidadPlana[]>(() => {
     const name = (o: any, fallback?: string) => typeof o === 'object' && o ? (o.nombre ?? '') : (fallback ?? String(o ?? ''))
+    const ine = (o: any): string => typeof o === 'object' && o ? String(o.codigoIne ?? o.codigo_ine ?? '') : ''
     const hasItems = (arr: any): boolean => Array.isArray(arr) && arr.length > 0
     return docsFiltrados.value.map(doc => {
       const get = (key: string): any[] => (Array.isArray((doc as any)[key]) ? (doc as any)[key] : [])
@@ -533,9 +534,12 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         idLocal: doc.idLocal ?? '',
         localidad: doc.localidad ?? '',
         tipoLocalidad: name(doc.tipoLocalidad),
-        municipio: name(doc.municipio),
         departamento: name(doc.departamento),
+        codigoIneDepartamento: ine(doc.departamento),
         provincia: name(doc.provincia),
+        codigoIneProvincia: ine(doc.provincia),
+        municipio: name(doc.municipio),
+        codigoIneMunicipio: ine(doc.municipio),
         tipoEvento: name(doc.tipoEvento),
         fechaEvento: doc.fechaEvento ?? '',
         fechaLlenado: doc.fechaLlenado ?? '',

@@ -9,6 +9,11 @@
             <span class="pdf-modal-sub">{{ nombreArchivo }}</span>
           </div>
           <div class="pdf-modal-actions">
+            <label class="modo-toggle" title="Muestra todas las secciones; las tablas vacías se rellenan con 3 filas en blanco. Aplica a la vista previa y al PDF descargado.">
+              <input type="checkbox" :checked="modoPrueba" @change="toggleModo($event)" />
+              <span class="modo-toggle-slider"></span>
+              <span class="modo-toggle-label">Mostrar todas las secciones</span>
+            </label>
             <button type="button" class="btn btn-primary btn-sm" :disabled="generandoPdf" @click="descargarPdf">
               <div v-if="generandoPdf" class="spinner-mini"></div>
               <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -18,7 +23,7 @@
           </div>
         </div>
         <div class="pdf-modal-body">
-          <iframe ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN" @load="onIframeLoad"></iframe>
+          <iframe ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
         </div>
       </div>
     </div>
@@ -32,15 +37,21 @@ const props = defineProps<{
   visible: boolean
   html: string
   nombreArchivo: string
+  modoPrueba: boolean
 }>()
 
-const emit = defineEmits<{ (e: 'cerrar'): void }>()
+const emit = defineEmits<{
+  (e: 'cerrar'): void
+  (e: 'modoPruebaCambio', valor: boolean): void
+}>()
 
 const iframeRef = ref<HTMLIFrameElement | null>(null)
 const generandoPdf = ref(false)
 let pollingTimer: ReturnType<typeof setInterval> | null = null
 
-function onIframeLoad() {}
+function toggleModo(e: Event) {
+  emit('modoPruebaCambio', (e.target as HTMLInputElement).checked)
+}
 
 function cerrar() {
   emit('cerrar')
@@ -125,6 +136,17 @@ onBeforeUnmount(() => {
 .btn-close { border: 0; background: #f2efe9; color: #4a4238; width: 30px; height: 30px; border-radius: 8px;
   font-size: 20px; line-height: 1; cursor: pointer; }
 .btn-close:hover { background: #e7e1d6; }
+
+.modo-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+  font-size: 12px; font-weight: 600; color: #3d3a36; }
+.modo-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.modo-toggle-slider { position: relative; width: 34px; height: 18px; background: #d1ccc4; border-radius: 999px;
+  transition: 0.18s; flex: none; }
+.modo-toggle-slider::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  background: #fff; border-radius: 50%; transition: 0.18s; }
+.modo-toggle input:checked + .modo-toggle-slider { background: #16a34a; }
+.modo-toggle input:checked + .modo-toggle-slider::after { transform: translateX(16px); }
+.modo-toggle-label { white-space: nowrap; }
 
 .spinner-mini {
   width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3);

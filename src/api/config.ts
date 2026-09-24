@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { deepFixMojibake } from '../utils/camelCase'
 
 /* ═══════════════════════════════════════════════════════════════════
    ENDPOINTS GLOBALES — único lugar para cambiar los servidores.
@@ -36,7 +37,10 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.data = deepFixMojibake(response.data)
+    return response
+  },
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
@@ -46,6 +50,7 @@ api.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
     return Promise.reject(error)
   }
 )
@@ -70,7 +75,10 @@ apiV2.interceptors.request.use((config) => {
 })
 
 apiV2.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.data = deepFixMojibake(response.data)
+    return response
+  },
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
@@ -80,6 +88,7 @@ apiV2.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
     return Promise.reject(error)
   }
 )
@@ -94,3 +103,14 @@ export const publicApi = axios.create({
     'Accept': 'application/json'
   }
 })
+
+publicApi.interceptors.response.use(
+  (response) => {
+    response.data = deepFixMojibake(response.data)
+    return response
+  },
+  (error) => {
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
+    return Promise.reject(error)
+  }
+)

@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { API_V2_BASE_URL, downloadUrl } from './config'
-import { toCamelCase } from '../utils/camelCase'
+import { toCamelCase, deepFixMojibake } from '../utils/camelCase'
 
 export { API_V2_BASE_URL }
 
@@ -22,7 +22,10 @@ apiV2.interceptors.request.use((config) => {
 })
 
 apiV2.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.data = deepFixMojibake(response.data)
+    return response
+  },
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
@@ -32,6 +35,7 @@ apiV2.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
     return Promise.reject(error)
   }
 )
@@ -282,5 +286,81 @@ export const edanV2Service = {
   async reportesPecuario(filtros?: Record<string, any>) {
     const { data } = await apiV2.get('/edan/reportes/pecuario', { params: filtros })
     return unwrapList(data)
+  },
+
+  /* ═══════ APROBACIONES (UGR → Alcalde → DGR → Videcid) ═══════ */
+
+  /** Solo la máquina de aprobaciones del EDAN (estados + estado_global). */
+  async getAprobaciones(idEdan: number): Promise<AprobacionesEdan> {
+    const { data } = await apiV2.get(`/edan/${idEdan}/aprobacion`)
+    return parseAprobaciones(unwrap<any>(data))
+  },
+
+  /**
+   * Aprueba (`aprobado:true`) o devuelve (`aprobado:false` + `observacion`)
+   * un nivel. El servidor valida la cadena y devuelve la máquina completa.
+   */
+  async setAprobacion(
+    idEdan: number,
+    paso: PasoAprobacion,
+    aprobado: boolean,
+    observacion?: string | null
+  ): Promise<AprobacionesEdan> {
+    const { data } = await apiV2.put(`/edan/${idEdan}/aprobacion/${paso}`, {
+      aprobado,
+      observacion: aprobado ? null : (observacion ?? null)
+    })
+    return parseAprobaciones(unwrap<any>(data))
+  }
+}
+
+export type PasoAprobacion = 'ugr' | 'alcalde' | 'dgr' | 'videcid'
+
+export type EstadoNivel = 'pendiente' | 'aprobado' | 'observado' | 'espera_correccion'
+
+export interface NivelAprob {
+  estado: EstadoNivel
+  observacion: string | null
+  por: number | null
+  fecha: string | null
+}
+
+export interface AprobacionesEdan {
+  idEdan: number | null
+  estadoGlobal: string
+  aprobaciones: Record<PasoAprobacion, NivelAprob>
+}
+
+export const NIVELES_APROBACION: PasoAprobacion[] = ['ugr', 'alcalde', 'dgr', 'videcid']
+
+function nivelVacio(): NivelAprob {
+  return { estado: 'pendiente', observacion: null, por: null, fecha: null }
+}
+
+function parseNivel(raw: any): NivelAprob {
+  if (raw == null || typeof raw !== 'object') return nivelVacio()
+  if (typeof raw === 'boolean') {
+    return { ...nivelVacio(), estado: raw ? 'aprobado' : 'pendiente' }
+  }
+  const estado = String(raw.estado ?? 'pendiente') as EstadoNivel
+  const validos: EstadoNivel[] = ['pendiente', 'aprobado', 'observado', 'espera_correccion']
+  return {
+    estado: validos.includes(estado) ? estado : 'pendiente',
+    observacion: raw.observacion ?? null,
+    por: raw.por ?? null,
+    fecha: raw.fecha ?? null
+  }
+}
+
+function parseAprobaciones(body: any): AprobacionesEdan {
+  const ap = body?.aprobaciones ?? body ?? {}
+  const aprobaciones = {} as Record<PasoAprobacion, NivelAprob>
+  for (const nivel of NIVELES_APROBACION) {
+    aprobaciones[nivel] = parseNivel(ap[nivel] ?? ap[`aprob_${nivel}`])
+  }
+  return {
+    idEdan: body?.id_edan ?? body?.idEdan ?? null,
+    estadoGlobal: String(body?.estado_global ?? body?.estadoGlobal ?? ''),
+    aprobaciones
   }
 }

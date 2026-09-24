@@ -94,9 +94,12 @@ export interface LocalidadPlana {
   idLocal: string
   localidad: string
   tipoLocalidad: string
-  municipio: string
   departamento: string
+  codigoIneDepartamento: string
   provincia: string
+  codigoIneProvincia: string
+  municipio: string
+  codigoIneMunicipio: string
   tipoEvento: string
   fechaEvento: string
   fechaLlenado: string
@@ -161,9 +164,9 @@ export interface LocalidadDocumento {
   tipoEvento?: { id?: number; nombre?: string } | null
   estadoLocalidad?: string | { nombre?: string } | null
   estado?: string | { nombre?: string } | null
-  departamento?: { id?: number; id_departamento?: number; nombre?: string } | null
-  provincia?: { id?: number; id_provincia?: number; nombre?: string } | null
-  municipio?: { id?: number; id_municipio?: number; id_departamento?: number; nombre?: string } | null
+  departamento?: { id?: number; id_departamento?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
+  provincia?: { id?: number; id_provincia?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
+  municipio?: { id?: number; id_municipio?: number; id_departamento?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
   tipoLocalidad?: { id?: number; nombre?: string; descripcion?: string } | null
   usuario?: { idUsuario?: number; usuario?: string; nombre?: string; cargo?: string } | null
   totalPoblacionAfectada?: number

@@ -108,12 +108,16 @@ export const CATALOGOS: CatalogoDef[] = [
     endpoint: '/edan/tipo-evento',
     columnas: [
       { key: 'id_tipo_evento', label: 'ID' },
+      { key: 'grupo', label: 'Grupo' },
+      { key: 'categoria', label: 'Categoría' },
       { key: 'nombre', label: 'Nombre' },
       { key: 'descripcion', label: 'Descripción' }
     ],
     campos: [
       { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Tipo de evento, ej. Inundación, Sequía, Incendio' },
-      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Explique brevemente en qué consiste este tipo de evento' }
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Explique brevemente en qué consiste este tipo de evento' },
+      { key: 'grupo', label: 'Grupo', tipo: 'text', defecto: '', hint: 'Agrupación del evento, ej. Hidrológico, Climatológico' },
+      { key: 'categoria', label: 'Categoría', tipo: 'text', defecto: '', hint: 'Categoría del evento, ej. Natural, Tecnológico' }
     ],
     nombreParaRegistro: (i) => i.nombre || `#${i.id_tipo_evento}`
   },

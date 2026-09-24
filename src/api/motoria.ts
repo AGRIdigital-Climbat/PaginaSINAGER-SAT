@@ -1,10 +1,23 @@
 ﻿import { API_MOTORIA_BASE_URL } from './config'
+import { deepFixMojibake, fixMojibake } from '../utils/camelCase'
 
 /** Token de autenticación de la API MotorIA (variable de entorno Vite). */
 const MOTORIA_API_TOKEN = (import.meta.env.VITE_MOTORIA_API_TOKEN as string | undefined) || ''
 
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
-  return fetch(API_MOTORIA_BASE_URL + path, options)
+  const res = await fetch(API_MOTORIA_BASE_URL + path, options)
+  const ct = res.headers.get('content-type') || ''
+  if (!ct.includes('application/json')) return res
+  const text = await res.text()
+  let body = text
+  try {
+    body = JSON.stringify(deepFixMojibake(JSON.parse(text)))
+  } catch { /* keep original if not JSON */ }
+  return new Response(body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers
+  })
 }
 
 export function motoriaApiUrl(path: string): string {
@@ -94,7 +107,7 @@ export async function chatStream(
     if (!ct.includes('text/event-stream')) {
       const text = await r.text()
       if (text.startsWith('{')) {
-        const j = JSON.parse(text)
+        const j = deepFixMojibake(JSON.parse(text))
         if (j.error) { fail(j.error); return }
       }
       fail('El servidor devolvio una respuesta inesperada. Intente nuevamente.')
@@ -133,10 +146,10 @@ export async function chatStream(
               }
               continue
             }
-            onToken(c)
+            onToken(fixMojibake(c))
           }
           else if (evt.type === 'done') done(evt)
-          else if (evt.type === 'error') fail(evt.content)
+          else if (evt.type === 'error') fail(fixMojibake(evt.content))
         } catch { /* ignore parse errors */ }
       }
     }

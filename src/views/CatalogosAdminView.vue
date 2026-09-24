@@ -558,6 +558,12 @@ function toastShow(message: string, error = false) {
 function extraerError(e: any): string {
   const d = e?.response?.data
   if (typeof d?.detail === 'string') return d.detail
+  if (Array.isArray(d?.detail)) {
+    const msgs = d.detail
+      .map((v: any) => (typeof v?.msg === 'string' ? v.msg : null))
+      .filter(Boolean)
+    if (msgs.length) return msgs.join(' — ')
+  }
   if (typeof d?.message === 'string') return d.message
   if (typeof e?.message === 'string') return e.message
   return ''

@@ -135,17 +135,22 @@ function construirResumenSalud(datos: any): any[] {
     : tipo.includes('SEQUIA') ? 'sequia'
     : 'otras'
 
-  return localidades.map((loc: any) => {
-    const ns = unico(loc?.necesidad_salud)
-    return {
-      id_edan_localidad: loc?.id_edan_localidad ?? null,
-      localidad: loc?.localidad || '',
-      bucket,
-      personas: Number(ns?.numero_personas || 0),
-      otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
-      observaciones: ns ? String(ns.observaciones || '').trim() : ''
-    }
-  })
+  return localidades
+    .map((loc: any) => {
+      const ns = unico(loc?.necesidad_salud)
+      return {
+        id_edan_localidad: loc?.id_edan_localidad ?? null,
+        localidad: loc?.localidad || '',
+        bucket,
+        personas: Number(ns?.numero_personas || 0),
+        otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
+        observaciones: ns ? String(ns.observaciones || '').trim() : ''
+      }
+    })
+    .filter(
+      (r: { personas: number; otras_necesidades: string; observaciones: string }) =>
+        r.personas > 0 || r.otras_necesidades !== '' || r.observaciones !== ''
+    )
 }
 
 /**

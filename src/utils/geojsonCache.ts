@@ -1,4 +1,5 @@
 import { catalogosService } from '../api/catalogos'
+import { censoService } from '../api/censo'
 
 const IDB_NAME = 'sinagersat_geo'
 const IDB_STORE = 'cache'
@@ -88,6 +89,38 @@ export async function getMunicipiosGeoJson(): Promise<any> {
   return memCache
 }
 
+export async function getMunicipioGeoJson(idMunicipio: number): Promise<any> {
+  const { data } = await catalogosService.getMunicipioGeoJson(idMunicipio)
+  return data
+}
+
+const comMem = new Map<string, Promise<any> | null>()
+const manMem = new Map<string, Promise<any> | null>()
+
+/** GeoJSON de comunidades del censo 2024, cached en memoria por municipio. */
+export async function getComunidadesGeoJson(idMunicipio?: number): Promise<any> {
+  const key = String(idMunicipio ?? '')
+  if (!comMem.has(key)) {
+    comMem.set(key, censoService.comunidadesGeoJson(idMunicipio).catch((e) => {
+      comMem.delete(key)
+      throw e
+    }))
+  }
+  return comMem.get(key)!
+}
+
+/** GeoJSON de manzanos del censo 2024, cached en memoria por municipio. */
+export async function getManzanosGeoJson(idMunicipio?: number): Promise<any> {
+  const key = String(idMunicipio ?? '')
+  if (!manMem.has(key)) {
+    manMem.set(key, censoService.manzanosGeoJson(idMunicipio).catch((e) => {
+      manMem.delete(key)
+      throw e
+    }))
+  }
+  return manMem.get(key)!
+}
+
 const num = (v: any): number | null => {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v)
@@ -108,4 +141,46 @@ export function filtrarGeoJson(geo: any, scope: GeoScope): any {
     return true
   })
   return { type: 'FeatureCollection', features }
+}
+
+/**
+ * Disuelve el GeoJSON de municipios agrupando por departamento o provincia.
+ * Devuelve un FeatureCollection de MultiPolygon con properties { id, nombre, codigo_ine,
+ * departamento }. No realiza un dissolve topológico: une las geometrías de sus municipios,
+ * suficiente para renderizar el contorno y colorear por nivel.
+ */
+export function disolverPor(geo: any, campo: 'departamento' | 'provincia'): any {
+  const grupos = new Map<number, { props: any; coords: any[] }>()
+  for (const f of (geo?.features || [])) {
+    const tipo = f?.geometry?.type
+    if (tipo !== 'MultiPolygon' && tipo !== 'Polygon') continue
+    const pr = f.properties || {}
+    const g = pr[campo] || {}
+    const id = num(g.id)
+    if (id == null) continue
+    let grupo = grupos.get(id)
+    if (!grupo) {
+      grupo = { props: { ...g }, coords: [] }
+      grupos.set(id, grupo)
+    }
+    if (campo === 'provincia') {
+      const dep = f?.properties?.departamento
+      if (dep && !grupo.props.departamento) grupo.props.departamento = dep
+    }
+    const coords = tipo === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+    grupo.coords.push(...coords)
+  }
+  const features = [...grupos.values()]
+    .map(g => ({
+      type: 'Feature',
+      properties: {
+        id: num(g.props.id),
+        nombre: g.props.nombre || '',
+        codigo_ine: g.props.codigo_ine || '',
+        departamento: campo === 'departamento' ? null : (g.props.departamento || null)
+      },
+      geometry: { type: 'MultiPolygon', coordinates: g.coords }
+    }))
+    .sort((a, b) => String(a.properties.nombre).localeCompare(String(b.properties.nombre), 'es', { sensitivity: 'base' }))
+  return { type: 'FeatureCollection', name: `${campo}s`, features }
 }

@@ -187,6 +187,11 @@ const router = createRouter({
           component: () => import('../views/CatalogosAdminView.vue'),
           meta: { requiresSuperadmin: true }
         },
+        {
+          path: 'censo',
+          name: 'censo',
+          component: () => import('../views/CensoPoblacionView.vue')
+        },
 
         /* ── Perfil ── */
         {

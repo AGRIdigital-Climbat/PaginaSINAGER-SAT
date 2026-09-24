@@ -58,5 +58,10 @@ export const usuariosService = {
 
   async deleteUsuario(id: number): Promise<void> {
     await api.delete(`/usuarios/${id}`)
+  },
+
+  async cambiarContrasena(id_usuario: number, nueva_contrasena: string): Promise<any> {
+    const { data } = await api.post('/auth/cambiar-contrasena', { id_usuario, nueva_contrasena })
+    return data.data || data
   }
 }

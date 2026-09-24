@@ -26,7 +26,7 @@ export interface Rol {
   id_rol: number
   nombre: string
   descripcion?: string
-  jerarquia: number
+  jerarquia?: number
 }
 
 export interface Usuario {
@@ -36,6 +36,8 @@ export interface Usuario {
   celular?: string
   carnet?: string
   comunidad?: string
+  correo?: string
+  cargo?: string
   id_departamento?: number
   id_provincia?: number
   id_municipio?: number
@@ -45,6 +47,20 @@ export interface Usuario {
   provincia?: Provincia
   municipio?: Municipio
   rol?: Rol
+}
+
+export interface ResumenPoblacion {
+  nivel: string
+  id_departamento?: number | null
+  id_provincia?: number | null
+  id_municipio?: number | null
+  codigo_ine?: string | null
+  nombre: string
+  manzanos: number
+  comunidades: number
+  unidades_censales: number
+  poblacion: number
+  viviendas: number
 }
 
 export interface TokenResponse {

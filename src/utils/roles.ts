@@ -3,21 +3,28 @@ export const ROLES: Record<number, string> = {
   2: 'Admin',
   3: 'VIDECI Regional',
   4: 'UGR Sectores',
-  5: 'UGR Gobernacion',
+  5: 'DGR Gobernacion',
   6: 'UGR Municipio',
   7: 'Responsable Local',
-  8: 'Alcalde'
+  8: 'Alcalde',
+  9: 'VIDECI Departamental'
 }
 
 export type Alcance = 'nacional' | 'departamento' | 'municipio' | 'propio'
 
 export function getAlcance(idRol: number | null): Alcance {
   switch (idRol) {
-    case 5: return 'departamento'
-    case 6: return 'municipio'
-    case 8: return 'municipio'
-    case 7: return 'propio'
-    default: return 'nacional'
+    case 4:
+    case 6:
+    case 8:
+      return 'municipio'
+    case 5:
+    case 9:
+      return 'departamento'
+    case 7:
+      return 'propio'
+    default:
+      return 'nacional'
   }
 }
 
