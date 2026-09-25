@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <Teleport to="body">
     <div v-if="visible" class="pdf-modal-overlay">
       <div class="pdf-modal">
@@ -23,17 +23,7 @@
           </div>
         </div>
         <div class="pdf-modal-body">
-          <template v-if="pdfRaw && visible">
-            <div ref="pagesRef" class="pdf-pages"></div>
-            <div v-if="renderizando" class="pdf-loading">
-              <div class="spinner-mini"></div>
-              <span>Generando vista previa del PDF...</span>
-            </div>
-            <div v-else-if="!pdfListo" class="pdf-loading">
-              <span>{{ errorPreview || 'No se pudo previsualizar el PDF.' }}</span>
-            </div>
-          </template>
-          <iframe v-else ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
+          <iframe ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
         </div>
       </div>
     </div>
@@ -41,21 +31,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount, watch, nextTick } from 'vue'
-import { descargarEdanPdf } from '../../services/edanPdfMake'
-import { generarPdfEdan } from '../../services/edanPdfMake'
-import * as pdfjsLib from 'pdfjs-dist'
-
-const workerUrl = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
+import { ref, onBeforeUnmount, watch } from 'vue'
 
 const props = defineProps<{
   visible: boolean
   html: string
   nombreArchivo: string
   modoPrueba: boolean
-  pdfRaw?: Record<string, any> | null
-  pdfTiposEvento?: any[] | null
 }>()
 
 const emit = defineEmits<{
@@ -64,13 +46,8 @@ const emit = defineEmits<{
 }>()
 
 const iframeRef = ref<HTMLIFrameElement | null>(null)
-const pagesRef = ref<HTMLDivElement | null>(null)
 const generandoPdf = ref(false)
-const renderizando = ref(false)
 const pdfListo = ref(false)
-const errorPreview = ref('')
-let pdfDoc: any = null
-let renderToken = 0
 let pollingTimer: ReturnType<typeof setInterval> | null = null
 let readyTimer: ReturnType<typeof setInterval> | null = null
 
@@ -80,53 +57,6 @@ function toggleModo(e: Event) {
 
 function cerrar() {
   emit('cerrar')
-}
-
-async function renderVistaVectorial() {
-  if (!props.pdfRaw) return
-  renderToken++
-  const token = renderToken
-  renderizando.value = true
-  pdfListo.value = false
-  errorPreview.value = ''
-  detenerPollingListo()
-  try {
-    if (pdfDoc) {
-      await pdfDoc.destroy().catch(() => {})
-      pdfDoc = null
-    }
-    const { pdf } = await generarPdfEdan({ ...props.pdfRaw, modoPrueba: !props.modoPrueba }, props.pdfTiposEvento || undefined)
-    const buf = await pdf.getBuffer()
-    const data = new Uint8Array(buf)
-    pdfDoc = await pdfjsLib.getDocument({ data }).promise
-    if (token !== renderToken) return
-    await nextTick()
-    const container = pagesRef.value
-    if (!container) return
-    container.innerHTML = ''
-    const contW = container.clientWidth || 800
-    const scale = Math.min(1.1, contW / 612)
-    for (let i = 1; i <= pdfDoc.numPages; i++) {
-      const page = await pdfDoc.getPage(i)
-      const viewport = page.getViewport({ scale })
-      const canvas = document.createElement('canvas')
-      canvas.className = 'pdf-page'
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      container.appendChild(canvas)
-      const ctx = canvas.getContext('2d')!
-      await page.render({ canvasContext: ctx, viewport }).promise
-    }
-    if (token === renderToken) pdfListo.value = true
-  } catch (e) {
-    console.error('Error al previsualizar PDF vectorial:', e)
-    if (token === renderToken) {
-      pdfListo.value = false
-      errorPreview.value = e instanceof Error ? e.message : 'No se pudo previsualizar el PDF.'
-    }
-  } finally {
-    if (token === renderToken) renderizando.value = false
-  }
 }
 
 function detenerPollingListo() {
@@ -147,19 +77,11 @@ function iniciarPollingListo() {
 watch(
   () => props.visible,
   (v) => {
-    if (!v) {
+    if (v) iniciarPollingListo()
+    else {
       pdfListo.value = false
-      renderizando.value = false
       detenerPollingListo()
-      renderToken++
-      if (pdfDoc) {
-        pdfDoc.destroy().catch(() => {})
-        pdfDoc = null
-      }
-      return
     }
-    if (props.pdfRaw) renderVistaVectorial()
-    else iniciarPollingListo()
   },
   { immediate: true }
 )
@@ -167,48 +89,16 @@ watch(
 watch(
   () => props.html,
   () => {
-    if (!props.visible) return
-    if (props.pdfRaw) renderVistaVectorial()
-    else {
-      pdfListo.value = false
-      detenerPollingListo()
-      iniciarPollingListo()
-    }
+    pdfListo.value = false
+    detenerPollingListo()
+    if (props.visible) iniciarPollingListo()
   }
 )
 
-watch(
-  () => props.modoPrueba,
-  () => {
-    if (props.visible && props.pdfRaw) renderVistaVectorial()
-  }
-)
-
-watch(
-  () => props.pdfRaw,
-  () => {
-    if (props.visible && props.pdfRaw) renderVistaVectorial()
-  }
-)
-
-async function descargarPdf() {
+function descargarPdf() {
   if (generandoPdf.value) return
-
-  if (props.pdfRaw) {
-    generandoPdf.value = true
-    try {
-      await descargarEdanPdf({ ...props.pdfRaw, modoPrueba: !props.modoPrueba }, props.pdfTiposEvento || undefined)
-    } catch (e: any) {
-      console.error('Error al descargar PDF:', e)
-      window.alert(e?.message || 'Error al generar el PDF. Intente de nuevo.')
-    } finally {
-      generandoPdf.value = false
-    }
-    return
-  }
-
   if (!pdfListo.value) {
-    window.alert('La vista previa aún se está ajustando. Espere un momento e intente de nuevo.')
+    window.alert('La vista previa a├║n se est├í ajustando. Espere un momento e intente de nuevo.')
     return
   }
 
@@ -220,7 +110,7 @@ async function descargarPdf() {
 
   const win = iframe.contentWindow as any
   if (typeof win.__edanDownloadPDF !== 'function' || win.__edanPdfReady !== true) {
-    window.alert('El generador PDF no está listo. Espere a que la vista previa cargue completamente.')
+    window.alert('El generador PDF no est├í listo. Espere a que la vista previa cargue completamente.')
     return
   }
 
@@ -282,18 +172,6 @@ onBeforeUnmount(() => {
 .pdf-modal-actions { display: flex; align-items: center; gap: 8px; }
 .pdf-modal-body { flex: 1; overflow: hidden; background: #3a434f; position: relative; }
 .pdf-frame { width: 100%; height: 100%; border: 0; background: #fff; }
-.pdf-pages {
-  width: 100%; height: 100%; overflow: auto; display: flex; flex-direction: column;
-  align-items: center; gap: 14px; padding: 16px; box-sizing: border-box;
-}
-.pdf-page {
-  max-width: 100%; height: auto; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,0.45);
-  border-radius: 2px;
-}
-.pdf-loading {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: #fff; font-size: 13px; font-weight: 500; background: #3a434f; z-index: 2;
-}
 
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px;
   font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer; transition: 0.15s; }
