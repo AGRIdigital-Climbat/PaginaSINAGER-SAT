@@ -24,14 +24,14 @@
         </div>
         <div class="pdf-modal-body">
           <template v-if="pdfRaw && visible">
+            <div ref="pagesRef" class="pdf-pages"></div>
             <div v-if="renderizando" class="pdf-loading">
               <div class="spinner-mini"></div>
               <span>Generando vista previa del PDF...</span>
             </div>
-            <div v-else-if="!renderizando && !pdfListo" class="pdf-loading">
-              <span>No se pudo previsualizar el PDF.</span>
+            <div v-else-if="!pdfListo" class="pdf-loading">
+              <span>{{ errorPreview || 'No se pudo previsualizar el PDF.' }}</span>
             </div>
-            <div v-else ref="pagesRef" class="pdf-pages"></div>
           </template>
           <iframe v-else ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
         </div>
@@ -68,6 +68,7 @@ const pagesRef = ref<HTMLDivElement | null>(null)
 const generandoPdf = ref(false)
 const renderizando = ref(false)
 const pdfListo = ref(false)
+const errorPreview = ref('')
 let pdfDoc: any = null
 let renderToken = 0
 let pollingTimer: ReturnType<typeof setInterval> | null = null
@@ -87,6 +88,7 @@ async function renderVistaVectorial() {
   const token = renderToken
   renderizando.value = true
   pdfListo.value = false
+  errorPreview.value = ''
   detenerPollingListo()
   try {
     if (pdfDoc) {
@@ -118,7 +120,10 @@ async function renderVistaVectorial() {
     if (token === renderToken) pdfListo.value = true
   } catch (e) {
     console.error('Error al previsualizar PDF vectorial:', e)
-    if (token === renderToken) pdfListo.value = false
+    if (token === renderToken) {
+      pdfListo.value = false
+      errorPreview.value = e instanceof Error ? e.message : 'No se pudo previsualizar el PDF.'
+    }
   } finally {
     if (token === renderToken) renderizando.value = false
   }
@@ -286,8 +291,8 @@ onBeforeUnmount(() => {
   border-radius: 2px;
 }
 .pdf-loading {
-  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; color: #fff; font-size: 13px; font-weight: 500;
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: #fff; font-size: 13px; font-weight: 500; background: #3a434f; z-index: 2;
 }
 
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px;
