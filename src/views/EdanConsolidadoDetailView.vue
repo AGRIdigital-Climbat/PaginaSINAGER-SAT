@@ -780,6 +780,7 @@ const pdfGenerando = ref(false)
 const pdfModoPrueba = ref(false)
 const pdfRaw = ref<Record<string, any> | null>(null)
 const pdfTiposEvento = ref<any[] | undefined>(undefined)
+const PENDIENTE_PREVIEW_KEY = 'edan_preview_pendiente'
 
 const SECTION_SLUGS: Record<string, string> = {
   establecimientosSalud: 'salud-establecimientos',
@@ -1259,6 +1260,14 @@ function cerrarSubir() { modalSubir.value = false }
 
 async function exportarPdf() {
   if (!edan.value?.idEdan || pdfGenerando.value) return
+  try {
+    sessionStorage.setItem(PENDIENTE_PREVIEW_KEY, JSON.stringify({ idEdan: edan.value.idEdan, modoPrueba: pdfModoPrueba.value }))
+  } catch { /* storage no disponible */ }
+  window.location.reload()
+}
+
+async function abrirPreviewPdf() {
+  if (!edan.value?.idEdan || pdfGenerando.value) return
   pdfGenerando.value = true
   try {
     const raw = await edanV2Service.getEdan(Number(edan.value.idEdan), 'detallado')
@@ -1438,6 +1447,17 @@ onMounted(async () => {
     }
     edan.value = normalized
     await Promise.all([loadFotos(), cargarDocumentos()])
+    const pendienteRaw = sessionStorage.getItem(PENDIENTE_PREVIEW_KEY)
+    if (pendienteRaw && !loadError.value) {
+      sessionStorage.removeItem(PENDIENTE_PREVIEW_KEY)
+      try {
+        const pendiente = JSON.parse(pendienteRaw)
+        if (Number(pendiente?.idEdan) === Number(id)) {
+          pdfModoPrueba.value = !!pendiente.modoPrueba
+          await abrirPreviewPdf()
+        }
+      } catch { /* estado inválido: ignorar */ }
+    }
   } catch (e: any) {
     loadError.value = e.response?.data?.detail || e.message || 'Error al cargar el EDAN.'
   } finally {
