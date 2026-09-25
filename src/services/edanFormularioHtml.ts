@@ -174,7 +174,7 @@ function construirResumenSalud(datos: any): any[] {
  * que renderiza la plantilla (`contenido`). Las 1:1 se combinan por OR + concat
  * de observaciones; las 1:N se aplanan y, según sección, se agrupan o suman.
  */
-function construirContenidoFormulario(datos: any): any {
+export function construirContenidoFormulario(datos: any): any {
   const localidades: any[] = ((Array.isArray(datos?.localidades) ? datos.localidades : []) as any[]).map(transformarLocalidad)
 
   /* 3.2 Impacto en la población (suma por grupo etario) */

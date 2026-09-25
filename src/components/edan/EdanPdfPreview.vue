@@ -32,12 +32,15 @@
 
 <script setup lang="ts">
 import { ref, onBeforeUnmount, watch } from 'vue'
+import { descargarEdanPdf } from '../../services/edanPdfMake'
 
 const props = defineProps<{
   visible: boolean
   html: string
   nombreArchivo: string
   modoPrueba: boolean
+  pdfRaw?: Record<string, any> | null
+  pdfTiposEvento?: any[] | null
 }>()
 
 const emit = defineEmits<{
@@ -95,8 +98,22 @@ watch(
   }
 )
 
-function descargarPdf() {
+async function descargarPdf() {
   if (generandoPdf.value) return
+
+  if (props.pdfRaw) {
+    generandoPdf.value = true
+    try {
+      await descargarEdanPdf({ ...props.pdfRaw, modoPrueba: !props.modoPrueba }, props.pdfTiposEvento || undefined)
+    } catch (e: any) {
+      console.error('Error al descargar PDF:', e)
+      window.alert(e?.message || 'Error al generar el PDF. Intente de nuevo.')
+    } finally {
+      generandoPdf.value = false
+    }
+    return
+  }
+
   if (!pdfListo.value) {
     window.alert('La vista previa aún se está ajustando. Espere un momento e intente de nuevo.')
     return

@@ -696,6 +696,8 @@
       :html="pdfHtml"
       :nombre-archivo="pdfNombre"
       :modo-prueba="pdfModoPrueba"
+      :pdf-raw="pdfRaw"
+      :pdf-tipos-evento="pdfTiposEvento"
       @cerrar="cerrarPdf"
       @modo-prueba-cambio="cambiarModoPrueba"
     />
