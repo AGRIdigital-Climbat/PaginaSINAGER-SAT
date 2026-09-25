@@ -777,7 +777,7 @@ const showPdfModal = ref(false)
 const pdfHtml = ref('')
 const pdfNombre = ref('EDAN.pdf')
 const pdfGenerando = ref(false)
-const pdfModoPrueba = ref(true)
+const pdfModoPrueba = ref(false)
 const pdfRaw = ref<Record<string, any> | null>(null)
 const pdfTiposEvento = ref<any[] | undefined>(undefined)
 
@@ -1270,7 +1270,7 @@ async function exportarPdf() {
     }
     pdfRaw.value = raw
     pdfTiposEvento.value = tiposEvento
-    const resultado = generarHtmlFormularioEdan({ ...raw, modoPrueba: pdfModoPrueba.value }, tiposEvento)
+    const resultado = generarHtmlFormularioEdan({ ...raw, modoPrueba: !pdfModoPrueba.value }, tiposEvento)
     pdfHtml.value = resultado.html
     pdfNombre.value = resultado.nombreArchivo + '.pdf'
     showPdfModal.value = true
@@ -1290,7 +1290,7 @@ async function cambiarModoPrueba(valor: boolean) {
   pdfModoPrueba.value = valor
   if (!pdfRaw.value) return
   try {
-    const resultado = generarHtmlFormularioEdan({ ...pdfRaw.value, modoPrueba: valor }, pdfTiposEvento.value)
+    const resultado = generarHtmlFormularioEdan({ ...pdfRaw.value, modoPrueba: !valor }, pdfTiposEvento.value)
     pdfHtml.value = resultado.html
     pdfNombre.value = resultado.nombreArchivo + '.pdf'
   } catch (error: any) {

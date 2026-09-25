@@ -172,6 +172,12 @@
             padding: 4px 8px;
             vertical-align: middle;
         }
+        /* Codigo EDAN en la cabecera: negrita garantizada (html2canvas) */
+        .edan-codigo-valor {
+            font-family: Roboto, 'Segoe UI', Arial, sans-serif;
+            font-weight: 700 !important;
+            font-synthesis: weight;
+        }
         .edan-titulo-doc {
             font-size: 9.5pt !important;
             font-weight: 800 !important;
@@ -350,12 +356,12 @@
                                 <!-- Fila 2: título + código EDAN -->
                                 <table class="edan-header-tabla mt-1">
                                     <tr>
-                                        <td class="w-[72%]">
+                                        <td class="w-[62%]">
                                             <span class="edan-titulo-doc">EVALUACIÓN DE DAÑOS Y ANÁLISIS DE NECESIDADES (EDAN)</span>
                                         </td>
-                                        <td class="w-[28%]">
-                                            <span class="text-slate-700 font-bold text-[8.5pt]">Código EDAN:</span>
-                                            <span class="font-mono font-bold text-[8.5pt]">{{ edanData.data?.codigo_edan || 'S/C' }}</span>
+                                        <td class="w-[38%] text-center">
+                                            <span class="text-slate-700 font-bold text-[8.5pt]">Código EDAN: </span>
+                                            <span class="edan-codigo-valor text-[11pt] text-slate-900">{{ edanData.data?.codigo_edan || 'S/C' }}</span>
                                         </td>
                                     </tr>
                                 </table>
@@ -481,6 +487,13 @@
                                                 <td class="text-center font-bold">{{ group.heridos }}</td>
                                                 <td class="text-center font-bold">{{ group.desaparecidos }}</td>
                                                 <td class="text-[7.5pt]">{{ group.observaciones }}</td>
+                                            </tr>
+                                            <tr class="font-bold bg-slate-100" style="border-top: 2px solid #64748b; border-bottom: 2px solid #64748b;">
+                                                <td class="bg-slate-100 font-bold text-center">TOTAL</td>
+                                                <td class="text-center font-bold">{{ populationImpactTotals.fallecidos }}</td>
+                                                <td class="text-center font-bold">{{ populationImpactTotals.heridos }}</td>
+                                                <td class="text-center font-bold">{{ populationImpactTotals.desaparecidos }}</td>
+                                                <td class="bg-slate-100"></td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -988,36 +1001,28 @@
                                     <table class="edan-table">
                                         <thead>
                                             <tr>
-                                                <th class="w-[20%]">Ayuda Humanitaria</th>
-                                                <th class="w-[6%]">SI</th>
-                                                <th class="w-[24%]">Observaciones</th>
-                                                <th class="w-[20%]">Ayuda Humanitaria</th>
-                                                <th class="w-[6%]">SI</th>
-                                                <th class="w-[24%]">Observaciones</th>
+                                                <th class="w-[1%] whitespace-nowrap">Ayuda Humanitaria</th>
+                                                <th class="w-[1%] whitespace-nowrap">SI</th>
+                                                <th>Observaciones</th>
                                             </tr>
                                         </thead>
-                                    <tbody>
-                                        <tr v-for="i in 5" :key="i">
-                                            <template v-if="humanitarianItemsLeft[i-1]">
-                                                <td class="font-medium bg-slate-50">{{ humanitarianItemsLeft[i-1].name }}</td>
-                                                <td class="text-center font-bold">{{ humanitarianItemsLeft[i-1].active ? 'X' : '' }}</td>
-                                                <td class="text-[7.5pt]">{{ humanitarianItemsLeft[i-1].obs }}</td>
-                                            </template>
-                                            <template v-else>
-                                                <td></td><td></td><td></td>
-                                            </template>
-
-                                            <template v-if="humanitarianItemsRight[i-1]">
-                                                <td class="font-medium bg-slate-50">{{ humanitarianItemsRight[i-1].name }}</td>
-                                                <td class="text-center font-bold">{{ humanitarianItemsRight[i-1].active ? 'X' : '' }}</td>
-                                                <td class="text-[7.5pt]">{{ humanitarianItemsRight[i-1].obs }}</td>
-                                            </template>
-                                            <template v-else>
-                                                <td></td><td></td><td></td>
-                                            </template>
-                                        </tr>
-                                    </tbody>
-                                </table>
+                                        <tbody>
+                                            <tr v-for="(item, i) in humanitarianItemsLeft" :key="'L' + i">
+                                                <template v-if="item && item.name">
+                                                    <td class="font-medium bg-slate-50 whitespace-nowrap">{{ item.name }}</td>
+                                                    <td class="text-center font-bold whitespace-nowrap">{{ item.active ? 'X' : '' }}</td>
+                                                    <td class="text-[7.5pt]">{{ item.obs }}</td>
+                                                </template>
+                                            </tr>
+                                            <tr v-for="(item, i) in humanitarianItemsRight" :key="'R' + i">
+                                                <template v-if="item && item.name">
+                                                    <td class="font-medium bg-slate-50 whitespace-nowrap">{{ item.name }}</td>
+                                                    <td class="text-center font-bold whitespace-nowrap">{{ item.active ? 'X' : '' }}</td>
+                                                    <td class="text-[7.5pt]">{{ item.obs }}</td>
+                                                </template>
+                                            </tr>
+                                        </tbody>
+                                    </table>
                                 </div>
                                     </td>
                                 </tr>
@@ -1138,7 +1143,12 @@
                 });
 
                 // 3.2 Population Impact (pre-agregado en edanFormularioHtml.ts)
-                const populationImpactData = computed(() => edanData.value.data?.contenido?.impacto_poblacion || []);
+                const populationImpactData = computed(() => edanData.value.data?.contenido?.impacto_poblacion || []);;
+                const populationImpactTotals = computed(() => {
+                    const rows = populationImpactData.value;
+                    const sum = (k) => rows.reduce((acc, g) => acc + (Number(g[k]) || 0), 0);
+                    return { fallecidos: sum('fallecidos'), heridos: sum('heridos'), desaparecidos: sum('desaparecidos') };
+                });
 
                 // 3.3 First Response (pre-agregado)
                 const firstResponseReqs = computed(() => edanData.value.data?.contenido?.primera_respuesta || []);
@@ -1283,8 +1293,27 @@
 
                 let flowBlocksSnapshot = null;
                 let flowPaginated = false;
+                let paginateRunning = false;
+                let pdfExportReady = false;
+
+                window.__edanPdfReady = false;
+
+                const waitForAssets = async () => {
+                    const timeout = (ms) => new Promise((r) => setTimeout(r, ms));
+                    if (document.fonts?.ready) { try { await Promise.race([document.fonts.ready, timeout(4000)]); } catch { } }
+                    const imgs = Array.from(document.images);
+                    await Promise.all(imgs.map((i) => {
+                        if (!i.decode) return Promise.resolve();
+                        try { return Promise.race([i.decode(), timeout(4000)]); } catch { return Promise.resolve(); }
+                    }));
+                };
 
                 const paginateFlow = () => {
+                    if (paginateRunning) return;
+                    paginateRunning = true;
+                    pdfExportReady = false;
+                    window.__edanPdfReady = false;
+                    try {
                     const container = document.getElementById('pdf-container');
                     const host = document.getElementById('edan-flow-host');
                     const page1 = document.getElementById('edan-page1-sheet');
@@ -1505,6 +1534,11 @@
 
                     host.style.display = 'none';
                     flowPaginated = true;
+                    pdfExportReady = true;
+                    window.__edanPdfReady = true;
+                    } finally {
+                        paginateRunning = false;
+                    }
                 };
 
                 onMounted(() => {
@@ -1514,7 +1548,7 @@
                     });
                     if (document.fonts?.ready) document.fonts.ready.then(() => paginateFlow());
                     window.addEventListener('load', paginateFlow);
-                    window.addEventListener('resize', () => { if (flowPaginated) paginateFlow(); });
+                    window.addEventListener('resize', () => { if (flowPaginated && !isGeneratingPdf.value) paginateFlow(); });
                 });
 
                 // Print PDF directly
@@ -1526,6 +1560,10 @@
                     isGeneratingPdf.value = true;
                     let originalTransform = '';
                     try {
+                        await waitForAssets();
+                        await new Promise((r) => requestAnimationFrame(r));
+                        paginateFlow();
+                        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                         const element = document.getElementById('pdf-container');
                         originalTransform = element.style.transform;
                         element.style.transform = 'none';
@@ -1569,6 +1607,7 @@
                     isEventTypeActive,
                     activeEvent,
                     populationImpactData,
+                    populationImpactTotals,
                     firstResponseReqs,
                     healthServicesList,
                     healthNeedsList,

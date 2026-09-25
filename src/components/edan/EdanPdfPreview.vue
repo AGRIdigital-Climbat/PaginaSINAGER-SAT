@@ -9,15 +9,15 @@
             <span class="pdf-modal-sub">{{ nombreArchivo }}</span>
           </div>
           <div class="pdf-modal-actions">
-            <label class="modo-toggle" title="Muestra todas las secciones; las tablas vacías se rellenan con 3 filas en blanco. Aplica a la vista previa y al PDF descargado.">
+            <label class="modo-toggle" title="Desactivado (por defecto): muestra todas las secciones completas; las tablas sin datos se rellenan con filas en blanco. Activado: muestra solo las secciones con datos. Aplica a la vista previa y al PDF descargado.">
               <input type="checkbox" :checked="modoPrueba" @change="toggleModo($event)" />
               <span class="modo-toggle-slider"></span>
-              <span class="modo-toggle-label">Mostrar todas las secciones</span>
+              <span class="modo-toggle-label">Mostrar solo secciones con datos</span>
             </label>
-            <button type="button" class="btn btn-primary btn-sm" :disabled="generandoPdf" @click="descargarPdf">
+            <button type="button" class="btn btn-primary btn-sm" :disabled="generandoPdf || !pdfListo" @click="descargarPdf">
               <div v-if="generandoPdf" class="spinner-mini"></div>
               <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              {{ generandoPdf ? 'Generando...' : 'Descargar PDF' }}
+              {{ generandoPdf ? 'Generando...' : pdfListo ? 'Descargar PDF' : 'Ajustando...' }}
             </button>
             <button type="button" class="btn-close" @click="cerrar">&times;</button>
           </div>
@@ -31,7 +31,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
 
 const props = defineProps<{
   visible: boolean
@@ -47,7 +47,9 @@ const emit = defineEmits<{
 
 const iframeRef = ref<HTMLIFrameElement | null>(null)
 const generandoPdf = ref(false)
+const pdfListo = ref(false)
 let pollingTimer: ReturnType<typeof setInterval> | null = null
+let readyTimer: ReturnType<typeof setInterval> | null = null
 
 function toggleModo(e: Event) {
   emit('modoPruebaCambio', (e.target as HTMLInputElement).checked)
@@ -57,8 +59,48 @@ function cerrar() {
   emit('cerrar')
 }
 
+function detenerPollingListo() {
+  if (readyTimer) {
+    clearInterval(readyTimer)
+    readyTimer = null
+  }
+}
+
+function iniciarPollingListo() {
+  detenerPollingListo()
+  readyTimer = setInterval(() => {
+    const win = iframeRef.value?.contentWindow as any
+    pdfListo.value = win?.__edanPdfReady === true
+  }, 250)
+}
+
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) iniciarPollingListo()
+    else {
+      pdfListo.value = false
+      detenerPollingListo()
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => props.html,
+  () => {
+    pdfListo.value = false
+    detenerPollingListo()
+    if (props.visible) iniciarPollingListo()
+  }
+)
+
 function descargarPdf() {
   if (generandoPdf.value) return
+  if (!pdfListo.value) {
+    window.alert('La vista previa aún se está ajustando. Espere un momento e intente de nuevo.')
+    return
+  }
 
   const iframe = iframeRef.value
   if (!iframe?.contentWindow) {
@@ -67,7 +109,7 @@ function descargarPdf() {
   }
 
   const win = iframe.contentWindow as any
-  if (typeof win.__edanDownloadPDF !== 'function') {
+  if (typeof win.__edanDownloadPDF !== 'function' || win.__edanPdfReady !== true) {
     window.alert('El generador PDF no está listo. Espere a que la vista previa cargue completamente.')
     return
   }
@@ -103,6 +145,10 @@ onBeforeUnmount(() => {
   if (pollingTimer) {
     clearInterval(pollingTimer)
     pollingTimer = null
+  }
+  if (readyTimer) {
+    clearInterval(readyTimer)
+    readyTimer = null
   }
 })
 </script>

@@ -3,6 +3,22 @@ import { matrizGruposPorLocalidad } from '../utils/edanGrupos'
 
 const MARCA_DATOS = '__EDAN_DATA_JSON__'
 
+function validarPlantilla(): void {
+  if (!plantillaHtml.startsWith('<!DOCTYPE html>')) {
+    throw new Error('Plantilla EDAN corrupta: falta <!DOCTYPE html> al inicio')
+  }
+  if (!plantillaHtml.includes('<html lang="es">')) {
+    throw new Error('Plantilla EDAN corrupta: falta <html lang="es">')
+  }
+  if (!plantillaHtml.includes('<head>')) {
+    throw new Error('Plantilla EDAN corrupta: falta <head>')
+  }
+  if (!plantillaHtml.endsWith('</html>')) {
+    throw new Error('Plantilla EDAN corrupta: falta cierre </html>')
+  }
+}
+validarPlantilla()
+
 /** Base absoluta de la app (origen + base de Vite). Necesaria dentro del iframe srcdoc. */
 function baseUrl(): string {
   const base = import.meta.env.BASE_URL || '/'
