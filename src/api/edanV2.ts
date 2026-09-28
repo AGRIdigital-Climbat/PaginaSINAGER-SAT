@@ -318,11 +318,35 @@ export type PasoAprobacion = 'ugr' | 'alcalde' | 'dgr' | 'videcid'
 
 export type EstadoNivel = 'pendiente' | 'aprobado' | 'observado' | 'espera_correccion'
 
+export interface UsuarioAprobacion {
+  idUsuario: number
+  usuario: string
+  nombre: string
+  carnet?: string | null
+  celular?: string | null
+  correo?: string | null
+  cargo?: string | null
+  idRol?: number | null
+  activo?: boolean | null
+}
+
+export interface RolAprobador {
+  idRol: number
+  nombre: string
+  descripcion?: string | null
+}
+
 export interface NivelAprob {
   estado: EstadoNivel
   observacion: string | null
+  /** V2: quién y cuándo aprobó este nivel (embebido). */
   por: number | null
   fecha: string | null
+  usuarioAprobacion: UsuarioAprobacion | null
+  fechaAprobacion: string | null
+  usuarioDevolucion: UsuarioAprobacion | null
+  fechaDevolucion: string | null
+  rolAprobador: RolAprobador | null
 }
 
 export interface AprobacionesEdan {
@@ -334,21 +358,61 @@ export interface AprobacionesEdan {
 export const NIVELES_APROBACION: PasoAprobacion[] = ['ugr', 'alcalde', 'dgr', 'videcid']
 
 function nivelVacio(): NivelAprob {
-  return { estado: 'pendiente', observacion: null, por: null, fecha: null }
+  return {
+    estado: 'pendiente',
+    observacion: null,
+    por: null,
+    fecha: null,
+    usuarioAprobacion: null,
+    fechaAprobacion: null,
+    usuarioDevolucion: null,
+    fechaDevolucion: null,
+    rolAprobador: null
+  }
+}
+
+function parseUsuario(raw: any): UsuarioAprobacion | null {
+  if (raw == null || typeof raw !== 'object') return null
+  return {
+    idUsuario: Number(raw.id_usuario ?? raw.idUsuario ?? 0),
+    usuario: String(raw.usuario ?? ''),
+    nombre: String(raw.nombre ?? ''),
+    carnet: raw.carnet ?? null,
+    celular: raw.celular ?? null,
+    correo: raw.correo ?? null,
+    cargo: raw.cargo ?? null,
+    idRol: raw.id_rol ?? raw.idRol ?? null,
+    activo: raw.activo ?? null
+  }
+}
+
+function parseRol(raw: any): RolAprobador | null {
+  if (raw == null || typeof raw !== 'object') return null
+  return {
+    idRol: Number(raw.id_rol ?? raw.idRol ?? 0),
+    nombre: String(raw.nombre ?? ''),
+    descripcion: raw.descripcion ?? null
+  }
 }
 
 function parseNivel(raw: any): NivelAprob {
-  if (raw == null || typeof raw !== 'object') return nivelVacio()
+  const vacio = nivelVacio()
+  if (raw == null || typeof raw !== 'object') return vacio
   if (typeof raw === 'boolean') {
-    return { ...nivelVacio(), estado: raw ? 'aprobado' : 'pendiente' }
+    return { ...vacio, estado: raw ? 'aprobado' : 'pendiente' }
   }
   const estado = String(raw.estado ?? 'pendiente') as EstadoNivel
   const validos: EstadoNivel[] = ['pendiente', 'aprobado', 'observado', 'espera_correccion']
   return {
     estado: validos.includes(estado) ? estado : 'pendiente',
     observacion: raw.observacion ?? null,
-    por: raw.por ?? null,
-    fecha: raw.fecha ?? null
+    por: raw.por ?? raw.id_usuario_aprobacion ?? raw.idUsuarioAprobacion ?? null,
+    fecha: raw.fecha ?? raw.fecha_aprobacion ?? raw.fechaAprobacion ?? null,
+    usuarioAprobacion: parseUsuario(raw.usuario_aprobacion ?? raw.usuarioAprobacion ?? null),
+    fechaAprobacion: raw.fecha_aprobacion ?? raw.fechaAprobacion ?? null,
+    usuarioDevolucion: parseUsuario(raw.usuario_devolucion ?? raw.usuarioDevolucion ?? null),
+    fechaDevolucion: raw.fecha_devolucion ?? raw.fechaDevolucion ?? null,
+    rolAprobador: parseRol(raw.rol_aprobador ?? raw.rolAprobador ?? null)
   }
 }
 

@@ -41,6 +41,13 @@
           <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
           <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
         </div>
+        <div class="filtro-group filtro-tipo">
+          <label>Tipo de documento</label>
+          <select v-model="filtroTipo" class="input">
+            <option :value="null">Todos ({{ statsTipo[0]?.count ?? 0 }})</option>
+            <option v-for="s in statsTipo.slice(1)" :key="s.key" :value="s.key">{{ s.label }} ({{ s.count }})</option>
+          </select>
+        </div>
         <div class="filtro-group">
           <label>Desde</label>
           <input type="date" v-model="filtroDesde" @change="aplicarFiltros" class="input" />
@@ -69,19 +76,6 @@
         <button class="view-toggle-btn" :class="{ active: agruparEdan }" @click="agruparEdan = true">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/><line x1="12" y1="11" x2="12" y2="17"/><polyline points="9 14 12 17 15 14"/></svg>
           Agrupar por EDAN
-        </button>
-      </div>
-      <div class="filtros-bar">
-        <button
-          v-for="s in statsTipo"
-          :key="s.key"
-          type="button"
-          class="filtro-item"
-          :class="{ active: filtroTipo === s.key || (s.key === 'todos' && filtroTipo === null) }"
-          @click="filtroTipo = s.key === 'todos' ? null : s.key"
-        >
-          {{ s.label }}
-          <span class="filtro-count">{{ s.count }}</span>
         </button>
       </div>
     </div>
@@ -210,7 +204,7 @@ interface BadgeFirma { clase: 'sig-ok' | 'sig-none'; label: string; tooltip: str
 
 function firmaBadge(d: RepositorioDoc): BadgeFirma {
   const rf = parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
-  const n = typeof rf?.cantidad_firmas === 'number' ? rf.cantidad_firmas : 0
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? rf?.cantidad_firmas ?? 0)
   const tiene = d.tiene_firma_digital === true || d.tieneFirmaDigital === true || n > 0
   const fecha = d.fecha_validacion_firma || d.fechaValidacionFirma
   const fechaTxt = fecha
@@ -221,7 +215,7 @@ function firmaBadge(d: RepositorioDoc): BadgeFirma {
     const total = Math.max(n, 1)
     return {
       clase: 'sig-ok',
-      label: 'Firmado',
+      label: `Firmado · ${total} ${total === 1 ? 'firma' : 'firmas'}`,
       tooltip: (rf?.mensaje || `Documento con firma digital válida (${total} ${total === 1 ? 'firma' : 'firmas'})`) + fechaTxt,
     }
   }
@@ -277,11 +271,11 @@ const firmaOk = computed(() => {
   return rf.finalizado !== false && rf.tipoRespuesta === 'Exito'
 })
 const firmaCantidad = computed(() => {
-  const rf = firmaResumen.value
-  if (!rf) return 0
-  const n = Number(rf.cantidad_firmas)
+  const d = firmaInfo.value
+  if (!d) return 0
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? firmaResumen.value?.cantidad_firmas)
   if (Number.isFinite(n) && n > 0) return n
-  return Array.isArray(rf.firmas) ? rf.firmas.length : 0
+  return Array.isArray(firmaResumen.value?.firmas) ? firmaResumen.value.firmas.length : 0
 })
 const firmaMensaje = computed(() => firmaResumen.value?.mensaje || '')
 const firmaHash = computed(() => firmaResumen.value?.codigoHash || '')
@@ -633,52 +627,10 @@ onMounted(async () => {
 .view-toggle-btn.active svg { opacity: 1; }
 .view-toggle-btn.active:hover { background: var(--primary); color: white; }
 
-.filtros-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: 10px;
-  padding: 4px;
-  margin-bottom: 4px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+.filtro-tipo {
+  flex: 1.6;
+  min-width: 240px;
 }
-
-.filtro-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--gray-500);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-
-.filtro-item:hover { color: var(--gray-700); background: var(--gray-50); }
-
-.filtro-item.active {
-  background: var(--gray-800);
-  color: #fff;
-}
-
-.filtro-count {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 7px;
-  border-radius: 10px;
-  background: var(--gray-200);
-  color: var(--gray-600);
-}
-
-.filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 .loading-area { display: flex; justify-content: center; padding: 60px; }
 .spinner { width: 32px; height: 32px; border: 3px solid var(--gray-200); border-top-color: var(--primary-light); border-radius: 50%; animation: spin 0.6s linear infinite; }

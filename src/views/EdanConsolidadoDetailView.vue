@@ -36,6 +36,7 @@
               <div>
                 <h2>EDAN MUNICIPAL</h2>
               </div>
+              <span class="badge edan-estado-badge" :style="{ color: estadoBadgeColor, borderColor: estadoBadgeColor }">{{ estadoNombre }}</span>
             </div>
             <div class="doc-header-codigo" v-if="codigoEdan && codigoEdan !== 'Sin código'">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -538,6 +539,9 @@
               <div class="doc-row-bottom">
                 <p class="doc-meta">{{ docMeta(doc) }}</p>
                 <div class="doc-actions">
+                  <button v-if="docFirmaBadge(doc).clase === 'sig-ok'" class="doc-action btn-firma" title="Ver firmas" @click="verFirmaDocumento(doc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
                   <button class="doc-action btn-ver" title="Ver" @click="verDocumento(doc)">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                   </button>
@@ -657,6 +661,54 @@
       </div>
     </div>
 
+    <!-- Modal información de la firma digital -->
+    <div v-if="firmaDocInfo" class="modal-overlay" @click.self="firmaDocInfo = null">
+      <div class="modal-firma">
+        <div class="modal-firma-header">
+          <h3>Información de la firma digital</h3>
+          <button class="modal-close" @click="firmaDocInfo = null" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-firma-body">
+          <p class="firma-doc-name">{{ firmaDocNombre }}</p>
+          <div class="firma-resumen">
+            <span class="firma-chip" :class="firmaDocOk ? 'ok' : 'bad'">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path v-if="firmaDocOk" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path v-if="firmaDocOk" d="m9 12 2 2 4-4"/><circle v-if="!firmaDocOk" cx="12" cy="12" r="10"/><line v-if="!firmaDocOk" x1="12" y1="8" x2="12" y2="12"/><line v-if="!firmaDocOk" x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {{ firmaDocOk ? 'Firma válida' : 'Revisar firma' }}
+            </span>
+            <span class="firma-meta">Firmas detectadas: {{ firmaDocCantidad }}</span>
+            <span v-if="firmaDocFechaValidacion" class="firma-meta">Validado: {{ firmaDocFechaValidacion }}</span>
+          </div>
+          <p v-if="firmaDocMensaje" class="firma-mensaje">{{ firmaDocMensaje }}</p>
+          <div v-if="firmaDocHash" class="firma-hash">
+            <span class="fl">Hash del documento</span>
+            <code>{{ firmaDocHash }}</code>
+          </div>
+
+          <div v-if="!firmaDocDetalle.length" class="firma-sin-firmas">No hay información detallada de firmas registrada.</div>
+          <div v-for="(f, i) in firmaDocDetalle" :key="i" class="firma-card">
+            <div class="firma-card-head">
+              <span class="firma-idx">Firma {{ i + 1 }}</span>
+              <span class="firma-estado" :class="firmaDocValida(f) ? 'ok' : 'bad'">{{ firmaDocValida(f) ? 'Válida' : 'Rechazada' }}</span>
+            </div>
+            <div class="firma-grid">
+              <div class="firma-item"><span class="fl">Firmante</span><span class="fv">{{ f.certificado?.nombreSignatario || f.certificado?.nombre || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">CI / NIT</span><span class="fv">{{ f.certificado?.ciSignatario || f.certificado?.ci || f.certificado?.nitSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Cargo</span><span class="fv">{{ f.certificado?.cargoSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Organización</span><span class="fv">{{ f.certificado?.organizacionSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Correo electrónico</span><span class="fv">{{ f.certificado?.correoElectronicoSignatario || f.certificado?.emailSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Fecha de firma</span><span class="fv">{{ f.fechaFirma ? formatearFechaFirma(f.fechaFirma) : '—' }}</span></div>
+            </div>
+            <div class="firma-checks">
+              <span :class="checkFirmaClase(f.noModificado)">No modificado</span>
+              <span :class="checkFirmaClase(f.cadenaConfianza)">Cadena de confianza</span>
+              <span :class="checkFirmaClase(f.firmadoDuranteVigencia)">Firmado en vigencia</span>
+              <span :class="checkFirmaClase(f.timeStamp)">Sello de tiempo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal aviso: PDFs pendientes antes de deshacer -->
     <div v-if="deshacerAviso" class="modal-overlay" @click.self="deshacerAviso = false">
       <div class="confirm-modal">
@@ -717,7 +769,9 @@ import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { repositorioService, parseResultadoFirma } from '../api/repositorio'
 import { firmaDigitalService } from '../api/firmaDigital'
+import { formatearFechaFirma } from '../api/firmaDigital'
 import { downloadUrl } from '../api/config'
+import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { GRUPO_LIST, gruposActivosDeDocumento, normalizarLocalidadDocumento } from '../utils/edanGrupos'
 import { toCamelCase } from '../utils/camelCase'
 import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
@@ -747,6 +801,8 @@ const auth = useAuthStore()
 const edan = ref<any>(null)
 const isLoading = ref(true)
 const loadError = ref('')
+
+const estadosEdan = useEstadosEdan()
 
 const bySection = ref<Record<string, any[]>>({})
 const blobCache = new Map<string, string>()
@@ -824,11 +880,26 @@ const edanDepartamentoId = computed(() => {
   return Number.isFinite(n) && n > 0 ? n : null
 })
 
+const estadoId = computed(() => {
+  const v = edan.value?.estado
+  if (typeof v === 'number' && v > 0) return v
+  const id = edan.value?.idEstado ?? edan.value?.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id
+  return Number.isFinite(Number(id)) && Number(id) > 0 ? Number(id) : 0
+})
+
 const estadoNombre = computed(() => {
+  const id = estadoId.value
+  if (id) return estadosEdan.nombrePorId(id)
   const s = edan.value?.estado
   if (s == null) return 'Sin estado'
   if (typeof s === 'string') return s
   return String(s.nombre ?? s.label ?? 'Sin estado')
+})
+
+const estadoBadgeColor = computed(() => {
+  const id = estadoId.value
+  if (id) return estadosEdan.color(id)
+  return estadosEdan.color(estadoNombre.value)
 })
 
 const puedeDeshacer = computed(() =>
@@ -1147,9 +1218,7 @@ function docMeta(doc: any): string {
 
 function docFirmaBadge(doc: any): { clase: string; label: string; tooltip: string } {
   const rf = parseResultadoFirma(doc.resultado_firma ?? doc.resultadoFirma)
-  const n = typeof rf?.cantidad_firmas === 'number'
-    ? rf.cantidad_firmas
-    : (Array.isArray(rf?.firmas) ? rf.firmas.length : 0)
+  const n = Number(doc.cantidad_firmas ?? doc.cantidadFirmas ?? rf?.cantidad_firmas ?? (Array.isArray(rf?.firmas) ? rf.firmas.length : 0))
   const tiene = doc.tiene_firma_digital === true || doc.tieneFirmaDigital === true || n > 0
   if (tiene) {
     const total = Math.max(n, 1)
@@ -1188,6 +1257,57 @@ async function verDocumento(doc: any) {
   } catch {
     window.alert('No se pudo abrir el documento.')
   }
+}
+
+/* ── Modal de información de la firma digital ── */
+
+const firmaDocInfo = ref<any | null>(null)
+
+function verFirmaDocumento(doc: any) {
+  firmaDocInfo.value = doc
+  return
+}
+
+const firmaDocResumen = computed(() => {
+  const d = firmaDocInfo.value
+  if (!d) return null
+  return parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
+})
+const firmaDocOk = computed(() => {
+  const rf = firmaDocResumen.value
+  if (!rf) return false
+  return rf.finalizado !== false && rf.tipoRespuesta === 'Exito'
+})
+const firmaDocCantidad = computed(() => {
+  const d = firmaDocInfo.value
+  if (!d) return 0
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? firmaDocResumen.value?.cantidad_firmas)
+  if (Number.isFinite(n) && n > 0) return n
+  return Array.isArray(firmaDocResumen.value?.firmas) ? firmaDocResumen.value.firmas.length : 0
+})
+const firmaDocMensaje = computed(() => firmaDocResumen.value?.mensaje || '')
+const firmaDocHash = computed(() => firmaDocResumen.value?.codigoHash || '')
+const firmaDocFechaValidacion = computed(() => {
+  const d = firmaDocInfo.value
+  const f = d?.fecha_validacion_firma ?? d?.fechaValidacionFirma
+  return f ? String(new Date(f).toLocaleString('es-BO')) : ''
+})
+const firmaDocNombre = computed(() => {
+  const d = firmaDocInfo.value
+  return d ? (d.nombre_documento || d.nombreDocumento || 'Documento') : ''
+})
+const firmaDocDetalle = computed<any[]>(() => {
+  const rf = firmaDocResumen.value
+  return Array.isArray(rf?.firmas) ? rf.firmas : []
+})
+
+function firmaDocValida(f: any): boolean {
+  return Boolean(f?.noModificado && f?.cadenaConfianza)
+}
+
+function checkFirmaClase(valor: boolean | undefined): string {
+  if (valor === undefined) return 'na'
+  return valor ? 'ok' : 'bad'
 }
 
 async function descargarDocumento(doc: any) {
@@ -1437,6 +1557,7 @@ function edanApiGetBlob(ruta: string): Promise<Blob> {
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
+  estadosEdan.cargar()
   const id = Number(route.params.id)
   if (!id) { loadError.value = 'ID inválido'; isLoading.value = false; return }
   try {
@@ -1473,6 +1594,15 @@ onUnmounted(() => {
 
 <style scoped>
 .detail-page { max-width: 1400px; margin: 0 auto; }
+.edan-estado-badge {
+  background: #fff;
+  color: var(--gray-700);
+  border: 1.5px solid;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
 .page-header-actions { display: flex; align-items: center; gap: 10px; }
 .page-header-actions .btn { white-space: nowrap; }
 .detail-layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
@@ -1555,6 +1685,8 @@ onUnmounted(() => {
 .btn-descargar:hover { filter: brightness(0.95); }
 .btn-eliminar { background: var(--danger-light); color: var(--danger); }
 .btn-eliminar:hover { filter: brightness(0.95); }
+.btn-firma { background: var(--warning-light, #FEF3C7); color: var(--warning, #B45309); }
+.btn-firma:hover { filter: brightness(0.95); }
 
 .btn-outline { background: transparent; border: 1.5px solid var(--primary); color: var(--primary); border-radius: var(--radius-md); padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .btn-outline:hover { background: var(--primary-50); }
@@ -1577,6 +1709,38 @@ onUnmounted(() => {
 .visor-coords { position: absolute; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 12px; padding: 6px 12px; border-radius: 8px; }
 
 .modal-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+.modal-firma { background: #fff; border-radius: 14px; width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3); overflow: hidden; }
+.modal-firma-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--gray-200); }
+.modal-firma-header h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+.modal-close { background: none; border: none; font-size: 24px; line-height: 1; color: var(--gray-400); cursor: pointer; }
+.modal-firma-body { padding: 18px 20px; overflow: auto; }
+.firma-doc-name { font-size: 13px; font-weight: 700; color: var(--gray-800); margin: 0 0 12px; }
+.firma-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.firma-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.firma-chip.ok { background: #dcfce7; color: #15803d; }
+.firma-chip.bad { background: var(--danger-light); color: var(--danger); }
+.firma-meta { font-size: 11.5px; color: var(--gray-500); font-weight: 600; }
+.firma-mensaje { font-size: 12.5px; color: var(--gray-600); margin: 6px 0 10px; }
+.firma-hash { margin-bottom: 12px; }
+.firma-hash .fl { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gray-400); margin-bottom: 4px; }
+.firma-hash code { font-size: 11px; color: var(--gray-600); word-break: break-all; background: var(--gray-100); padding: 6px 8px; border-radius: 6px; display: block; }
+.firma-sin-firmas { font-size: 12.5px; color: var(--gray-400); padding: 14px; background: var(--gray-50); border-radius: 8px; text-align: center; }
+.firma-card { border: 1px solid var(--gray-200); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.firma-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.firma-idx { font-size: 12px; font-weight: 700; color: var(--gray-700); }
+.firma-estado { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.firma-estado.ok { background: #dcfce7; color: #15803d; }
+.firma-estado.bad { background: var(--danger-light); color: var(--danger); }
+.firma-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.firma-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.firma-item .fl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-400); }
+.firma-item .fv { font-size: 12px; color: var(--gray-800); word-break: break-word; }
+.firma-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.firma-checks > span { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.firma-checks .ok { background: #dcfce7; color: #15803d; }
+.firma-checks .bad { background: var(--danger-light); color: var(--danger); }
+.firma-checks .na { background: var(--gray-100); color: var(--gray-500); }
 
 .confirm-modal { background: var(--white); border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); max-width: 420px; width: 100%; padding: 32px; text-align: center; }
 .confirm-icon { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; background: var(--danger-light); color: var(--danger); border-radius: 14px; }

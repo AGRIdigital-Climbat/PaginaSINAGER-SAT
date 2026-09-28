@@ -203,9 +203,9 @@ onMounted(() => {
   border-color: var(--success);
 }
 .aprob-mini-step.is-turno .aprob-mini-node {
-  background: var(--accent-orange-light, #fff3e6);
-  border-color: var(--accent-orange, #e77822);
-  box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.14);
+  background: var(--warning-light, #fef3c7);
+  border-color: var(--warning, #d97706);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
 }
 .aprob-mini-step.is-observado .aprob-mini-node {
   background: var(--danger-light, #fee2e2);
@@ -222,7 +222,7 @@ onMounted(() => {
 .aprob-mini-step.is-turno .aprob-mini-dot {
   width: 7px;
   height: 7px;
-  background: var(--accent-orange, #e77822);
+  background: var(--warning, #d97706);
   animation: miniPulse 1.4s ease-in-out infinite;
 }
 @keyframes miniPulse {
@@ -243,7 +243,7 @@ onMounted(() => {
   font-weight: 700;
 }
 .aprob-mini-step.is-turno .aprob-mini-sigla {
-  color: var(--accent-orange, #e77822);
+  color: var(--warning, #d97706);
 }
 .aprob-mini-step.is-observado .aprob-mini-sigla {
   color: var(--danger, #dc2626);
@@ -275,8 +275,8 @@ onMounted(() => {
   flex-shrink: 0;
 }
 .aprob-mini-chip.is-turn {
-  background: var(--accent-orange-light, #fff3e6);
-  color: var(--accent-orange, #e77822);
+  background: var(--warning-light, #fef3c7);
+  color: var(--warning, #d97706);
 }
 .aprob-mini-chip.is-obs {
   background: var(--danger-light, #fee2e2);

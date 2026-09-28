@@ -33,6 +33,10 @@ export interface RepositorioDoc {
   observaciones?: string
   tiene_firma_digital?: boolean
   tieneFirmaDigital?: boolean
+  cantidad_firmas?: number
+  cantidadFirmas?: number
+  firma_validada?: boolean
+  firmaValida?: boolean
   fecha_validacion_firma?: string
   fechaValidacionFirma?: string
   resultado_firma?: any

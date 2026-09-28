@@ -84,6 +84,7 @@
         :class="{ active: filtroEstado === s.key }"
         @click="toggleEstado(s.key)"
       >
+        <span class="filtro-dot" :style="{ background: estadoColorDinamico(s.label) }"></span>
         {{ s.label }}
         <span class="filtro-count">{{ s.count }}</span>
       </button>
@@ -171,6 +172,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
             <span>{{ docsContador(e) }}</span>
           </div>
+          <span class="estado-badge" :style="{ background: estadoColor(e) }">{{ estadoNombre(e) }}</span>
         </div>
 
         <div v-if="expandedId === e.idEdan" class="fill-list">
@@ -376,8 +378,17 @@ function safeStr(v: any, fallback = ''): string {
 function estadoNombre(e: any): string {
   const s = e.estado
   if (s == null) return 'Sin estado'
-  if (typeof s === 'string') return s
-  return safeStr(s.nombre ?? s.label, 'Sin estado')
+  if (typeof s === 'number') {
+    return estadosCatalog.value.find((x: any) => x.idEstado === s)?.nombre || 'Sin estado'
+  }
+  if (typeof s === 'object') {
+    const id = Number(s.id_estado ?? s.idEstado)
+    if (Number.isFinite(id) && id > 0) {
+      return estadosCatalog.value.find((x: any) => x.idEstado === id)?.nombre || safeStr(s.nombre ?? s.label, 'Sin estado')
+    }
+    return safeStr(s.nombre ?? s.label, 'Sin estado')
+  }
+  return s
 }
 
 function tipoEvento(e: any): string {
@@ -406,7 +417,16 @@ function localidades(e: any): number {
 }
 
 function estadoColor(e: any): string {
+  const id = estadoId(e)
+  if (id) return estadoColorDinamico(id)
   return estadoColorDinamico(estadoNombre(e))
+}
+
+function estadoId(e: any): number {
+  const v = e.estado
+  if (typeof v === 'number' && v > 0) return v
+  const id = e.idEstado ?? e.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id
+  return Number.isFinite(Number(id)) && Number(id) > 0 ? Number(id) : 0
 }
 
 function formatFecha(fecha: string, hora?: string): string {
@@ -721,6 +741,13 @@ onUnmounted(() => {
   color: var(--gray-600);
 }
 
+.filtro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
 
 .filtros-card {
@@ -822,13 +849,23 @@ onUnmounted(() => {
   box-shadow: var(--shadow-sm);
 }
 
-.card-row-top { display: flex; align-items: center; gap: 10px; }
+.card-row-top { display: flex; align-items: flex-start; gap: 10px; }
 .estado-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+}
+.estado-badge {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 .card-tipo {
   flex: 1;
@@ -892,6 +929,9 @@ onUnmounted(() => {
   padding: 8px 0 0 20px;
   margin-top: 8px;
   border-top: 1px dashed var(--gray-100);
+}
+.mini-status .estado-badge {
+  margin-left: auto;
 }
 .status-chip {
   display: inline-flex;

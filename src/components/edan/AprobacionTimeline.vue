@@ -29,6 +29,11 @@
           <div class="aprob-txt">
             <span class="aprob-name">{{ paso.label }}</span>
             <span class="aprob-state" :title="motivoDe(paso.key) || estadoLabel(paso.key)">{{ estadoLabel(paso.key) }}</span>
+            <span v-if="quien(paso.key)" class="aprob-who" :class="estadoNivel(paso.key) === 'observado' ? 'is-obs' : 'is-ok'">
+              <svg v-if="estadoNivel(paso.key) === 'aprobado'" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+              <svg v-else width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+              {{ quien(paso.key) }}
+            </span>
           </div>
         </div>
       </template>
@@ -163,10 +168,10 @@ const aprob = ref<AprobacionesEdan>({
   idEdan: null,
   estadoGlobal: '',
   aprobaciones: {
-    ugr: { estado: 'pendiente', observacion: null, por: null, fecha: null },
-    alcalde: { estado: 'pendiente', observacion: null, por: null, fecha: null },
-    dgr: { estado: 'pendiente', observacion: null, por: null, fecha: null },
-    videcid: { estado: 'pendiente', observacion: null, por: null, fecha: null }
+    ugr: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
+    alcalde: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
+    dgr: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
+    videcid: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null }
   }
 })
 const roles = ref<Rol[]>([])
@@ -283,7 +288,7 @@ function estadoLabel(key: PasoAprobacion): string {
   switch (e) {
     case 'aprobado': return 'Aprobado'
     case 'correccion': return estadoNivel(key) === 'observado' ? 'Observado' : 'Corregir'
-    case 'turno': return 'Tu turno'
+    case 'turno': return 'En espera'
     default: {
       const n = estadoNivel(key)
       if (n === 'espera_correccion') return 'Espera corrección'
@@ -323,6 +328,39 @@ function motivoDe(key: PasoAprobacion): string | null {
     if (obs) return obs
   }
   return null
+}
+
+function fmtFecha(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  return `${dd}/${mm} ${hh}:${mi}`
+}
+
+function quien(key: PasoAprobacion): string {
+  const n = aprob.value.aprobaciones[key]
+  if (!n) return ''
+  if (n.estado === 'aprobado') {
+    const nom = n.usuarioAprobacion?.nombre || n.usuarioAprobacion?.usuario
+    const f = fmtFecha(n.fechaAprobacion ?? n.fecha)
+    if (nom && f) return `${nom} · ${f}`
+    if (nom) return nom
+    if (f) return f
+    return ''
+  }
+  if (n.estado === 'observado') {
+    const nom = n.usuarioDevolucion?.nombre || n.usuarioDevolucion?.usuario
+    const f = fmtFecha(n.fechaDevolucion)
+    if (nom && f) return `${nom} · ${f}`
+    if (nom) return nom
+    if (f) return f
+    return ''
+  }
+  return ''
 }
 
 const motivoObservado = computed(() => {
@@ -522,10 +560,10 @@ onMounted(async () => {
   color: #fff;
 }
 .aprob-cell.is-activo .aprob-node {
-  background: var(--accent-orange-light);
-  border-color: var(--accent-orange);
-  color: var(--accent-orange);
-  box-shadow: 0 0 0 3px rgba(230, 126, 34, 0.14);
+  background: var(--warning-light);
+  border-color: var(--warning);
+  color: var(--warning);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
 }
 .aprob-cell.is-correccion .aprob-node {
   background: var(--danger-light);
@@ -544,7 +582,7 @@ onMounted(async () => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent-orange);
+  background: var(--warning);
   animation: aprobPulse 1.4s ease-in-out infinite;
 }
 @keyframes aprobPulse {
@@ -578,9 +616,29 @@ onMounted(async () => {
   color: var(--success);
 }
 .aprob-cell.is-activo .aprob-state {
-  color: var(--accent-orange);
+  color: var(--warning);
 }
 .aprob-cell.is-correccion .aprob-state {
+  color: var(--danger);
+}
+.aprob-who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--gray-400);
+  line-height: 1.2;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 96px;
+}
+.aprob-who.is-ok {
+  color: var(--success);
+}
+.aprob-who.is-obs {
   color: var(--danger);
 }
 

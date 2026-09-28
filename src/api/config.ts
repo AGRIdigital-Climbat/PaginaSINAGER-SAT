@@ -38,7 +38,9 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    response.data = deepFixMojibake(response.data)
+    if (response.config.responseType !== 'blob' && typeof response.data !== 'string' && !(response.data instanceof Blob)) {
+      response.data = deepFixMojibake(response.data)
+    }
     return response
   },
   (error) => {
@@ -76,7 +78,9 @@ apiV2.interceptors.request.use((config) => {
 
 apiV2.interceptors.response.use(
   (response) => {
-    response.data = deepFixMojibake(response.data)
+    if (response.config.responseType !== 'blob' && typeof response.data !== 'string' && !(response.data instanceof Blob)) {
+      response.data = deepFixMojibake(response.data)
+    }
     return response
   },
   (error) => {
