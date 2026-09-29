@@ -10,6 +10,7 @@
     "estacion": "node server.js"
   },
   "dependencies": {
+    "@types/pdfmake": "^0.3.3",
     "@types/xlsx": "^0.0.35",
     "@vueuse/core": "^14.3.0",
     "axios": "^1.18.1",
@@ -22,6 +23,7 @@
     "node-forge": "^1.4.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.3.289",
+    "pdfmake": "^0.3.11",
     "pinia": "^4.0.2",
     "vue": "^3.5.39",
     "vue-router": "^4.6.4",

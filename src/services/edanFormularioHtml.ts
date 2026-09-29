@@ -3,6 +3,22 @@ import { matrizGruposPorLocalidad } from '../utils/edanGrupos'
 
 const MARCA_DATOS = '__EDAN_DATA_JSON__'
 
+function validarPlantilla(): void {
+  if (!plantillaHtml.startsWith('<!DOCTYPE html>')) {
+    throw new Error('Plantilla EDAN corrupta: falta <!DOCTYPE html> al inicio')
+  }
+  if (!plantillaHtml.includes('<html lang="es">')) {
+    throw new Error('Plantilla EDAN corrupta: falta <html lang="es">')
+  }
+  if (!plantillaHtml.includes('<head>')) {
+    throw new Error('Plantilla EDAN corrupta: falta <head>')
+  }
+  if (!plantillaHtml.endsWith('</html>')) {
+    throw new Error('Plantilla EDAN corrupta: falta cierre </html>')
+  }
+}
+validarPlantilla()
+
 /** Base absoluta de la app (origen + base de Vite). Necesaria dentro del iframe srcdoc. */
 function baseUrl(): string {
   const base = import.meta.env.BASE_URL || '/'
@@ -135,17 +151,22 @@ function construirResumenSalud(datos: any): any[] {
     : tipo.includes('SEQUIA') ? 'sequia'
     : 'otras'
 
-  return localidades.map((loc: any) => {
-    const ns = unico(loc?.necesidad_salud)
-    return {
-      id_edan_localidad: loc?.id_edan_localidad ?? null,
-      localidad: loc?.localidad || '',
-      bucket,
-      personas: Number(ns?.numero_personas || 0),
-      otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
-      observaciones: ns ? String(ns.observaciones || '').trim() : ''
-    }
-  })
+  return localidades
+    .map((loc: any) => {
+      const ns = unico(loc?.necesidad_salud)
+      return {
+        id_edan_localidad: loc?.id_edan_localidad ?? null,
+        localidad: loc?.localidad || '',
+        bucket,
+        personas: Number(ns?.numero_personas || 0),
+        otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
+        observaciones: ns ? String(ns.observaciones || '').trim() : ''
+      }
+    })
+    .filter(
+      (r: { personas: number; otras_necesidades: string; observaciones: string }) =>
+        r.personas > 0 || r.otras_necesidades !== '' || r.observaciones !== ''
+    )
 }
 
 /**
@@ -153,7 +174,7 @@ function construirResumenSalud(datos: any): any[] {
  * que renderiza la plantilla (`contenido`). Las 1:1 se combinan por OR + concat
  * de observaciones; las 1:N se aplanan y, según sección, se agrupan o suman.
  */
-function construirContenidoFormulario(datos: any): any {
+export function construirContenidoFormulario(datos: any): any {
   const localidades: any[] = ((Array.isArray(datos?.localidades) ? datos.localidades : []) as any[]).map(transformarLocalidad)
 
   /* 3.2 Impacto en la población (suma por grupo etario) */

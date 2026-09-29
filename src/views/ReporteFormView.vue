@@ -1633,7 +1633,7 @@ onMounted(async () => {
 
 <style scoped>
 .rea-form-page {
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 .page-header {

@@ -1,4 +1,5 @@
 import api from './config'
+import { apiV2 } from './config'
 import type { TokenResponse, Usuario } from '../types'
 
 export const authService = {
@@ -20,7 +21,9 @@ export const authService = {
       comunidad: raw.comunidad || null,
       departamento: raw.departamento || raw.dep || null,
       provincia: raw.provincia || raw.prov || null,
-      municipio: raw.municipio || raw.mun || null
+      municipio: raw.municipio || raw.mun || null,
+      expires_at: raw.expires_at ?? raw.expiresAt ?? null,
+      expires_in: raw.expires_in ?? raw.expiresIn ?? null
     }
 
     if (!tokenResponse.access_token) {
@@ -71,12 +74,12 @@ export const authService = {
   },
 
   async getUsuario(id: number): Promise<Usuario> {
-    const { data } = await api.get(`/usuarios/${id}`)
+    const { data } = await apiV2.get(`/usuarios/${id}`)
     return data.data || data
   },
 
   async updateUsuario(id: number, payload: Partial<Usuario>): Promise<Usuario> {
-    const { data } = await api.put(`/usuarios/${id}`, payload)
+    const { data } = await apiV2.put(`/usuarios/${id}`, payload)
     return data.data || data
   }
 }

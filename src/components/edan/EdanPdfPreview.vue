@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <Teleport to="body">
     <div v-if="visible" class="pdf-modal-overlay">
       <div class="pdf-modal">
@@ -9,11 +9,21 @@
             <span class="pdf-modal-sub">{{ nombreArchivo }}</span>
           </div>
           <div class="pdf-modal-actions">
+            <label class="modo-toggle" title="Desactivado (por defecto): muestra todas las secciones completas; las tablas sin datos se rellenan con filas en blanco. Activado: muestra solo las secciones con datos. Aplica a la vista previa y al PDF descargado.">
+              <input type="checkbox" :checked="modoPrueba" @change="toggleModo($event)" />
+              <span class="modo-toggle-slider"></span>
+              <span class="modo-toggle-label">Mostrar solo secciones con datos</span>
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" :disabled="generandoPdf || !pdfListo" @click="descargarPdf">
+              <div v-if="generandoPdf" class="spinner-mini"></div>
+              <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              {{ generandoPdf ? 'Generando...' : pdfListo ? 'Descargar PDF' : 'Ajustando...' }}
+            </button>
             <button type="button" class="btn-close" @click="cerrar">&times;</button>
           </div>
         </div>
         <div class="pdf-modal-body">
-          <iframe v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
+          <iframe ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
         </div>
       </div>
     </div>
@@ -21,17 +31,126 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onBeforeUnmount, watch } from 'vue'
+
 const props = defineProps<{
   visible: boolean
   html: string
   nombreArchivo: string
+  modoPrueba: boolean
 }>()
 
-const emit = defineEmits<{ (e: 'cerrar'): void }>()
+const emit = defineEmits<{
+  (e: 'cerrar'): void
+  (e: 'modoPruebaCambio', valor: boolean): void
+}>()
+
+const iframeRef = ref<HTMLIFrameElement | null>(null)
+const generandoPdf = ref(false)
+const pdfListo = ref(false)
+let pollingTimer: ReturnType<typeof setInterval> | null = null
+let readyTimer: ReturnType<typeof setInterval> | null = null
+
+function toggleModo(e: Event) {
+  emit('modoPruebaCambio', (e.target as HTMLInputElement).checked)
+}
 
 function cerrar() {
   emit('cerrar')
 }
+
+function detenerPollingListo() {
+  if (readyTimer) {
+    clearInterval(readyTimer)
+    readyTimer = null
+  }
+}
+
+function iniciarPollingListo() {
+  detenerPollingListo()
+  readyTimer = setInterval(() => {
+    const win = iframeRef.value?.contentWindow as any
+    pdfListo.value = win?.__edanPdfReady === true
+  }, 250)
+}
+
+watch(
+  () => props.visible,
+  (v) => {
+    if (v) iniciarPollingListo()
+    else {
+      pdfListo.value = false
+      detenerPollingListo()
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => props.html,
+  () => {
+    pdfListo.value = false
+    detenerPollingListo()
+    if (props.visible) iniciarPollingListo()
+  }
+)
+
+function descargarPdf() {
+  if (generandoPdf.value) return
+  if (!pdfListo.value) {
+    window.alert('La vista previa a├║n se est├í ajustando. Espere un momento e intente de nuevo.')
+    return
+  }
+
+  const iframe = iframeRef.value
+  if (!iframe?.contentWindow) {
+    window.alert('No se pudo acceder a la vista previa. Intente de nuevo.')
+    return
+  }
+
+  const win = iframe.contentWindow as any
+  if (typeof win.__edanDownloadPDF !== 'function' || win.__edanPdfReady !== true) {
+    window.alert('El generador PDF no est├í listo. Espere a que la vista previa cargue completamente.')
+    return
+  }
+
+  generandoPdf.value = true
+
+  try {
+    win.__edanDownloadPDF()
+  } catch (e: any) {
+    console.error('Error al descargar PDF:', e)
+    window.alert(e?.message || 'Error al generar el PDF. Intente de nuevo.')
+    generandoPdf.value = false
+    return
+  }
+
+  pollingTimer = setInterval(() => {
+    try {
+      const isStillGenerating = win.__edanIsGenerating?.value
+      if (isStillGenerating === false) {
+        clearInterval(pollingTimer!)
+        pollingTimer = null
+        generandoPdf.value = false
+      }
+    } catch {
+      clearInterval(pollingTimer!)
+      pollingTimer = null
+      generandoPdf.value = false
+    }
+  }, 300)
+}
+
+onBeforeUnmount(() => {
+  if (pollingTimer) {
+    clearInterval(pollingTimer)
+    pollingTimer = null
+  }
+  if (readyTimer) {
+    clearInterval(readyTimer)
+    readyTimer = null
+  }
+})
 </script>
 
 <style scoped>
@@ -53,20 +172,31 @@ function cerrar() {
 .pdf-modal-actions { display: flex; align-items: center; gap: 8px; }
 .pdf-modal-body { flex: 1; overflow: hidden; background: #3a434f; position: relative; }
 .pdf-frame { width: 100%; height: 100%; border: 0; background: #fff; }
-.pdf-loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; color: #fff; }
-.spinner { width: 28px; height: 28px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #F0552D;
-  border-radius: 50%; margin-bottom: 12px; animation: pdfspin 0.8s linear infinite; }
-@keyframes pdfspin { to { transform: rotate(360deg); } }
+
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px;
   font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer; transition: 0.15s; }
 .btn-sm { padding: 6px 10px; font-size: 12px; }
-.btn-ghost { background: #fff; border-color: #ddd6cc; color: #4a4238; }
-.btn-ghost:hover { border-color: #c7beb0; background: #fbfaf7; }
-.btn-primary { background: #F0552D; color: #fff; }
-.btn-primary:hover { background: #d94a26; }
-.btn-ghost:disabled, .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: #16a34a; color: #fff; }
+.btn-primary:hover { background: #15803d; }
+.btn-primary:disabled { opacity: 0.6; cursor: wait; }
 .btn-close { border: 0; background: #f2efe9; color: #4a4238; width: 30px; height: 30px; border-radius: 8px;
   font-size: 20px; line-height: 1; cursor: pointer; }
 .btn-close:hover { background: #e7e1d6; }
+
+.modo-toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+  font-size: 12px; font-weight: 600; color: #3d3a36; }
+.modo-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.modo-toggle-slider { position: relative; width: 34px; height: 18px; background: #d1ccc4; border-radius: 999px;
+  transition: 0.18s; flex: none; }
+.modo-toggle-slider::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  background: #fff; border-radius: 50%; transition: 0.18s; }
+.modo-toggle input:checked + .modo-toggle-slider { background: #16a34a; }
+.modo-toggle input:checked + .modo-toggle-slider::after { transform: translateX(16px); }
+.modo-toggle-label { white-space: nowrap; }
+
+.spinner-mini {
+  width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>

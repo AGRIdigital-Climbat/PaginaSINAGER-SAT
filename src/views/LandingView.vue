@@ -245,6 +245,8 @@ summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--prima
 .links { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .links a { font-size: 13px; font-weight: 600; color: var(--primary-light); text-decoration: none; }
 .links a:hover { color: var(--primary); }
+.card-action-link { display: inline-block; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--gray-100); font-size: 13px; font-weight: 700; color: #6366f1; text-decoration: none; }
+.card-action-link:hover { color: #4f46e5; }
 
 .footer { background: var(--primary-dark); color: var(--gray-400); margin-top: auto; padding: 32px 24px 18px; }
 .footer-inner { max-width: 1100px; margin: 0 auto; }

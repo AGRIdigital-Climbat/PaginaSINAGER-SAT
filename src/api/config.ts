@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { deepFixMojibake } from '../utils/camelCase'
 
 /* ═══════════════════════════════════════════════════════════════════
    ENDPOINTS GLOBALES — único lugar para cambiar los servidores.
@@ -8,7 +9,7 @@ import axios from 'axios'
 export const API_HOST = 'https://api.climbat.net'
 export const API_BASE_URL = `${API_HOST}/api/v1`
 export const API_V2_BASE_URL = `${API_HOST}/api/v2`
-export const API_MOTORIA_BASE_URL = 'https://discrimination-skills-hamburg-warriors.trycloudflare.com'
+export const API_MOTORIA_BASE_URL = 'https://sci-supporting-vienna-skins.trycloudflare.com'
 
 /** URL de descarga de una foto/adjunto según versión de API. */
 export function downloadUrl(ruta: string, version: 1 | 2 = 2): string {
@@ -36,7 +37,12 @@ api.interceptors.request.use((config) => {
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config.responseType !== 'blob' && typeof response.data !== 'string' && !(response.data instanceof Blob)) {
+      response.data = deepFixMojibake(response.data)
+    }
+    return response
+  },
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
@@ -46,20 +52,21 @@ api.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
     return Promise.reject(error)
   }
 )
 
-const apiV2Config = {
+export default api
+
+const apiV2 = axios.create({
   baseURL: API_V2_BASE_URL,
   timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json'
   }
-}
-
-const apiV2 = axios.create(apiV2Config)
+})
 
 apiV2.interceptors.request.use((config) => {
   const token = localStorage.getItem('rea_token')
@@ -70,7 +77,12 @@ apiV2.interceptors.request.use((config) => {
 })
 
 apiV2.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config.responseType !== 'blob' && typeof response.data !== 'string' && !(response.data instanceof Blob)) {
+      response.data = deepFixMojibake(response.data)
+    }
+    return response
+  },
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
@@ -80,11 +92,12 @@ apiV2.interceptors.response.use(
         window.location.href = '/login'
       }
     }
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
     return Promise.reject(error)
   }
 )
 
-export default api
+export { apiV2 }
 
 export const publicApi = axios.create({
   baseURL: API_BASE_URL,
@@ -95,4 +108,13 @@ export const publicApi = axios.create({
   }
 })
 
-export { apiV2 }
+publicApi.interceptors.response.use(
+  (response) => {
+    response.data = deepFixMojibake(response.data)
+    return response
+  },
+  (error) => {
+    if (error.response?.data) error.response.data = deepFixMojibake(error.response.data)
+    return Promise.reject(error)
+  }
+)

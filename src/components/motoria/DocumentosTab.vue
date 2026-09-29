@@ -1,241 +1,377 @@
-﻿<template>
-  <div class="tab-pane">
-    <header class="tab-header">
-      <div>
-        <h3>Biblioteca de normas</h3>
-        <div class="sub">{{ docs.length }} documento(s) en la base de conocimiento</div>
+﻿<script setup lang="ts">
+import { ref, computed, onMounted, watch } from 'vue'
+import { motoriaApi } from '../../api/motoria'
+import { useModals } from '../../composables/useModals'
+import { useTipos } from '../../composables/useTipos'
+import { useConfirm } from '../../composables/useConfirm'
+import { useAuthStore } from '../../stores/auth'
+import { fechaCorta } from '../../utils/motoria'
+import AppIcon from './AppIcon.vue'
+import UploadModal from './UploadModal.vue'
+
+const { openDocDetail, openDocEdit, openPdf, openDocChat, state } = useModals()
+const { activos, loadTipos } = useTipos()
+const { confirmar } = useConfirm()
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+
+const docs = ref<any[]>([])
+const cargando = ref(false)
+const error = ref('')
+const mostrarUpload = ref(false)
+
+const busqueda = ref('')
+const filtroTipo = ref('')
+const ordenar = ref('reciente')
+
+const docsFiltrados = computed(() => {
+  let lista = [...docs.value]
+  if (busqueda.value.trim()) {
+    const q = busqueda.value.trim().toLowerCase()
+    lista = lista.filter(d => d.titulo.toLowerCase().includes(q))
+  }
+  if (filtroTipo.value) {
+    const tid = Number(filtroTipo.value)
+    lista = lista.filter(d => d.tipo_id === tid)
+  }
+  if (ordenar.value === 'reciente') lista.sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime())
+  else if (ordenar.value === 'antiguo') lista.sort((a, b) => new Date(a.creado_en).getTime() - new Date(b.creado_en).getTime())
+  else if (ordenar.value === 'titulo') lista.sort((a, b) => a.titulo.localeCompare(b.titulo))
+  else if (ordenar.value === 'paginas') lista.sort((a, b) => (b.num_paginas || 0) - (a.num_paginas || 0))
+  else if (ordenar.value === 'secciones') lista.sort((a, b) => (b.total_chunks || 0) - (a.total_chunks || 0))
+  return lista
+})
+
+const tieneFiltros = computed(() => busqueda.value.trim() || filtroTipo.value)
+
+function limpiarFiltros() { busqueda.value = ''; filtroTipo.value = ''; ordenar.value = 'reciente' }
+
+const VISUAL: Record<number, { grad: string; badge: string; text: string }> = {
+  1: { grad: 'linear-gradient(135deg,#9D174D 0%,#DB2777 55%,#F472B6 120%)', badge: '#FDF2F8', text: '#BE185D' },
+  2: { grad: 'linear-gradient(135deg,#92400E 0%,#D97706 55%,#FBBF24 120%)', badge: '#FFFBEB', text: '#B45309' },
+  3: { grad: 'linear-gradient(135deg,#3730A3 0%,#4F46E5 55%,#818CF8 120%)', badge: '#EEF2FF', text: '#4338CA' },
+  4: { grad: 'linear-gradient(135deg,#1E40AF 0%,#2563EB 55%,#60A5FA 120%)', badge: '#EFF6FF', text: '#1D4ED8' },
+  5: { grad: 'linear-gradient(135deg,#065F46 0%,#059669 55%,#34D399 120%)', badge: '#ECFDF5', text: '#047857' },
+  6: { grad: 'linear-gradient(135deg,#0E7490 0%,#0891B2 55%,#22D3EE 120%)', badge: '#ECFEFF', text: '#0E7490' }
+}
+
+function nivelDe(p: number): number {
+  if (p === 1) return 1
+  if (p <= 3) return 2
+  if (p <= 5) return 3
+  if (p <= 8) return 4
+  if (p <= 13) return 5
+  return 6
+}
+function visual(doc: any) {
+  const c = VISUAL[nivelDe(doc.prioridad ?? doc.tipo_id)] || VISUAL[6]
+  return { background: c.grad }
+}
+function tipoStyle(doc: any) {
+  const c = VISUAL[nivelDe(doc.prioridad ?? doc.tipo_id)] || VISUAL[6]
+  return { background: c.badge, color: c.text }
+}
+
+async function loadDocumentos() {
+  cargando.value = true; error.value = ''
+  try { const r = await motoriaApi.documentos(); const d = await r.json(); docs.value = d.documentos || [] }
+  catch { error.value = 'Error al cargar los documentos' }
+  finally { cargando.value = false }
+}
+
+async function eliminar(doc: any) {
+  const ok = await confirmar({
+    titulo: 'Eliminar documento',
+    mensaje: `Eliminar "${doc.titulo}" y todas sus secciones indexadas? Esta accion no se puede deshacer.`,
+    confirmText: 'Eliminar',
+    danger: true
+  })
+  if (!ok) return
+  try {
+    const r = await motoriaApi.borrarDocumento(doc.id)
+    const d = await r.json()
+    if (!r.ok) { alert(d.detail || d.mensaje || 'Error al eliminar'); return }
+    await loadDocumentos()
+  } catch { alert('Error de conexion al eliminar el documento') }
+}
+
+function onSubido() { mostrarUpload.value = false; loadDocumentos() }
+watch(() => state.docEdit.show, (show) => { if (!show) loadDocumentos() })
+onMounted(async () => { await loadTipos(); await loadDocumentos() })
+</script>
+
+<template>
+  <div class="mi-pane-libros">
+    <header class="mi-header">
+      <div class="mi-header-left">
+        <h2>Biblioteca de normas</h2>
+        <div class="mi-sub">{{ docs.length }} documento(s) en la base de conocimiento</div>
       </div>
-      <div class="header-actions">
-        <button class="btn btn-ghost" @click="loadDocumentos">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
-          Actualizar
+      <div class="mi-header-right">
+        <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="loadDocumentos" title="Actualizar">
+          <AppIcon name="refresh" :size="16" />
         </button>
-        <button class="btn btn-primary" @click="mostrarUpload = true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/></svg>
+        <button class="mi-btn mi-btn-primary" @click="mostrarUpload = true">
+          <AppIcon name="upload" :size="16" />
           Subir documento
         </button>
       </div>
     </header>
 
-    <div v-if="cargando" class="loading-area"><div class="spinner"></div></div>
-
-    <div v-else-if="error" class="error-msg">{{ error }}</div>
-
-    <div v-else-if="docs.length === 0" class="empty-state">
-      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="1.5"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
-      <p>No hay documentos cargados</p>
-    </div>
-
-    <div v-else class="docs-grid">
-      <div v-for="d in docs" :key="d.id" class="doc-card">
-        <div class="doc-card-header">
-          <span class="doc-type-badge">{{ d.tipo_nombre || 'Documento' }}</span>
-          <span class="doc-id">#{{ d.id }}</span>
+    <!-- ═══ FILTROS (intacto) ═══ -->
+    <div class="mi-filtros-card">
+      <div class="mi-filtros-row">
+        <div class="mi-filtro-group" style="flex:2">
+          <label>Buscar</label>
+          <div class="mi-search-bar" style="margin-bottom:0">
+            <AppIcon name="search" :size="16" class="mi-search-icon" />
+            <input v-model="busqueda" class="mi-search-input" placeholder="Buscar por titulo..." />
+          </div>
         </div>
-        <h4 class="doc-title">{{ d.titulo }}</h4>
-        <div class="doc-meta">
-          <span v-if="d.fecha_norma">{{ fechaCorta(d.fecha_norma) }}</span>
-          <span v-if="d.num_chunks">{{ d.num_chunks }} secciones</span>
+        <div class="mi-filtro-group">
+          <label>Tipo de norma</label>
+          <select v-model="filtroTipo" class="mi-field-input">
+            <option value="">Todos</option>
+            <option v-for="t in activos" :key="t.id" :value="t.id">{{ t.prioridad }} . {{ t.nombre }}</option>
+          </select>
         </div>
-        <div class="doc-actions">
-          <a :href="descargarUrl(d.id)" target="_blank" class="btn btn-ghost btn-sm">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-            Ver PDF
-          </a>
-          <button class="btn btn-ghost btn-sm btn-danger" @click="eliminar(d.id, d.titulo)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-            Eliminar
-          </button>
+        <div class="mi-filtro-group">
+          <label>Ordenar por</label>
+          <select v-model="ordenar" class="mi-field-input">
+            <option value="reciente">Mas reciente</option>
+            <option value="antiguo">Mas antiguo</option>
+            <option value="titulo">Titulo A-Z</option>
+            <option value="paginas">Mas paginas</option>
+            <option value="secciones">Mas secciones</option>
+          </select>
+        </div>
+        <div class="mi-filtros-actions">
+          <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="limpiarFiltros" :disabled="!tieneFiltros">Limpiar</button>
         </div>
       </div>
     </div>
 
-    <div v-if="mostrarUpload" class="modal-overlay" @click.self="mostrarUpload = false">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3>Subir documento PDF</h3>
-          <button class="btn-close" @click="mostrarUpload = false">&times;</button>
+    <!-- Skeleton -->
+    <div v-if="cargando" class="libros-grid">
+      <div v-for="i in 6" :key="i" class="libro-card">
+        <div class="mi-skeleton" style="height:110px;border-radius:14px 14px 0 0"></div>
+        <div class="libro-cuerpo">
+          <div class="mi-skeleton" style="height:16px;width:90%;margin-bottom:8px"></div>
+          <div class="mi-skeleton" style="height:12px;width:55%;margin-bottom:6px"></div>
+          <div class="mi-skeleton" style="height:12px;width:40%"></div>
         </div>
-        <form @submit.prevent="subir" class="modal-body">
-          <div class="input-group">
-            <label class="required">Titulo</label>
-            <input v-model="uploadForm.titulo" type="text" class="form-input" required />
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div v-else-if="error" class="mi-alert mi-alert--error">{{ error }}</div>
+
+    <!-- Empty -->
+    <div v-else-if="!docs.length" class="mi-empty">
+      <div class="mi-empty-icon"><AppIcon name="book" :size="26" /></div>
+      <strong>No hay documentos cargados</strong>
+      <p>Use "Subir documento" para incorporar la primera norma a la biblioteca.</p>
+    </div>
+
+    <!-- Sin resultados de filtro -->
+    <div v-else-if="!docsFiltrados.length" class="mi-empty">
+      <div class="mi-empty-icon"><AppIcon name="search" :size="26" /></div>
+      <strong>Sin resultados</strong>
+      <p>No se encontraron documentos con los filtros aplicados.</p>
+      <button class="mi-btn mi-btn-ghost" style="margin-top:12px" @click="limpiarFiltros">Limpiar filtros</button>
+    </div>
+
+    <!-- Grid de fichas -->
+    <div v-else class="libros-grid">
+      <div v-for="doc in docsFiltrados" :key="doc.id" class="libro-card">
+        <div class="libro-visual" :style="visual(doc)">
+          <div class="libro-visual-top">
+            <span class="libro-tipo" :style="tipoStyle(doc)">{{ doc.tipo_nombre }}</span>
+            <span class="libro-paginas">{{ doc.num_paginas || '—' }} pág.</span>
           </div>
-          <div class="input-group">
-            <label class="required">Tipo de norma</label>
-            <select v-model="uploadForm.tipo_id" class="form-input" required>
-              <option value="" disabled>Seleccione...</option>
-              <option v-for="t in tipos" :key="t.id" :value="t.id">{{ t.nombre }}</option>
-            </select>
+          <AppIcon class="libro-icon" name="book" :size="40" />
+        </div>
+        <div class="libro-cuerpo">
+          <h4 class="libro-titulo" :title="doc.titulo">{{ doc.titulo }}</h4>
+          <div class="libro-chips">
+            <span v-if="doc.fecha_publicacion" class="chip">
+              <AppIcon name="calendar" :size="12" /> {{ fechaCorta(doc.fecha_publicacion) }}
+            </span>
+            <span class="chip">
+              <AppIcon name="layers" :size="12" /> {{ doc.total_chunks }} secciones
+            </span>
+            <span class="chip">
+              <AppIcon name="refresh" :size="12" /> {{ fechaCorta(doc.creado_en) }}
+            </span>
           </div>
-          <div class="input-group">
-            <label>Fecha de la norma</label>
-            <input v-model="uploadForm.fecha_norma" type="date" class="form-input" />
-          </div>
-          <div class="input-group">
-            <label class="required">Archivo PDF</label>
-            <input type="file" accept=".pdf" @change="onFileChange" class="form-input" required />
-          </div>
-          <div v-if="uploadError" class="error-msg">{{ uploadError }}</div>
-          <div class="modal-actions">
-            <button type="button" class="btn btn-ghost" @click="mostrarUpload = false">Cancelar</button>
-            <button type="submit" class="btn btn-primary" :disabled="subiendo">
-              {{ subiendo ? 'Subiendo...' : 'Subir documento' }}
+          <div class="libro-acciones">
+            <button class="mi-btn-icon mi-btn-icon--chat" title="Preguntar" @click="openDocChat(doc)">
+              <AppIcon name="chat" :size="16" />
+            </button>
+            <button class="mi-btn-icon" title="Ver PDF" @click="openPdf(doc)">
+              <AppIcon name="eye" :size="16" />
+            </button>
+            <button class="mi-btn-icon" title="Detalle" @click="openDocDetail(doc.id)">
+              <AppIcon name="list" :size="16" />
+            </button>
+            <button v-if="isAdmin" class="mi-btn-icon" title="Editar" @click="openDocEdit(doc)">
+              <AppIcon name="pencil" :size="16" />
+            </button>
+            <button v-if="isAdmin" class="mi-btn-icon mi-btn-icon--danger" title="Eliminar" @click="eliminar(doc)">
+              <AppIcon name="trash" :size="16" />
             </button>
           </div>
-        </form>
+        </div>
       </div>
     </div>
+
+    <UploadModal :show="mostrarUpload" @close="mostrarUpload = false" @subido="onSubido" />
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { motoriaApi } from '../../api/motoria'
-import { fechaCorta } from '../../utils/motoria'
-
-interface Tipo { id: number; nombre: string; activo?: boolean }
-interface Doc { id: number; titulo: string; tipo_nombre?: string; fecha_norma?: string; num_chunks?: number }
-
-const tipos = ref<Tipo[]>([])
-const docs = ref<Doc[]>([])
-const cargando = ref(false)
-const error = ref('')
-const mostrarUpload = ref(false)
-const subiendo = ref(false)
-const uploadError = ref('')
-const uploadFile = ref<File | null>(null)
-const uploadForm = reactive({ titulo: '', tipo_id: '', fecha_norma: '' })
-
-async function loadTipos() {
-  try {
-    const r = await motoriaApi.tipos()
-    const d = await r.json()
-    tipos.value = (d.tipos || []).filter((t: Tipo) => t.activo !== false)
-  } catch { tipos.value = [] }
-}
-
-async function loadDocumentos() {
-  cargando.value = true
-  error.value = ''
-  try {
-    const r = await motoriaApi.documentos()
-    const d = await r.json()
-    docs.value = d.documentos || []
-  } catch { error.value = 'Error al cargar los documentos' }
-  finally { cargando.value = false }
-}
-
-onMounted(async () => { await Promise.all([loadTipos(), loadDocumentos()]) })
-
-function descargarUrl(id: number) { return motoriaApi.descargarDoc(id) + '?inline=1' }
-
-function onFileChange(e: Event) {
-  const input = e.target as HTMLInputElement
-  uploadFile.value = input.files?.[0] || null
-}
-
-async function subir() {
-  if (!uploadFile.value) return
-  subiendo.value = true
-  uploadError.value = ''
-  try {
-    const fd = new FormData()
-    fd.append('archivo', uploadFile.value)
-    fd.append('titulo', uploadForm.titulo)
-    fd.append('tipo_id', uploadForm.tipo_id)
-    if (uploadForm.fecha_norma) fd.append('fecha_norma', uploadForm.fecha_norma)
-
-    const r = await motoriaApi.subir(fd)
-
-    if (!r.ok) {
-      let errMsg = `Error ${r.status}`
-      try {
-        const errData = await r.json()
-        errMsg = errData.detail || errData.message || errData.error || errMsg
-      } catch { /* ignore parse error */ }
-      uploadError.value = errMsg
-      return
-    }
-
-    const d = await r.json()
-    if (d.error) { uploadError.value = d.error; return }
-
-    mostrarUpload.value = false
-    uploadForm.titulo = ''; uploadForm.tipo_id = ''; uploadForm.fecha_norma = ''
-    uploadFile.value = null
-    showToast('Documento subido correctamente')
-    await loadDocumentos()
-  } catch (err: any) { uploadError.value = 'Error al subir: ' + err.message }
-  finally { subiendo.value = false }
-}
-
-function showToast(msg: string) {
-  const toast = document.createElement('div')
-  toast.className = 'motoria-toast'
-  toast.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span>${msg}</span>`
-  document.body.appendChild(toast)
-  setTimeout(() => toast.remove(), 3000)
-}
-
-async function eliminar(id: number, titulo: string) {
-  if (!confirm(`Eliminar "${titulo}" y todos sus secciones indexadas?`)) return
-  try {
-    const r = await motoriaApi.borrarDocumento(id)
-    const d = await r.json()
-    alert(d.mensaje || 'Documento eliminado')
-    await loadDocumentos()
-  } catch { alert('Error al eliminar el documento') }
-}
-</script>
-
 <style scoped>
-.tab-pane { max-width: 900px; margin: 0 auto; padding: 24px 0; }
-.tab-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-.tab-header h3 { font-size: 20px; font-weight: 800; color: var(--gray-900); }
-.tab-header .sub { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
-.header-actions { display: flex; gap: 8px; }
+.mi-pane-libros { }
 
-
-.loading-area { display: flex; justify-content: center; padding: 60px; }
-.spinner { width: 32px; height: 32px; border: 3px solid var(--gray-200); border-top-color: var(--primary-light); border-radius: 50%; animation: spin 0.6s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.error-msg { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(225,29,72,0.09); border: 1px solid rgba(225,29,72,0.3); border-radius: 10px; color: var(--danger); font-size: 13px; }
-
-.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px; text-align: center; }
-.empty-state p { font-size: 14px; color: var(--gray-400); margin-top: 12px; }
-
-.docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
-.doc-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 12px; padding: 16px; transition: box-shadow 0.15s; }
-.doc-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
-.doc-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.doc-type-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(99,102,241,0.09); color: var(--primary-light); }
-.doc-id { font-size: 11px; color: var(--gray-400); font-family: monospace; }
-.doc-title { font-size: 14px; font-weight: 700; color: var(--gray-900); margin-bottom: 8px; line-height: 1.3; }
-.doc-meta { display: flex; gap: 12px; font-size: 12px; color: var(--gray-400); margin-bottom: 12px; }
-.doc-actions { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--gray-200); }
-
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; }
-.modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
-.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--gray-200); }
-.modal-header h3 { font-size: 18px; font-weight: 700; }
-
-.modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--gray-200); }
-
-.input-group { display: flex; flex-direction: column; gap: 6px; }
-.input-group label { font-size: 13px; font-weight: 600; color: var(--gray-500); }
-.input-group .required::after { content: ' *'; color: var(--danger); }
-.form-input { width: 100%; padding: 10px 14px; border: 1.5px solid var(--gray-200); border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--gray-900); background: #fff; outline: none; transition: border-color 0.15s; }
-.form-input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(99,102,241,0.1); }
-
-:global(.motoria-toast) {
-  position: fixed; bottom: 24px; right: 24px; z-index: 300;
-  background: var(--success-dark); color: white; padding: 14px 20px; border-radius: 12px;
-  display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.2); border: 1px solid var(--success-dark);
-  animation: toastSlide 0.3s ease;
+.libros-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+  margin-top: 4px;
 }
-@keyframes toastSlide { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.libro-card {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--gray-200);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15,23,42,.06);
+  transition: box-shadow .22s, transform .18s, border-color .22s;
+}
+.libro-card:hover {
+  box-shadow: 0 14px 34px rgba(26,54,93,.14);
+  transform: translateY(-4px);
+  border-color: rgba(26,54,93,.18);
+}
+
+/* ── Banda superior de color ── */
+.libro-visual {
+  position: relative;
+  height: 112px;
+  padding: 16px 18px 0;
+  color: #fff;
+  overflow: hidden;
+}
+.libro-visual::before {
+  content: '';
+  position: absolute;
+  right: -26px;
+  bottom: -58px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.14);
+}
+.libro-visual::after {
+  content: '';
+  position: absolute;
+  right: 46px;
+  bottom: -46px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.1);
+}
+.libro-visual-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.libro-tipo {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  background: rgba(255,255,255,.92);
+  box-shadow: 0 2px 6px rgba(0,0,0,.08);
+}
+.libro-paginas {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1E293B;
+  background: rgba(255,255,255,.95);
+  box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+.libro-icon {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  z-index: 1;
+  opacity: .92;
+  filter: drop-shadow(0 4px 8px rgba(0,0,0,.18));
+}
+
+.libro-cuerpo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 14px;
+  min-width: 0;
+}
+
+.libro-titulo {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--gray-900);
+  line-height: 1.4;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.libro-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--gray-500);
+  background: var(--gray-50);
+  border: 1px solid var(--gray-100);
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chip .app-icon { color: var(--gray-400); }
+
+.libro-acciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--gray-200);
+}
+.libro-acciones .mi-btn-icon:last-child { margin-left: auto; }
+
+@media (max-width: 700px) {
+  .libros-grid { grid-template-columns: 1fr; }
+}
 </style>

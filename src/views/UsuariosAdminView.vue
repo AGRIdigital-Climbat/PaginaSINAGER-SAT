@@ -5,10 +5,46 @@
         <h1 class="page-title">{{ isUgrMunicipio ? 'Responsables Locales' : 'Gestion de Usuarios' }}</h1>
         <p class="page-subtitle">{{ isUgrMunicipio ? 'Crear responsables locales de su municipio' : 'Registrar y administrar usuarios del sistema' }}</p>
       </div>
-      <button class="btn btn-primary" @click="openCreateModal">
+      <button v-if="puedeCrear" class="btn btn-primary" @click="openCreateModal">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         {{ isUgrMunicipio ? 'Nuevo Responsable' : 'Nuevo Usuario' }}
       </button>
+    </div>
+
+    <!-- ═══════ FILTROS GEOGRAFIA (espejo de historial) ═══════ -->
+    <div class="filtros-card">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearGeograficos" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="loading" class="loading-area">
@@ -28,7 +64,7 @@
       <div class="table-toolbar">
         <div class="search-box">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input v-model="searchQuery" type="text" placeholder="Buscar por nombre, usuario, comunidad, municipio..." />
+          <input v-model="searchQuery" type="text" placeholder="Buscar por nombre, usuario, carnet, celular, correo, comunidad..." />
           <button v-if="searchQuery" class="btn-icon-sm" @click="searchQuery = ''">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -67,6 +103,14 @@
                 <span>Carnet</span>
                 <svg v-if="sortField === 'carnet'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
+              <th class="sortable" @click="sort('celular')">
+                <span>Celular</span>
+                <svg v-if="sortField === 'celular'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
+              <th class="sortable" @click="sort('correo')">
+                <span>Correo</span>
+                <svg v-if="sortField === 'correo'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
               <th>
                 <div class="th-filterable">
                   <span>Rol</span>
@@ -82,7 +126,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Departamento</span>
-                  <button v-if="filters.id_departamento" class="btn-icon-sm" @click="filters.id_departamento = ''">
+                  <button v-if="filters.id_departamento && !isLockedGeo" class="btn-icon-sm" @click="filters.id_departamento = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -94,11 +138,11 @@
               <th>
                 <div class="th-filterable">
                   <span>Provincia</span>
-                  <button v-if="filters.id_provincia" class="btn-icon-sm" @click="filters.id_provincia = ''">
+                  <button v-if="filters.id_provincia && !isLockedGeo" class="btn-icon-sm" @click="filters.id_provincia = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
-                <select v-model="filters.id_provincia" class="column-filter" :disabled="!filters.id_departamento">
+                <select v-model="filters.id_provincia" class="column-filter" @change="onFilterProvinciaChange" :disabled="!filters.id_departamento">
                   <option value="">Todas</option>
                   <option v-for="p in provinciasFiltro" :key="p.id" :value="p.id">{{ p.nombre }}</option>
                 </select>
@@ -106,7 +150,7 @@
               <th>
                 <div class="th-filterable">
                   <span>Municipio</span>
-                  <button v-if="filters.id_municipio" class="btn-icon-sm" @click="filters.id_municipio = ''">
+                  <button v-if="filters.id_municipio && !isLockedGeo" class="btn-icon-sm" @click="filters.id_municipio = ''">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   </button>
                 </div>
@@ -141,6 +185,8 @@
               <td><span class="row-text">{{ u.nombre }}</span></td>
               <td><span class="row-text">{{ u.usuario }}</span></td>
               <td><span class="row-text">{{ u.carnet || '-' }}</span></td>
+              <td><span class="row-text">{{ u.celular || '-' }}</span></td>
+              <td><span class="row-text">{{ u.correo || '-' }}</span></td>
               <td><span class="badge" :class="getRolBadgeClass(u.id_rol)">{{ getRolNombre(u.id_rol) }}</span></td>
               <td><span class="row-text">{{ u.departamento?.nombre || '-' }}</span></td>
               <td><span class="row-text">{{ u.provincia?.nombre || '-' }}</span></td>
@@ -153,12 +199,15 @@
               </td>
               <td>
                 <div class="actions-cell">
-                  <button v-if="!isUgrMunicipio" class="btn-icon-sm" @click="openEditModal(u)" title="Editar">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <button v-if="puedeEditar(u)" class="action-btn pass-btn" @click="openPasswordModal(u)" title="Cambiar contrasena">
+                    <AppIcon name="lock" :size="15" />
                   </button>
-                  <button class="btn-icon-sm" @click="toggleActive(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
-                    <svg v-if="u.activo !== false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                    <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                  <button v-if="puedeEditar(u)" class="action-btn" @click="openEditModal(u)" title="Editar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
+                  </button>
+                  <button v-if="puedeToggle(u)" class="action-btn" :class="u.activo !== false ? 'warn' : 'ok'" @click="openToggleModal(u)" :title="u.activo !== false ? 'Desactivar' : 'Activar'">
+                    <svg v-if="u.activo !== false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg>
+                    <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
                   </button>
                 </div>
               </td>
@@ -167,7 +216,7 @@
         </table>
       </div>
 
-      <!-- Paginaci├│n -->
+      <!-- Paginacion -->
       <div v-if="totalPages > 1" class="pagination">
         <button class="btn btn-sm btn-secondary" :disabled="currentPage === 1" @click="currentPage = 1">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
@@ -175,7 +224,7 @@
         <button class="btn btn-sm btn-secondary" :disabled="currentPage === 1" @click="currentPage--">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <span class="page-info">P├ígina {{ currentPage }} de {{ totalPages }}</span>
+        <span class="page-info">Página {{ currentPage }} de {{ totalPages }}</span>
         <button class="btn btn-sm btn-secondary" :disabled="currentPage === totalPages" @click="currentPage++">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
@@ -236,10 +285,14 @@
               </div>
               <div class="input-group">
                 <label class="required">Rol</label>
-                <select v-model="form.id_rol" class="input" required :disabled="isUgrMunicipio">
+                <select v-model="form.id_rol" class="input" required :disabled="isUgrMunicipio && !!editingUser">
                   <option value="" disabled>Seleccione un rol</option>
-                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
+                  <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.nombre }}</option>
                 </select>
+                <p class="rol-hint">Solo puede existir un Superadmin en el sistema.</p>
+                <p v-if="form.id_rol === 1 && superadminsActivos.length >= 1 && editingUser?.id_rol !== 1" class="rol-hint rol-hint-error">
+                  Ya existe un Superadmin: {{ superadminsActivos[0]?.nombre }}.
+                </p>
               </div>
             </div>
           </div>
@@ -285,6 +338,87 @@
         </form>
       </div>
     </div>
+
+    <div v-if="showPassModal" class="modal-overlay" @click.self="closePasswordModal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Cambiar contrasena</h2>
+          <button class="btn-close" @click="closePasswordModal">&times;</button>
+        </div>
+        <form @submit.prevent="savePassword" class="modal-body">
+          <div v-if="passError" class="alert alert-error">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            {{ passError }}
+          </div>
+          <div v-if="passSuccess" class="alert alert-success">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            {{ passSuccess }}
+          </div>
+
+          <div class="form-section">
+            <h3>
+              <AppIcon name="lock" :size="16" />
+              {{ passUser?.nombre }} <span v-if="passUser?.usuario" class="pass-user-tag">({{ passUser.usuario }})</span>
+            </h3>
+            <div class="form-grid">
+              <div class="input-group">
+                <label class="required">Nueva contrasena</label>
+                <input v-model="newPass" type="password" class="input" placeholder="Minimo 6 caracteres" minlength="6" required autofocus />
+              </div>
+              <div class="input-group">
+                <label class="required">Confirmar contrasena</label>
+                <input v-model="confirmPass" type="password" class="input" placeholder="Repite la contrasena" minlength="6" required />
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" @click="closePasswordModal">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="passSubmitting">
+              <span v-if="passSubmitting" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+              Guardar Contrasena
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div v-if="showToggleModal" class="modal-overlay" @click.self="closeToggleModal">
+      <div class="modal confirm-modal">
+        <div class="modal-header">
+          <h2>{{ toggleWillDeactivate ? 'Desactivar usuario' : 'Activar usuario' }}</h2>
+          <button class="btn-close" @click="closeToggleModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div v-if="toggleError" class="alert alert-error">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            {{ toggleError }}
+          </div>
+
+          <div class="confirm-content">
+            <div class="confirm-icon" :class="toggleWillDeactivate ? 'danger' : 'success'">
+              <AppIcon :name="toggleWillDeactivate ? 'user' : 'check'" :size="24" />
+            </div>
+            <p class="confirm-message">
+              ¿Desea <strong>{{ toggleWillDeactivate ? 'desactivar' : 'activar' }}</strong> al usuario
+              <strong>{{ toggleUser?.nombre }}</strong>
+              <span v-if="toggleUser?.usuario" class="pass-user-tag">({{ toggleUser.usuario }})</span>?
+            </p>
+            <p v-if="toggleWillDeactivate" class="confirm-hint">
+              El usuario no podrá iniciar sesión hasta que vuelva a activarse.
+            </p>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" @click="closeToggleModal" :disabled="toggleSubmitting">Cancelar</button>
+            <button type="button" class="btn" :class="toggleWillDeactivate ? 'btn-danger' : 'btn-success'" :disabled="toggleSubmitting" @click="confirmToggle">
+              <span v-if="toggleSubmitting" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+              {{ toggleWillDeactivate ? 'Desactivar' : 'Activar' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -293,12 +427,40 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useCatalogosStore } from '../stores/catalogos'
 import { useAuthStore } from '../stores/auth'
 import { usuariosService } from '../api/usuarios'
+import AppIcon from '../components/motoria/AppIcon.vue'
 import type { Usuario } from '../types'
 
 const catalogos = useCatalogosStore()
 const auth = useAuthStore()
 
 const isUgrMunicipio = computed(() => auth.idRol === 6)
+const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const puedeCrear = computed(() => esAdminGlobal.value || isUgrMunicipio.value)
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+function puedeEditar(u: Usuario): boolean {
+  if (esAdminGlobal.value) return true
+  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  return false
+}
+
+function puedeToggle(u: Usuario): boolean {
+  if (u.id_usuario === auth.userId) return false
+  if (esAdminGlobal.value) return true
+  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  return false
+}
+
+const superadminsActivos = computed(() =>
+  usuarios.value.filter(u => u.id_rol === 1 && u.activo !== false)
+)
 
 const usuarios = ref<Usuario[]>([])
 const loading = ref(true)
@@ -306,6 +468,20 @@ const showModal = ref(false)
 const editingUser = ref<Usuario | null>(null)
 const submitting = ref(false)
 const formError = ref('')
+
+const showPassModal = ref(false)
+const passUser = ref<Usuario | null>(null)
+const newPass = ref('')
+const confirmPass = ref('')
+const passError = ref('')
+const passSuccess = ref('')
+const passSubmitting = ref(false)
+
+const showToggleModal = ref(false)
+const toggleUser = ref<Usuario | null>(null)
+const toggleError = ref('')
+const toggleSubmitting = ref(false)
+const toggleWillDeactivate = computed(() => toggleUser.value?.activo !== false)
 
 const provincias = ref<any[]>([])
 const municipios = ref<any[]>([])
@@ -320,6 +496,11 @@ const filters = reactive({
   activo: undefined as boolean | undefined
 })
 
+// Filtros geograficos de la tarjeta (espejo de historial)
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+
 const provinciasFiltro = computed(() => {
   if (!filters.id_departamento) return []
   return catalogos.provincias.filter(p => p.id_departamento === Number(filters.id_departamento))
@@ -331,10 +512,10 @@ const municipiosFiltro = computed(() => {
 })
 
 // Ordenamiento
-const sortField = ref<keyof Usuario | 'comunidad'>('id_usuario')
+const sortField = ref<keyof Usuario>('id_usuario')
 const sortDirection = ref<'asc' | 'desc'>('asc')
 
-function sort(field: keyof Usuario | 'comunidad') {
+function sort(field: keyof Usuario) {
   if (sortField.value === field) {
     sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
   } else {
@@ -355,6 +536,8 @@ const filteredBySearch = computed(() => {
     u.nombre.toLowerCase().includes(q) ||
     u.usuario.toLowerCase().includes(q) ||
     (u.carnet && u.carnet.toLowerCase().includes(q)) ||
+    (u.celular && u.celular.toLowerCase().includes(q)) ||
+    (u.correo && u.correo.toLowerCase().includes(q)) ||
     (u.comunidad && u.comunidad.toLowerCase().includes(q)) ||
     (u.municipio?.nombre && u.municipio.nombre.toLowerCase().includes(q))
   )
@@ -375,6 +558,15 @@ const filteredByColumns = computed(() => {
   if (filters.id_municipio) {
     result = result.filter(u => u.id_municipio === Number(filters.id_municipio))
   }
+  if (filtroDepto.value) {
+    result = result.filter(u => u.id_departamento === filtroDepto.value)
+  }
+  if (filtroProv.value) {
+    result = result.filter(u => u.id_provincia === filtroProv.value)
+  }
+  if (filtroMun.value) {
+    result = result.filter(u => u.id_municipio === filtroMun.value)
+  }
   if (filters.activo !== undefined) {
     result = result.filter(u => u.activo === filters.activo)
   }
@@ -387,11 +579,6 @@ const sortedUsuarios = computed(() => {
   result.sort((a, b) => {
     let aVal: any = a[sortField.value as keyof Usuario]
     let bVal: any = b[sortField.value as keyof Usuario]
-    
-    if (sortField.value === 'comunidad') {
-      aVal = a.comunidad || ''
-      bVal = b.comunidad || ''
-    }
     
     if (aVal == null) aVal = ''
     if (bVal == null) bVal = ''
@@ -421,7 +608,10 @@ const hasActiveFilters = computed(() => {
     filters.id_departamento !== '' || 
     filters.id_provincia !== '' || 
     filters.id_municipio !== '' || 
-    filters.activo !== undefined
+    filters.activo !== undefined ||
+    filtroDepto.value !== null ||
+    filtroProv.value !== null ||
+    filtroMun.value !== null
 })
 
 const activeFiltersCount = computed(() => {
@@ -432,6 +622,9 @@ const activeFiltersCount = computed(() => {
   if (filters.id_provincia) count++
   if (filters.id_municipio) count++
   if (filters.activo !== undefined) count++
+  if (filtroDepto.value) count++
+  if (filtroProv.value) count++
+  if (filtroMun.value) count++
   return count
 })
 
@@ -442,12 +635,44 @@ function clearAllFilters() {
   filters.id_provincia = ''
   filters.id_municipio = ''
   filters.activo = undefined
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
   currentPage.value = 1
 }
 
-function onFilterDepartamentoChange() {
+async function onFilterDepartamentoChange() {
   filters.id_provincia = ''
   filters.id_municipio = ''
+  if (filters.id_departamento) await catalogos.fetchProvincias(Number(filters.id_departamento))
+}
+
+async function onFilterProvinciaChange() {
+  filters.id_municipio = ''
+  if (filters.id_provincia && filters.id_departamento) {
+    await catalogos.fetchMunicipios(Number(filters.id_provincia), Number(filters.id_departamento))
+  }
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) {
+    await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  }
+}
+
+function onMunChange() {}
+
+function clearGeograficos() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
 }
 
 // Exportar a CSV
@@ -482,16 +707,19 @@ const roles = computed(() => {
       { id: 2, nombre: 'Admin' },
       { id: 3, nombre: 'VIDECI Regional' },
       { id: 4, nombre: 'UGR Sectores' },
-      { id: 5, nombre: 'UGR Gobernacion' },
+      { id: 5, nombre: 'DGR Gobernacion' },
       { id: 6, nombre: 'UGR Municipio' },
       { id: 7, nombre: 'Responsable Local' },
-      { id: 8, nombre: 'Alcalde' }
+      { id: 8, nombre: 'Alcalde' },
+      { id: 9, nombre: 'VIDECI Departamental' }
     ]
   }
-  if (isUgrMunicipio.value) {
-    return apiRoles.filter(r => r.id === 7 || r.id === 8)
-  }
   return apiRoles
+})
+
+const rolesCreables = computed(() => {
+  if (isUgrMunicipio.value) return roles.value.filter(r => r.id === 7 || r.id === 8)
+  return roles.value
 })
 
 const form = reactive({
@@ -508,6 +736,14 @@ const form = reactive({
 })
 
 onMounted(async () => {
+  if (isLockedGeo.value) {
+    filtroDepto.value = auth.idDepartamento
+    filtroProv.value = auth.idProvincia
+    filtroMun.value = auth.idMunicipio
+    filters.id_departamento = auth.idDepartamento || ''
+    filters.id_provincia = auth.idProvincia || ''
+    filters.id_municipio = auth.idMunicipio || ''
+  }
   const tasks: Promise<any>[] = [loadUsuarios()]
   if (!catalogos.departamentos.length) tasks.push(catalogos.fetchDepartamentos())
   if (!catalogos.tiposEvento.length) tasks.push(catalogos.fetchCatalogs())
@@ -517,12 +753,16 @@ onMounted(async () => {
 async function loadUsuarios() {
   loading.value = true
   try {
+    const rol = auth.idRol
     let data: Usuario[]
-    if (isUgrMunicipio.value && auth.idMunicipio) {
-      data = await usuariosService.getUsuarios({ id_municipio: auth.idMunicipio })
-      data = data.filter(u => u.id_municipio === auth.idMunicipio)
-    } else {
+    if (rol === 1 || rol === 2) {
       data = await usuariosService.getUsuarios()
+    } else if (rol === 3 || rol === 4 || rol === 5) {
+      data = await usuariosService.getUsuarios({ id_departamento: auth.idDepartamento ?? undefined })
+      data = data.filter(u => u.id_departamento === auth.idDepartamento)
+    } else {
+      data = await usuariosService.getUsuarios({ id_municipio: auth.idMunicipio ?? undefined })
+      data = data.filter(u => u.id_municipio === auth.idMunicipio)
     }
     usuarios.value = data
   } catch (e: any) {
@@ -577,7 +817,7 @@ function openEditModal(user: Usuario) {
     contrasena: '',
     nombre: user.nombre || '',
     carnet: user.carnet || '',
-    celular: user.celular || '', correo: (user as any).correo || '', cargo: (user as any).cargo || '',
+    celular: user.celular || '', correo: user.correo || '', cargo: user.cargo || '',
     id_rol: user.id_rol || '',
     id_departamento: user.id_departamento || user.departamento?.id || '',
     id_provincia: user.id_provincia || user.provincia?.id || '',
@@ -605,6 +845,51 @@ function closeModal() {
   formError.value = ''
 }
 
+function openPasswordModal(u: Usuario) {
+  passUser.value = u
+  newPass.value = ''
+  confirmPass.value = ''
+  passError.value = ''
+  passSuccess.value = ''
+  showPassModal.value = true
+}
+
+function closePasswordModal() {
+  showPassModal.value = false
+  passUser.value = null
+  newPass.value = ''
+  confirmPass.value = ''
+}
+
+async function savePassword() {
+  passError.value = ''
+  passSuccess.value = ''
+  if (newPass.value.length < 6) {
+    passError.value = 'La contrasena debe tener minimo 6 caracteres'
+    return
+  }
+  if (newPass.value !== confirmPass.value) {
+    passError.value = 'Las contrasenas no coinciden'
+    return
+  }
+  if (!passUser.value) return
+  passSubmitting.value = true
+  try {
+    await usuariosService.cambiarContrasena(passUser.value.id_usuario, newPass.value)
+    passSuccess.value = 'Contrasena actualizada correctamente'
+    newPass.value = ''
+    confirmPass.value = ''
+  } catch (e: any) {
+    passError.value =
+      e?.response?.data?.detail ||
+      e?.response?.data?.message ||
+      e?.message ||
+      'No se pudo cambiar la contrasena'
+  } finally {
+    passSubmitting.value = false
+  }
+}
+
 async function onDepartamentoChange() {
   form.id_provincia = ''
   form.id_municipio = ''
@@ -627,27 +912,48 @@ async function onProvinciaChange() {
 
 async function handleSubmit() {
   formError.value = ''
+  const nuevoRol = Number(form.id_rol)
+  const objetivoEsSuperadmin = editingUser.value?.id_rol === 1
+  if (editingUser.value) {
+    if (nuevoRol === 1 && !objetivoEsSuperadmin && superadminsActivos.value.length >= 1) {
+      formError.value = 'Ya existe un Superadmin. Solo puede existir uno.'
+      return
+    }
+    if (objetivoEsSuperadmin && nuevoRol !== 1 && superadminsActivos.value.length === 1) {
+      formError.value = 'No puede dejar el sistema sin Superadmin.'
+      return
+    }
+  } else if (nuevoRol === 1 && superadminsActivos.value.length >= 1) {
+    formError.value = 'Ya existe un Superadmin. Solo puede existir uno.'
+    return
+  }
   submitting.value = true
   try {
     if (editingUser.value) {
       const payload: any = {
         nombre: form.nombre,
-        id_rol: Number(form.id_rol),
         id_departamento: Number(form.id_departamento),
         id_provincia: Number(form.id_provincia),
         id_municipio: Number(form.id_municipio),
         comunidad: form.comunidad || undefined,
         carnet: form.carnet || undefined,
         celular: form.celular || undefined,
+        correo: form.correo || undefined,
+        cargo: form.cargo || undefined
       }
-      if (form.contrasena) payload.contrasena = form.contrasena
       await usuariosService.updateUsuario(editingUser.value.id_usuario, payload)
+      const cuenta: any = {}
+      if (esAdminGlobal.value && form.id_rol) cuenta.id_rol = Number(form.id_rol)
+      if (esAdminGlobal.value && form.contrasena) cuenta.contrasena = form.contrasena
+      if (Object.keys(cuenta).length) {
+        await usuariosService.updateCuenta(editingUser.value.id_usuario, cuenta)
+      }
     } else {
       await usuariosService.createUsuario({
         usuario: form.usuario.trim(),
         contrasena: form.contrasena,
         nombre: form.nombre.trim(),
-        id_rol: isUgrMunicipio.value ? 7 : Number(form.id_rol),
+        id_rol: isUgrMunicipio.value ? Number(form.id_rol || 7) : Number(form.id_rol),
         carnet: form.carnet || undefined,
         celular: form.celular || undefined, correo: form.correo || undefined, cargo: form.cargo || undefined,
         id_departamento: Number(form.id_departamento),
@@ -665,14 +971,40 @@ async function handleSubmit() {
   }
 }
 
-async function toggleActive(user: Usuario) {
-  const action = user.activo !== false ? 'desactivar' : 'activar'
-  if (!confirm(`Desea ${action} al usuario ${user.nombre}?`)) return
+function openToggleModal(user: Usuario) {
+  if (!puedeToggle(user)) return
+  toggleUser.value = user
+  toggleError.value = ''
+  toggleSubmitting.value = false
+  showToggleModal.value = true
+}
+
+function closeToggleModal() {
+  if (toggleSubmitting.value) return
+  showToggleModal.value = false
+  toggleUser.value = null
+  toggleError.value = ''
+}
+
+async function confirmToggle() {
+  const user = toggleUser.value
+  if (!user || toggleSubmitting.value) return
+  const willDeactivate = user.activo !== false
+  if (willDeactivate && user.id_rol === 1 && superadminsActivos.value.length === 1) {
+    toggleError.value = 'No puede desactivar al único Superadmin.'
+    return
+  }
+  toggleSubmitting.value = true
+  toggleError.value = ''
   try {
-    await usuariosService.updateUsuario(user.id_usuario, { activo: user.activo === false })
+    await usuariosService.updateCuenta(user.id_usuario, { activo: !willDeactivate })
+    showToggleModal.value = false
+    toggleUser.value = null
     await loadUsuarios()
   } catch (e: any) {
-    alert(e.response?.data?.detail || 'Error al actualizar usuario')
+    toggleError.value = e.response?.data?.detail || e.response?.data?.message || 'Error al actualizar usuario'
+  } finally {
+    toggleSubmitting.value = false
   }
 }
 
@@ -692,6 +1024,68 @@ function getRolBadgeClass(id?: number) {
 
 <style scoped>
 .usuarios-page { max-width: 1400px; margin: 0 auto; }
+
+/* ═══════ FILTROS CARD (GEOGRAFIA) ═══════ */
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
 
 /* Toolbar */
 .table-toolbar {
@@ -760,8 +1154,62 @@ function getRolBadgeClass(id?: number) {
 
 .reports-table {
   width: 100%;
-  border-collapse: collapse;
-  min-width: 1200px;
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 1450px;
+}
+
+.reports-table th,
+.reports-table td {
+  border-bottom: 1px solid var(--gray-50);
+}
+
+.reports-table th:nth-child(7),
+.reports-table td:nth-child(7),
+.reports-table th:nth-child(9),
+.reports-table td:nth-child(9),
+.reports-table th:nth-child(10),
+.reports-table td:nth-child(10),
+.reports-table th:nth-child(11),
+.reports-table td:nth-child(11) {
+  min-width: 160px;
+  width: max-content;
+  white-space: nowrap;
+}
+
+.reports-table th:nth-child(1),
+.reports-table td:nth-child(1) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--white);
+  width: 70px;
+  min-width: 70px;
+}
+
+.reports-table th:nth-child(2),
+.reports-table td:nth-child(2) {
+  position: sticky;
+  left: 70px;
+  z-index: 2;
+  background: var(--white);
+  min-width: 170px;
+  width: max-content;
+  white-space: nowrap;
+  box-shadow: 1px 0 0 var(--gray-100);
+}
+
+.reports-table thead th:nth-child(-n+2) {
+  background: var(--gray-50);
+  z-index: 3;
+}
+
+.reports-table tbody tr:hover td:nth-child(-n+2) {
+  background: var(--gray-50);
+}
+
+.reports-table tbody tr:nth-child(even) td:nth-child(-n+2) {
+  background: var(--white);
 }
 
 .reports-table thead {
@@ -827,19 +1275,54 @@ function getRolBadgeClass(id?: number) {
 
 .reports-table td {
   padding: 14px 16px;
-  border-bottom: 1px solid var(--gray-50);
   vertical-align: middle;
 }
 
 .report-row { transition: var(--transition); }
 .report-row:hover { background: var(--gray-50); }
+.report-row:hover td:nth-child(-n+2) { background: var(--gray-50); }
 
 .row-id { font-family: monospace; font-size: 13px; font-weight: 600; color: var(--gray-500); }
 .row-text { font-size: 14px; color: var(--gray-800); }
 
 .actions-cell {
   display: flex;
-  gap: 4px;
+  gap: 6px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--gray-100);
+  color: var(--gray-500);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.action-btn:hover {
+  background: var(--gray-200);
+  color: var(--gray-800);
+}
+.action-btn.warn {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+.action-btn.warn:hover {
+  background: var(--danger);
+  color: var(--white);
+}
+.action-btn.ok {
+  background: var(--success-light);
+  color: var(--success);
+}
+.action-btn.ok:hover {
+  background: var(--success);
+  color: var(--white);
 }
 
 .actions-column {
@@ -904,6 +1387,17 @@ function getRolBadgeClass(id?: number) {
   display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
 }
 
+.rol-hint {
+  font-size: 12px;
+  color: var(--gray-500);
+  margin-top: 6px;
+}
+
+.rol-hint-error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
 .modal-actions {
   display: flex; justify-content: flex-end; gap: 10px;
   padding-top: 20px; border-top: 1px solid var(--gray-100);
@@ -916,6 +1410,75 @@ function getRolBadgeClass(id?: number) {
 
 .alert-error {
   background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger);
+}
+
+.alert-success {
+  background: var(--success-light); color: var(--success); border: 1px solid var(--success);
+}
+
+.action-btn.pass-btn {
+  background: var(--primary-50, #eef2ff);
+  color: var(--primary-light, #6366f1);
+}
+.action-btn.pass-btn:hover {
+  background: var(--primary-light, #6366f1);
+  color: var(--white, #fff);
+}
+
+.pass-user-tag {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--gray-500);
+}
+
+.confirm-modal {
+  max-width: 440px;
+}
+
+.confirm-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 0 4px;
+}
+
+.confirm-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.confirm-icon.danger {
+  background: var(--danger-light, #fee2e2);
+  color: var(--danger, #ef4444);
+}
+
+.confirm-icon.success {
+  background: var(--success-light, #dcfce7);
+  color: var(--success, #16a34a);
+}
+
+.confirm-message {
+  font-size: 14px;
+  color: var(--gray-700, #374151);
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+
+.confirm-message strong {
+  color: var(--gray-900, #111827);
+}
+
+.confirm-hint {
+  font-size: 12px;
+  color: var(--gray-500, #6b7280);
+  line-height: 1.5;
+  margin: 0;
 }
 
 .badge-info { background: var(--primary-50); color: var(--primary-light); }
@@ -936,7 +1499,9 @@ function getRolBadgeClass(id?: number) {
 @media (max-width: 768px) {
   .form-grid { grid-template-columns: 1fr; }
   .reports-table-container { overflow-x: auto; }
-  .reports-table { min-width: 1400px; }
+  .reports-table { min-width: 1450px; }
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
 }
 </style>
 

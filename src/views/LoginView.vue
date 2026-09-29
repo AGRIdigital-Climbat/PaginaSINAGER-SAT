@@ -37,9 +37,6 @@
       <div class="login-form-panel">
         <div class="login-card">
           <div class="login-header">
-            <div class="login-logo-mobile">
-              <img :src="logoSinager" alt="SINAGER-SAT" class="login-logo-img" />
-            </div>
             <div class="login-institution">Estado Plurinacional de Bolivia</div>
             <h1>Iniciar Sesion</h1>
             <p class="login-subtitle">Ingrese sus credenciales para acceder</p>
@@ -52,7 +49,7 @@
             </div>
 
             <div class="input-group">
-              <label class="required">Carnet de Identidad</label>
+              <label class="required">Carnet de Identidad o usuario</label>
               <input
                 v-model="form.usuario"
                 type="text"
@@ -258,7 +255,6 @@ async function handleLogin() {
   width: 140px;
   height: auto;
   margin-bottom: 28px;
-  filter: brightness(0) invert(1);
 }
 
 .branding-content h2 {
@@ -310,10 +306,6 @@ async function handleLogin() {
 .login-header {
   text-align: center;
   margin-bottom: 28px;
-}
-
-.login-logo-mobile {
-  display: none;
 }
 
 .login-institution {
@@ -398,17 +390,6 @@ async function handleLogin() {
 
   .login-branding {
     display: none;
-  }
-
-  .login-logo-mobile {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 16px;
-  }
-
-  .login-logo-img {
-    width: 160px;
-    height: auto;
   }
 
   .login-form-panel {

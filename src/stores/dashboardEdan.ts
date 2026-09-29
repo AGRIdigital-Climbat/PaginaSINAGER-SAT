@@ -12,6 +12,7 @@ import type {
   SeccionRow,
   LocalidadPlana
 } from '../types/dashboardEdan'
+import { scopeParamsPorRol } from '../utils/scope'
 
 export type DashboardTab = 'resumen' | 'impactos' | 'datos'
 
@@ -227,20 +228,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
 
   /** Parámetros de alcance según el rol (frontend decide la geografía). */
   function scopeParams(): Record<string, any> {
-    const rol = auth.idRol
-    if (rol === 7 && auth.userId) {
-      return { id_usuario: auth.userId }
-    }
-    if ((rol === 6 || rol === 8) && auth.idMunicipio) {
-      const p: Record<string, any> = { id_municipio: auth.idMunicipio }
-      if (auth.idProvincia) p.id_provincia = auth.idProvincia
-      if (auth.idDepartamento) p.id_departamento = auth.idDepartamento
-      return p
-    }
-    if (rol === 5 && auth.idDepartamento) {
-      return { id_departamento: auth.idDepartamento }
-    }
-    return {}
+    return scopeParamsPorRol()
   }
 
   function initFilters() {
@@ -526,7 +514,9 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
   // ─── Base de datos aplanada ──────────────────────────────────────────────
   const localidadesPlanas = computed<LocalidadPlana[]>(() => {
     const name = (o: any, fallback?: string) => typeof o === 'object' && o ? (o.nombre ?? '') : (fallback ?? String(o ?? ''))
-    return localidadDocs.value.map(doc => {
+    const ine = (o: any): string => typeof o === 'object' && o ? String(o.codigoIne ?? o.codigo_ine ?? '') : ''
+    const hasItems = (arr: any): boolean => Array.isArray(arr) && arr.length > 0
+    return docsFiltrados.value.map(doc => {
       const get = (key: string): any[] => (Array.isArray((doc as any)[key]) ? (doc as any)[key] : [])
       const items = SECCIONES_IMPACTO.reduce((acc, p) => acc + p.secciones.reduce((a, g) => a + granuleItems(doc, g).length, 0), 0)
       let fotos = 0
@@ -535,15 +525,26 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
           granuleItems(doc, g).forEach(it => { fotos += fotosDeItem(it) })
         })
       })
+      const nec1 = doc.necesidadPrimeraRespuesta
+      const nec2 = doc.necesidadSalud
+      const nec3 = doc.necesidadHumanitaria
       return {
         id: doc.idEdanLocalidad ?? doc.idLocalidad ?? '',
+        idEdan: doc.idEdan ?? '',
+        idLocal: doc.idLocal ?? '',
         localidad: doc.localidad ?? '',
-        municipio: name(doc.municipio),
+        tipoLocalidad: name(doc.tipoLocalidad),
         departamento: name(doc.departamento),
+        codigoIneDepartamento: ine(doc.departamento),
         provincia: name(doc.provincia),
+        codigoIneProvincia: ine(doc.provincia),
+        municipio: name(doc.municipio),
+        codigoIneMunicipio: ine(doc.municipio),
         tipoEvento: name(doc.tipoEvento),
         fechaEvento: doc.fechaEvento ?? '',
+        fechaLlenado: doc.fechaLlenado ?? '',
         estado: estadoNombreDe(doc),
+        usuario: doc.usuario?.nombre || doc.usuario?.usuario || '',
         poblacion: Number((doc as any).totalPoblacionAfectada) || 0,
         familiasAfectadas: Number((doc as any).totalFamiliasAfectadas) || 0,
         familiasDamnificadas: Number((doc as any).totalFamiliasDamnificadas) || 0,
@@ -553,12 +554,31 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         viasKm: sumMetrica(get('danosViales'), 'kmDanio'),
         infraPublica: get('danosInfraPublica').length,
         educacion: get('unidadesEducativas').length,
+        serviciosBasicos: get('serviciosBasicos').length,
         viviendasParcial: sumMetrica(get('danosVivienda'), 'danoParcial'),
         viviendasTotal: sumMetrica(get('danosVivienda'), 'danoTotal'),
         hectareasAfectadas: sumMetrica(get('danosAgricultura'), 'hectareasAfectadas'),
         hectareasPerdidas: sumMetrica(get('danosAgricultura'), 'hectareasPerdidas'),
         animalesAfectados: sumMetrica(get('danosPecuarios'), 'animalesAfectados'),
-        animalesMuertos: sumMetrica(get('danosPecuarios'), 'animalesMuertos')
+        animalesMuertos: sumMetrica(get('danosPecuarios'), 'animalesMuertos'),
+        infraProductiva: get('infraProductiva').length,
+        gruposVulnerables: get('proteccion').length,
+        impPoblacion: !!doc.impImpactoPoblacion,
+        impSalud: !!doc.impSaludEstablecimientos,
+        impVias: !!doc.impDanosViales,
+        impInfraPublica: !!doc.impDanosInfraPublica,
+        impServicios: !!doc.impServiciosBasicos,
+        impEducacion: !!doc.impUnidadesEducativas,
+        impVivienda: !!doc.impDanosVivienda,
+        impAgricultura: !!doc.impDanosAgricultura,
+        impPecuario: !!doc.impDanosPecuarios,
+        impInfraProductiva: !!doc.impInfraProductiva,
+        impPrimeraRespuesta: !!doc.impPrimeraRespuesta,
+        impNecesidadSalud: !!doc.impNecesidadSalud,
+        impNecesidadHumanitaria: !!doc.impNecesidadHumanitaria,
+        primeraRespuesta: hasItems(nec1) ? 'Sí' : 'No',
+        necesidadSalud: hasItems(nec2) ? 'Sí' : 'No',
+        necesidadHumanitaria: hasItems(nec3) ? 'Sí' : 'No'
       }
     })
   })

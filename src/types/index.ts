@@ -26,7 +26,7 @@ export interface Rol {
   id_rol: number
   nombre: string
   descripcion?: string
-  jerarquia: number
+  jerarquia?: number
 }
 
 export interface Usuario {
@@ -36,6 +36,8 @@ export interface Usuario {
   celular?: string
   carnet?: string
   comunidad?: string
+  correo?: string
+  cargo?: string
   id_departamento?: number
   id_provincia?: number
   id_municipio?: number
@@ -45,6 +47,20 @@ export interface Usuario {
   provincia?: Provincia
   municipio?: Municipio
   rol?: Rol
+}
+
+export interface ResumenPoblacion {
+  nivel: string
+  id_departamento?: number | null
+  id_provincia?: number | null
+  id_municipio?: number | null
+  codigo_ine?: string | null
+  nombre: string
+  manzanos: number
+  comunidades: number
+  unidades_censales: number
+  poblacion: number
+  viviendas: number
 }
 
 export interface TokenResponse {
@@ -63,6 +79,8 @@ export interface TokenResponse {
   departamento?: { id: number; nombre: string }
   provincia?: { id: number; nombre: string }
   municipio?: { id: number; nombre: string }
+  expires_at?: string | null
+  expires_in?: number | null
 }
 
 export interface TipoEvento {
@@ -75,16 +93,19 @@ export interface TipoLocalidad {
   id_tipo_localidad: number
   nombre: string
   descripcion?: string
+  orden?: number
 }
 
 export interface CultivoCatalogo {
-  id_cultivo: number
+  id?: number
+  id_cultivo?: number
   nombre: string
   grupo?: string
 }
 
 export interface PecuarioCatalogo {
-  id_pecuario_grupo: number
+  id?: number
+  id_pecuario_grupo?: number
   nombre: string
   grupo?: string
 }
@@ -112,6 +133,39 @@ export interface Estado {
   nombre: string
   descripcion?: string
   orden?: number
+}
+
+export interface EdanLocalidadEstado {
+  id_edan_localidad_estado: number
+  nombre: string
+  descripcion?: string
+  orden?: number
+}
+
+export interface Aplicacion {
+  id_aplicacion: number
+  codigo: string
+  nombre: string
+  descripcion?: string
+  activo?: boolean
+}
+
+export interface Accion {
+  id_accion: number
+  codigo: string
+  nombre: string
+}
+
+export interface TipoDocumentoCatalogo {
+  id_tipo_documento: number
+  codigo: string
+  nombre: string
+  descripcion?: string
+  orden?: number
+  activo?: boolean
+  requiere_versionado?: boolean
+  extensiones_permitidas?: string
+  tamano_maximo_bytes?: number
 }
 
 export interface Categoria {

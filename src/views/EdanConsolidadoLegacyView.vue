@@ -1248,7 +1248,7 @@ function edanApiGetBlob(ruta: string): Promise<Blob> {
 </script>
 
 <style scoped>
-.detail-page { max-width: 1200px; margin: 0 auto; }
+.detail-page { max-width: 1400px; margin: 0 auto; }
 .detail-layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
 .detail-main { min-width: 0; }
 .detail-document { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; }

@@ -26,12 +26,6 @@ const router = createRouter({
       name: 'registro-ugr',
       component: () => import('../views/RegistroUgrView.vue')
     },
-    {
-      path: '/motor-ia',
-      name: 'motor-ia',
-      component: () => import('../views/MotorIaView.vue')
-    },
-
     /* ═══════ APLICACIÓN AUTHENTICADA ═══════ */
     {
       path: '/sinagersat',
@@ -135,6 +129,16 @@ const router = createRouter({
           name: 'edanmunicipal-firma',
           component: () => import('../views/FirmaDigitalView.vue')
         },
+        {
+          path: 'edanmunicipal/documentos',
+          name: 'edanmunicipal-documentos',
+          component: () => import('../views/DocumentosView.vue')
+        },
+        {
+          path: 'edanmunicipal/mapa-calor',
+          name: 'edanmunicipal-mapa-calor',
+          component: () => import('../views/MapaCalorView.vue')
+        },
 
         /* ── RIDA ── */
         {
@@ -145,12 +149,31 @@ const router = createRouter({
         {
           path: 'rida/nuevo',
           name: 'rida-nuevo',
-          component: () => import('../views/RidaPlaceholderView.vue')
+          redirect: '/sinagersat/rida/historial'
         },
         {
           path: 'rida/historial',
           name: 'rida-historial',
-          component: () => import('../views/RidaPlaceholderView.vue')
+          component: () => import('../views/RidaFormulariosView.vue')
+        },
+        {
+          path: 'rida/formulario/:id',
+          name: 'rida-formulario-detalle',
+          component: () => import('../views/RidaFormularioDetailView.vue'),
+          props: true
+        },
+
+        /* ── Motor IA (Admin) ── */
+        {
+          path: 'motor-ia',
+          name: 'motor-ia-admin',
+          redirect: '/sinagersat/motor-ia/biblioteca'
+        },
+        {
+          path: 'motor-ia/:tab',
+          name: 'motor-ia-tab',
+          component: () => import('../views/MotorIaAdminView.vue'),
+          props: true
         },
 
         /* ── Ajustes / Administración ── */
@@ -162,8 +185,18 @@ const router = createRouter({
         {
           path: 'ajustes/usuarios',
           name: 'ajustes-usuarios',
-          component: () => import('../views/UsuariosAdminView.vue'),
-          meta: { requiresAdmin: true }
+          component: () => import('../views/UsuariosAdminView.vue')
+        },
+        {
+          path: 'ajustes/catalogos',
+          name: 'ajustes-catalogos',
+          component: () => import('../views/CatalogosAdminView.vue'),
+          meta: { requiresSuperadmin: true }
+        },
+        {
+          path: 'censo',
+          name: 'censo',
+          component: () => import('../views/CensoPoblacionView.vue')
         },
 
         /* ── Perfil ── */
@@ -187,6 +220,8 @@ router.beforeEach((to, _from, next) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     next({ name: 'login', query: { redirect: to.fullPath } })
   } else if (to.meta.requiresAdmin && !(auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6)) {
+    next({ name: 'edanlocal-graficos' })
+  } else if (to.meta.requiresSuperadmin && auth.idRol !== 1) {
     next({ name: 'edanlocal-graficos' })
   } else if (to.meta.requiresGuest && auth.isAuthenticated) {
     next({ name: 'edanlocal-graficos' })

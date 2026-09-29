@@ -322,7 +322,7 @@ function getEventClass(_id: number) { return 'event-dot-default' }
 
 <style scoped>
 .dashboard {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 

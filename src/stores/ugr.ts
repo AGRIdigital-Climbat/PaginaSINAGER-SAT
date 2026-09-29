@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useAuthStore } from './auth'
 import { edanV2Service } from '../api/edanV2'
+import { edanLocalidadesService } from '../api/edanLocalidades'
+import { scopeParamsPorRol } from '../utils/scope'
 
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
@@ -51,15 +53,18 @@ export const useUgrStore = defineStore('ugr', () => {
   const modoConsolidacion = ref(false)
   const idsSeleccionados = ref(new Set<number>())
 
-  async function cargar() {
+  let extraActual: Record<string, any> | undefined
+
+  async function cargar(params: Record<string, any> = {}) {
+    extraActual = params
     loading.value = true
     error.value = ''
     try {
-      if (auth.idMunicipio) {
-        localidades.value = await edanV2Service.getByMunicipio(auth.idMunicipio)
-      }
+      localidades.value = await edanLocalidadesService.getFiltradasPaginado({ ...scopeParamsPorRol(), ...params })
     } catch (e: any) {
-      error.value = e.response?.data?.detail || 'Error al cargar localidades'
+      error.value = e.response?.data?.detail || e.response?.data?.message || 'Error al cargar localidades'
+      if (e.response?.status === 401) error.value = 'Sesión expirada. Inicia sesión nuevamente.'
+      if (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')) error.value = 'Sin conexión al servidor. Verifica tu red.'
     } finally {
       loading.value = false
     }
@@ -193,7 +198,7 @@ export const useUgrStore = defineStore('ugr', () => {
       const estadoFinal = ESTADOS_LOCALIDAD[nuevoEstado] || ESTADOS_LOCALIDAD[1]
       mensaje.value = `Localidad "${nombreLocalidad(l)}" quedó como ${estadoFinal.label.toLowerCase()}`
       mensajeTipo.value = 'ok'
-      await cargar()
+      await cargar(extraActual)
       return true
     } catch (e: any) {
       mensaje.value = e.response?.data?.detail || 'Error al cambiar el estado'
@@ -269,7 +274,7 @@ export const useUgrStore = defineStore('ugr', () => {
       mensajeTipo.value = 'ok'
       modoConsolidacion.value = false
       idsSeleccionados.value = new Set()
-      await cargar()
+      await cargar(extraActual)
       return { idEdan }
     } catch (e: any) {
       mensaje.value = e.response?.data?.detail || 'Error al consolidar'

@@ -77,8 +77,18 @@ Formulario completo con 13 secciones colapsables y badges **Completado / Pendien
 - **Campos bloqueados** del reporte no pueden modificarse
 - **Vista previa** con todas las secciones antes de enviar
 
-### RIDA — Registro de Intervenciones (placeholder)
-Pendiente de definición de campos.
+### RIDA — Registro y Empadronamiento de Familias
+Núcleo **Formulario RIDA → Familia → Integrante** (API `/api/v2/rida/empadronamiento/*`). Roles 1, 2 y 6.
+
+- **Formulario RIDA**: se deriva de una localidad EDAN (consolidada). `POST /formularios { id_edan_localidad, id_edan }`.
+- **Familias**: 1:N dentro del formulario (`id_familia` autogenerado por BD, sin código `FAM-*`).
+- **Integrantes**: datos personales, parentesco, jefe/a de hogar y condiciones (gestante/lactante/discapacidad).
+- **Ubicaciones**: sub-entidad de la familia (coordenadas + tipo de albergue).
+- Catálogos: `cat-parentesco`, `cat-tipo-discapacidad`, `cat-tipo-albergue`, `cat-estado-formulario` (con fallback local provisional). Enfermedad crónica pendiente de catálogo backend.
+- Vistas: `RidaFormulariosView`, `RidaFormularioDetailView`; registro de familia/integrantes en modal `src/components/rida/RidaFamiliaModal.vue`; servicio `src/api/rida.ts`; store `src/stores/rida.ts`.
+- Entrada desde `EdanConsolidadoDetailView`: botón **RIDA** por localidad.
+- **Necesidades** (modal `RidaNecesidadModal`): desde la tarjeta de familia → "Registrar necesidad". Carrito de artículos, listado con estado (booleano Pendiente/Entregada) y prioridad (1–5). API `/api/v2/rida/necesidades/*` (`cat-categorias`, `cat-articulos`, `familias/{id}/necesidades`, `necesidades/{id}`). Servicio `src/api/ridaNecesidades.ts`, store `src/stores/ridaNecesidades.ts`. Catálogos administrables en `Configuración › Catálogos › RIDA`.
+- Necesidades a nivel formulario, solicitudes, entregas, aprobaciones y sync quedan para fases posteriores.
 
 ### Administración de Usuarios
 - CRUD completo de usuarios con asignación de roles

@@ -7,6 +7,27 @@
       </div>
       <div class="datos-info">
         <span>{{ sorted.length }} de {{ baseRows.length }} {{ mode === 'items' ? 'ítems' : 'registros' }}</span>
+        <div v-if="mode === 'full'" class="cols-wrap">
+          <button class="btn btn-ghost btn-sm" :class="{ 'btn-active': columnasAbierta }" @click="columnasAbierta = !columnasAbierta" title="Personalizar columnas">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+            Columnas ({{ cols.length }})
+          </button>
+          <template v-if="columnasAbierta">
+            <div class="cols-backdrop" @click="columnasAbierta = false"></div>
+            <div class="cols-panel" @click.stop>
+              <div class="cols-presets">
+                <button v-for="p in PRESETS" :key="p.label" class="cols-preset" @click="aplicarPreset(p)">{{ p.label }}</button>
+              </div>
+              <div v-for="g in GRUPOS" :key="g.label" class="cols-group">
+                <div class="cols-group-title">{{ g.label }} ({{ contados(g) }})</div>
+                <label v-for="k in g.keys" :key="k" class="cols-item">
+                  <input type="checkbox" :checked="colSet.has(k)" @change="toggleCol(k)" />
+                  {{ labelDe(k) }}
+                </label>
+              </div>
+            </div>
+          </template>
+        </div>
         <button class="btn btn-ghost btn-sm" @click="exportarCSV">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           CSV
@@ -43,7 +64,7 @@
                 <td v-if="c.fmt === 'num'" class="num">{{ num(row[c.key]) }}</td>
                 <td v-else-if="c.fmt === 'date'">{{ formatDate(row[c.key]) }}</td>
                 <td v-else-if="c.fmt === 'badge'">
-                  <span class="badge" :class="c.key === 'estado' ? estadoClass(row[c.key]) : 'badge-gray'">{{ row[c.key] || '-' }}</span>
+                  <span class="badge" :class="badgeClass(c.key, row[c.key])">{{ badgeText(row[c.key]) }}</span>
                 </td>
                 <td v-else :class="c.key === 'localidad' ? 'fw600' : ''">{{ row[c.key] || '-' }}</td>
               </template>
@@ -60,6 +81,12 @@
         </table>
       </div>
       <div class="pagination" v-if="totalPages > 1">
+        <label class="page-size">
+          Filas por página:
+          <select v-model.number="perPage" @change="page = 1" class="input page-size-select">
+            <option v-for="n in PAGE_OPTS" :key="n" :value="n">{{ n }}</option>
+          </select>
+        </label>
         <button class="btn btn-ghost btn-sm" :disabled="page === 1" @click="page = 1">«</button>
         <button class="btn btn-ghost btn-sm" :disabled="page === 1" @click="page--">‹</button>
         <span class="page-info">{{ page }} / {{ totalPages }}</span>
@@ -74,6 +101,7 @@
 import { ref, computed, watch } from 'vue'
 import { useDashboardEdanStore } from '../../stores/dashboardEdan'
 import { ESTADO_BADGE } from '../../utils/estados'
+import { LOCALIDADES_COLS } from '../../utils/columnasEdan'
 import * as XLSX from 'xlsx'
 import { exportDashboardToExcel, exportarCsv } from '../../utils/exportExcelEdan'
 
@@ -85,30 +113,7 @@ interface Col {
   fmt: 'text' | 'num' | 'date' | 'badge'
 }
 
-const FULL_COLS: Col[] = [
-  { key: 'localidad', label: 'Localidad', fmt: 'text' },
-  { key: 'municipio', label: 'Municipio', fmt: 'text' },
-  { key: 'departamento', label: 'Departamento', fmt: 'text' },
-  { key: 'provincia', label: 'Provincia', fmt: 'text' },
-  { key: 'tipoEvento', label: 'Tipo evento', fmt: 'badge' },
-  { key: 'fechaEvento', label: 'Fecha', fmt: 'date' },
-  { key: 'estado', label: 'Estado', fmt: 'badge' },
-  { key: 'poblacion', label: 'Población', fmt: 'num' },
-  { key: 'familiasAfectadas', label: 'Fam. afect.', fmt: 'num' },
-  { key: 'familiasDamnificadas', label: 'Fam. damnif.', fmt: 'num' },
-  { key: 'items', label: 'Ítems', fmt: 'num' },
-  { key: 'fotos', label: 'Fotos', fmt: 'num' },
-  { key: 'saludEstablecimientos', label: 'Salud', fmt: 'num' },
-  { key: 'viasKm', label: 'Vías km', fmt: 'num' },
-  { key: 'infraPublica', label: 'Infra', fmt: 'num' },
-  { key: 'educacion', label: 'Educación', fmt: 'num' },
-  { key: 'viviendasParcial', label: 'Viv. parcial', fmt: 'num' },
-  { key: 'viviendasTotal', label: 'Viv. total', fmt: 'num' },
-  { key: 'hectareasAfectadas', label: 'Ha afect.', fmt: 'num' },
-  { key: 'hectareasPerdidas', label: 'Ha perd.', fmt: 'num' },
-  { key: 'animalesAfectados', label: 'Anim. afect.', fmt: 'num' },
-  { key: 'animalesMuertos', label: 'Anim. muert.', fmt: 'num' }
-]
+const FULL_COLS: Col[] = LOCALIDADES_COLS
 
 const KPI_COLS: Col[] = [
   { key: 'localidad', label: 'Localidad', fmt: 'text' },
@@ -134,11 +139,89 @@ const ITEM_COLS: Col[] = [
   { key: 'fotos', label: 'Fotos', fmt: 'num' }
 ]
 
+const TOT_COLS = ['items', 'poblacion', 'familiasAfectadas', 'familiasDamnificadas', 'fotos']
+const IMP_KEYS = ['impPoblacion', 'impSalud', 'impVias', 'impInfraPublica', 'impServicios', 'impEducacion', 'impVivienda', 'impAgricultura', 'impPecuario', 'impInfraProductiva', 'impPrimeraRespuesta', 'impNecesidadSalud', 'impNecesidadHumanitaria']
+const METRIC_KEYS = ['saludEstablecimientos', 'viasKm', 'infraPublica', 'educacion', 'serviciosBasicos', 'viviendasParcial', 'viviendasTotal', 'hectareasAfectadas', 'hectareasPerdidas', 'animalesAfectados', 'animalesMuertos', 'infraProductiva', 'gruposVulnerables', 'primeraRespuesta', 'necesidadSalud', 'necesidadHumanitaria']
+const IDENT_KEYS = ['localidad', 'idEdan', 'idLocal', 'departamento', 'codigoIneDepartamento', 'provincia', 'codigoIneProvincia', 'municipio', 'codigoIneMunicipio', 'tipoLocalidad']
+const GEN_KEYS = ['tipoEvento', 'fechaEvento', 'fechaLlenado', 'estado', 'usuario']
+
+const GRUPOS: { label: string; keys: string[] }[] = [
+  { label: 'Identificación', keys: IDENT_KEYS },
+  { label: 'Información general', keys: GEN_KEYS },
+  { label: 'Totales', keys: TOT_COLS },
+  { label: 'Impactos detectados', keys: IMP_KEYS },
+  { label: 'Métricas y respuestas', keys: METRIC_KEYS }
+]
+
+const PRESETS: { label: string; keys: string[] }[] = [
+  { label: 'Todas', keys: FULL_COLS.map(c => c.key) },
+  { label: 'Esenciales', keys: [...IDENT_KEYS, ...GEN_KEYS, ...TOT_COLS] },
+  { label: 'Impactos', keys: ['localidad', 'municipio', 'departamento', 'tipoEvento', 'fechaEvento', ...IMP_KEYS, ...METRIC_KEYS] }
+]
+
+const COL_SC_KEY = 'edan-datos-columnas-full'
+const GEO_INE_KEYS = ['codigoIneMunicipio', 'codigoIneDepartamento', 'codigoIneProvincia']
+
+function cargarSetCols(): Set<string> {
+  try {
+    const raw = localStorage.getItem(COL_SC_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      // Formato v1: array plano de claves (set guardado antes de agregar columnas INE).
+      if (Array.isArray(parsed) && parsed.length) {
+        const set = new Set(parsed.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+        GEO_INE_KEYS.forEach(k => { if (FULL_COLS.some(c => c.key === k)) set.add(k) })
+        return set
+      }
+      // Formato v2: { v, keys } — respeta lo que el usuario ocultó.
+      if (parsed && Array.isArray(parsed.keys)) {
+        return new Set(parsed.keys.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+      }
+    }
+  } catch { /* ignore */ }
+  return new Set(FULL_COLS.map(c => c.key))
+}
+
+const columnasAbierta = ref(false)
+const colSet = ref<Set<string>>(cargarSetCols())
+
+function guardarSetCols() {
+  try { localStorage.setItem(COL_SC_KEY, JSON.stringify({ v: 2, keys: [...colSet.value] })) } catch { /* ignore */ }
+}
+
+function toggleCol(key: string) {
+  const s = new Set(colSet.value)
+  if (s.has(key)) {
+    if (s.size === 1) return
+    s.delete(key)
+  } else {
+    s.add(key)
+  }
+  colSet.value = s
+  guardarSetCols()
+  page.value = 1
+}
+
+function aplicarPreset(p: { keys: string[] }) {
+  colSet.value = new Set(p.keys)
+  guardarSetCols()
+  page.value = 1
+}
+
+function labelDe(key: string): string {
+  return FULL_COLS.find(c => c.key === key)?.label ?? key
+}
+
+function contados(g: { keys: string[] }): number {
+  return g.keys.filter(k => colSet.value.has(k)).length
+}
+
 const search = ref('')
 const sortKey = ref('fechaEvento')
 const sortDir = ref<-1 | 1>(-1)
 const page = ref(1)
-const perPage = 20
+const PAGE_OPTS = [10, 15, 20, 50, 100]
+const perPage = ref(10)
 
 const mode = computed<'full' | 'kpi' | 'items'>(() => {
   if (store.activeKpi === 'items') return 'items'
@@ -149,7 +232,7 @@ const mode = computed<'full' | 'kpi' | 'items'>(() => {
 const cols = computed<Col[]>(() => {
   if (mode.value === 'items') return ITEM_COLS
   if (mode.value === 'kpi') return KPI_COLS
-  return FULL_COLS
+  return FULL_COLS.filter(c => colSet.value.has(c.key))
 })
 
 const searchPlaceholder = computed(() => {
@@ -208,10 +291,10 @@ const sorted = computed(() => {
   })
 })
 
-const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / perPage)))
+const totalPages = computed(() => Math.max(1, Math.ceil(sorted.value.length / perPage.value)))
 const paginated = computed(() => {
-  const start = (page.value - 1) * perPage
-  return sorted.value.slice(start, start + perPage)
+  const start = (page.value - 1) * perPage.value
+  return sorted.value.slice(start, start + perPage.value)
 })
 
 function caret(key: string): string {
@@ -236,6 +319,18 @@ function fmtTotal(key: string): string {
 
 function estadoClass(estado?: string): string {
   return ESTADO_BADGE[estado || ''] || 'badge-gray'
+}
+
+function badgeText(val: any): string {
+  if (val === true || val === 'true') return '✓'
+  if (val === false || val === 'false') return 'No'
+  return val || '-'
+}
+
+function badgeClass(key: string, val: any): string {
+  if (key === 'estado') return estadoClass(val)
+  if (val === true || val === 'true') return 'badge-true'
+  return 'badge-gray'
 }
 
 function formatDate(d: string): string {
@@ -282,6 +377,7 @@ watch(search, () => { page.value = 1 })
   flex-direction: column;
   gap: 16px;
 }
+.badge-true { background: #dcfce7; color: #166534; font-weight: 600; }
 .datos-header {
   display: flex;
   justify-content: space-between;
@@ -315,6 +411,65 @@ watch(search, () => { page.value = 1 })
   color: var(--gray-500);
   font-size: 13px;
 }
+.cols-wrap { position: relative; display: inline-block; }
+.btn-active { border-color: var(--primary) !important; color: var(--primary) !important; background: var(--primary-50) !important; }
+.cols-backdrop { position: fixed; inset: 0; z-index: 40; }
+.cols-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  width: 400px;
+  max-width: 90vw;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  padding: 12px;
+}
+.cols-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--gray-100);
+  margin-bottom: 6px;
+}
+.cols-preset {
+  border: 1px solid var(--gray-200);
+  background: var(--bg-card);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.cols-preset:hover { border-color: var(--primary); color: var(--primary); }
+.cols-group { margin-bottom: 4px; }
+.cols-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gray-400);
+  margin: 10px 0 2px;
+}
+.cols-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--gray-700);
+}
+.cols-item:hover { background: var(--gray-50); }
+.cols-item input { accent-color: var(--primary); }
 .kpi-banner {
   display: flex;
   align-items: center;
@@ -368,10 +523,26 @@ watch(search, () => { page.value = 1 })
 .pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 8px;
   padding: 16px;
   border-top: 1px solid var(--gray-100);
+}
+.page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--gray-500);
+  margin-right: auto;
+}
+.page-size-select {
+  padding: 4px 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--bg-card);
+  color: var(--gray-700);
 }
 .page-info {
   font-size: 13px;

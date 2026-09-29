@@ -1,5 +1,12 @@
 <template>
   <div class="app-layout">
+    <Transition name="toast-fade">
+      <div v-if="welcomeMsg" class="welcome-toast">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <span class="welcome-toast-text">{{ welcomeMsg }}</span>
+        <button type="button" class="welcome-toast-close" @click="dismissWelcome">✕</button>
+      </div>
+    </Transition>
     <aside class="sidebar" :class="{ collapsed: sidebarCollapsed, 'mobile-open': mobileOpen }">
       <div class="sidebar-header">
         <div class="logo-area">
@@ -28,7 +35,7 @@
             </button>
             <div v-show="openSections[section.title] || sidebarCollapsed" class="nav-section-items">
               <router-link
-                v-for="item in section.items"
+                v-for="item in section.items.filter(i => i.visible !== false)"
                 :key="item.to"
                 :to="item.to"
                 class="nav-item"
@@ -38,7 +45,6 @@
               >
                 <span class="nav-icon" v-html="item.icon"></span>
                 <span class="nav-label" v-if="!sidebarCollapsed">{{ item.label }}</span>
-                <span class="nav-badge" v-if="item.badge && !sidebarCollapsed">{{ item.badge }}</span>
               </router-link>
             </div>
           </div>
@@ -58,7 +64,7 @@
               <span>Volver</span>
             </button>
           </Transition>
-          <button v-if="!showBack" class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
+          <button class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="3" y1="6" x2="21" y2="6"/>
               <line x1="3" y1="12" x2="21" y2="12"/>
@@ -66,8 +72,14 @@
             </svg>
           </button>
         </div>
-         <div class="topbar-title">Eventos Adversos</div>
+         <div class="topbar-title">{{ pageTitle || 'SINAGER-SAT' }}</div>
         <div class="topbar-actions">
+          <router-link to="/" class="btn-ghost btn-icon" title="Página principal">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+          </router-link>
           <button class="btn-ghost btn-icon" @click="handleSync" :disabled="reportes.isSyncing" title="Sincronizar">
             <svg class="sync-icon" :class="{ spinning: reportes.isSyncing }" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <polyline points="23 4 23 10 17 10"/>
@@ -93,6 +105,13 @@
           <div class="content-header-title">{{ pageTitle }}</div>
         </div>
         <div class="content-header-actions">
+          <router-link to="/" class="btn btn-ghost btn-sm" title="Volver a la página principal">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            <span>Inicio</span>
+          </router-link>
           <router-link to="/sinagersat/perfil" class="user-chip" title="Mi Perfil">
             <div class="user-avatar">{{ userInitials }}</div>
             <div class="user-info">
@@ -118,8 +137,6 @@
           </transition>
         </router-view>
       </main>
-
-      <AppFooter />
     </div>
 
     <div class="mobile-overlay" v-if="mobileOpen" @click="mobileOpen = false"></div>
@@ -133,7 +150,6 @@ import { useAuthStore } from '../../stores/auth'
 import { useReportesStore } from '../../stores/reportes'
 import { useEdanStore } from '../../stores/edan'
 import { useCatalogosStore } from '../../stores/catalogos'
-import AppFooter from './AppFooter.vue'
 
 const auth = useAuthStore()
 const reportes = useReportesStore()
@@ -145,11 +161,14 @@ const router = useRouter()
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
+const welcomeMsg = ref<string | null>(null)
+let welcomeTimer: ReturnType<typeof setTimeout> | null = null
 const openSections = ref<Record<string, boolean>>({
   'EDAN Localidad': true,
   'EDAN Municipal': true,
   RIDA: true,
-  Administración: true
+  'Motor IA': true,
+  'Configuración': true
 })
 
 function toggleSection(title: string) {
@@ -174,9 +193,18 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/edanmunicipal/consolidar',
   '/sinagersat/edanmunicipal/consolidado',
   '/sinagersat/edanmunicipal/firma',
+  '/sinagersat/edanmunicipal/documentos',
+  '/sinagersat/edanmunicipal/mapa-calor',
   '/sinagersat/rida/nuevo',
   '/sinagersat/rida/historial',
+  '/sinagersat/motor-ia/biblioteca',
+  '/sinagersat/motor-ia/tipos',
+  '/sinagersat/motor-ia/llm',
+  '/sinagersat/motor-ia/proveedores',
+  '/sinagersat/motor-ia/uso',
   '/sinagersat/ajustes/usuarios',
+  '/sinagersat/ajustes/catalogos',
+  '/sinagersat/censo',
   '/sinagersat/perfil'
 ])
 
@@ -184,22 +212,32 @@ const pageTitle = computed(() => {
   const path = route.path
   if (path.includes('/edanlocal/nuevo')) return 'Nuevo Reporte'
   if (path.includes('/edanlocal/preview')) return 'Vista previa Reporte'
-  if (path.match(/\/sinagersat\/edanlocal\/[^/]+$/)) return 'Detalle Reporte'
   if (path.endsWith('/edanlocal/historial')) return 'Historial de Reportes'
   if (path.endsWith('/edanlocal/mapa')) return 'Mapa'
   if (path.endsWith('/edanlocal/graficos')) return 'Gráficos y tablas'
   if (path.endsWith('/edanlocal/galeria')) return 'Galería'
+  if (path.match(/\/sinagersat\/edanlocal\/[^/]+$/)) return 'Detalle Reporte'
   if (path.includes('/edanmunicipal/consolidado/preview')) return 'Vista previa consolidado'
   if (path.match(/\/sinagersat\/edanmunicipal\/consolidado\/[^/]+$/)) return 'Detalle consolidado'
   if (path.endsWith('/edanmunicipal/consolidado')) return 'EDAN consolidado'
   if (path.endsWith('/edanmunicipal/consolidar')) return 'Consolidar EDAN'
   if (path.endsWith('/edanmunicipal/nuevo')) return 'Nuevo EDAN'
   if (path.includes('/edanmunicipal/preview')) return 'Vista previa EDAN'
+  if (path.endsWith('/edanmunicipal/firma')) return 'Validar firma digital'
+  if (path.endsWith('/edanmunicipal/documentos')) return 'Documentos'
+  if (path.endsWith('/edanmunicipal/mapa-calor')) return 'Mapa de calor'
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
-  if (path.endsWith('/edanmunicipal/firma')) return 'Firma digital'
-  if (path.endsWith('/rida/nuevo')) return 'Nuevo Registro RIDA'
-  if (path.endsWith('/rida/historial')) return 'Historial RIDA'
+  if (path.match(/\/sinagersat\/rida\/formulario\/[^/]+$/)) return 'Formulario RIDA'
+  if (path.endsWith('/rida/nuevo')) return 'Habilitar Registro'
+  if (path.endsWith('/rida/historial')) return 'Familias e Integrantes'
+  if (path.endsWith('/motor-ia/biblioteca')) return 'Biblioteca'
+  if (path.endsWith('/motor-ia/tipos')) return 'Tipos de norma'
+  if (path.endsWith('/motor-ia/llm')) return 'Modo IA'
+  if (path.endsWith('/motor-ia/proveedores')) return 'Proveedores de IA'
+  if (path.endsWith('/motor-ia/uso')) return 'Métricas de uso'
   if (path.endsWith('/ajustes/usuarios')) return 'Administración de Usuarios'
+  if (path.endsWith('/ajustes/catalogos')) return 'Catálogos del sistema'
+  if (path.endsWith('/censo')) return 'Datos Censo 2024'
   if (path.endsWith('/perfil')) return 'Mi Perfil'
   return ''
 })
@@ -246,9 +284,8 @@ const userInitials = computed(() => {
 const menuSections = computed(() => {
   const rol = auth.idRol
   const canRea = rol === 1 || rol === 2 || rol === 6 || rol === 7
-  const canEdan = rol === 1 || rol === 2 || rol === 6
-  const canRida = rol === 1 || rol === 2
-  const canAdmin = rol === 1 || rol === 2 || rol === 6
+  const canEdan = rol !== 7
+  const canRida = rol === 1 || rol === 2 || rol === 6
 
   return [
     {
@@ -263,8 +300,7 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/edanlocal/historial',
           label: 'Historial',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>',
-          badge: reportes.totalReportes > 0 ? String(reportes.totalReportes) : undefined
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
           to: '/sinagersat/edanlocal/mapa',
@@ -295,11 +331,21 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/edanmunicipal/consolidado',
           label: 'EDAN consolidado',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>'
         },
-        ...(rol === 6 ? [{
+        {
+          to: '/sinagersat/edanmunicipal/documentos',
+          label: 'Documentos',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>'
+        },
+        {
+          to: '/sinagersat/edanmunicipal/mapa-calor',
+          label: 'Mapa de calor',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+        },
+        ...(rol !== 7 ? [{
           to: '/sinagersat/edanmunicipal/firma',
-          label: 'Firma digital',
+          label: 'Validar firma digital',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
         }] : [])
       ]
@@ -309,25 +355,71 @@ const menuSections = computed(() => {
       visible: canRida,
       items: [
         {
-          to: '/sinagersat/rida/nuevo',
-          label: 'Nuevo Registro',
+          to: '/sinagersat/rida/historial?nuevo=1',
+          label: 'Habilitar Registro',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
           to: '/sinagersat/rida/historial',
-          label: 'Historial',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
+          label: 'Familias e Integrantes',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
         }
       ]
     },
     {
-      title: 'Administración',
-      visible: canAdmin,
+      title: 'Motor IA',
+      visible: true,
+      items: [
+        {
+          to: '/sinagersat/motor-ia/biblioteca',
+          label: 'Biblioteca',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>'
+        },
+        {
+          to: '/sinagersat/motor-ia/tipos',
+          label: 'Tipos de norma',
+          visible: rol === 1 || rol === 2,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>'
+        },
+        {
+          to: '/sinagersat/motor-ia/llm',
+          label: 'Modo IA',
+          visible: rol === 1 || rol === 2,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>'
+        },
+        {
+          to: '/sinagersat/motor-ia/proveedores',
+          label: 'Proveedores de IA',
+          visible: rol === 1 || rol === 2,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h2"/><path d="M6 13h12"/><path d="M22 15V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v9"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>'
+        },
+        {
+          to: '/sinagersat/motor-ia/uso',
+          label: 'Métricas de uso',
+          visible: rol === 1,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>'
+        }
+      ]
+    },
+    {
+      title: 'Configuración',
+      visible: true,
       items: [
         {
           to: '/sinagersat/ajustes/usuarios',
           label: 'Usuarios',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>'
+        },
+        {
+          to: '/sinagersat/ajustes/catalogos',
+          label: 'Catálogos',
+          visible: rol === 1,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>'
+        },
+        {
+          to: '/sinagersat/censo',
+          label: 'Datos Censo 2024',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
         },
         {
           to: '/sinagersat/perfil',
@@ -352,7 +444,17 @@ watch(() => route.path, () => {
   mobileOpen.value = false
 })
 
+function dismissWelcome() {
+  welcomeMsg.value = null
+  if (welcomeTimer) { clearTimeout(welcomeTimer); welcomeTimer = null }
+}
+
 onMounted(() => {
+  const msg = auth.consumeWelcomeToast()
+  if (msg) {
+    welcomeMsg.value = msg
+    welcomeTimer = setTimeout(dismissWelcome, 6000)
+  }
   catalogos.fetchCatalogs()
   reportes.loadReportes()
   edan.loadEvaluaciones()
@@ -363,8 +465,49 @@ onMounted(() => {
 .app-layout {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
+
+.welcome-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(6, 78, 59, 0.95);
+  color: #ecfdf5;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.welcome-toast svg { flex-shrink: 0; }
+
+.welcome-toast-text { line-height: 1.35; }
+
+.welcome-toast-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 13px;
+  opacity: 0.7;
+  line-height: 1;
+}
+
+.welcome-toast-close:hover { opacity: 1; }
+
+.toast-fade-enter-active, .toast-fade-leave-active { transition: all 0.3s ease; }
+.toast-fade-enter-from, .toast-fade-leave-to { opacity: 0; transform: translate(-50%, -12px); }
 
 .sidebar {
   width: 260px;
@@ -697,7 +840,19 @@ onMounted(() => {
 .content {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 32px;
+}
+
+@media print {
+  .app-layout {
+    height: auto;
+    overflow: visible;
+  }
+  .main-area,
+  .content {
+    overflow: visible;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -713,7 +868,8 @@ onMounted(() => {
     position: fixed;
     left: -280px;
     top: 0;
-    height: 100%;
+    height: 100dvh;
+    height: 100vh;
     width: 260px;
     transition: left 0.3s ease;
   }
@@ -728,10 +884,10 @@ onMounted(() => {
 
 @media (min-width: 1025px) {
   .mobile-only { display: none; }
+  .topbar { display: none; }
 }
 
 .topbar {
-  display: none;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;

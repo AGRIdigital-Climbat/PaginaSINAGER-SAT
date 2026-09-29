@@ -7,6 +7,57 @@
       </div>
     </div>
 
+    <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
+    <div class="filtros-card" v-if="!store.isLoadingSecciones">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+        </div>
+        <div class="filtro-group">
+          <label>Tipo Evento</label>
+          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
+            <option :value="null">Todos</option>
+            <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Desde</label>
+          <input type="date" v-model="filtroDesde" @change="aplicarFiltros" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Hasta</label>
+          <input type="date" v-model="filtroHasta" @change="aplicarFiltros" class="input" />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
     <div class="galeria-toolbar" v-if="!store.isLoadingSecciones">
       <div class="galeria-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -129,6 +180,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useDashboardEdanStore, SECCIONES_IMPACTO } from '../stores/dashboardEdan'
+import { useAuthStore } from '../stores/auth'
+import { useCatalogosStore } from '../stores/catalogos'
 import { fotoUrlV2 } from '../api/edanV2'
 import { API_BASE_URL } from '../api/config'
 
@@ -162,6 +215,72 @@ interface PanelLocalidad {
 }
 
 const store = useDashboardEdanStore()
+const auth = useAuthStore()
+const catalogos = useCatalogosStore()
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+const filtroDepto = ref<number | null>(store.filters.id_departamento ?? null)
+const filtroProv = ref<number | null>(store.filters.id_provincia ?? null)
+const filtroMun = ref<number | null>(store.filters.id_municipio ?? null)
+const filtroTipoEvento = ref<number | null>(store.filters.id_tipo_evento ?? null)
+const filtroDesde = ref<string>(store.filters.fecha_evento_desde ?? '')
+const filtroHasta = ref<string>(store.filters.fecha_evento_hasta ?? '')
+
+let debounceFiltros: ReturnType<typeof setTimeout> | null = null
+
+function aplicarFiltros() {
+  if (debounceFiltros) clearTimeout(debounceFiltros)
+  debounceFiltros = setTimeout(() => {
+    store.filters = {
+      ...store.filters,
+      id_departamento: filtroDepto.value,
+      id_provincia: filtroProv.value,
+      id_municipio: filtroMun.value,
+      id_tipo_evento: filtroTipoEvento.value,
+      fecha_evento_desde: filtroDesde.value || null,
+      fecha_evento_hasta: filtroHasta.value || null
+    }
+    store.fetchTabData()
+  }, 350)
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+  aplicarFiltros()
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  aplicarFiltros()
+}
+
+function onMunChange() {
+  aplicarFiltros()
+}
+
+function onTipoEventoChange() {
+  aplicarFiltros()
+}
+
+function clearFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+  aplicarFiltros()
+}
 
 const busqueda = ref('')
 const pillSeleccionada = ref('')
@@ -433,6 +552,11 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
+  const cargarCatalogos = async () => {
+    if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
+    if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+  }
+  cargarCatalogos()
   if (!store.localidadDocs.length) store.fetchSecciones()
   else prefetchFotos()
 })
@@ -459,6 +583,74 @@ onBeforeUnmount(() => {
   letter-spacing: -0.03em;
 }
 .galeria-header p { color: var(--gray-500); font-size: 14px; margin-top: 4px; }
+
+/* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */
+
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 768px) {
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
+}
 
 .galeria-toolbar {
   display: flex;

@@ -90,13 +90,21 @@ export interface DashboardFilters {
 /** Fila aplanada de una localidad (toda la base de datos en una sola tabla). */
 export interface LocalidadPlana {
   id: number | string
+  idEdan: number | string
+  idLocal: string
   localidad: string
-  municipio: string
+  tipoLocalidad: string
   departamento: string
+  codigoIneDepartamento: string
   provincia: string
+  codigoIneProvincia: string
+  municipio: string
+  codigoIneMunicipio: string
   tipoEvento: string
   fechaEvento: string
+  fechaLlenado: string
   estado: string
+  usuario: string
   poblacion: number
   familiasAfectadas: number
   familiasDamnificadas: number
@@ -106,12 +114,31 @@ export interface LocalidadPlana {
   viasKm: number
   infraPublica: number
   educacion: number
+  serviciosBasicos: number
   viviendasParcial: number
   viviendasTotal: number
   hectareasAfectadas: number
   hectareasPerdidas: number
   animalesAfectados: number
   animalesMuertos: number
+  infraProductiva: number
+  gruposVulnerables: number
+  impPoblacion: boolean
+  impSalud: boolean
+  impVias: boolean
+  impInfraPublica: boolean
+  impServicios: boolean
+  impEducacion: boolean
+  impVivienda: boolean
+  impAgricultura: boolean
+  impPecuario: boolean
+  impInfraProductiva: boolean
+  impPrimeraRespuesta: boolean
+  impNecesidadSalud: boolean
+  impNecesidadHumanitaria: boolean
+  primeraRespuesta: string
+  necesidadSalud: string
+  necesidadHumanitaria: string
 }
 
 export interface SeccionRow {
@@ -137,9 +164,9 @@ export interface LocalidadDocumento {
   tipoEvento?: { id?: number; nombre?: string } | null
   estadoLocalidad?: string | { nombre?: string } | null
   estado?: string | { nombre?: string } | null
-  departamento?: { id?: number; id_departamento?: number; nombre?: string } | null
-  provincia?: { id?: number; id_provincia?: number; nombre?: string } | null
-  municipio?: { id?: number; id_municipio?: number; id_departamento?: number; nombre?: string } | null
+  departamento?: { id?: number; id_departamento?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
+  provincia?: { id?: number; id_provincia?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
+  municipio?: { id?: number; id_municipio?: number; id_departamento?: number; nombre?: string; codigoIne?: string; codigo_ine?: string } | null
   tipoLocalidad?: { id?: number; nombre?: string; descripcion?: string } | null
   usuario?: { idUsuario?: number; usuario?: string; nombre?: string; cargo?: string } | null
   totalPoblacionAfectada?: number

@@ -42,8 +42,8 @@ Fuente: `src/router/index.ts` (Layout autenticado = `AppLayout`).
 | `/edan/nuevo` | `edan-nuevo` | `EdanFormView` | auth |
 | `/edan/preview` | `edan-preview` | `EdanPreviewView` | auth |
 | `/edan/:id` | `edan-detalle` | `EdanDetailView` | auth |
-| `/rida` | `rida` | `RidaPlaceholderView` | auth |
-| `/rida/nuevo` | `rida-nuevo` | `RidaPlaceholderView` | auth |
+| `/sinagersat/rida/historial` | `rida-historial` | `RidaFormulariosView` | auth |
+| `/sinagersat/rida/formulario/:id` | `rida-formulario-detalle` | `RidaFormularioDetailView` | auth (1,2,6) |
 | `/admin/usuarios` | `admin-usuarios` | `UsuariosAdminView` | admin |
 | `/:pathMatch(.*)*` | – | redirect `/` | – |
 
@@ -66,7 +66,7 @@ Fuente: `src/router/index.ts` (Layout autenticado = `AppLayout`).
 |---|---|---|
 | **EDAN Localidad** | Nuevo Reporte `/reportes/nuevo`, Historial `/reportes`, Mapa `/mapa`, Gráficos y tablas `/edan/indicadores`, Galería `/edan/indicadores/galeria` | roles REA (4, 7, admin) |
 | **EDAN Municipal** | Consolidar `/edan`, EDAN consolidado `/edan/consolidado`, Firma digital `/edan/localidades` | rol 6 y admin |
-| **RIDA** | Nuevo Registro `/rida/nuevo`, Historial `/rida`, Indicadores `/` | roles RIDA |
+| **RIDA** | Nuevo Registro `/sinagersat/rida/historial?nuevo=1`, Historial `/sinagersat/rida/historial` | roles 1, 2, 6 |
 | **Administración** | Usuarios `/admin/usuarios`, Mi Perfil `/perfil` | admin (1, 2) |
 
 ---

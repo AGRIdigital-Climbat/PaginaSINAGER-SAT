@@ -1,4 +1,4 @@
-import api from './config'
+import { apiV2 as api } from './config'
 import type { Edan } from '../types'
 import { toSnakeCase, toCamelCase } from '../utils/camelCase'
 

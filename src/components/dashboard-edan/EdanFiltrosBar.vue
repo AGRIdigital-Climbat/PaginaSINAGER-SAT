@@ -69,11 +69,28 @@
         </button>
       </div>
     </div>
+
+    <div class="datos-strip">
+      <span v-if="mostrando === total" class="strip-chip strip-all">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        Todos los datos cargados — {{ total }} EDANs
+      </span>
+      <template v-else>
+        <span class="strip-chip strip-partial">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>
+          Mostrando {{ mostrando }} de {{ total }} EDANs
+        </span>
+        <span v-for="chip in filtrosActivos" :key="chip" class="strip-chip strip-filter">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          {{ chip }}
+        </span>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useDashboardEdanStore } from '../../stores/dashboardEdan'
 import { useCatalogosStore } from '../../stores/catalogos'
 import { useAuthStore } from '../../stores/auth'
@@ -99,6 +116,23 @@ const edanEstados = [
   { id: 4, nombre: 'Rechazado' },
   { id: 5, nombre: 'Cerrado' }
 ]
+
+const total = computed(() => store.localidadDocs.length)
+const mostrando = computed(() => store.docsFiltrados.length)
+
+const filtrosActivos = computed<string[]>(() => {
+  const chips: string[] = []
+  if (!store.isLockedByRole) {
+    if (localDepto.value != null) chips.push('Depto: ' + (catalogos.departamentos.find(d => d.id === localDepto.value)?.nombre ?? localDepto.value))
+    if (localProv.value != null) chips.push('Provincia: ' + (catalogos.provincias.find(p => p.id === localProv.value)?.nombre ?? localProv.value))
+    if (localMun.value != null) chips.push('Municipio: ' + (catalogos.municipios.find(m => m.id === localMun.value)?.nombre ?? localMun.value))
+  }
+  if (localTipoEvento.value != null) chips.push('Evento: ' + (catalogos.tiposEvento.find(t => t.id_tipo_evento === localTipoEvento.value)?.nombre ?? localTipoEvento.value))
+  if (localEstado.value != null) chips.push('Estado: ' + (edanEstados.find(e => e.id === localEstado.value)?.nombre ?? localEstado.value))
+  if (localDesde.value) chips.push('Desde: ' + localDesde.value)
+  if (localHasta.value) chips.push('Hasta: ' + localHasta.value)
+  return chips
+})
 
 onMounted(async () => {
   if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
@@ -204,6 +238,40 @@ function clearAll() {
   gap: 8px;
   align-items: flex-end;
   padding-bottom: 2px;
+}
+.datos-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--gray-200);
+}
+.strip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.strip-all {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+.strip-partial {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+.strip-filter {
+  background: var(--primary-50);
+  color: var(--primary);
+  border: 1px solid var(--primary-200);
+  font-weight: 500;
 }
 @media (max-width: 768px) {
   .filtros-row { flex-direction: column; }

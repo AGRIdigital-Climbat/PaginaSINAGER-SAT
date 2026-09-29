@@ -13,6 +13,83 @@
       </div>
     </div>
 
+    <div class="consolidado-aviso" role="note">
+      <span class="aviso-icono">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+      </span>
+      <div>
+        <b>Adjunta aquí los PDF firmados de cada EDAN.</b>
+        <p>Haz clic en el EDAN y anexa sus documentos firmados.</p>
+      </div>
+    </div>
+
+    <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
+    <div class="filtros-card">
+      <div class="filtros-row">
+        <template v-if="!isLockedGeo">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <div class="filtro-group" v-else>
+          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
+          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+        </div>
+        <div class="filtro-group">
+          <label>Tipo Evento</label>
+          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
+            <option :value="null">Todos</option>
+            <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Desde</label>
+          <input type="date" v-model="filtroDesde" @change="programarRefetch" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Hasta</label>
+          <input type="date" v-model="filtroHasta" @change="programarRefetch" class="input" />
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros" title="Limpiar filtros">Limpiar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ FILTROS SEGMENTADOS (ESTADOS) ═══════ -->
+    <div class="filtros-bar">
+      <button
+        v-for="s in segments"
+        :key="s.key"
+        type="button"
+        class="filtro-item"
+        :class="{ active: filtroEstado === s.key }"
+        @click="toggleEstado(s.key)"
+      >
+        <span class="filtro-dot" :style="{ background: estadoColorDinamico(s.label) }"></span>
+        {{ s.label }}
+        <span class="filtro-count">{{ s.count }}</span>
+      </button>
+    </div>
+
     <div class="search-bar">
       <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <input
@@ -39,8 +116,8 @@
       <div class="empty-state-icon">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
       </div>
-      <p class="empty-state-title">{{ query.trim() ? 'Sin resultados para la búsqueda' : 'No hay EDANs en este municipio' }}</p>
-      <p class="empty-state-text">{{ query.trim() ? 'Intente con otro término' : 'Los EDANs consolidados aparecerán aquí' }}</p>
+      <p class="empty-state-title">{{ hayFiltrosActivos ? 'Sin resultados para los filtros' : (query.trim() ? 'Sin resultados para la búsqueda' : 'No hay EDANs en este municipio') }}</p>
+      <p class="empty-state-text">{{ hayFiltrosActivos ? 'Ajuste los filtros para ver más resultados' : (query.trim() ? 'Intente con otro término' : 'Los EDANs consolidados aparecerán aquí') }}</p>
     </div>
 
     <div v-else class="cards-list">
@@ -53,10 +130,21 @@
         <div class="card-row-top">
           <span class="estado-dot" :style="{ background: estadoColor(e) }"></span>
           <span class="card-tipo">{{ tipoEvento(e) || codigo(e) }}</span>
-          <span class="card-badge" :class="estadoBadgeClass(estadoNombre(e))">
-            {{ estadoNombre(e) }}
-          </span>
-          <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          <div class="card-aprob" @click.stop>
+            <AprobacionMini
+              :id-edan="Number(e.idEdan ?? e.id_edan)"
+              :data="aprobPorEdan[Number(e.idEdan ?? e.id_edan)] ?? null"
+            />
+          </div>
+          <button
+            class="card-expand"
+            :class="{ 'is-open': expandedId === e.idEdan }"
+            :aria-label="expandedId === e.idEdan ? 'Cerrar lista de llenado' : 'Abrir lista de llenado'"
+            :title="expandedId === e.idEdan ? 'Cerrar lista de llenado' : 'Abrir lista de llenado'"
+            @click.stop="toggleExpand(e.idEdan)"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
         <div class="card-codigo">{{ codigo(e) }}</div>
         <div v-if="ubicacion(e)" class="card-row-meta">
@@ -65,7 +153,7 @@
         </div>
         <div class="card-row-meta">
           <span class="meta-item" v-if="localidades(e) !== 0">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             {{ localidades(e) }} localidad{{ localidades(e) === 1 ? '' : 'es' }}
           </span>
           <span v-if="localidades(e) !== 0 && fechaLegible(e)" class="meta-sep">·</span>
@@ -74,26 +162,211 @@
             {{ fechaLegible(e) }}
           </span>
         </div>
+
+        <div class="mini-status">
+          <div class="status-chip" :class="{ done: alcaldeAsignado(e), warn: !alcaldeAsignado(e) }">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>{{ alcaldeAsignado(e) ? 'Alcalde asignado' : 'Alcalde pendiente' }}</span>
+          </div>
+          <div class="status-chip" :class="{ done: docsCompleto(e), warn: !docsCompleto(e) }">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+            <span>{{ docsContador(e) }}</span>
+          </div>
+          <span class="estado-badge" :style="{ background: estadoColor(e) }">{{ estadoNombre(e) }}</span>
+        </div>
+
+        <div v-if="expandedId === e.idEdan" class="fill-list">
+          <p class="fill-list-title">Lista de llenado</p>
+
+          <div class="fill-row" :class="alcaldeAsignado(e) ? 'is-done' : 'is-pending'">
+            <span class="fill-check">
+              <svg v-if="alcaldeAsignado(e)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/></svg>
+            </span>
+            <div class="fill-info">
+              <span class="fill-label">Asignación de alcalde</span>
+              <span class="fill-state">{{ alcaldeAsignado(e) ? 'Completada' : 'Pendiente — asignar en el detalle' }}</span>
+            </div>
+          </div>
+
+          <div class="fill-row" :class="docsCompleto(e) ? 'is-done' : 'is-pending'">
+            <span class="fill-check">
+              <svg v-if="docsCompleto(e)" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/></svg>
+            </span>
+            <div class="fill-info">
+              <span class="fill-label">Documentos requeridos ({{ docsProgreso(e) }})</span>
+              <span class="fill-state">{{ docsCompleto(e) ? 'Completados' : requeridosFaltantes(e) + ' pendiente(s)' }}</span>
+            </div>
+          </div>
+
+          <div class="doc-checks">
+            <div
+              v-for="t in tiposRequeridos"
+              :key="tVal(t)"
+              class="doc-check-row"
+              :class="{ done: tipoSubido(e, t) }"
+            >
+              <span class="doc-check-icon">
+                <svg v-if="tipoSubido(e, t)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/></svg>
+              </span>
+              <span class="doc-check-name">{{ tLabel(t) }}</span>
+            </div>
+            <div
+              v-for="t in tiposOpcionales"
+              :key="tVal(t)"
+              class="doc-check-row opcional"
+              :class="{ done: tipoSubido(e, t) }"
+            >
+              <span class="doc-check-icon">
+                <svg v-if="tipoSubido(e, t)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/></svg>
+              </span>
+              <span class="doc-check-name">{{ tLabel(t) }}</span>
+              <span class="doc-check-note">opcional</span>
+            </div>
+          </div>
+
+          <router-link class="fill-cta" :to="`/sinagersat/edanmunicipal/consolidado/${e.idEdan}`" @click.stop>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Ver y subir documentos
+          </router-link>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { edanV2Service } from '../api/edanV2'
+import { edanV2Service, type AprobacionesEdan } from '../api/edanV2'
+import { repositorioService } from '../api/repositorio'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
+import { useCatalogosStore } from '../stores/catalogos'
+import { scopeParamsPorRol } from '../utils/scope'
+import AprobacionMini from '../components/edan/AprobacionMini.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
-const { color: estadoColorDinamico, badgeClass: estadoBadgeClass, cargar: cargarEstados } = useEstadosEdan()
+const catalogos = useCatalogosStore()
+const { color: estadoColorDinamico, cargar: cargarEstados, estados: estadosCatalog } = useEstadosEdan()
 
 const edanes = ref<any[]>([])
 const query = ref('')
 const loading = ref(true)
 const loadError = ref('')
+const aprobPorEdan = ref<Record<number, AprobacionesEdan>>({})
+
+const tipos = ref<any[]>([])
+const docsPorEdan = ref<Record<number, any[]>>({})
+const expandedId = ref<number | null>(null)
+
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroTipoEvento = ref<number | null>(null)
+const filtroDesde = ref('')
+const filtroHasta = ref('')
+const filtroEstado = ref<string>('todos')
+
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+
+const hayFiltrosActivos = computed(() =>
+  filtroDepto.value != null || filtroProv.value != null || filtroMun.value != null ||
+  filtroTipoEvento.value != null || !!filtroDesde.value || !!filtroHasta.value || filtroEstado.value !== 'todos'
+)
+
+const DOCS_META = 7
+
+function norm(s: any): string {
+  return String(s ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+function tipoTexto(t: any): string {
+  if (t == null) return ''
+  if (typeof t === 'string') return t
+  const sub = t?.tipo_documento ?? t?.tipoDocumento ?? t?.tipo
+  if (sub && typeof sub === 'object') return String(sub?.nombre ?? sub?.tipo_documento ?? sub?.name ?? '')
+  if (typeof sub === 'string') return sub
+  return String(
+    t?.tipo_nombre ?? t?.tipoNombre ?? t?.nombre ?? t?.nombreTipo ?? t?.descripcion ?? sub ?? ''
+  )
+}
+
+function tVal(t: any): string {
+  return String(t?.id ?? t?.id_tipo_documento ?? tipoTexto(t))
+}
+
+function tLabel(t: any): string {
+  return String(t?.nombre ?? t?.tipo_documento ?? t?.descripcion ?? 'Tipo')
+}
+
+const tiposRequeridos = computed(() => tipos.value.filter((t) => norm(tipoTexto(t)) !== 'otros'))
+const tiposOpcionales = computed(() => tipos.value.filter((t) => norm(tipoTexto(t)) === 'otros'))
+
+function alcaldeAsignado(e: any): boolean {
+  const id = e?.idUsuarioAlcalde ?? e?.id_usuario_alcalde ?? e?.usuarioAlcalde?.id ?? e?.usuario_alcalde?.id
+  const nombre = e?.nombreAlcalde ?? e?.nombre_alcalde ?? e?.usuarioAlcalde?.nombre ?? e?.usuario_alcalde?.nombre
+  return !!(id || nombre)
+}
+
+function docsDe(e: any): any[] {
+  const id = Number(e?.idEdan ?? e?.id_edan)
+  if (isFinite(id) && id > 0 && docsPorEdan.value[id]) return docsPorEdan.value[id]
+  if (Array.isArray(e.documentos)) return e.documentos
+  return []
+}
+
+function tiposSubidos(e: any): Set<string> {
+  const set = new Set<string>()
+  for (const d of docsDe(e)) {
+    set.add(norm(tipoTexto(d.tipo_documento ?? d.tipoDocumento ?? d.tipo ?? d.nombreTipo)))
+  }
+  return set
+}
+
+function tipoSubido(e: any, t: any): boolean {
+  const n = norm(tipoTexto(t))
+  if (!n) return false
+  return tiposSubidos(e).has(n)
+}
+
+function docsPresentes(e: any): number {
+  return tiposRequeridos.value.filter((t) => tipoSubido(e, t)).length
+}
+
+function docsContador(e: any): string {
+  return `Documentos ${docsDe(e).length}`
+}
+
+function docsProgreso(e: any): string {
+  return `${docsPresentes(e)}/${DOCS_META}`
+}
+
+function docsCompleto(e: any): boolean {
+  return docsPresentes(e) >= DOCS_META
+}
+
+function requeridosFaltantes(e: any): number {
+  return Math.max(0, DOCS_META - docsPresentes(e))
+}
+
+function toggleExpand(id: number) {
+  expandedId.value = expandedId.value === id ? null : id
+}
 
 function safeStr(v: any, fallback = ''): string {
   if (v == null) return fallback
@@ -105,8 +378,17 @@ function safeStr(v: any, fallback = ''): string {
 function estadoNombre(e: any): string {
   const s = e.estado
   if (s == null) return 'Sin estado'
-  if (typeof s === 'string') return s
-  return safeStr(s.nombre ?? s.label, 'Sin estado')
+  if (typeof s === 'number') {
+    return estadosCatalog.value.find((x: any) => x.idEstado === s)?.nombre || 'Sin estado'
+  }
+  if (typeof s === 'object') {
+    const id = Number(s.id_estado ?? s.idEstado)
+    if (Number.isFinite(id) && id > 0) {
+      return estadosCatalog.value.find((x: any) => x.idEstado === id)?.nombre || safeStr(s.nombre ?? s.label, 'Sin estado')
+    }
+    return safeStr(s.nombre ?? s.label, 'Sin estado')
+  }
+  return s
 }
 
 function tipoEvento(e: any): string {
@@ -135,7 +417,16 @@ function localidades(e: any): number {
 }
 
 function estadoColor(e: any): string {
+  const id = estadoId(e)
+  if (id) return estadoColorDinamico(id)
   return estadoColorDinamico(estadoNombre(e))
+}
+
+function estadoId(e: any): number {
+  const v = e.estado
+  if (typeof v === 'number' && v > 0) return v
+  const id = e.idEstado ?? e.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id
+  return Number.isFinite(Number(id)) && Number(id) > 0 ? Number(id) : 0
 }
 
 function formatFecha(fecha: string, hora?: string): string {
@@ -166,31 +457,123 @@ function fechaLegible(e: any): string {
   return formatFecha(e.fechaEvento ?? e.fecha_evento ?? '', e.horaEvento ?? e.hora_evento ?? '')
 }
 
+/* ── Filtros (server-side vía GET /edan; el endpoint acepta geo/tipo/fechas/estado) ── */
+
+let refetchTimer: ReturnType<typeof setTimeout> | null = null
+
+function programarRefetch() {
+  if (refetchTimer) clearTimeout(refetchTimer)
+  refetchTimer = setTimeout(() => {
+    refetchTimer = null
+    load()
+  }, 350)
+}
+
+function filtrosServer(): Record<string, any> {
+  const p: Record<string, any> = {}
+  if (alcanceGeo.value === 'nacional') {
+    if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  }
+  if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
+  if (filtroDesde.value) p.fecha_evento_desde = filtroDesde.value
+  if (filtroHasta.value) p.fecha_evento_hasta = filtroHasta.value
+  if (filtroEstado.value && filtroEstado.value !== 'todos') {
+    const est = estadosCatalog.value.find((x: any) => norm(x.nombre) === filtroEstado.value)
+    const id = Number(est?.idEstado ?? 0)
+    if (id > 0) p.id_estado = id
+  }
+  return p
+}
+
+function toggleEstado(key: string) {
+  filtroEstado.value = key
+  programarRefetch()
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+  programarRefetch()
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  programarRefetch()
+}
+
+function onMunChange() {
+  programarRefetch()
+}
+
+function onTipoEventoChange() {
+  programarRefetch()
+}
+
+function limpiarFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = ''
+  filtroHasta.value = ''
+  filtroEstado.value = 'todos'
+  programarRefetch()
+}
+
+const segments = computed(() => {
+  const contadores = new Map<string, number>()
+  for (const e of edanes.value) {
+    const k = norm(estadoNombre(e)) || 'sin estado'
+    contadores.set(k, (contadores.get(k) ?? 0) + 1)
+  }
+  const lista: Array<{ key: string; label: string; count: number }> = []
+  const catalogados = new Set<string>()
+  for (const est of estadosCatalog.value) {
+    const k = norm(est.nombre)
+    catalogados.add(k)
+    const n = contadores.get(k)
+    if (n != null) lista.push({ key: k, label: est.nombre, count: n })
+  }
+  for (const [k, n] of contadores) {
+    if (!catalogados.has(k)) lista.push({ key: k, label: k, count: n })
+  }
+  lista.sort((a, b) => b.count - a.count)
+  lista.unshift({ key: 'todos', label: 'Todos', count: edanes.value.length })
+  return lista
+})
+
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return edanes.value
-  return edanes.value.filter((e) => {
-    const needle = [
-      codigo(e),
-      municipio(e),
-      departamento(e),
-      tipoEvento(e)
-    ].join(' ').toLowerCase()
-    return needle.includes(q)
-  })
+  const q = norm(query.value)
+  let lista = edanes.value
+  if (filtroEstado.value && filtroEstado.value !== 'todos') {
+    const k = filtroEstado.value
+    lista = lista.filter((e) => (norm(estadoNombre(e)) || 'sin estado') === k)
+  }
+  if (q) {
+    lista = lista.filter((e) => {
+      const needle = norm([codigo(e), municipio(e), departamento(e), tipoEvento(e)].join(' '))
+      return needle.includes(q)
+    })
+  }
+  return lista
 })
 
 async function load() {
   loading.value = true
   loadError.value = ''
-  const idMunicipio = auth.idMunicipio
-  if (!idMunicipio) {
+  if (alcanceGeo.value === 'municipio' && !auth.idMunicipio) {
     loadError.value = 'Su usuario no tiene un municipio asignado.'
     loading.value = false
     return
   }
   try {
-    edanes.value = await edanV2Service.misReportes()
+    const params = { ...scopeParamsPorRol(), ...filtrosServer() }
+    edanes.value = await edanV2Service.listarEdanes(params)
+    cargarCatalogosYDocumentos()
   } catch (e: any) {
     loadError.value = e.response?.data?.detail || e.message || 'Error al cargar los EDANs del municipio.'
   } finally {
@@ -198,14 +581,89 @@ async function load() {
   }
 }
 
+async function cargarCatalogosYDocumentos() {
+  try {
+    tipos.value = await repositorioService.listarTipos()
+  } catch {
+    tipos.value = []
+  }
+  docsPorEdan.value = {}
+  aprobPorEdan.value = {}
+  const ids = edanes.value
+    .map((e) => Number(e?.idEdan ?? e?.id_edan))
+    .filter((id) => isFinite(id) && id > 0)
+  const tasks = ids.map(async (id) => {
+    try {
+      const docs = await repositorioService.listarDocumentosEdan(id)
+      return { id, docs }
+    } catch {
+      return { id, docs: [] as any[] }
+    }
+  })
+  const results = await Promise.allSettled(tasks)
+  results.forEach((r) => {
+    if (r.status === 'fulfilled') docsPorEdan.value[r.value.id] = r.value.docs
+  })
+
+  const aprobTasks = ids.map(async (id) => {
+    try {
+      const ap = await edanV2Service.getAprobaciones(id)
+      return { id, ap }
+    } catch {
+      return null
+    }
+  })
+  const aprobResults = await Promise.allSettled(aprobTasks)
+  aprobResults.forEach((r) => {
+    if (r.status === 'fulfilled' && r.value) {
+      aprobPorEdan.value[r.value.id] = r.value.ap
+    }
+  })
+}
+
 onMounted(() => {
   cargarEstados()
+  if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
   load()
+})
+
+onUnmounted(() => {
+  if (refetchTimer) {
+    clearTimeout(refetchTimer)
+    refetchTimer = null
+  }
 })
 </script>
 
 <style scoped>
-.consolidado-page { max-width: 720px; margin: 0 auto; }
+.consolidado-page { max-width: 1400px; margin: 0 auto; }
+
+.consolidado-aviso {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(234, 88, 12, 0.35);
+  border-left: 4px solid #ea580c;
+  background: rgba(255, 247, 237, 0.9);
+  border-radius: 10px;
+  color: var(--gray-800, #1f2937);
+}
+.consolidado-aviso .aviso-icono {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: #ea580c;
+  color: #fff;
+}
+.consolidado-aviso b { font-size: 13.5px; }
+.consolidado-aviso p { font-size: 12.5px; line-height: 1.5; color: var(--gray-600, #4b5563); margin: 3px 0 0; }
 
 .search-bar {
   position: relative;
@@ -235,6 +693,128 @@ onMounted(() => {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,54,93,0.08); }
+
+/* ═══════ FILTROS ═══════ */
+
+.filtros-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtro-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+
+.filtro-item:hover { color: var(--gray-700); background: var(--gray-50); }
+
+.filtro-item.active {
+  background: var(--gray-800);
+  color: #fff;
+}
+
+.filtro-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--gray-200);
+  color: var(--gray-600);
+}
+
+.filtro-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+.filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.filtro-group .input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 768px) {
+  .filtros-row { flex-direction: column; }
+  .filtro-group { min-width: 100%; }
+}
 
 .loading-area { display: flex; justify-content: center; padding: 60px 0; }
 
@@ -269,13 +849,23 @@ onMounted(() => {
   box-shadow: var(--shadow-sm);
 }
 
-.card-row-top { display: flex; align-items: center; gap: 10px; }
+.card-row-top { display: flex; align-items: flex-start; gap: 10px; }
 .estado-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+}
+.estado-badge {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.2;
 }
 .card-tipo {
   flex: 1;
@@ -287,20 +877,24 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card-badge {
+.card-expand {
   flex-shrink: 0;
-  font-size: 11px;
-  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--gray-400);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
 }
-.chevron {
-  color: var(--gray-300);
-  flex-shrink: 0;
-  transition: color 0.15s, transform 0.15s;
-}
-.edan-card:hover .chevron {
-  color: var(--primary);
-  transform: translateX(2px);
-}
+.card-expand:hover { color: var(--primary); background: var(--gray-50); }
+.card-expand svg { transition: transform 0.15s; }
+.card-expand.is-open svg { transform: rotate(90deg); }
 
 .card-codigo {
   padding-left: 20px;
@@ -327,4 +921,99 @@ onMounted(() => {
 .card-row-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta-item { display: inline-flex; align-items: center; gap: 4px; }
 .meta-sep { color: var(--gray-300); }
+
+.mini-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 0 20px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--gray-100);
+}
+.mini-status .estado-badge {
+  margin-left: auto;
+}
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--gray-400);
+  transition: color 0.15s;
+}
+.status-chip svg { flex-shrink: 0; }
+.status-chip.done { color: #16a34a; }
+.status-chip.warn { color: #dc2626; }
+
+.card-aprob {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fill-list {
+  margin-top: 12px;
+  padding: 12px 0 0 20px;
+  border-top: 1px solid var(--gray-100);
+  cursor: default;
+}
+.fill-list-title {
+  margin: 0 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--gray-400);
+}
+.fill-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+}
+.fill-check { display: inline-flex; margin-top: 1px; }
+.fill-row.is-done .fill-check { color: #16a34a; }
+.fill-row.is-pending .fill-check { color: var(--gray-300); }
+.fill-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fill-label { font-size: 12px; font-weight: 600; color: var(--gray-800); }
+.fill-row.is-pending .fill-label { color: var(--gray-600); }
+.fill-state { font-size: 11px; color: var(--gray-400); }
+
+.doc-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 10px 23px;
+}
+.doc-check-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--gray-500);
+}
+.doc-check-icon { display: inline-flex; color: var(--gray-300); }
+.doc-check-row.done .doc-check-icon { color: #16a34a; }
+.doc-check-row.done .doc-check-name { color: var(--gray-600); }
+.doc-check-row.opcional .doc-check-name { color: var(--gray-400); }
+.doc-check-note {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gray-300);
+}
+.fill-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0 23px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+}
+.fill-cta:hover { text-decoration: underline; }
 </style>

@@ -937,7 +937,7 @@ export { ItemFotoSection }
 </script>
 
 <style scoped>
-.edan-form-page { max-width: 1100px; margin: 0 auto; }
+.edan-form-page { max-width: 1400px; margin: 0 auto; }
 .form-layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
 .form-main { display: flex; flex-direction: column; gap: 12px; }
 

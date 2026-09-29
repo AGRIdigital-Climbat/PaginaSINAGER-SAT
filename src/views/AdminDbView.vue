@@ -162,7 +162,7 @@ async function syncAll() {
 </script>
 <style scoped>
 .admin-bd-page {
-  max-width: 1100px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 .admin-bd-grid {

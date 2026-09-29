@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { LOCALIDADES_COLS } from './columnasEdan'
 import type {
   DashboardResumen,
   GeograficoRow,
@@ -77,24 +78,15 @@ export function exportDashboardToExcel(data: ExcelExportData, filename = 'grafic
 
   if (data.localidades?.length) {
     const rows = [
-      ['LOCALIDAD', 'MUNICIPIO', 'DEPARTAMENTO', 'PROVINCIA', 'TIPO EVENTO', 'FECHA', 'ESTADO', 'POBLACIÓN', 'FAMILIAS AFECTADAS', 'FAMILIAS DAMNIFICADAS', 'ÍTEMS', 'FOTOS', 'SALUD (EST.)', 'VÍAS (KM)', 'INFRA. PÚBLICA', 'EDUCACIÓN', 'VIV. DAÑO PARCIAL', 'VIV. DAÑO TOTAL', 'HA AFECTADAS', 'HA PERDIDAS', 'ANIMALES AFECTADOS', 'ANIMALES MUERTOS'],
-      ...data.localidades.map(r => [
-        r.localidad, r.municipio, r.departamento, r.provincia, r.tipoEvento,
-        r.fechaEvento, r.estado, r.poblacion, r.familiasAfectadas, r.familiasDamnificadas,
-        r.items, r.fotos,
-        r.saludEstablecimientos, r.viasKm, r.infraPublica, r.educacion,
-        r.viviendasParcial, r.viviendasTotal,
-        r.hectareasAfectadas, r.hectareasPerdidas,
-        r.animalesAfectados, r.animalesMuertos
-      ])
+      LOCALIDADES_COLS.map(c => c.label),
+      ...data.localidades.map(r => LOCALIDADES_COLS.map(c => {
+        const v = (r as any)[c.key]
+        if (typeof v === 'boolean') return v ? 'Sí' : 'No'
+        return v ?? ''
+      }))
     ]
     const ws = XLSX.utils.aoa_to_sheet(rows)
-    ws['!cols'] = [
-      { wch: 22 }, { wch: 22 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 },
-      { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 20 }, { wch: 8 }, { wch: 8 },
-      { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 16 }, { wch: 14 },
-      { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 16 }
-    ]
+    ws['!cols'] = LOCALIDADES_COLS.map(c => ({ wch: c.fmt === 'num' ? 12 : 18 }))
     XLSX.utils.book_append_sheet(wb, ws, 'Localidades')
   }
 

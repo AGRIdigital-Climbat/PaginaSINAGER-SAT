@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { edanV2Service } from '../api/edanV2'
 import { edanService } from '../api/edan'
 import { useAuthStore } from './auth'
+import { filterByAlcance } from '../utils/roles'
 
 export const useEdanStore = defineStore('edan', () => {
   const evaluaciones = ref<any[]>([])
@@ -17,7 +18,7 @@ export const useEdanStore = defineStore('edan', () => {
     return auth.idRol === 6
   })
 
-  /** Carga EDANs consolidados del municipio o del usuario. */
+  /** Carga EDANs consolidados del municipio o del usuario, filtrados por alcance. */
   async function loadEvaluaciones() {
     const auth = useAuthStore()
     if (!auth.userId) return
@@ -25,11 +26,7 @@ export const useEdanStore = defineStore('edan', () => {
     isLoading.value = true
     error.value = null
     try {
-      if (auth.idRol === 6 && auth.idMunicipio) {
-        evaluaciones.value = await edanV2Service.misReportes()
-      } else {
-        evaluaciones.value = await edanV2Service.misReportes()
-      }
+      evaluaciones.value = await cargarFiltrado(auth)
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar evaluaciones'
     } finally {
@@ -37,17 +34,28 @@ export const useEdanStore = defineStore('edan', () => {
     }
   }
 
-  /** Carga todos los EDANs (admin). */
+  /** Carga todos los EDANs (admin), filtrados por alcance. */
   async function loadAllEvaluaciones() {
     isLoading.value = true
     error.value = null
     try {
-      evaluaciones.value = await edanV2Service.misReportes()
+      const auth = useAuthStore()
+      evaluaciones.value = await cargarFiltrado(auth)
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar evaluaciones'
     } finally {
       isLoading.value = false
     }
+  }
+
+  async function cargarFiltrado(auth: any) {
+    const data = await edanV2Service.misReportes()
+    return filterByAlcance(data, {
+      idRol: auth.idRol,
+      idMunicipio: auth.idMunicipio,
+      idDepartamento: auth.idDepartamento,
+      userId: auth.userId
+    })
   }
 
   /** Sync silencioso. */
@@ -55,7 +63,7 @@ export const useEdanStore = defineStore('edan', () => {
     const auth = useAuthStore()
     if (!auth.userId) return
     try {
-      evaluaciones.value = await edanV2Service.misReportes()
+      evaluaciones.value = await cargarFiltrado(auth)
     } catch { /* silent */ }
   }
 

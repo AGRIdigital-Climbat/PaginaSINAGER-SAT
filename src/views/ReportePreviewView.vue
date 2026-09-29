@@ -63,15 +63,6 @@
           </div>
         </div>
 
-        <div class="doc-section" v-if="data.categoria_ids?.length">
-          <h3><span class="section-num">05</span> Categorias de Afectacion</h3>
-          <div class="cat-tags">
-            <span v-for="catId in data.categoria_ids" :key="catId" class="cat-tag">
-              {{ getCategoriaNombre(catId) }}
-            </span>
-          </div>
-        </div>
-
         <div class="doc-footer">
           <div class="status-line">
             <span class="badge badge-warning">Pendiente</span>
@@ -143,10 +134,6 @@ function formatTime(t: string) {
   const hour = parseInt(h)
   if (hour < 12) return `${hour || 12}:00 AM`
   return `${hour === 12 ? 12 : hour - 12}:00 PM`
-}
-
-function getCategoriaNombre(id: number) {
-  return catalogos.categorias.find(c => c.id_categoria === id)?.nombre || `Cat ${id}`
 }
 
 function getImpactoPoblacion() {
@@ -405,7 +392,7 @@ async function confirmSend() {
 </script>
 
 <style scoped>
-.preview-page { max-width: 1100px; margin: 0 auto; }
+.preview-page { max-width: 1400px; margin: 0 auto; }
 
 .preview-layout {
   display: grid;

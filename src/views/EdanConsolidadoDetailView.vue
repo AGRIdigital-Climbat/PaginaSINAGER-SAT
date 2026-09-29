@@ -6,13 +6,25 @@
         <p class="page-subtitle">{{ nombreTipoEvento || 'Sin tipo de evento' }} - {{ formatDate(verFechaEvento) }}</p>
       </div>
       <div class="page-header-actions">
-        <button class="btn btn-primary" :disabled="pdfGenerando" @click="exportarPdf">
+        <button v-if="puedeDeshacer" class="btn btn-danger" :disabled="deshaciendo" @click="onDeshacer">
+          <span v-if="deshaciendo" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+          <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          {{ deshaciendo ? 'Deshaciendo...' : 'Deshacer consolidación' }}
+        </button>
+        <button class="btn btn-success" :disabled="pdfGenerando" @click="exportarPdf">
           <div v-if="pdfGenerando" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></div>
           <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
           {{ pdfGenerando ? 'Generando...' : 'Exportar PDF' }}
         </button>
       </div>
     </div>
+
+    <AprobacionTimeline
+      v-if="edan?.idEdan"
+      :id-edan="Number(edan.idEdan)"
+      :edan-id-departamento="edanDepartamentoId"
+      :edan-id-municipio="edanMunicipioId"
+    />
 
     <div class="detail-layout">
       <div class="detail-main">
@@ -22,16 +34,17 @@
           <div class="doc-header">
             <div class="doc-header-top">
               <div>
-                <h2>EVALUACIÓN EDAN</h2>
-                <p>SINAGER-SAT</p>
+                <h2>EDAN MUNICIPAL</h2>
               </div>
-              <div class="doc-header-right">
-                <span class="badge" :class="getEstadoBadgeClass(estadoNombre)">{{ estadoNombre }}</span>
-              </div>
+              <span class="badge edan-estado-badge" :style="{ color: estadoBadgeColor, borderColor: estadoBadgeColor }">{{ estadoNombre }}</span>
+            </div>
+            <div class="doc-header-codigo" v-if="codigoEdan && codigoEdan !== 'Sin código'">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>{{ codigoEdan }}</span>
             </div>
             <div class="doc-header-meta">
               <span class="pill">#{{ edan.idEdan }}</span>
-              <span v-if="nombreTipoEvento" class="meta-txt">{{ nombreTipoEvento }}</span>
+              <span v-if="nombreTipoEvento" class="badge-tipo-evento">{{ nombreTipoEvento }}</span>
               <span class="meta-txt">{{ ubicacion }}</span>
             </div>
             <div class="doc-header-stats">
@@ -461,62 +474,6 @@
             </div>
           </div>
 
-          <!-- Localidades expandible -->
-          <div class="panel">
-            <div class="panel-header" @click="localidadesExpanded = !localidadesExpanded">
-              <span class="panel-icon-box">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-              </span>
-              <span class="panel-title">Localidades ({{ localidades.length }})</span>
-              <svg class="chevron" width="18" height="18" :style="{ transform: localidadesExpanded ? 'rotate(180deg)' : '' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </div>
-            <template v-if="localidadesExpanded">
-              <p v-if="!localidades.length" class="sin-registros">Sin localidades registradas.</p>
-              <div v-for="(l, i) in localidades" :key="'loc-' + i" class="localidad-row" @click="irALocalidad(l)" style="cursor:pointer">
-                <span class="localidad-dot" :style="{ background: localidadEstadoColor(localidadEstado(l)) }"></span>
-                <span class="localidad-nombre">{{ etiqueta(l) || 'Localidad ' + inc1(i) }}</span>
-                <span class="localidad-estado" :style="{ color: localidadEstadoColor(localidadEstado(l)) }">{{ localidadEstado(l) }}</span>
-                <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </div>
-            </template>
-          </div>
-
-          <!-- Documentos vinculados -->
-          <div class="panel">
-            <div class="panel-header">
-              <span class="panel-icon-box">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-              </span>
-              <span class="panel-title">Documentos vinculados ({{ documentos.length }})</span>
-            </div>
-            <div v-if="cargandoDocumentos" class="loading-area" style="padding: 16px 0">
-              <div class="loading-spinner" style="width: 24px; height: 24px"></div>
-            </div>
-            <template v-else>
-              <p v-if="!documentos.length" class="sin-registros">Sin documentos vinculados.</p>
-              <div v-for="(doc, i) in documentos" :key="'doc-' + i" class="doc-row">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" style="flex-shrink:0"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <div class="doc-info">
-                  <p class="doc-nombre">{{ docNombre(doc) }}</p>
-                  <p class="doc-meta">{{ docMeta(doc) }}</p>
-                </div>
-                <button class="btn-icon-sm" title="Ver" @click="verDocumento(doc)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-                <button class="btn-icon-sm" title="Descargar" @click="descargarDocumento(doc)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                </button>
-                <button class="btn-icon-sm" title="Eliminar" style="color: var(--danger)" @click="eliminarDocumento(doc)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-                </button>
-              </div>
-              <button class="btn btn-outline btn-block" style="margin-top: 10px" @click="abrirSubir">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                {{ documentos.length ? 'Subir PDF' : 'Subir primer documento' }}
-              </button>
-            </template>
-          </div>
-
           <!-- Declaración jurada -->
           <div class="decl-banner">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0; margin-top:1px"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -532,19 +489,79 @@
 
       <!-- Sidebar -->
       <div class="detail-sidebar">
-        <div class="card">
-          <div class="card-body">
-            <h3 style="font-size:14px;font-weight:700;margin-bottom:16px;color:var(--gray-800)">Resumen</h3>
-            <div class="info-rows">
-              <div class="info-row"><span class="info-label">ID</span><span class="info-value">#{{ edan.idEdan }}</span></div>
-              <div class="info-row"><span class="info-label">Estado</span><span class="badge" :class="getEstadoBadgeClass(estadoNombre)">{{ estadoNombre }}</span></div>
-              <div class="info-row"><span class="info-label">Localidades</span><span class="info-value">{{ localidades.length }}</span></div>
-              <div class="info-row"><span class="info-label">Población</span><span class="info-value">{{ n(edan.totalPoblacionAfectada) }}</span></div>
-              <div class="info-row"><span class="info-label">Familias</span><span class="info-value">{{ n(edan.totalFamiliasAfectadas) }}</span></div>
-              <div class="info-row"><span class="info-label">Damnificadas</span><span class="info-value">{{ n(edan.totalFamiliasDamnificadas) }}</span></div>
-              <div class="info-row"><span class="info-label">Fecha evento</span><span class="info-value">{{ formatDate(verFechaEvento) }}</span></div>
-            </div>
+        <!-- EDANs del lugar -->
+        <div class="panel">
+          <div class="panel-header" @click="localidadesExpanded = !localidadesExpanded">
+            <span class="panel-icon-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+            <span class="panel-title">EDANs del lugar ({{ localidades.length }})</span>
+            <svg class="chevron" width="18" height="18" :style="{ transform: localidadesExpanded ? 'rotate(180deg)' : '' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </div>
+          <template v-if="localidadesExpanded">
+            <p v-if="!localidades.length" class="sin-registros">Sin localidades registradas.</p>
+            <div v-for="(l, i) in localidades" :key="'loc-' + i" class="localidad-row" @click="irALocalidad(l)" style="cursor:pointer">
+              <span class="localidad-dot" :style="{ background: localidadEstadoColor(localidadEstado(l)) }"></span>
+              <div class="localidad-info">
+                <span class="localidad-nombre">{{ etiqueta(l) || 'Localidad ' + inc1(i) }}</span>
+                <span class="localidad-estado" :style="{ color: localidadEstadoColor(localidadEstado(l)) }">{{ localidadEstado(l) }}</span>
+              </div>
+              <span class="localidad-rida-wrap" :title="tituloRida(l)">
+                <button type="button" class="btn btn-ghost btn-sm" :disabled="!puedeRida(l)" @click.stop="registrarFamiliasRida(l)">RIDA</button>
+              </span>
+              <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </div>
+          </template>
+        </div>
+
+        <!-- Documentos vinculados -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-icon-box">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
+            </span>
+            <span class="panel-title">Documentos vinculados ({{ documentos.length }})</span>
+          </div>
+          <div v-if="cargandoDocumentos" class="loading-area" style="padding: 16px 0">
+            <div class="loading-spinner" style="width: 24px; height: 24px"></div>
+          </div>
+          <template v-else>
+            <p v-if="!documentos.length" class="sin-registros">Sin documentos vinculados.</p>
+            <div v-for="(doc, i) in documentos" :key="'doc-' + i" class="doc-row">
+              <div class="doc-row-top">
+                <div class="doc-type-icon">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+                <p class="doc-nombre">{{ docNombre(doc) }}</p>
+                <span class="doc-sig" :class="docFirmaBadge(doc).clase" :title="docFirmaBadge(doc).tooltip">
+                  <svg v-if="docFirmaBadge(doc).clase === 'sig-ok'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  {{ docFirmaBadge(doc).label }}
+                </span>
+              </div>
+              <div class="doc-row-bottom">
+                <p class="doc-meta">{{ docMeta(doc) }}</p>
+                <div class="doc-actions">
+                  <button v-if="docFirmaBadge(doc).clase === 'sig-ok'" class="doc-action btn-firma" title="Ver firmas" @click="verFirmaDocumento(doc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button class="doc-action btn-ver" title="Ver" @click="verDocumento(doc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button class="doc-action btn-descargar" title="Descargar" @click="descargarDocumento(doc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  </button>
+                  <button class="doc-action btn-eliminar" title="Eliminar" @click="eliminarDocumento(doc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" style="margin-top: 10px" @click="abrirSubir">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              {{ documentos.length ? 'Subir PDF' : 'Subir primer documento' }}
+            </button>
+          </template>
         </div>
       </div>
     </div>
@@ -573,34 +590,157 @@
         </div>
         <div class="modal-body">
           <div class="input-group">
-            <label>Archivo (PDF, DOC, DOCX)</label>
-            <input type="file" class="form-input" accept=".pdf,.doc,.docx,application/pdf" ref="fileInput" @change="onFileChange" />
+            <label class="required">Archivo (PDF)</label>
+            <input type="file" class="form-input" accept=".pdf,application/pdf" ref="fileInput" @change="onFileChange" required />
           </div>
           <div class="input-group">
-            <label>Nombre del documento</label>
-            <input v-model="uploadForm.nombre" type="text" class="form-input" placeholder="Ej. Acta de consolidación" />
+            <label class="required">Nombre del documento</label>
+            <input v-model="uploadForm.nombre" type="text" class="form-input" placeholder="Ej. Acta de consolidación" required />
           </div>
           <div class="input-group">
-            <label>Tipo de documento</label>
-            <select v-model="uploadForm.idTipo" class="form-input">
+            <label class="required">Tipo de documento</label>
+            <select v-model="uploadForm.idTipo" class="form-input" required>
               <option value="">Seleccionar tipo</option>
               <option v-for="t in tipos" :key="tVal(t)" :value="tVal(t)">{{ tLabel(t) }}</option>
             </select>
           </div>
           <div class="input-group">
-            <label>Fecha</label>
-            <input v-model="uploadForm.fecha" type="date" class="form-input" />
+            <label class="required">Fecha</label>
+            <input v-model="uploadForm.fecha" type="date" class="form-input" required />
           </div>
           <div class="input-group">
-            <label>Observaciones</label>
-            <textarea v-model="uploadForm.observaciones" class="form-input" rows="2" placeholder="Opcional"></textarea>
+            <label class="required">Observaciones</label>
+            <textarea v-model="uploadForm.observaciones" class="form-input form-input-italic" rows="2" placeholder="Ej. Documento firmado por el responsable municipal, contiene el acta de consolidación del EDAN..." required></textarea>
           </div>
           <p v-if="uploadError" class="upload-error">{{ uploadError }}</p>
         </div>
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="cerrarSubir">Cancelar</button>
-          <button class="btn btn-primary" :disabled="!uploadFile || subiendo" @click="subirDocumento">
-            {{ subiendo ? 'Subiendo...' : 'Subir' }}
+          <button class="btn btn-primary" :disabled="!uploadFile || !uploadForm.nombre || !uploadForm.idTipo || !uploadForm.fecha || !uploadForm.observaciones || validando" @click="validarAntesDeSubir">
+            <span v-if="validando" class="loading-spinner" style="width:14px;height:14px;border-width:2px; margin-right:6px"></span>
+            {{ validando ? 'Validando firma...' : 'Subir' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal validación de firma antes de subir -->
+    <div v-if="modalValidacion" class="modal-overlay" @click.self="cerrarValidacion">
+      <div class="confirm-modal">
+        <div class="confirm-icon" :class="validacionIconoClase">
+          <svg v-if="validacion?.tipo === 'con'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <svg v-else-if="validacion?.tipo === 'sin'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+        </div>
+        <h3 class="confirm-title">{{ validacionTitulo() }}</h3>
+        <p class="confirm-text">{{ validacion?.detalle }}</p>
+        <p v-if="validacion?.mensaje" class="confirm-subtext">{{ validacion.mensaje }}</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-secondary" @click="cerrarValidacion" :disabled="subiendo">Cancelar</button>
+          <button type="button" class="btn" :class="validacion?.tipo === 'con' ? 'btn-success' : 'btn-primary'" :disabled="subiendo" @click="subirDocumento">
+            <span v-if="subiendo" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+            {{ subiendo ? 'Subiendo...' : (validacion?.tipo === 'error' ? 'Subir de todos modos' : 'Subir') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal confirmación eliminar documento -->
+    <div v-if="eliminar.open" class="modal-overlay" @click.self="eliminar.open = false">
+      <div class="confirm-modal">
+        <div class="confirm-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+        </div>
+        <h3 class="confirm-title">¿Eliminar documento?</h3>
+        <p class="confirm-text">Se eliminará <strong>{{ eliminar.nombre }}</strong>.</p>
+        <p class="confirm-subtext">El archivo se eliminará permanentemente. Esta acción no se puede deshacer.</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-secondary" @click="eliminar.open = false">Cancelar</button>
+          <button type="button" class="btn btn-danger" :disabled="eliminandoDoc" @click="confirmarEliminarDocumento">
+            <span v-if="eliminandoDoc" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+            {{ eliminandoDoc ? 'Eliminando...' : 'Eliminar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal información de la firma digital -->
+    <div v-if="firmaDocInfo" class="modal-overlay" @click.self="firmaDocInfo = null">
+      <div class="modal-firma">
+        <div class="modal-firma-header">
+          <h3>Información de la firma digital</h3>
+          <button class="modal-close" @click="firmaDocInfo = null" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-firma-body">
+          <p class="firma-doc-name">{{ firmaDocNombre }}</p>
+          <div class="firma-resumen">
+            <span class="firma-chip" :class="firmaDocOk ? 'ok' : 'bad'">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path v-if="firmaDocOk" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path v-if="firmaDocOk" d="m9 12 2 2 4-4"/><circle v-if="!firmaDocOk" cx="12" cy="12" r="10"/><line v-if="!firmaDocOk" x1="12" y1="8" x2="12" y2="12"/><line v-if="!firmaDocOk" x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {{ firmaDocOk ? 'Firma válida' : 'Revisar firma' }}
+            </span>
+            <span class="firma-meta">Firmas detectadas: {{ firmaDocCantidad }}</span>
+            <span v-if="firmaDocFechaValidacion" class="firma-meta">Validado: {{ firmaDocFechaValidacion }}</span>
+          </div>
+          <p v-if="firmaDocMensaje" class="firma-mensaje">{{ firmaDocMensaje }}</p>
+          <div v-if="firmaDocHash" class="firma-hash">
+            <span class="fl">Hash del documento</span>
+            <code>{{ firmaDocHash }}</code>
+          </div>
+
+          <div v-if="!firmaDocDetalle.length" class="firma-sin-firmas">No hay información detallada de firmas registrada.</div>
+          <div v-for="(f, i) in firmaDocDetalle" :key="i" class="firma-card">
+            <div class="firma-card-head">
+              <span class="firma-idx">Firma {{ i + 1 }}</span>
+              <span class="firma-estado" :class="firmaDocValida(f) ? 'ok' : 'bad'">{{ firmaDocValida(f) ? 'Válida' : 'Rechazada' }}</span>
+            </div>
+            <div class="firma-grid">
+              <div class="firma-item"><span class="fl">Firmante</span><span class="fv">{{ f.certificado?.nombreSignatario || f.certificado?.nombre || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">CI / NIT</span><span class="fv">{{ f.certificado?.ciSignatario || f.certificado?.ci || f.certificado?.nitSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Cargo</span><span class="fv">{{ f.certificado?.cargoSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Organización</span><span class="fv">{{ f.certificado?.organizacionSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Correo electrónico</span><span class="fv">{{ f.certificado?.correoElectronicoSignatario || f.certificado?.emailSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="fl">Fecha de firma</span><span class="fv">{{ f.fechaFirma ? formatearFechaFirma(f.fechaFirma) : '—' }}</span></div>
+            </div>
+            <div class="firma-checks">
+              <span :class="checkFirmaClase(f.noModificado)">No modificado</span>
+              <span :class="checkFirmaClase(f.cadenaConfianza)">Cadena de confianza</span>
+              <span :class="checkFirmaClase(f.firmadoDuranteVigencia)">Firmado en vigencia</span>
+              <span :class="checkFirmaClase(f.timeStamp)">Sello de tiempo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal aviso: PDFs pendientes antes de deshacer -->
+    <div v-if="deshacerAviso" class="modal-overlay" @click.self="deshacerAviso = false">
+      <div class="confirm-modal">
+        <div class="confirm-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <h3 class="confirm-title">Primero elimina los PDFs</h3>
+        <p class="confirm-text">Este EDAN tiene <strong>{{ documentos.length }} documento(s) vinculado(s)</strong>.</p>
+        <p class="confirm-subtext">Para deshacer la consolidación debes eliminar primero los documentos PDF desde el panel "Documentos vinculados" (botón de papelera).</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-primary" @click="deshacerAviso = false">Entendido</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal confirmar deshacer consolidación -->
+    <div v-if="deshacerConfirm" class="modal-overlay" @click.self="deshacerConfirm = false">
+      <div class="confirm-modal">
+        <div class="confirm-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </div>
+        <h3 class="confirm-title">¿Deshacer consolidación?</h3>
+        <p class="confirm-text">Se eliminará el EDAN consolidado <strong>#{{ edan.idEdan }}</strong>.</p>
+        <p class="confirm-subtext">Las {{ localidades.length }} localidades volverán a quedar disponibles para re-consolidarse. Esta acción no se puede deshacer.</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-secondary" @click="deshacerConfirm = false">Cancelar</button>
+          <button type="button" class="btn btn-danger" :disabled="deshaciendo" @click="confirmarDeshacer">
+            <span v-if="deshaciendo" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+            {{ deshaciendo ? 'Deshaciendo...' : 'Deshacer consolidación' }}
           </button>
         </div>
       </div>
@@ -610,7 +750,9 @@
       :visible="showPdfModal"
       :html="pdfHtml"
       :nombre-archivo="pdfNombre"
+      :modo-prueba="pdfModoPrueba"
       @cerrar="cerrarPdf"
+      @modo-prueba-cambio="cambiarModoPrueba"
     />
 
   </div>
@@ -626,17 +768,22 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getEstadoBadgeClass } from '../utils/estados'
+import { useRidaStore } from '../stores/rida'
+import { ridaService } from '../api/rida'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
-import { repositorioService } from '../api/repositorio'
+import { repositorioService, parseResultadoFirma } from '../api/repositorio'
+import { firmaDigitalService } from '../api/firmaDigital'
+import { formatearFechaFirma } from '../api/firmaDigital'
 import { downloadUrl } from '../api/config'
+import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { GRUPO_LIST, gruposActivosDeDocumento, normalizarLocalidadDocumento } from '../utils/edanGrupos'
 import { toCamelCase } from '../utils/camelCase'
 import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
 import { catalogosService } from '../api/catalogos'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
+import AprobacionTimeline from '../components/edan/AprobacionTimeline.vue'
 
 interface PhotoEntry {
   url: string
@@ -655,16 +802,20 @@ interface VisorState {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const ridaStore = useRidaStore()
 
 const edan = ref<any>(null)
 const isLoading = ref(true)
 const loadError = ref('')
+
+const estadosEdan = useEstadosEdan()
 
 const bySection = ref<Record<string, any[]>>({})
 const blobCache = new Map<string, string>()
 const activa = ref<VisorState | null>(null)
 
 const localidadesExpanded = ref(false)
+const localidadesConRida = ref<Set<number>>(new Set())
 
 const documentos = ref<any[]>([])
 const cargandoDocumentos = ref(false)
@@ -674,11 +825,25 @@ const uploadError = ref('')
 const tipos = ref<any[]>([])
 const uploadFile = ref<File | null>(null)
 const uploadForm = ref({ nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' })
+const validando = ref(false)
+const modalValidacion = ref(false)
+const validacion = ref<{ tipo: 'con' | 'sin' | 'error'; detalle: string; mensaje: string } | null>(null)
+
+const eliminar = ref({ open: false, nombre: '', id: 0 })
+const eliminandoDoc = ref(false)
+
+const deshacerAviso = ref(false)
+const deshacerConfirm = ref(false)
+const deshaciendo = ref(false)
 
 const showPdfModal = ref(false)
 const pdfHtml = ref('')
 const pdfNombre = ref('EDAN.pdf')
 const pdfGenerando = ref(false)
+const pdfModoPrueba = ref(false)
+const pdfRaw = ref<Record<string, any> | null>(null)
+const pdfTiposEvento = ref<any[] | undefined>(undefined)
+const PENDIENTE_PREVIEW_KEY = 'edan_preview_pendiente'
 
 const SECTION_SLUGS: Record<string, string> = {
   establecimientosSalud: 'salud-establecimientos',
@@ -706,12 +871,49 @@ const SECTION_LABELS: Record<string, string> = {
 
 const localidades = computed(() => Array.isArray(edan.value?.localidades) ? edan.value.localidades : [])
 
+const edanMunicipioId = computed(() => {
+  const v = edan.value?.idMunicipio ?? edan.value?.id_municipio
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+const edanDepartamentoId = computed(() => {
+  const v =
+    edan.value?.idDepartamento ??
+    edan.value?.id_departamento ??
+    edan.value?.municipio?.idDepartamento ??
+    edan.value?.municipio?.id_departamento ??
+    edan.value?.departamento?.id
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+
+const estadoId = computed(() => {
+  const v = edan.value?.estado
+  if (typeof v === 'number' && v > 0) return v
+  const id = edan.value?.idEstado ?? edan.value?.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id
+  return Number.isFinite(Number(id)) && Number(id) > 0 ? Number(id) : 0
+})
+
 const estadoNombre = computed(() => {
+  const id = estadoId.value
+  if (id) return estadosEdan.nombrePorId(id)
   const s = edan.value?.estado
   if (s == null) return 'Sin estado'
   if (typeof s === 'string') return s
   return String(s.nombre ?? s.label ?? 'Sin estado')
 })
+
+const estadoBadgeColor = computed(() => {
+  const id = estadoId.value
+  if (id) return estadosEdan.color(id)
+  return estadosEdan.color(estadoNombre.value)
+})
+
+const puedeDeshacer = computed(() =>
+  auth.idRol === 6 && (estadoNombre.value || '').trim().toLowerCase() === 'borrador')
+
+const esEdanAprobado = computed(() =>
+  (estadoNombre.value || '').trim().toLowerCase() === 'aprobado')
 
 const nombreTipoEvento = computed(() =>
   (edan.value?.tipoEvento?.nombre || edan.value?.tipoEventoNombre || edan.value?.tipo_evento?.nombre || ''))
@@ -985,6 +1187,50 @@ function irALocalidad(l: any) {
   if (id) router.push(`/sinagersat/edanlocal/${id}`)
 }
 
+function idLocalidadDe(l: any): number {
+  return Number(l?.idEdanLocalidad ?? l?.id_edan_localidad) || 0
+}
+
+function tieneRida(l: any): boolean {
+  return localidadesConRida.value.has(idLocalidadDe(l))
+}
+
+function puedeRida(l: any): boolean {
+  return esEdanAprobado.value && !tieneRida(l)
+}
+
+function tituloRida(l: any): string {
+  if (!esEdanAprobado.value) return 'Solo disponible para EDAN aprobados'
+  if (tieneRida(l)) return 'Esta comunidad ya tiene un formulario RIDA'
+  return 'Registrar familias (RIDA)'
+}
+
+async function cargarRidaRegistradas() {
+  const idEdan = Number(edan.value?.idEdan ?? edan.value?.id_edan)
+  if (!idEdan) return
+  try {
+    const formularios = await ridaService.listarFormularios({ idEdan })
+    localidadesConRida.value = new Set(
+      formularios
+        .map((f) => Number(f.idEdanLocalidad))
+        .filter((n) => Number.isFinite(n) && n > 0)
+    )
+  } catch {
+    localidadesConRida.value = new Set()
+  }
+}
+
+async function registrarFamiliasRida(l: any) {
+  if (!puedeRida(l)) return
+  const idLocalidad = idLocalidadDe(l)
+  if (!idLocalidad) return
+  const idEdan = Number(edan.value?.idEdan ?? edan.value?.id_edan) || null
+  const creado = await ridaStore.crearFormulario({ idEdanLocalidad: idLocalidad, idEdan })
+  if (creado) {
+    router.push({ name: 'rida-formulario-detalle', params: { id: String(creado.idFormulario) } })
+  }
+}
+
 function localidadEstado(l: any): string {
   const s = l?.estadoLocalidad ?? l?.estado
   if (s == null) return 'Sin estado'
@@ -1024,6 +1270,25 @@ function docMeta(doc: any): string {
   return [String(tipo), fecha].filter(s => s).join(' · ')
 }
 
+function docFirmaBadge(doc: any): { clase: string; label: string; tooltip: string } {
+  const rf = parseResultadoFirma(doc.resultado_firma ?? doc.resultadoFirma)
+  const n = Number(doc.cantidad_firmas ?? doc.cantidadFirmas ?? rf?.cantidad_firmas ?? (Array.isArray(rf?.firmas) ? rf.firmas.length : 0))
+  const tiene = doc.tiene_firma_digital === true || doc.tieneFirmaDigital === true || n > 0
+  if (tiene) {
+    const total = Math.max(n, 1)
+    return {
+      clase: 'sig-ok',
+      label: `Firmado · ${total} ${total === 1 ? 'firma' : 'firmas'}`,
+      tooltip: rf?.mensaje || 'Documento con firma digital válida',
+    }
+  }
+  return {
+    clase: 'sig-none',
+    label: 'Sin firma',
+    tooltip: rf?.mensaje || 'Sin registro de validación de firma',
+  }
+}
+
 async function cargarDocumentos() {
   if (!edan.value?.idEdan) return
   cargandoDocumentos.value = true
@@ -1048,6 +1313,57 @@ async function verDocumento(doc: any) {
   }
 }
 
+/* ── Modal de información de la firma digital ── */
+
+const firmaDocInfo = ref<any | null>(null)
+
+function verFirmaDocumento(doc: any) {
+  firmaDocInfo.value = doc
+  return
+}
+
+const firmaDocResumen = computed(() => {
+  const d = firmaDocInfo.value
+  if (!d) return null
+  return parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
+})
+const firmaDocOk = computed(() => {
+  const rf = firmaDocResumen.value
+  if (!rf) return false
+  return rf.finalizado !== false && rf.tipoRespuesta === 'Exito'
+})
+const firmaDocCantidad = computed(() => {
+  const d = firmaDocInfo.value
+  if (!d) return 0
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? firmaDocResumen.value?.cantidad_firmas)
+  if (Number.isFinite(n) && n > 0) return n
+  return Array.isArray(firmaDocResumen.value?.firmas) ? firmaDocResumen.value.firmas.length : 0
+})
+const firmaDocMensaje = computed(() => firmaDocResumen.value?.mensaje || '')
+const firmaDocHash = computed(() => firmaDocResumen.value?.codigoHash || '')
+const firmaDocFechaValidacion = computed(() => {
+  const d = firmaDocInfo.value
+  const f = d?.fecha_validacion_firma ?? d?.fechaValidacionFirma
+  return f ? String(new Date(f).toLocaleString('es-BO')) : ''
+})
+const firmaDocNombre = computed(() => {
+  const d = firmaDocInfo.value
+  return d ? (d.nombre_documento || d.nombreDocumento || 'Documento') : ''
+})
+const firmaDocDetalle = computed<any[]>(() => {
+  const rf = firmaDocResumen.value
+  return Array.isArray(rf?.firmas) ? rf.firmas : []
+})
+
+function firmaDocValida(f: any): boolean {
+  return Boolean(f?.noModificado && f?.cadenaConfianza)
+}
+
+function checkFirmaClase(valor: boolean | undefined): string {
+  if (valor === undefined) return 'na'
+  return valor ? 'ok' : 'bad'
+}
+
 async function descargarDocumento(doc: any) {
   const id = Number(doc.id_documento ?? doc.idDocumento)
   if (!id) return
@@ -1065,13 +1381,44 @@ async function descargarDocumento(doc: any) {
 async function eliminarDocumento(doc: any) {
   const id = Number(doc.id_documento ?? doc.idDocumento)
   if (!id) return
-  const ok = window.confirm(`¿Eliminar "${docNombre(doc)}"?\n\nEl archivo se eliminará permanentemente.`)
-  if (!ok) return
+  eliminar.value = { open: true, nombre: docNombre(doc), id }
+}
+
+async function confirmarEliminarDocumento() {
+  if (!eliminar.value.id || eliminandoDoc.value) return
+  eliminandoDoc.value = true
   try {
-    await repositorioService.eliminarDocumentoHard(id)
+    await repositorioService.eliminarDocumentoHard(eliminar.value.id)
+    eliminar.value.open = false
     await cargarDocumentos()
   } catch {
     window.alert('No se pudo eliminar el documento.')
+  } finally {
+    eliminandoDoc.value = false
+  }
+}
+
+function onDeshacer() {
+  if (!edan.value?.idEdan || deshaciendo.value) return
+  if (documentos.value.length) {
+    deshacerAviso.value = true
+    return
+  }
+  deshacerConfirm.value = true
+}
+
+async function confirmarDeshacer() {
+  if (!edan.value?.idEdan || deshaciendo.value) return
+  deshaciendo.value = true
+  try {
+    await edanV2Service.deshacerConsolidacion(Number(edan.value.idEdan))
+    deshacerConfirm.value = false
+    router.push('/sinagersat/edanmunicipal/consolidado')
+  } catch (e: any) {
+    deshacerConfirm.value = false
+    window.alert(e.response?.data?.detail || e.message || 'No se pudo deshacer la consolidación.')
+  } finally {
+    deshaciendo.value = false
   }
 }
 
@@ -1079,13 +1426,21 @@ async function abrirSubir() {
   uploadForm.value = { nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' }
   uploadFile.value = null; uploadError.value = ''
   if (!tipos.value.length) {
-    try { tipos.value = await repositorioService.listarTipos() } catch { tipos.value = [] }
+    try { tipos.value = (await repositorioService.listarTipos()).sort((a: any, b: any) => (a.nombre || '').localeCompare(b.nombre || '')) } catch { tipos.value = [] }
   }
   modalSubir.value = true
 }
 function cerrarSubir() { modalSubir.value = false }
 
 async function exportarPdf() {
+  if (!edan.value?.idEdan || pdfGenerando.value) return
+  try {
+    sessionStorage.setItem(PENDIENTE_PREVIEW_KEY, JSON.stringify({ idEdan: edan.value.idEdan, modoPrueba: pdfModoPrueba.value }))
+  } catch { /* storage no disponible */ }
+  window.location.reload()
+}
+
+async function abrirPreviewPdf() {
   if (!edan.value?.idEdan || pdfGenerando.value) return
   pdfGenerando.value = true
   try {
@@ -1096,7 +1451,9 @@ async function exportarPdf() {
     } catch {
       tiposEvento = undefined
     }
-    const resultado = generarHtmlFormularioEdan(raw, tiposEvento)
+    pdfRaw.value = raw
+    pdfTiposEvento.value = tiposEvento
+    const resultado = generarHtmlFormularioEdan({ ...raw, modoPrueba: !pdfModoPrueba.value }, tiposEvento)
     pdfHtml.value = resultado.html
     pdfNombre.value = resultado.nombreArchivo + '.pdf'
     showPdfModal.value = true
@@ -1112,6 +1469,18 @@ function cerrarPdf() {
   pdfHtml.value = ''
 }
 
+async function cambiarModoPrueba(valor: boolean) {
+  pdfModoPrueba.value = valor
+  if (!pdfRaw.value) return
+  try {
+    const resultado = generarHtmlFormularioEdan({ ...pdfRaw.value, modoPrueba: !valor }, pdfTiposEvento.value)
+    pdfHtml.value = resultado.html
+    pdfNombre.value = resultado.nombreArchivo + '.pdf'
+  } catch (error: any) {
+    window.alert(error?.message || 'No se pudo regenerar la vista previa.')
+  }
+}
+
 function onFileChange(e: Event) {
   const input = e.target as HTMLInputElement
   uploadFile.value = input.files?.[0] || null
@@ -1124,7 +1493,7 @@ function tVal(t: any): string { return String(t?.id ?? t?.id_tipo_documento ?? '
 function tLabel(t: any): string { return String(t?.nombre ?? t?.tipo_documento ?? t?.descripcion ?? 'Tipo') }
 
 async function subirDocumento() {
-  if (!uploadFile.value || !edan.value?.idEdan) return
+  if (!uploadFile.value || !uploadForm.value.nombre || !uploadForm.value.idTipo || !uploadForm.value.fecha || !uploadForm.value.observaciones || !edan.value?.idEdan) return
   subiendo.value = true; uploadError.value = ''
   try {
     await repositorioService.subirDocumento({
@@ -1135,10 +1504,77 @@ async function subirDocumento() {
       idDepartamento: auth.idDepartamento, idProvincia: auth.idProvincia,
       idMunicipio: auth.idMunicipio, observaciones: uploadForm.value.observaciones
     })
-    modalSubir.value = false; await cargarDocumentos()
+    modalSubir.value = false
+    modalValidacion.value = false
+    validacion.value = null
+    await cargarDocumentos()
   } catch (e: any) {
     uploadError.value = e.response?.data?.detail || e.message || 'Error al subir el documento.'
+    modalValidacion.value = false
+    validacion.value = null
   } finally { subiendo.value = false }
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const res = String(reader.result ?? '')
+      const idx = res.indexOf(',')
+      resolve(idx >= 0 ? res.slice(idx + 1) : res)
+    }
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer el archivo.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function validarAntesDeSubir() {
+  if (!uploadFile.value || !uploadForm.value.nombre || !uploadForm.value.idTipo || !uploadForm.value.fecha || !uploadForm.value.observaciones || !edan.value?.idEdan) return
+  const file = uploadFile.value
+  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    modalValidacion.value = true
+    validacion.value = { tipo: 'error', detalle: 'Solo se permiten archivos PDF firmados.', mensaje: 'Archivo: ' + file.name }
+    return
+  }
+  validando.value = true
+  uploadError.value = ''
+  try {
+    const resultado = await firmaDigitalService.validarPdf(await fileToBase64(file))
+    const n = Number(resultado?.cantidad_firmas ?? resultado?.firmas?.length ?? 0)
+    const tipo: 'con' | 'sin' = n > 0 ? 'con' : 'sin'
+    validacion.value = {
+      tipo,
+      detalle: tipo === 'con' ? `Firmas detectadas: ${n}` : 'Sin firmas digitales detectadas.',
+      mensaje: resultado?.mensaje || '',
+    }
+  } catch (e: any) {
+    validacion.value = {
+      tipo: 'error',
+      detalle: 'No se pudo validar la firma del documento.',
+      mensaje: e?.message || 'Servicio de validación no disponible.',
+    }
+  } finally {
+    validando.value = false
+    modalValidacion.value = true
+  }
+}
+
+function cerrarValidacion() {
+  if (subiendo.value) return
+  modalValidacion.value = false
+  validacion.value = null
+}
+
+function validacionTitulo() {
+  if (validacion.value?.tipo === 'con') return 'El documento sí tiene firma digital'
+  if (validacion.value?.tipo === 'sin') return 'El documento no tiene firma digital'
+  return 'No se pudo validar la firma'
+}
+
+function validacionIconoClase() {
+  if (validacion.value?.tipo === 'con') return 'val-con'
+  if (validacion.value?.tipo === 'sin') return 'val-sin'
+  return 'val-err'
 }
 
 /* ── Helpers ── */
@@ -1175,6 +1611,7 @@ function edanApiGetBlob(ruta: string): Promise<Blob> {
 
 onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
+  estadosEdan.cargar()
   const id = Number(route.params.id)
   if (!id) { loadError.value = 'ID inválido'; isLoading.value = false; return }
   try {
@@ -1184,7 +1621,18 @@ onMounted(async () => {
       normalized.localidades = normalized.localidades.map((l: any) => normalizarLocalidadDocumento(l ?? {}))
     }
     edan.value = normalized
-    await Promise.all([loadFotos(), cargarDocumentos()])
+    await Promise.all([loadFotos(), cargarDocumentos(), cargarRidaRegistradas()])
+    const pendienteRaw = sessionStorage.getItem(PENDIENTE_PREVIEW_KEY)
+    if (pendienteRaw && !loadError.value) {
+      sessionStorage.removeItem(PENDIENTE_PREVIEW_KEY)
+      try {
+        const pendiente = JSON.parse(pendienteRaw)
+        if (Number(pendiente?.idEdan) === Number(id)) {
+          pdfModoPrueba.value = !!pendiente.modoPrueba
+          await abrirPreviewPdf()
+        }
+      } catch { /* estado inválido: ignorar */ }
+    }
   } catch (e: any) {
     loadError.value = e.response?.data?.detail || e.message || 'Error al cargar el EDAN.'
   } finally {
@@ -1199,17 +1647,32 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.detail-page { max-width: 1200px; margin: 0 auto; }
+.detail-page { max-width: 1400px; margin: 0 auto; }
+.edan-estado-badge {
+  background: #fff;
+  color: var(--gray-700);
+  border: 1.5px solid;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.page-header-actions { display: flex; align-items: center; gap: 10px; }
+.page-header-actions .btn { white-space: nowrap; }
 .detail-layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
 .detail-main { min-width: 0; }
+.detail-sidebar { position: sticky; top: 20px; align-self: start; }
 .detail-document { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; }
 
-.doc-header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 20px 24px; }
+.doc-header { background: linear-gradient(135deg, #C24A22, #E67E22); color: white; padding: 20px 24px; }
 .doc-header-top { display: flex; justify-content: space-between; align-items: center; }
 .doc-header h2 { font-size: 16px; font-weight: 800; }
 .doc-header p { font-size: 11px; opacity: 0.8; margin-top: 2px; letter-spacing: 2px; }
 .doc-header-meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .doc-header-meta .pill { background: rgba(255,255,255,0.15); padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 700; }
+.badge-tipo-evento { background: rgba(255,255,255,0.22); padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; letter-spacing: 0.3px; }
+.doc-header-codigo { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.18); padding: 5px 14px; border-radius: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 10px; backdrop-filter: blur(4px); }
+.doc-header-codigo svg { opacity: 0.8; flex-shrink: 0; }
 .doc-header-meta .meta-txt { font-size: 12px; opacity: 0.85; }
 .doc-header-stats { display: flex; gap: 18px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.2); }
 .doc-stat { font-size: 12px; opacity: 0.9; }
@@ -1218,7 +1681,7 @@ onUnmounted(() => {
 .doc-section { padding: 16px 24px; border-bottom: 1px solid var(--gray-100); }
 .doc-section h3 { font-size: 13px; font-weight: 700; color: var(--gray-600); text-transform: uppercase; margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
 .doc-sub { font-size: 11px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; margin: 12px 0 8px; }
-.section-num { display: inline-flex; width: 22px; height: 22px; background: var(--primary-100); color: var(--primary); border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+.section-num { display: inline-flex; width: 22px; height: 22px; background: #FBEAD9; color: #C24A22; border-radius: 50%; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
 
 .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .doc-field label { display: block; font-size: 11px; color: var(--gray-400); text-transform: uppercase; }
@@ -1238,26 +1701,47 @@ onUnmounted(() => {
 .impact-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .tabla-localidades { border: 1px solid var(--gray-100); border-radius: var(--radius-md); overflow: hidden; margin-top: 8px; }
+.localidad-rida-wrap { display: inline-flex; flex-shrink: 0; }
 .tabla-header { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 8px 12px; background: var(--gray-50); font-size: 11px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; }
 .tabla-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--gray-100); font-size: 13px; color: var(--gray-800); }
 
-.panel { background: var(--white); border-bottom: 1px solid var(--gray-100); padding: 16px 24px; }
+.panel { background: var(--white); border: 1px solid var(--gray-100); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 16px; margin-bottom: 16px; }
 .panel-header { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.panel-icon-box { width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: white; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.panel-icon-box { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-orange); color: white; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .panel-title { font-size: 14px; font-weight: 800; color: var(--gray-800); flex: 1; }
 .panel .chevron { color: var(--gray-400); transition: transform 0.2s; }
 
 .localidad-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--gray-100); cursor: pointer; border-radius: var(--radius-sm); }
 .localidad-row:hover { background: var(--gray-50); }
 .localidad-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-.localidad-nombre { flex: 1; font-size: 13px; font-weight: 600; color: var(--gray-800); }
-.localidad-estado { font-size: 11px; font-weight: 500; }
+.localidad-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.localidad-nombre { font-size: 12.5px; font-weight: 600; color: var(--gray-800); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.localidad-estado { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .localidad-preview { background: var(--gray-50); border: 1px solid var(--gray-100); border-radius: var(--radius-md); padding: 12px; margin-top: 10px; }
 
-.doc-row { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--gray-100); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--gray-50); }
-.doc-info { flex: 1; min-width: 0; }
-.doc-nombre { font-size: 13px; font-weight: 600; color: var(--gray-800); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.doc-meta { font-size: 11px; color: var(--gray-500); }
+.doc-row { padding: 10px 12px; border: 1px solid var(--gray-100); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--gray-50); }
+.doc-row-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.doc-type-icon { width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--accent-orange-light); color: #C24A22; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.doc-nombre { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--gray-800); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-sig { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.doc-sig.sig-ok { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.doc-sig.sig-none { background: var(--gray-100); color: var(--gray-500); }
+.val-con { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.val-sin { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
+.val-err { background: var(--danger-light); color: var(--danger); }
+.doc-row-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-meta { font-size: 10.5px; color: var(--gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.doc-action { width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s, filter 0.15s; flex-shrink: 0; }
+.doc-action:hover { transform: translateY(-1px); }
+.btn-ver { background: var(--accent-orange-light); color: #C24A22; }
+.btn-ver:hover { filter: brightness(0.95); }
+.btn-descargar { background: #EFF6FF; color: var(--primary-light); }
+.btn-descargar:hover { filter: brightness(0.95); }
+.btn-eliminar { background: var(--danger-light); color: var(--danger); }
+.btn-eliminar:hover { filter: brightness(0.95); }
+.btn-firma { background: var(--warning-light, #FEF3C7); color: var(--warning, #B45309); }
+.btn-firma:hover { filter: brightness(0.95); }
 
 .btn-outline { background: transparent; border: 1.5px solid var(--primary); color: var(--primary); border-radius: var(--radius-md); padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .btn-outline:hover { background: var(--primary-50); }
@@ -1280,6 +1764,46 @@ onUnmounted(() => {
 .visor-coords { position: absolute; bottom: 16px; left: 16px; display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.6); color: white; font-size: 12px; padding: 6px 12px; border-radius: 8px; }
 
 .modal-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15,23,42,0.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+
+.modal-firma { background: #fff; border-radius: 14px; width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3); overflow: hidden; }
+.modal-firma-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--gray-200); }
+.modal-firma-header h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+.modal-close { background: none; border: none; font-size: 24px; line-height: 1; color: var(--gray-400); cursor: pointer; }
+.modal-firma-body { padding: 18px 20px; overflow: auto; }
+.firma-doc-name { font-size: 13px; font-weight: 700; color: var(--gray-800); margin: 0 0 12px; }
+.firma-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.firma-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+.firma-chip.ok { background: #dcfce7; color: #15803d; }
+.firma-chip.bad { background: var(--danger-light); color: var(--danger); }
+.firma-meta { font-size: 11.5px; color: var(--gray-500); font-weight: 600; }
+.firma-mensaje { font-size: 12.5px; color: var(--gray-600); margin: 6px 0 10px; }
+.firma-hash { margin-bottom: 12px; }
+.firma-hash .fl { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gray-400); margin-bottom: 4px; }
+.firma-hash code { font-size: 11px; color: var(--gray-600); word-break: break-all; background: var(--gray-100); padding: 6px 8px; border-radius: 6px; display: block; }
+.firma-sin-firmas { font-size: 12.5px; color: var(--gray-400); padding: 14px; background: var(--gray-50); border-radius: 8px; text-align: center; }
+.firma-card { border: 1px solid var(--gray-200); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.firma-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.firma-idx { font-size: 12px; font-weight: 700; color: var(--gray-700); }
+.firma-estado { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.firma-estado.ok { background: #dcfce7; color: #15803d; }
+.firma-estado.bad { background: var(--danger-light); color: var(--danger); }
+.firma-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.firma-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.firma-item .fl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gray-400); }
+.firma-item .fv { font-size: 12px; color: var(--gray-800); word-break: break-word; }
+.firma-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.firma-checks > span { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+.firma-checks .ok { background: #dcfce7; color: #15803d; }
+.firma-checks .bad { background: var(--danger-light); color: var(--danger); }
+.firma-checks .na { background: var(--gray-100); color: var(--gray-500); }
+
+.confirm-modal { background: var(--white); border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); max-width: 420px; width: 100%; padding: 32px; text-align: center; }
+.confirm-icon { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; background: var(--danger-light); color: var(--danger); border-radius: 14px; }
+.confirm-title { font-size: 18px; font-weight: 800; color: var(--gray-900); margin: 0 0 8px; }
+.confirm-text { font-size: 14px; color: var(--gray-600); margin: 0 0 4px; line-height: 1.5; }
+.confirm-subtext { font-size: 12px; color: var(--gray-400); margin: 0 0 24px; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; justify-content: center; }
+.confirm-actions .btn { min-width: 120px; justify-content: center; }
 .modal { background: var(--white); border-radius: var(--radius-lg); width: 100%; max-width: 460px; max-height: 90vh; overflow: auto; box-shadow: var(--shadow-md); }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--gray-200); }
 .modal-header h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); }
@@ -1287,8 +1811,10 @@ onUnmounted(() => {
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--gray-200); }
 .input-group { margin-bottom: 12px; }
 .input-group label { display: block; font-size: 12px; font-weight: 600; color: var(--gray-500); margin-bottom: 5px; }
+.input-group label.required::after { content: ' *'; color: var(--danger); font-weight: 700; }
+.form-input-italic::placeholder { font-style: italic; color: var(--gray-400); }
 .form-input { width: 100%; padding: 9px 12px; border: 1.5px solid var(--gray-200); border-radius: var(--radius); font-size: 13px; font-family: inherit; color: var(--gray-900); background: var(--white); outline: none; }
-.form-input:focus { border-color: var(--primary); }
+.form-input:focus { border-color: #C24A22; }
 .upload-error { color: var(--danger); font-size: 12px; margin-top: 8px; }
 
 .info-rows { display: flex; flex-direction: column; gap: 10px; }
