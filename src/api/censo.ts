@@ -35,6 +35,12 @@ function extraer<T>(resp: any): T {
   return items as T
 }
 
+/** Descargas pesadas (GeoJSON/listas de miles de registros) del censo. */
+const TIMEOUT_PESADO = 120000
+
+/** Reporta bytes descargados (loaded) y totales (0 si el servidor no informa). */
+export type ProgresoDescarga = (loaded: number, total: number) => void
+
 export const censoService = {
   async resumenNacional(): Promise<ResumenPoblacion> {
     const { data } = await api.get('/shared/censo/poblacion/nacional')
@@ -83,14 +89,16 @@ export const censoService = {
 
   async buscarComunidades(q: string, idMunicipio?: number, limit = 50): Promise<UnidadCenso[]> {
     const { data } = await api.get('/shared/comunidades', {
-      params: { q, id_municipio: idMunicipio ?? undefined, limit }
+      params: { q, id_municipio: idMunicipio ?? undefined, limit },
+      timeout: TIMEOUT_PESADO
     })
     return extraer<UnidadCenso[]>(data)
   },
 
   async buscarManzanos(q: string, idMunicipio?: number, limit = 50): Promise<UnidadCenso[]> {
     const { data } = await api.get('/shared/manzanos', {
-      params: { q, id_municipio: idMunicipio ?? undefined, limit }
+      params: { q, id_municipio: idMunicipio ?? undefined, limit },
+      timeout: TIMEOUT_PESADO
     })
     return extraer<UnidadCenso[]>(data)
   },
@@ -105,16 +113,20 @@ export const censoService = {
     return extraer<ResumenPoblacionUnidad>(data)
   },
 
-  async comunidadesGeoJson(idMunicipio?: number): Promise<any> {
+  async comunidadesGeoJson(idMunicipio?: number, onProgress?: ProgresoDescarga): Promise<any> {
     const { data } = await api.get('/shared/comunidades/geojson', {
-      params: { id_municipio: idMunicipio ?? undefined, limit: 50000 }
+      params: { id_municipio: idMunicipio ?? undefined, limit: 50000 },
+      timeout: TIMEOUT_PESADO,
+      onDownloadProgress: onProgress ? (e) => onProgress(e.loaded, e.total ?? 0) : undefined
     })
     return data
   },
 
-  async manzanosGeoJson(idMunicipio?: number): Promise<any> {
+  async manzanosGeoJson(idMunicipio?: number, onProgress?: ProgresoDescarga): Promise<any> {
     const { data } = await api.get('/shared/manzanos/geojson', {
-      params: { id_municipio: idMunicipio ?? undefined, limit: 50000 }
+      params: { id_municipio: idMunicipio ?? undefined, limit: 50000 },
+      timeout: TIMEOUT_PESADO,
+      onDownloadProgress: onProgress ? (e) => onProgress(e.loaded, e.total ?? 0) : undefined
     })
     return data
   }

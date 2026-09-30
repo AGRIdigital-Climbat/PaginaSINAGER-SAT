@@ -224,7 +224,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
 
   let controllerSecciones: AbortController | null = null
 
-  const isLockedByRole = computed(() => auth.idRol === 5 || auth.idRol === 6 || auth.idRol === 8)
+  const isLockedByRole = computed(() => auth.idRol === 5 || auth.idRol === 6 || auth.idRol === 8 || auth.idRol === 9)
 
   /** Parámetros de alcance según el rol (frontend decide la geografía). */
   function scopeParams(): Record<string, any> {

@@ -39,7 +39,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               Actualizar
             </button>
-            <button class="btn btn-primary" @click="openNuevo">
+            <button v-if="puedeAgregar" class="btn btn-primary" @click="openNuevo">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Nuevo {{ cfg.labelSingular }}
             </button>
@@ -93,7 +93,7 @@
                   <span class="sort-indicator" :class="{ visible: sortKey === col.key }">{{ sortIndicador(col) }}</span>
                 </button>
               </th>
-              <th class="actions-column">Acciones</th>
+              <th v-if="puedeEditar || puedeEliminar" class="actions-column">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -104,12 +104,12 @@
                 </span>
                 <span v-else class="row-text">{{ valorCelda(item, col) }}</span>
               </td>
-              <td>
+              <td v-if="puedeEditar || puedeEliminar">
                 <div class="actions-cell">
-                  <button class="action-btn" @click="openEditar(item)" title="Editar">
+                  <button v-if="puedeEditar" class="action-btn" @click="openEditar(item)" title="Editar">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
                   </button>
-                  <button class="action-btn warn" @click="openEliminar(item)" title="Eliminar">
+                  <button v-if="puedeEliminar" class="action-btn warn" @click="openEliminar(item)" title="Eliminar">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                   </button>
                 </div>
@@ -192,6 +192,7 @@
                 v-model="formValues[c.key]"
                 class="input"
                 :required="c.requerido"
+                :disabled="bloquearCampoGeo(c.key)"
                 @change="onCampoChange(c.key)"
               >
                 <option value="" disabled>Seleccione...</option>
@@ -252,12 +253,75 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { CATALOGOS, type CatalogoDef, type CampoCatalogo, type ColumnaCatalogo } from '../admin/catalogConfigs'
 import { catalogosAdminService } from '../api/catalogosAdmin'
+import { useAuthStore } from '../stores/auth'
 
 const PAGE_SIZE = 50
+
+const auth = useAuthStore()
 
 const activoKey = ref(CATALOGOS[0].key)
 
 const cfg = computed<CatalogoDef>(() => CATALOGOS.find(c => c.key === activoKey.value) || CATALOGOS[0])
+
+const CATALOGOS_GEOGRAFIA = ['departamentos', 'provincias', 'municipios']
+const CATALOGOS_AGRI_PECUARIO = ['cultivos', 'pecuario']
+
+const esSuperadmin = computed(() => auth.idRol === 1)
+const esUgr = computed(() => auth.idRol === 6)
+
+/** Campos padre de ambito geografico: no-superadmin no puede reasignarlos. */
+const CAMPOS_GEO_PADRE = ['id_departamento', 'id_provincia']
+function bloquearCampoGeo(key: string): boolean {
+  return CAMPOS_GEO_PADRE.includes(key) && !esSuperadmin.value
+}
+
+/** Solo rol 1 agrega en cualquier catalogo; UGR (6) agrega solo en Cultivos y Pecuario. */
+const puedeAgregar = computed(() =>
+  esSuperadmin.value || (esUgr.value && CATALOGOS_AGRI_PECUARIO.includes(cfg.value.key))
+)
+
+/** Solo rol 1 edita en cualquier catalogo; UGR (6) edita solo en Geografia. */
+const puedeEditar = computed(() =>
+  esSuperadmin.value || (esUgr.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key))
+)
+
+/** Solo rol 1 elimina. */
+const puedeEliminar = computed(() => esSuperadmin.value)
+
+/* Alcance geografico (mismo criterio acordado en el resto de la app). */
+const alcanceGeo = computed(() => {
+  const r = auth.idRol
+  if (r === 1 || r === 2 || r === 3 || r === 4) return 'nacional'
+  if (r === 6 || r === 7 || r === 8) return 'municipio'
+  return 'departamento'
+})
+
+/** Restringe los catalogos de Geografia al alcance del usuario. */
+function filtrarPorAlcanceGeo(key: string, lista: any[]): any[] {
+  const alcance = alcanceGeo.value
+  if (alcance === 'nacional') return lista
+  if (key === 'departamentos') {
+    if (auth.idDepartamento == null) return []
+    return lista.filter(d => Number(d.id) === Number(auth.idDepartamento))
+  }
+  if (key === 'provincias') {
+    if (alcance === 'municipio') {
+      if (auth.idProvincia == null) return []
+      return lista.filter(p => Number(p.id) === Number(auth.idProvincia))
+    }
+    if (auth.idDepartamento == null) return []
+    return lista.filter(p => Number(p.id_departamento) === Number(auth.idDepartamento))
+  }
+  if (key === 'municipios') {
+    if (alcance === 'municipio') {
+      if (auth.idMunicipio == null) return []
+      return lista.filter(m => Number(m.id) === Number(auth.idMunicipio))
+    }
+    if (auth.idDepartamento == null) return []
+    return lista.filter(m => Number(m.id_departamento) === Number(auth.idDepartamento))
+  }
+  return lista
+}
 
 const grupos = computed(() => {
   const map: { label: string; items: CatalogoDef[] }[] = []
@@ -286,6 +350,7 @@ const pagina = ref(1)
 
 const departamentos = ref<any[]>([])
 const provincias = ref<any[]>([])
+const categoriasAyuda = ref<any[]>([])
 
 const itemsFiltrados = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -371,12 +436,18 @@ async function cargarDependencias() {
   try {
     provincias.value = await catalogosAdminService.provincias.listar()
   } catch { provincias.value = [] }
+  try {
+    categoriasAyuda.value = await catalogosAdminService.categoriasAyuda.listar()
+  } catch { categoriasAyuda.value = [] }
 }
 
 async function cargarCatalogo() {
   cargando.value = true
   try {
-    items.value = await catalogosAdminService[cfg.value.key].listar()
+    const data = await catalogosAdminService[cfg.value.key].listar()
+    items.value = CATALOGOS_GEOGRAFIA.includes(cfg.value.key)
+      ? filtrarPorAlcanceGeo(cfg.value.key, data)
+      : data
   } catch (e: any) {
     items.value = []
     toastShow(extraerError(e) || 'Error al cargar el catálogo', true)
@@ -419,6 +490,7 @@ function valoresPorDefecto(): Record<string, any> {
 }
 
 function openNuevo() {
+  if (!puedeAgregar.value) return
   Object.assign(formValues, valoresPorDefecto())
   modal.editando = false
   modal.id = null
@@ -427,6 +499,7 @@ function openNuevo() {
 }
 
 function openEditar(item: any) {
+  if (!puedeEditar.value) return
   const v = valoresPorDefecto()
   for (const c of cfg.value.campos) {
     const raw = item[c.key]
@@ -441,13 +514,22 @@ function openEditar(item: any) {
 
 function campoOpciones(c: CampoCatalogo): Array<{ value: any; label: string }> {
   if (c.fuente === 'departamentos') {
-    return departamentos.value.map(d => ({ value: d.id, label: d.nombre }))
+    let lista = departamentos.value
+    if (!esSuperadmin.value) lista = lista.filter(d => Number(d.id) === Number(auth.idDepartamento))
+    return lista.map(d => ({ value: d.id, label: d.nombre }))
   }
   if (c.fuente === 'provincias') {
     const depto = formValues[c.dependeDe || '']
-    return provincias.value
-      .filter(p => !depto || Number(p.id_departamento) === Number(depto))
-      .map(p => ({ value: p.id, label: p.nombre }))
+    let lista = provincias.value.filter(p => !depto || Number(p.id_departamento) === Number(depto))
+    if (!esSuperadmin.value) {
+      lista = alcanceGeo.value === 'municipio'
+        ? lista.filter(p => Number(p.id) === Number(auth.idProvincia))
+        : lista.filter(p => Number(p.id_departamento) === Number(auth.idDepartamento))
+    }
+    return lista.map(p => ({ value: p.id, label: p.nombre }))
+  }
+  if (c.fuente === 'categoriasAyuda') {
+    return categoriasAyuda.value.map(cat => ({ value: cat.id_categoria_ayuda, label: cat.nombre }))
   }
   return c.opciones || []
 }
@@ -459,6 +541,13 @@ function onCampoChange(key: string) {
 
 async function guardar() {
   formError.value = ''
+
+  /* Seguridad: un no-superadmin nunca puede sacar un registro de su ambito geografico. */
+  if (!esSuperadmin.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key)) {
+    if (auth.idDepartamento != null) formValues.id_departamento = auth.idDepartamento
+    if (cfg.value.key === 'municipios' && auth.idProvincia != null) formValues.id_provincia = auth.idProvincia
+  }
+
   const payload: Record<string, any> = {}
 
   for (const c of cfg.value.campos) {
@@ -522,6 +611,7 @@ const nombreEliminar = computed(() => {
 })
 
 function openEliminar(item: any) {
+  if (!puedeEliminar.value) return
   borrar.item = item
   borrar.open = true
 }

@@ -244,7 +244,7 @@ const catalogos = useCatalogosStore()
 
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 
-const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4)
 const isMunicipalUser = computed(() => auth.idRol === 6)
 
 onMounted(() => {

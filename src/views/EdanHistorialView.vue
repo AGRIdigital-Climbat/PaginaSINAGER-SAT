@@ -6,7 +6,7 @@
         <h1 class="page-title">Localidades</h1>
         <p class="page-subtitle">{{ resumen.total }} localidad{{ resumen.total === 1 ? '' : 'es' }} · {{ resumen.sinConsolidar }} sin consolidar · {{ resumen.consolidadas }} consolidada{{ resumen.consolidadas === 1 ? '' : 's' }}</p>
       </div>
-      <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
+      <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': [2, 3, 4, 9].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
         Consolidar EDAN
       </button>
@@ -38,9 +38,31 @@
             </select>
           </div>
         </template>
+        <template v-else-if="alcanceGeo === 'departamento'">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" class="input" disabled>
+              <option :value="auth.idDepartamento">{{ auth.departamentoNombre ?? '' }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
         <div class="filtro-group" v-else>
-          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
-          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+          <label>Municipio</label>
+          <input type="text" class="input" :value="auth.municipioNombre ?? ''" disabled />
         </div>
         <div class="filtro-group">
           <label>Tipo Evento</label>
@@ -199,7 +221,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 Revise la información y proceda a aprobar o rechazar para consolidar.
               </p>
-              <div v-if="esRevisable(l)" class="tl-acciones" @click.stop>
+              <div v-if="esRevisable(l) && auth.idRol !== 1 && ![2, 3, 4, 9].includes(auth.idRol ?? -1)" class="tl-acciones" @click.stop>
                 <button type="button" class="btn-acc btn-rechazar" :disabled="store.procesando" @click="rechazar(l)">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   Rechazar
@@ -275,13 +297,16 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUgrStore, ESTADOS_LOCALIDAD } from '../stores/ugr'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
+import { usePermiso } from '../composables/usePermiso'
 import { edanV2Service } from '../api/edanV2'
 
 const router = useRouter()
 const store = useUgrStore()
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
+const { mostrar: mostrarPermiso } = usePermiso()
 
 /** Catálogo de estados de localidad cargado desde /edan/localidades-estado. */
 const localidadEstados = ref<any[]>([])
@@ -297,15 +322,15 @@ const filtroHasta = ref('')
 const modoConsolidacion = ref(false)
 const seleccionadas = ref<Set<number>>(new Set())
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 onMounted(() => {
+  if (alcanceGeo.value === 'departamento' && auth.idDepartamento) {
+    // Rol 9: deja el departamento fijo y carga sus provincias para los selectores.
+    filtroDepto.value = auth.idDepartamento
+    catalogos.fetchProvincias(auth.idDepartamento)
+  }
   store.cargar()
   if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
   if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
@@ -424,6 +449,10 @@ function filtrosServer(): Record<string, number> {
     if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
     if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  } else if (alcanceGeo.value === 'departamento') {
+    if (auth.idDepartamento != null) p.id_departamento = auth.idDepartamento
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
   }
   if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
   return p
@@ -445,7 +474,9 @@ async function onDeptoChange() {
 
 async function onProvChange() {
   filtroMun.value = null
-  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  // En alcance departamento (rol 9) el depto es fijo: se usa el del usuario.
+  const depto = alcanceGeo.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (filtroProv.value && depto) await catalogos.fetchMunicipios(filtroProv.value, depto)
   programarRefetch()
 }
 
@@ -462,7 +493,8 @@ function onFechasChange() {
 }
 
 function limpiarFiltros() {
-  filtroDepto.value = null
+  // El departamento del rol 9 es su alcance fijo: "Limpiar" no puede borrarlo.
+  filtroDepto.value = alcanceGeo.value === 'departamento' ? auth.idDepartamento : null
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
@@ -650,6 +682,10 @@ async function rechazar(l: any) {
 /* ── Consolidación ── */
 
 function activarConsolidacion() {
+  if ([2, 3, 4, 9].includes(auth.idRol ?? -1)) {
+    mostrarPermiso({ mensaje: 'Solo la UGR puede consolidar EDANs, luego de verificar y revisar la información.' })
+    return
+  }
   modoConsolidacion.value = true
   seleccionadas.value = new Set()
 }
@@ -701,6 +737,7 @@ function vistaPreviaConsolidacion() {
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
 .page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
 .btn-head { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.btn-no-permiso { opacity: 0.55; cursor: not-allowed; }
 
 /* ═══════ FILTROS ═══════ */
 

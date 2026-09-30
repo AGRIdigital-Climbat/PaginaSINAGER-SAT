@@ -49,9 +49,31 @@
             </select>
           </div>
         </template>
+        <template v-else-if="alcanceGeo === 'departamento'">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" class="input" disabled>
+              <option :value="auth.idDepartamento">{{ auth.departamentoNombre ?? '' }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
         <div class="filtro-group" v-else>
-          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
-          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
+          <label>Municipio</label>
+          <input type="text" class="input" :value="auth.municipioNombre ?? ''" disabled />
         </div>
         <div class="filtro-group">
           <label>Tipo Evento</label>
@@ -242,11 +264,12 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { edanV2Service, type AprobacionesEdan } from '../api/edanV2'
 import { repositorioService } from '../api/repositorio'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { useCatalogosStore } from '../stores/catalogos'
-import { scopeParamsPorRol } from '../utils/scope'
+import { mergeScopeParams } from '../utils/scope'
 import AprobacionMini from '../components/edan/AprobacionMini.vue'
 
 const router = useRouter()
@@ -272,12 +295,7 @@ const filtroDesde = ref('')
 const filtroHasta = ref('')
 const filtroEstado = ref<string>('todos')
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 const hayFiltrosActivos = computed(() =>
@@ -476,6 +494,12 @@ function filtrosServer(): Record<string, any> {
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
     if (filtroMun.value != null) p.id_municipio = filtroMun.value
   }
+  if (alcanceGeo.value === 'departamento') {
+    // Rol 9: siempre su departamento; provincia/municipio son opcionales.
+    p.id_departamento = auth.idDepartamento
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  }
   if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
   if (filtroDesde.value) p.fecha_evento_desde = filtroDesde.value
   if (filtroHasta.value) p.fecha_evento_hasta = filtroHasta.value
@@ -501,7 +525,9 @@ async function onDeptoChange() {
 
 async function onProvChange() {
   filtroMun.value = null
-  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+  // En alcance departamento (rol 9) el depto es fijo: se usa el del usuario.
+  const depto = alcanceGeo.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (filtroProv.value && depto) await catalogos.fetchMunicipios(filtroProv.value, depto)
   programarRefetch()
 }
 
@@ -514,7 +540,8 @@ function onTipoEventoChange() {
 }
 
 function limpiarFiltros() {
-  filtroDepto.value = null
+  // En alcance departamento/municipio no se puede limpiar la geografía fija.
+  filtroDepto.value = alcanceGeo.value === 'departamento' ? auth.idDepartamento : null
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
@@ -570,8 +597,13 @@ async function load() {
     loading.value = false
     return
   }
+  if (alcanceGeo.value === 'departamento' && !auth.idDepartamento) {
+    loadError.value = 'Su usuario no tiene un departamento asignado.'
+    loading.value = false
+    return
+  }
   try {
-    const params = { ...scopeParamsPorRol(), ...filtrosServer() }
+    const params = mergeScopeParams(filtrosServer())
     edanes.value = await edanV2Service.listarEdanes(params)
     cargarCatalogosYDocumentos()
   } catch (e: any) {
@@ -625,6 +657,11 @@ onMounted(() => {
   cargarEstados()
   if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
   if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  if (alcanceGeo.value === 'departamento' && auth.idDepartamento) {
+    // Rol 9: deja el departamento fijo y cargado para que el selector muestre su nombre.
+    filtroDepto.value = auth.idDepartamento
+    catalogos.fetchProvincias(auth.idDepartamento)
+  }
   load()
 })
 

@@ -26,9 +26,31 @@
             </select>
           </div>
         </template>
+        <template v-else-if="alcanceGeo === 'departamento'">
+          <div class="filtro-group">
+            <label>Departamento</label>
+            <select v-model="filtroDepto" class="input" disabled>
+              <option :value="auth.idDepartamento">{{ auth.departamentoNombre ?? '' }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Provincia</label>
+            <select v-model="filtroProv" @change="onProvChange" class="input">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </template>
         <div class="filtro-group" v-else>
-          <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
-          <input type="text" class="input" :value="alcanceGeo === 'departamento' ? auth.departamentoNombre ?? '' : auth.municipioNombre ?? ''" disabled />
+          <label>Municipio</label>
+          <input type="text" class="input" :value="auth.municipioNombre ?? ''" disabled />
         </div>
         <div class="filtro-group">
           <label>Tipo Evento</label>
@@ -51,7 +73,19 @@
       </div>
     </div>
 
-    <div class="mapa-wrapper">
+    <div ref="mapaWrapper" class="mapa-wrapper">
+      <!-- Botón pantalla completa sobre el mapa -->
+      <button v-if="!fullScreen" class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Pantalla completa">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/>
+        </svg>
+      </button>
+      <button v-else class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Salir pantalla completa">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/>
+        </svg>
+      </button>
+    
       <!-- Controles superiores -->
       <div class="map-top-controls">
         <div class="map-layer-selector">
@@ -218,6 +252,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
 import { fotoUrlV2 } from '../api/edanV2'
 import { API_BASE_URL } from '../api/config'
@@ -240,12 +275,7 @@ const dateFilterEl = ref<HTMLDivElement | null>(null)
 
 /* ══════════════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ══════════════ */
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 const filtroDepto = ref<number | null>(null)
@@ -278,6 +308,10 @@ function paramsFiltrosGeo(): Record<string, unknown> {
   const p: Record<string, unknown> = {}
   if (alcanceGeo.value === 'nacional') {
     if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+    if (filtroProv.value != null) p.id_provincia = filtroProv.value
+    if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  } else if (alcanceGeo.value === 'departamento') {
+    p.id_departamento = auth.idDepartamento
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
     if (filtroMun.value != null) p.id_municipio = filtroMun.value
   }
@@ -314,7 +348,8 @@ function onMunChange() {
 }
 
 function clearFiltros() {
-  filtroDepto.value = null
+  // El departamento del rol 9 es su alcance fijo: "Limpiar" no puede borrarlo.
+  filtroDepto.value = alcanceGeo.value === 'departamento' ? auth.idDepartamento : null
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
@@ -533,6 +568,10 @@ onMounted(async () => {
   try {
     if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
     if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+    if (alcanceGeo.value === 'departamento' && auth.idDepartamento) {
+      filtroDepto.value = auth.idDepartamento
+      await catalogos.fetchProvincias(auth.idDepartamento)
+    }
     await cargarFiltradas()
     if (fechasConReportes.value.length > 0) {
       fechaSeleccionada.value = fechasConReportes.value[fechasConReportes.value.length - 1].key
@@ -749,6 +788,31 @@ async function updateMarkersOnly() {
     console.error('[MapaView] Error en updateMarkersOnly:', e)
   } finally {
     refreshing.value = false
+  }
+}
+
+const fullScreen = ref(false)
+const mapaWrapper = ref<HTMLElement | null>(null)
+
+/** Alterna el modo pantalla completa. */
+function toggleFullScreen() {
+  fullScreen.value = !fullScreen.value
+  if (fullScreen.value) {
+    if (mapaWrapper.value) {
+      mapaWrapper.value.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999'
+      document.body.style.overflow = 'hidden'
+      setTimeout(() => {
+        if (mapInstance) mapInstance.invalidateSize()
+      }, 100)
+    }
+  } else {
+    if (mapaWrapper.value) {
+      mapaWrapper.value.removeAttribute('style')
+    }
+    document.body.style.overflow = ''
+    setTimeout(() => {
+      if (mapInstance) mapInstance.invalidateSize()
+    }, 100)
   }
 }
 
@@ -1195,6 +1259,23 @@ function poligonosFitBounds() {
 :deep(.leaflet-container) {
   width: 100%;
   height: 100%;
+}
+
+.btn-fullscreen-overlay {
+  position: absolute; top: 12px; right: 12px; z-index: 1001;
+  width: 36px; height: 36px; border-radius: var(--radius-md);
+  background: rgba(255,255,255,0.9); backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200); box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background 0.2s, transform 0.2s;
+}
+.btn-fullscreen-overlay:hover {
+  background: var(--white); transform: scale(1.05);
+}
+
+.rotate-180 {
+  transform: rotate(180deg);
+  transition: transform 0.2s ease;
 }
 
 .map-top-controls {

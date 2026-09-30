@@ -1,5 +1,6 @@
 import { catalogosService } from '../api/catalogos'
 import { censoService } from '../api/censo'
+import type { ProgresoDescarga } from '../api/censo'
 
 const IDB_NAME = 'sinagersat_geo'
 const IDB_STORE = 'cache'
@@ -98,10 +99,10 @@ const comMem = new Map<string, Promise<any> | null>()
 const manMem = new Map<string, Promise<any> | null>()
 
 /** GeoJSON de comunidades del censo 2024, cached en memoria por municipio. */
-export async function getComunidadesGeoJson(idMunicipio?: number): Promise<any> {
+export async function getComunidadesGeoJson(idMunicipio?: number, onProgress?: ProgresoDescarga): Promise<any> {
   const key = String(idMunicipio ?? '')
   if (!comMem.has(key)) {
-    comMem.set(key, censoService.comunidadesGeoJson(idMunicipio).catch((e) => {
+    comMem.set(key, censoService.comunidadesGeoJson(idMunicipio, onProgress).catch((e) => {
       comMem.delete(key)
       throw e
     }))
@@ -110,10 +111,10 @@ export async function getComunidadesGeoJson(idMunicipio?: number): Promise<any> 
 }
 
 /** GeoJSON de manzanos del censo 2024, cached en memoria por municipio. */
-export async function getManzanosGeoJson(idMunicipio?: number): Promise<any> {
+export async function getManzanosGeoJson(idMunicipio?: number, onProgress?: ProgresoDescarga): Promise<any> {
   const key = String(idMunicipio ?? '')
   if (!manMem.has(key)) {
-    manMem.set(key, censoService.manzanosGeoJson(idMunicipio).catch((e) => {
+    manMem.set(key, censoService.manzanosGeoJson(idMunicipio, onProgress).catch((e) => {
       manMem.delete(key)
       throw e
     }))

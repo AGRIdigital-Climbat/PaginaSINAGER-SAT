@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useAuthStore } from './auth'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
-import { scopeParamsPorRol } from '../utils/scope'
+import { mergeScopeParams } from '../utils/scope'
 
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
@@ -60,7 +60,7 @@ export const useUgrStore = defineStore('ugr', () => {
     loading.value = true
     error.value = ''
     try {
-      localidades.value = await edanLocalidadesService.getFiltradasPaginado({ ...scopeParamsPorRol(), ...params })
+      localidades.value = await edanLocalidadesService.getFiltradasPaginado(mergeScopeParams(params))
     } catch (e: any) {
       error.value = e.response?.data?.detail || e.response?.data?.message || 'Error al cargar localidades'
       if (e.response?.status === 401) error.value = 'Sesión expirada. Inicia sesión nuevamente.'

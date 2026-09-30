@@ -33,7 +33,7 @@ export const useAuthStore = defineStore('auth', () => {
   const expiresAt = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!token.value)
-  const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2)
+  const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2 || idRol.value === 3 || idRol.value === 4 || idRol.value === 9)
   const alcance = computed<Alcance>(() => getAlcance(idRol.value))
 
   function loadFromStorage() {

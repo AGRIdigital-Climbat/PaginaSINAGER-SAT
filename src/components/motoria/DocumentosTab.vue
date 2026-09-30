@@ -5,6 +5,7 @@ import { useModals } from '../../composables/useModals'
 import { useTipos } from '../../composables/useTipos'
 import { useConfirm } from '../../composables/useConfirm'
 import { useAuthStore } from '../../stores/auth'
+import { usePermiso } from '../../composables/usePermiso'
 import { fechaCorta } from '../../utils/motoria'
 import AppIcon from './AppIcon.vue'
 import UploadModal from './UploadModal.vue'
@@ -13,7 +14,8 @@ const { openDocDetail, openDocEdit, openPdf, openDocChat, state } = useModals()
 const { activos, loadTipos } = useTipos()
 const { confirmar } = useConfirm()
 const auth = useAuthStore()
-const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const { mostrar: mostrarPermiso } = usePermiso()
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4)
 
 const docs = ref<any[]>([])
 const cargando = ref(false)
@@ -96,6 +98,13 @@ async function eliminar(doc: any) {
 }
 
 function onSubido() { mostrarUpload.value = false; loadDocumentos() }
+function onSubirClick() {
+  if (auth.idRol !== 1) {
+    mostrarPermiso({ mensaje: 'Solo el Superadministrador puede subir información.' })
+    return
+  }
+  mostrarUpload.value = true
+}
 watch(() => state.docEdit.show, (show) => { if (!show) loadDocumentos() })
 onMounted(async () => { await loadTipos(); await loadDocumentos() })
 </script>
@@ -111,7 +120,7 @@ onMounted(async () => { await loadTipos(); await loadDocumentos() })
         <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="loadDocumentos" title="Actualizar">
           <AppIcon name="refresh" :size="16" />
         </button>
-        <button class="mi-btn mi-btn-primary" @click="mostrarUpload = true">
+        <button class="mi-btn mi-btn-primary" :class="{ 'btn-no-permiso': auth.idRol !== 1 }" @click="onSubirClick">
           <AppIcon name="upload" :size="16" />
           Subir documento
         </button>
@@ -231,6 +240,8 @@ onMounted(async () => { await loadTipos(); await loadDocumentos() })
 
 <style scoped>
 .mi-pane-libros { }
+
+.btn-no-permiso { opacity: 0.55; cursor: not-allowed; }
 
 .libros-grid {
   display: grid;

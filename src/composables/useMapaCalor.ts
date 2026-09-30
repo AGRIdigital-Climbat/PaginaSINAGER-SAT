@@ -43,8 +43,8 @@ export interface ClaseLeyenda {
   etiqueta: string
 }
 
-/** Escala de 5 clases (tipo semáforo de calor). El 0 siempre es gris. */
-export const COLORES_CALOR = ['#e5e7eb', '#fef3c7', '#fdba74', '#fb7185', '#dc2626', '#7f1d1d']
+/** Escala de hasta 8 clases (tipo semáforo de calor). El índice 0 siempre es gris. */
+export const COLORES_CALOR = ['#e5e7eb', '#fef3c7', '#fde68a', '#fdba74', '#fb923c', '#f87171', '#ef4444', '#b91c1c', '#7f1d1d']
 
 function yearOf(fecha: any): number | null {
   if (!fecha) return null
@@ -122,6 +122,19 @@ export function useMapaCalor() {
     if (metrica === 'eventos') {
       for (const d of dash.localidadDocs as any[]) {
         if (!matchEvento(d, ano, f)) continue
+        // Filtro geográfico
+        if (f.idDepartamento != null) {
+          const idDepto = d.id_departamento ?? d.departamento?.id ?? d.municipio?.id_departamento ?? d.municipio?.idDepartamento
+          if (Number(idDepto) !== Number(f.idDepartamento)) continue
+        }
+        if (f.idProvincia != null) {
+          const idProv = d.id_provincia ?? d.provincia?.id ?? d.municipio?.id_provincia ?? d.municipio?.idProvincia
+          if (Number(idProv) !== Number(f.idProvincia)) continue
+        }
+        if (f.idMunicipio != null) {
+          const idMun = d.id_municipio ?? d.municipio?.id ?? d.municipio?.idMunicipio
+          if (Number(idMun) !== Number(f.idMunicipio)) continue
+        }
         const id = numId(d.municipio?.id ?? d.municipio?.id_municipio)
         if (!id) continue
         const cur = map.get(id) || { id, nombre: d.municipio?.nombre || `Municipio ${id}`, count: 0 }
@@ -131,6 +144,10 @@ export function useMapaCalor() {
     } else {
       for (const e of edan.evaluaciones as any[]) {
         if (!matchConsolidado(e, ano, f)) continue
+        // Filtro geográfico
+        if (f.idDepartamento != null && Number(e.idDepartamento) !== Number(f.idDepartamento)) continue
+        if (f.idProvincia != null && Number(e.idProvincia) !== Number(f.idProvincia)) continue
+        if (f.idMunicipio != null && Number(e.idMunicipio) !== Number(f.idMunicipio)) continue
         const id = numId(e.idMunicipio)
         if (!id) continue
         const cur = map.get(id) || { id, nombre: e.municipioNombre || `Municipio ${id}`, count: 0 }
@@ -141,20 +158,33 @@ export function useMapaCalor() {
     return map
   }
 
+  /** Redondea un valor de corte al número "bonito" más cercano de la escalera 1…10×10ᵏ. */
+  function corteRedondo(v: number): number {
+    const mag = Math.pow(10, Math.floor(Math.log10(v)))
+    const n = v / mag
+    const escala = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10]
+    const elegido = escala.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a))
+    return Math.round(elegido * mag)
+  }
+
   /**
-   * Cortes de clase por cuantiles sobre los conteos > 0.
-   * Devuelve 4 umbrales [q20, q40, q60, q80] → 5 clases de color + gris para 0.
+   * Cortes de clase por cuantiles sobre los conteos > 0, redondeados a números redondos.
+   * Devuelve hasta 7 umbrales (octavos) → hasta 8 clases de color + gris para 0.
    */
   function calcularCortes(counts: number[]): number[] {
     const vals = counts.filter(c => c > 0).sort((a, b) => a - b)
     if (!vals.length) return []
+    const max = vals[vals.length - 1]
     const q = (p: number) => {
       const pos = (vals.length - 1) * p
       const lo = Math.floor(pos)
       const hi = Math.ceil(pos)
       return vals[lo] + (vals[hi] - vals[lo]) * (pos - lo)
     }
-    const cortes = [q(0.2), q(0.4), q(0.6), q(0.8)].map(v => Math.max(1, Math.round(v)))
+    const cortes = [1, 2, 3, 4, 5, 6, 7].map(k => q(k / 8))
+      .map(v => Math.max(1, Math.round(v)))
+      .map(corteRedondo)
+      .filter(c => c > 1 && c < max)
     return [...new Set(cortes)].sort((a, b) => a - b)
   }
 
@@ -163,30 +193,32 @@ export function useMapaCalor() {
     if (!cortes.length) return COLORES_CALOR[3]
     let clase = 0
     for (const c of cortes) {
-      if (count >= c) clase++
+      if (count > c) clase++
       else break
     }
     return COLORES_CALOR[Math.min(1 + clase, COLORES_CALOR.length - 1)]
   }
 
   function construirLeyenda(cortes: number[], max: number): ClaseLeyenda[] {
+    const fmt = (n: number) => n.toLocaleString('es-BO')
     const leyenda: ClaseLeyenda[] = [
       { desde: 0, hasta: 0, color: COLORES_CALOR[0], etiqueta: '0 (sin registros)' }
     ]
     if (!cortes.length) {
-      if (max > 0) leyenda.push({ desde: 1, hasta: max, color: COLORES_CALOR[3], etiqueta: max === 1 ? '1' : `1 – ${max}` })
+      if (max > 0) leyenda.push({ desde: 1, hasta: max, color: COLORES_CALOR[3], etiqueta: max === 1 ? '1' : `1 – ${fmt(max)}` })
       return leyenda
     }
-    const limites = [1, ...cortes.map(c => c), max + 1]
+    /* Cortes como tope superior de cada clase: [1..c1], [c1+1..c2], ..., [ck+1..max]. */
+    const limites = [0, ...cortes, max]
     for (let i = 0; i < limites.length - 1; i++) {
-      const desde = i === 0 ? 1 : limites[i]
-      const hasta = limites[i + 1] - (i === limites.length - 2 ? 0 : 1)
+      const desde = i === 0 ? 1 : limites[i] + 1
+      const hasta = limites[i + 1]
       if (desde > hasta) continue
       leyenda.push({
         desde,
         hasta,
         color: COLORES_CALOR[Math.min(1 + i, COLORES_CALOR.length - 1)],
-        etiqueta: desde === hasta ? `${desde}` : `${desde} – ${hasta}`
+        etiqueta: desde === hasta ? fmt(desde) : `${fmt(desde)} – ${fmt(hasta)}`
       })
     }
     return leyenda

@@ -198,6 +198,7 @@ import { repositorioService, parseResultadoFirma, type RepositorioDoc } from '..
 import { edanV2Service } from '../api/edanV2'
 import { formatearFechaFirma } from '../api/firmaDigital'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
 
 interface BadgeFirma { clase: 'sig-ok' | 'sig-none'; label: string; tooltip: string }
@@ -246,12 +247,7 @@ const filtroMun = ref<number | null>(null)
 const filtroDesde = ref('')
 const filtroHasta = ref('')
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 let debounceFiltros: ReturnType<typeof setTimeout> | null = null

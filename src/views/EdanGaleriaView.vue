@@ -181,6 +181,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useDashboardEdanStore, SECCIONES_IMPACTO } from '../stores/dashboardEdan'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
 import { fotoUrlV2 } from '../api/edanV2'
 import { API_BASE_URL } from '../api/config'
@@ -218,12 +219,7 @@ const store = useDashboardEdanStore()
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 const filtroDepto = ref<number | null>(store.filters.id_departamento ?? null)

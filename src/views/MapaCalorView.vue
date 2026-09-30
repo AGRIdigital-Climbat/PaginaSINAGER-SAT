@@ -51,7 +51,19 @@
 
     <div class="calor-body">
       <!-- ═══════ MAPA ═══════ -->
-      <div class="calor-map-wrap">
+      <div ref="calorMapWrap" class="calor-map-wrap">
+        <!-- Botón pantalla completa sobre el mapa -->
+        <button v-if="!fullScreen" class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Pantalla completa">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/>
+          </svg>
+        </button>
+        <button v-else class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Salir pantalla completa">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/>
+          </svg>
+        </button>
+        
         <div ref="mapContainer" class="leaflet-map"></div>
 
         <!-- Leyenda de colores -->
@@ -116,6 +128,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
 import { useDashboardEdanStore } from '../stores/dashboardEdan'
 import { useEdanStore } from '../stores/edan'
@@ -139,12 +152,7 @@ const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
 const filtroTipoEvento = ref<number | null>(null)
 
-const alcanceGeo = computed(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 const scopeGeo = computed<GeoScope>(() => {
@@ -165,7 +173,7 @@ const unidad = computed(() => 'EDAN')
 
 /* ─── Conteos + registros (listado del popup) ─── */
 const filtrosCalor = computed(() => ({
-  idDepartamento: alcanceGeo.value === 'nacional' ? filtroDepto.value : null,
+  idDepartamento: alcanceGeo.value === 'nacional' ? filtroDepto.value : (alcanceGeo.value === 'departamento' ? auth.idDepartamento : null),
   idProvincia: alcanceGeo.value === 'nacional' ? filtroProv.value : null,
   idMunicipio: alcanceGeo.value === 'nacional' ? filtroMun.value : null,
   idTipoEvento: filtroTipoEvento.value
@@ -232,9 +240,30 @@ function clearFiltros() {
 
 /* ─── Mapa Leaflet ─── */
 const mapContainer = ref<HTMLDivElement | null>(null)
+const calorMapWrap = ref<HTMLElement | null>(null)
+const fullScreen = ref(false)
+let mapInstance: any = null
+
+/** Alterna el modo pantalla completa. */
+function toggleFullScreen() {
+  fullScreen.value = !fullScreen.value
+  if (fullScreen.value) {
+    if (calorMapWrap.value) {
+      calorMapWrap.value.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999'
+      document.body.style.overflow = 'hidden'
+      setTimeout(() => { if (mapInstance) mapInstance.invalidateSize() }, 100)
+    }
+  } else {
+    if (calorMapWrap.value) {
+      calorMapWrap.value.removeAttribute('style')
+    }
+    document.body.style.overflow = ''
+    setTimeout(() => { if (mapInstance) mapInstance.invalidateSize() }, 100)
+  }
+}
+
 const mapLoading = ref(false)
 const mapReady = ref(false)
-let mapInstance: any = null
 let leafletLib: any = null
 let capaMunicipios: any = null
 let geoCache: any = null
@@ -408,6 +437,10 @@ onMounted(async () => {
   try {
     if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
     if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+    if (alcanceGeo.value === 'departamento' && auth.idDepartamento) {
+      filtroDepto.value = auth.idDepartamento
+      await catalogos.fetchProvincias(auth.idDepartamento)
+    }
     await Promise.allSettled([
       dash.localidadDocs.length ? Promise.resolve() : dash.fetchSecciones(true),
       edan.evaluaciones.length ? Promise.resolve() : edan.loadEvaluaciones()
@@ -490,6 +523,19 @@ watch(scopeGeo, () => { void refrescarCapa() })
   gap: 10px; background: rgba(254,242,242,.85); z-index: 10;
   font-size: 13px; font-weight: 600; color: var(--gray-600);
 }
+
+.btn-fullscreen-overlay {
+  position: absolute; top: 12px; right: 12px; z-index: 1001;
+  width: 36px; height: 36px; border-radius: var(--radius-md);
+  background: rgba(255,255,255,0.9); backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200); box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background 0.2s, transform 0.2s;
+}
+.btn-fullscreen-overlay:hover {
+  background: var(--white); transform: scale(1.05);
+}
+
 .empty-state-map {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: rgba(248,250,252,.75); z-index: 500; color: var(--gray-400); pointer-events: none;

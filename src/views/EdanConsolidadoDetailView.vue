@@ -554,7 +554,7 @@
                 </div>
               </div>
             </div>
-            <button class="btn btn-primary btn-block" style="margin-top: 10px" @click="abrirSubir">
+            <button v-if="puedeSubir" class="btn btn-primary btn-block" style="margin-top: 10px" @click="abrirSubir">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {{ documentos.length ? 'Subir PDF' : 'Subir primer documento' }}
             </button>
@@ -797,6 +797,8 @@ interface VisorState {
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+const puedeSubir = computed(() => [5, 6, 7, 8, 9].includes(auth.idRol ?? -1))
 
 const edan = ref<any>(null)
 const isLoading = ref(true)
@@ -1369,6 +1371,7 @@ async function confirmarDeshacer() {
 }
 
 async function abrirSubir() {
+  if (!puedeSubir.value) return
   uploadForm.value = { nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' }
   uploadFile.value = null; uploadError.value = ''
   if (!tipos.value.length) {

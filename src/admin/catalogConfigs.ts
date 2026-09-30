@@ -4,7 +4,7 @@ export interface CampoCatalogo {
   tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool'
   requerido?: boolean
   opciones?: Array<{ value: any; label: string }>
-  fuente?: 'departamentos' | 'provincias'
+  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda'
   dependeDe?: string
   defecto?: any
   hint?: string
@@ -353,5 +353,57 @@ export const CATALOGOS: CatalogoDef[] = [
       { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Nombre descriptivo, ej. Crear, Leer, Actualizar, Eliminar' }
     ],
     nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_accion}`
+  },
+
+  /* ═══════════ RIDA · NECESIDADES ═══════════ */
+  {
+    key: 'categoriasAyuda',
+    label: 'Categorías de ayuda',
+    labelSingular: 'Categoría de ayuda',
+    grupo: 'RIDA',
+    idField: 'id_categoria_ayuda',
+    endpoint: '/rida/necesidades/cat-categorias',
+    columnas: [
+      { key: 'id_categoria_ayuda', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'n_articulos', label: 'Artículos' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', hint: 'Código corto único, ej. ALIM' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Alimentos, Higiene, Abrigo' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa la categoría de ayuda' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para registrar necesidades' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_categoria_ayuda}`
+  },
+  {
+    key: 'articulosAyuda',
+    label: 'Artículos de ayuda',
+    labelSingular: 'Artículo de ayuda',
+    grupo: 'RIDA',
+    idField: 'id_articulo',
+    endpoint: '/rida/necesidades/cat-articulos',
+    columnas: [
+      { key: 'id_articulo', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'id_categoria_ayuda', label: 'Categoría', resolver: (i) => i.categoria_nombre || i.categoriaNombre || String(i.id_categoria_ayuda ?? '-') },
+      { key: 'unidad_de_medida', label: 'Unidad' },
+      { key: 'peso_unitario_kg', label: 'Peso (kg)' },
+      { key: 'costo_referencia_bs', label: 'Costo (Bs)' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'id_categoria_ayuda', label: 'Categoría', tipo: 'select', fuente: 'categoriasAyuda', requerido: true, hint: 'Categoría a la que pertenece el artículo' },
+      { key: 'codigo', label: 'Código', tipo: 'text', hint: 'Código corto único, ej. ARR-1K' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Arroz 1 kg, Cobija polar' },
+      { key: 'peso_unitario_kg', label: 'Peso unitario (kg)', tipo: 'number', hint: 'Peso por unidad en kilogramos' },
+      { key: 'costo_referencia_bs', label: 'Costo de referencia (Bs)', tipo: 'number', hint: 'Costo estimado por unidad' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para registrar necesidades' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_articulo}`
   }
 ]

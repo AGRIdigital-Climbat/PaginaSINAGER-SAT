@@ -41,6 +41,21 @@
           <label>{{ alcanceGeo === 'departamento' ? 'Departamento' : 'Municipio' }}</label>
           <input type="text" class="input" :value="alcanceGeo === 'departamento' ? (auth.departamentoNombre ?? '') : (auth.municipioNombre ?? '')" disabled />
         </div>
+        <div class="filtro-group">
+          <label>Rol</label>
+          <select v-model="filters.rol" class="input">
+            <option value="">Todos</option>
+            <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.orden }}. {{ r.nombre }}</option>
+          </select>
+        </div>
+        <div class="filtro-group">
+          <label>Estado</label>
+          <select v-model="filters.activo" class="input">
+            <option :value="undefined">Todos</option>
+            <option :value="true">Activos</option>
+            <option :value="false">Inactivos</option>
+          </select>
+        </div>
         <div class="filtros-actions">
           <button type="button" class="btn btn-ghost btn-sm" @click="clearGeograficos" title="Limpiar filtros">Limpiar</button>
         </div>
@@ -111,70 +126,26 @@
                 <span>Correo</span>
                 <svg v-if="sortField === 'correo'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
-              <th>
-                <div class="th-filterable">
-                  <span>Rol</span>
-                  <button v-if="filters.rol" class="btn-icon-sm" @click="filters.rol = ''">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  </button>
-                </div>
-                <select v-model="filters.rol" class="column-filter">
-                  <option value="">Todos</option>
-                  <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
-                </select>
+              <th class="sortable" @click="sort('id_rol')">
+                <span>Rol</span>
+                <svg v-if="sortField === 'id_rol'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
               <th>
-                <div class="th-filterable">
-                  <span>Departamento</span>
-                  <button v-if="filters.id_departamento && !isLockedGeo" class="btn-icon-sm" @click="filters.id_departamento = ''">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  </button>
-                </div>
-                <select v-model="filters.id_departamento" class="column-filter" @change="onFilterDepartamentoChange">
-                  <option value="">Todos</option>
-                  <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-                </select>
+                <span>Departamento</span>
               </th>
               <th>
-                <div class="th-filterable">
-                  <span>Provincia</span>
-                  <button v-if="filters.id_provincia && !isLockedGeo" class="btn-icon-sm" @click="filters.id_provincia = ''">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  </button>
-                </div>
-                <select v-model="filters.id_provincia" class="column-filter" @change="onFilterProvinciaChange" :disabled="!filters.id_departamento">
-                  <option value="">Todas</option>
-                  <option v-for="p in provinciasFiltro" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-                </select>
+                <span>Provincia</span>
               </th>
               <th>
-                <div class="th-filterable">
-                  <span>Municipio</span>
-                  <button v-if="filters.id_municipio && !isLockedGeo" class="btn-icon-sm" @click="filters.id_municipio = ''">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  </button>
-                </div>
-                <select v-model="filters.id_municipio" class="column-filter" :disabled="!filters.id_provincia">
-                  <option value="">Todos</option>
-                  <option v-for="m in municipiosFiltro" :key="m.id" :value="m.id">{{ m.nombre }}</option>
-                </select>
+                <span>Municipio</span>
               </th>
               <th class="sortable" @click="sort('comunidad')">
                 <span>Comunidad</span>
                 <svg v-if="sortField === 'comunidad'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
-              <th>
-                <div class="th-filterable">
-                  <span>Estado</span>
-                  <button v-if="filters.activo !== undefined" class="btn-icon-sm" @click="filters.activo = undefined">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  </button>
-                </div>
-                <select v-model="filters.activo" class="column-filter">
-                  <option :value="undefined">Todos</option>
-                  <option :value="true">Activos</option>
-                  <option :value="false">Inactivos</option>
-                </select>
+              <th class="sortable" @click="sort('activo')">
+                <span>Estado</span>
+                <svg v-if="sortField === 'activo'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
               <th class="actions-column">Acciones</th>
             </tr>
@@ -287,7 +258,7 @@
                 <label class="required">Rol</label>
                 <select v-model="form.id_rol" class="input" required :disabled="isUgrMunicipio && !!editingUser">
                   <option value="" disabled>Seleccione un rol</option>
-                  <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.nombre }}</option>
+                  <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.orden }}. {{ r.nombre }}</option>
                 </select>
                 <p class="rol-hint">Solo puede existir un Superadmin en el sistema.</p>
                 <p v-if="form.id_rol === 1 && superadminsActivos.length >= 1 && editingUser?.id_rol !== 1" class="rol-hint rol-hint-error">
@@ -434,27 +405,27 @@ const catalogos = useCatalogosStore()
 const auth = useAuthStore()
 
 const isUgrMunicipio = computed(() => auth.idRol === 6)
-const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9)
+const esSuperadmin = computed(() => auth.idRol === 1)
 const puedeCrear = computed(() => esAdminGlobal.value || isUgrMunicipio.value)
 
 const alcanceGeo = computed(() => {
   const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
+  if (r === 1 || r === 2 || r === 3 || r === 4) return 'nacional'
   if (r === 6 || r === 7 || r === 8) return 'municipio'
   return 'departamento'
 })
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 function puedeEditar(u: Usuario): boolean {
-  if (esAdminGlobal.value) return true
-  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  if (esSuperadmin.value) return true
+  if (isUgrMunicipio.value) return u.id_municipio === auth.idMunicipio
   return false
 }
 
 function puedeToggle(u: Usuario): boolean {
   if (u.id_usuario === auth.userId) return false
-  if (esAdminGlobal.value) return true
-  if (isUgrMunicipio.value && (u.id_rol === 7 || u.id_rol === 8)) return true
+  if (esSuperadmin.value) return true
   return false
 }
 
@@ -490,9 +461,6 @@ const municipios = ref<any[]>([])
 const searchQuery = ref('')
 const filters = reactive({
   rol: '' as string | number,
-  id_departamento: '' as string | number,
-  id_provincia: '' as string | number,
-  id_municipio: '' as string | number,
   activo: undefined as boolean | undefined
 })
 
@@ -500,16 +468,6 @@ const filters = reactive({
 const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
-
-const provinciasFiltro = computed(() => {
-  if (!filters.id_departamento) return []
-  return catalogos.provincias.filter(p => p.id_departamento === Number(filters.id_departamento))
-})
-
-const municipiosFiltro = computed(() => {
-  if (!filters.id_provincia) return []
-  return catalogos.municipios.filter(m => m.id_provincia === Number(filters.id_provincia))
-})
 
 // Ordenamiento
 const sortField = ref<keyof Usuario>('id_usuario')
@@ -548,15 +506,6 @@ const filteredByColumns = computed(() => {
   let result = filteredBySearch.value
   if (filters.rol) {
     result = result.filter(u => u.id_rol === Number(filters.rol))
-  }
-  if (filters.id_departamento) {
-    result = result.filter(u => u.id_departamento === Number(filters.id_departamento))
-  }
-  if (filters.id_provincia) {
-    result = result.filter(u => u.id_provincia === Number(filters.id_provincia))
-  }
-  if (filters.id_municipio) {
-    result = result.filter(u => u.id_municipio === Number(filters.id_municipio))
   }
   if (filtroDepto.value) {
     result = result.filter(u => u.id_departamento === filtroDepto.value)
@@ -605,9 +554,6 @@ const paginatedUsuarios = computed(() => {
 const hasActiveFilters = computed(() => {
   return searchQuery.value || 
     filters.rol !== '' || 
-    filters.id_departamento !== '' || 
-    filters.id_provincia !== '' || 
-    filters.id_municipio !== '' || 
     filters.activo !== undefined ||
     filtroDepto.value !== null ||
     filtroProv.value !== null ||
@@ -618,9 +564,6 @@ const activeFiltersCount = computed(() => {
   let count = 0
   if (searchQuery.value) count++
   if (filters.rol) count++
-  if (filters.id_departamento) count++
-  if (filters.id_provincia) count++
-  if (filters.id_municipio) count++
   if (filters.activo !== undefined) count++
   if (filtroDepto.value) count++
   if (filtroProv.value) count++
@@ -631,27 +574,11 @@ const activeFiltersCount = computed(() => {
 function clearAllFilters() {
   searchQuery.value = ''
   filters.rol = ''
-  filters.id_departamento = ''
-  filters.id_provincia = ''
-  filters.id_municipio = ''
   filters.activo = undefined
   filtroDepto.value = null
   filtroProv.value = null
   filtroMun.value = null
   currentPage.value = 1
-}
-
-async function onFilterDepartamentoChange() {
-  filters.id_provincia = ''
-  filters.id_municipio = ''
-  if (filters.id_departamento) await catalogos.fetchProvincias(Number(filters.id_departamento))
-}
-
-async function onFilterProvinciaChange() {
-  filters.id_municipio = ''
-  if (filters.id_provincia && filters.id_departamento) {
-    await catalogos.fetchMunicipios(Number(filters.id_provincia), Number(filters.id_departamento))
-  }
 }
 
 async function onDeptoChange() {
@@ -699,26 +626,29 @@ function exportToCSV() {
   link.click()
 }
 
+/* Orden jerarquico: 1 es el nivel maximo y desciende hasta 9 (municipal). */
 const roles = computed(() => {
-  const apiRoles = catalogos.roles.map(r => ({ id: r.id_rol, nombre: r.nombre }))
-  if (!apiRoles.length) {
-    return [
-      { id: 1, nombre: 'Superadmin' },
-      { id: 2, nombre: 'Admin' },
-      { id: 3, nombre: 'VIDECI Regional' },
-      { id: 4, nombre: 'UGR Sectores' },
-      { id: 5, nombre: 'DGR Gobernacion' },
-      { id: 6, nombre: 'UGR Municipio' },
-      { id: 7, nombre: 'Responsable Local' },
-      { id: 8, nombre: 'Alcalde' },
-      { id: 9, nombre: 'VIDECI Departamental' }
-    ]
-  }
-  return apiRoles
+  const base = catalogos.roles.length
+    ? catalogos.roles.map(r => ({ id: r.id_rol, nombre: r.nombre }))
+    : [
+        { id: 1, nombre: 'Superadmin' },
+        { id: 2, nombre: 'Admin' },
+        { id: 3, nombre: 'VIDECI Regional' },
+        { id: 4, nombre: 'UGR Sectores' },
+        { id: 5, nombre: 'DGR Gobernacion' },
+        { id: 6, nombre: 'UGR Municipio' },
+        { id: 7, nombre: 'Responsable Local' },
+        { id: 8, nombre: 'Alcalde' },
+        { id: 9, nombre: 'VIDECI Departamental' }
+      ]
+  return [...base]
+    .sort((a, b) => a.id - b.id)
+    .map((r, i) => ({ ...r, orden: i + 1 }))
 })
 
 const rolesCreables = computed(() => {
   if (isUgrMunicipio.value) return roles.value.filter(r => r.id === 7 || r.id === 8)
+  if (!esSuperadmin.value) return roles.value.filter(r => r.id !== 1)
   return roles.value
 })
 
@@ -740,9 +670,6 @@ onMounted(async () => {
     filtroDepto.value = auth.idDepartamento
     filtroProv.value = auth.idProvincia
     filtroMun.value = auth.idMunicipio
-    filters.id_departamento = auth.idDepartamento || ''
-    filters.id_provincia = auth.idProvincia || ''
-    filters.id_municipio = auth.idMunicipio || ''
   }
   const tasks: Promise<any>[] = [loadUsuarios()]
   if (!catalogos.departamentos.length) tasks.push(catalogos.fetchDepartamentos())
@@ -755,9 +682,9 @@ async function loadUsuarios() {
   try {
     const rol = auth.idRol
     let data: Usuario[]
-    if (rol === 1 || rol === 2) {
+    if (rol === 1 || rol === 2 || rol === 3 || rol === 4) {
       data = await usuariosService.getUsuarios()
-    } else if (rol === 3 || rol === 4 || rol === 5) {
+    } else if (rol === 5) {
       data = await usuariosService.getUsuarios({ id_departamento: auth.idDepartamento ?? undefined })
       data = data.filter(u => u.id_departamento === auth.idDepartamento)
     } else {
@@ -914,6 +841,10 @@ async function handleSubmit() {
   formError.value = ''
   const nuevoRol = Number(form.id_rol)
   const objetivoEsSuperadmin = editingUser.value?.id_rol === 1
+  if (!esSuperadmin.value && nuevoRol === 1) {
+    formError.value = 'Solo el Superadministrador puede crear o asignar el rol Superadmin.'
+    return
+  }
   if (editingUser.value) {
     if (nuevoRol === 1 && !objetivoEsSuperadmin && superadminsActivos.value.length >= 1) {
       formError.value = 'Ya existe un Superadmin. Solo puede existir uno.'
@@ -1227,30 +1158,6 @@ function getRolBadgeClass(id?: number) {
   letter-spacing: 0.04em;
   white-space: nowrap;
   vertical-align: top;
-}
-
-.th-filterable {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.column-filter {
-  width: 100%;
-  margin-top: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-sm);
-  font-size: 12px;
-  background: var(--white);
-  cursor: pointer;
-}
-
-.column-filter:disabled {
-  background: var(--gray-50);
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 
 .sortable {

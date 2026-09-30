@@ -148,26 +148,6 @@
             </div>
           </div>
         </div>
-
-        <div class="card" style="margin-top:16px">
-          <div class="card-body">
-            <h3 style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--gray-800)">Resumen de Actividad</h3>
-            <div style="display:flex;flex-direction:column;gap:10px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:13px;color:var(--gray-500)">Total reportes</span>
-                <span style="font-size:16px;font-weight:800;color:var(--gray-800)">{{ reportes.totalReportes }}</span>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:13px;color:var(--gray-500)">Enviados</span>
-                <span style="font-size:16px;font-weight:800;color:var(--warning)">{{ reportes.reportesPorEstado.pendientes }}</span>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <span style="font-size:13px;color:var(--gray-500)">Aprobados</span>
-                <span style="font-size:16px;font-weight:800;color:var(--success)">{{ reportes.reportesPorEstado.aprobados }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </div>

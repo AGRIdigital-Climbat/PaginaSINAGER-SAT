@@ -74,7 +74,9 @@
         <template v-else-if="scope === 'departamento'">
           <div class="filtro-group">
             <label>Departamento</label>
-            <input type="text" class="input" :value="deptoNombre" disabled />
+            <select v-model="filtroDepto" class="input" disabled>
+              <option :value="auth.idDepartamento">{{ auth.departamentoNombre ?? deptoNombre }}</option>
+            </select>
           </div>
           <div class="filtro-group">
             <label>Provincia</label>
@@ -125,6 +127,10 @@
           </select>
         </div>
         <div class="filtros-actions">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="refreshing" @click="refrescar" title="Recargar datos con los filtros aplicados">
+            <svg class="refresh-ico" :class="{ 'is-spinning': refreshing }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10"/><path d="M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            {{ refreshing ? 'Refrescando…' : 'Refrescar' }}
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="clearGeograficos" title="Limpiar filtros">Limpiar</button>
         </div>
       </div>
@@ -235,11 +241,27 @@
               <em v-if="mapaTotalGeo">Mostrando {{ mapaTotalGeo }} polígono{{ mapaTotalGeo === 1 ? '' : 's' }} — {{ mapaConDatos }} con datos</em>
             </div>
           </div>
+          <div class="unit-switch" role="tablist" aria-label="Métrica del mapa">
+            <button type="button" :class="{ active: mapaMetrica === 'poblacion' }" @click="mapaMetrica = 'poblacion'">Población</button>
+            <button type="button" :class="{ active: mapaMetrica === 'viviendas' }" @click="mapaMetrica = 'viviendas'">Viviendas</button>
+          </div>
         </div>
-        <div class="mapa-wrap">
+        <div ref="mapaWrap" class="mapa-wrap">
+          <!-- Botón pantalla completa sobre el mapa -->
+          <button v-if="!fullScreen" class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Pantalla completa">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/>
+            </svg>
+          </button>
+          <button v-else class="btn-fullscreen-overlay" @click="toggleFullScreen" title="Salir pantalla completa">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M8 3v3a2 2 0 01-2 2H3m18 0h-3a2 2 0 01-2-2V3m0 18v-3a2 2 0 012-2h3M3 16h3a2 2 0 012 2v3"/>
+            </svg>
+          </button>
+          
           <div ref="mapContainer" class="leaflet-map"></div>
           <div v-if="mapaListo && mapaLeyenda.length" class="mapa-legend">
-            <div class="legend-title">Población — {{ chartTitulo }}</div>
+            <div class="legend-title">{{ etiquetaMetricaMapa }} — {{ chartTitulo }}</div>
             <div v-for="c in mapaLeyenda" :key="c.etiqueta" class="legend-item">
               <span class="legend-swatch" :style="{ background: c.color }"></span>
               <span>{{ c.etiqueta }}</span>
@@ -247,10 +269,23 @@
             <p class="legend-note">Haz clic en una zona para profundizar</p>
           </div>
           <div v-if="mapaLoading" class="map-loading-overlay">
-            <div class="loading-spinner" style="width:28px;height:28px"></div>
-            <span>Cargando mapa...</span>
+            <div class="map-progress">
+              <div class="map-progress-track">
+                <div
+                  class="map-progress-bar"
+                  :class="{ 'is-indeterminate': mapaProgreso == null }"
+                  :style="mapaProgreso != null ? { width: mapaProgreso + '%' } : null"
+                ></div>
+              </div>
+              <span class="map-progress-label">
+                {{ mapaProgreso != null ? `Descargando… ${Math.round(mapaProgreso)}%` : 'Cargando mapa…' }}
+              </span>
+            </div>
           </div>
-          <div v-if="mapaError" class="map-error">{{ mapaError }}</div>
+          <div v-if="mapaError" class="map-error">
+            <span>{{ mapaError }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="mapaLoading" @click="cargarMapa">Reintentar</button>
+          </div>
         </div>
       </div>
 
@@ -346,6 +381,7 @@ import {
   getMunicipiosGeoJson, getComunidadesGeoJson, getManzanosGeoJson,
   filtrarGeoJson, disolverPor
 } from '../utils/geojsonCache'
+import { getAlcanceGeo } from '../utils/roles'
 import type { Municipio, Provincia, ResumenPoblacion } from '../types'
 
 const catalogos = useCatalogosStore()
@@ -354,12 +390,7 @@ const auth = useAuthStore()
 type Scope = 'nacional' | 'departamento' | 'municipio'
 type ModoTabla = 'resumen' | 'comunidades' | 'manzanos' | 'unidad'
 
-const scope = computed<Scope>(() => {
-  const r = auth.idRol
-  if (r === 1 || r === 2) return 'nacional'
-  if (r === 6 || r === 7 || r === 8) return 'municipio'
-  return 'departamento'
-})
+const scope = computed<Scope>(() => getAlcanceGeo(auth.idRol) as Scope)
 
 const rows = ref<ResumenPoblacion[]>([])
 const resumen = ref<ResumenPoblacion | null>(null)
@@ -389,8 +420,7 @@ const filtrosActivos = computed<string[]>(() => {
     if (filtroProv.value != null) chips.push('Provincia: ' + (catalogos.provincias.find(p => p.id === filtroProv.value)?.nombre ?? filtroProv.value))
     if (filtroMun.value != null) chips.push('Municipio: ' + (catalogos.municipios.find(m => m.id === filtroMun.value)?.nombre ?? filtroMun.value))
   } else if (scope.value === 'departamento') {
-    if (filtroProv.value != null) chips.push('Provincia: ' + (catalogos.provincias.find(p => p.id === filtroProv.value)?.nombre ?? filtroProv.value))
-    if (filtroMun.value != null) chips.push('Municipio: ' + (catalogos.municipios.find(m => m.id === filtroMun.value)?.nombre ?? filtroMun.value))
+    // Solo muestra departamento, sin provincia/municipio
   }
   return chips
 })
@@ -868,69 +898,122 @@ const mapaDatos = computed(() => {
   return datos
 })
 
+/** Métrica pintada en la coropleta: población o viviendas. */
+const mapaMetrica = ref<'poblacion' | 'viviendas'>('poblacion')
+const etiquetaMetricaMapa = computed(() => (mapaMetrica.value === 'viviendas' ? 'Viviendas' : 'Población'))
+
+function valorMapa(d: { poblacion?: number; viviendas?: number } | null | undefined): number {
+  if (!d) return 0
+  return mapaMetrica.value === 'viviendas' ? (d.viviendas ?? 0) : (d.poblacion ?? 0)
+}
+
+/** Redondea un valor de corte al número "bonito" más cercano de la escalera 1…10×10ᵏ. */
+function corteRedondo(v: number): number {
+  const mag = Math.pow(10, Math.floor(Math.log10(v)))
+  const n = v / mag
+  const escala = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10]
+  const elegido = escala.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a))
+  return Math.round(elegido * mag)
+}
+
 function calcularCortesMapa(counts: number[]): number[] {
   const vals = counts.filter(c => c > 0).sort((a, b) => a - b)
   if (!vals.length) return []
+  const max = vals[vals.length - 1]
   const q = (p: number) => {
     const pos = (vals.length - 1) * p
     const lo = Math.floor(pos)
     const hi = Math.ceil(pos)
     return vals[lo] + (vals[hi] - vals[lo]) * (pos - lo)
   }
-  const cortes = [q(0.2), q(0.4), q(0.6), q(0.8)].map(v => Math.max(1, Math.round(v)))
+  /* 7 cortes (octavos) → hasta 8 clases de color. */
+  const cortes = [1, 2, 3, 4, 5, 6, 7].map(k => q(k / 8))
+    .map(v => Math.max(1, Math.round(v)))
+    .map(corteRedondo)
+    .filter(c => c > 1 && c < max)
   return [...new Set(cortes)].sort((a, b) => a - b)
 }
 
-const COLORES_MAPA = ['#E5E7EB', '#BFDBFE', '#60A5FA', '#3B82F6', '#2563EB', '#1E40AF']
+/* Paleta por métrica: azules para población, verdes agua para viviendas (índice 0 = sin datos). */
+const PALETAS_MAPA: Record<'poblacion' | 'viviendas', string[]> = {
+  poblacion: ['#E5E7EB', '#DBEAFE', '#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8', '#1E3A8A'],
+  viviendas: ['#E5E7EB', '#CCFBF1', '#99F6E4', '#5EEAD4', '#2DD4BF', '#14B8A6', '#0D9488', '#0F766E', '#134E4A']
+}
+
+const paletaMapa = computed(() => PALETAS_MAPA[mapaMetrica.value])
 
 const mapaCortes = computed(() => {
   const vals: number[] = []
-  mapaDatos.value.forEach(d => { if (d.poblacion > 0) vals.push(d.poblacion) })
+  mapaDatos.value.forEach(d => { const v = valorMapa(d); if (v > 0) vals.push(v) })
   return calcularCortesMapa(vals)
 })
 
-function colorMapa(poblacion: number): string {
-  if (!poblacion || poblacion <= 0) return COLORES_MAPA[0]
+function colorMapa(valor: number): string {
+  const paleta = paletaMapa.value
+  if (!valor || valor <= 0) return paleta[0]
   const cortes = mapaCortes.value
-  if (!cortes.length) return COLORES_MAPA[3]
+  if (!cortes.length) return paleta[3]
   let clase = 0
   for (const c of cortes) {
-    if (poblacion >= c) clase++
+    if (valor > c) clase++
     else break
   }
-  return COLORES_MAPA[Math.min(1 + clase, COLORES_MAPA.length - 1)]
+  return paleta[Math.min(1 + clase, paleta.length - 1)]
 }
 
-function maxPoblacionMapa(): number {
+function maxMapa(): number {
   let m = 0
-  mapaDatos.value.forEach(d => { if (d.poblacion > m) m = d.poblacion })
+  mapaDatos.value.forEach(d => { const v = valorMapa(d); if (v > m) m = v })
   return m
 }
 
 const mapaLeyenda = computed(() => {
+  const paleta = paletaMapa.value
   const cortes = mapaCortes.value
-  const max = maxPoblacionMapa()
+  const max = maxMapa()
   const leyenda: Array<{ color: string; etiqueta: string }> = [
-    { color: COLORES_MAPA[0], etiqueta: 'Sin datos' }
+    { color: paleta[0], etiqueta: 'Sin datos' }
   ]
   if (!cortes.length) {
-    if (max > 0) leyenda.push({ color: COLORES_MAPA[3], etiqueta: max === 1 ? '1' : `1 – ${max}` })
+    if (max > 0) leyenda.push({ color: paleta[3], etiqueta: max === 1 ? '1' : `1 – ${formatNumber(max)}` })
     return leyenda
   }
-  const limites = [1, ...cortes, max + 1]
+  /* Cortes como tope superior de cada clase: [1..c1], [c1+1..c2], ..., [ck+1..max]. */
+  const limites = [0, ...cortes, max]
   for (let i = 0; i < limites.length - 1; i++) {
-    const desde = i === 0 ? 1 : limites[i]
-    const hasta = limites[i + 1] - (i === limites.length - 2 ? 0 : 1)
+    const desde = i === 0 ? 1 : limites[i] + 1
+    const hasta = limites[i + 1]
     if (desde > hasta) continue
     leyenda.push({
-      color: COLORES_MAPA[Math.min(1 + i, COLORES_MAPA.length - 1)],
-      etiqueta: desde === hasta ? `${desde}` : `${desde} – ${hasta}`
+      color: paleta[Math.min(1 + i, paleta.length - 1)],
+      etiqueta: desde === hasta ? formatNumber(desde) : `${formatNumber(desde)} – ${formatNumber(hasta)}`
     })
   }
   return leyenda
 })
 
 const mapContainer = ref<HTMLElement | null>(null)
+const mapaWrap = ref<HTMLElement | null>(null)
+const fullScreen = ref(false)
+
+/** Alterna el modo pantalla completa. */
+function toggleFullScreen() {
+  fullScreen.value = !fullScreen.value
+  if (fullScreen.value) {
+    if (mapaWrap.value) {
+      mapaWrap.value.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:9999'
+      document.body.style.overflow = 'hidden'
+      setTimeout(() => { if (mapa) mapa.invalidateSize() }, 100)
+    }
+  } else {
+    if (mapaWrap.value) {
+      mapaWrap.value.removeAttribute('style')
+    }
+    document.body.style.overflow = ''
+    setTimeout(() => { if (mapa) mapa.invalidateSize() }, 100)
+  }
+}
+
 let mapa: any = null
 let capaMapa: any = null
 let capaContorno: any = null
@@ -938,6 +1021,8 @@ let mapaGeo: any = null
 const mapaLoading = ref(false)
 const mapaListo = ref(false)
 const mapaError = ref('')
+/** % de descarga del GeoJSON; null = sin dato (barra indeterminada). */
+const mapaProgreso = ref<number | null>(null)
 const mapaNivelActual = ref<NivelMapa | null>(null)
 
 const mapaTotalGeo = computed(() => (mapaGeo && Array.isArray(mapaGeo.features)) ? mapaGeo.features.length : 0)
@@ -967,7 +1052,7 @@ function escHtml(s: any): string {
 function estiloMapa(feature: any) {
   const k = claveFeature(feature)
   const d = k != null ? mapaDatos.value.get(k) : null
-  const count = d?.poblacion ?? 0
+  const count = valorMapa(d)
   const sel = unidadSel.value ? (feature?.properties?.codigo_ine === unidadSel.value.codigo_ine) : false
   return {
     color: sel ? '#DC2626' : '#ffffff',
@@ -984,7 +1069,14 @@ function tooltipMapa(feature: any) {
   const pr = feature?.properties || {}
   const nombre = escHtml(pr.nombre || '')
   const ine = pr.codigo_ine ? `<br>Código INE: <b>${escHtml(String(pr.codigo_ine))}</b>` : ''
-  return `<b>${nombre}</b>${ine}<br>Población: ${formatNumber(d?.poblacion ?? 0)}<br>Viviendas: ${formatNumber(d?.viviendas ?? 0)}`
+  return `<b>${nombre}</b>${ine}<br>${metricaHtml('poblacion', 'Población', d?.poblacion)}<br>${metricaHtml('viviendas', 'Viviendas', d?.viviendas)}`
+}
+
+/** Etiqueta "Población/Viviendas: n" resaltando la métrica activa del mapa. */
+function metricaHtml(m: 'poblacion' | 'viviendas', label: string, valor?: number | null): string {
+  const activa = mapaMetrica.value === m
+  const estilo = activa ? 'font-weight:800;color:#0F172A' : 'font-weight:500;color:#94A3B8'
+  return `<span style="${estilo}">${label}: ${formatNumber(valor ?? 0)}</span>`
 }
 
 function actualizarEstilosMapa() {
@@ -1031,6 +1123,10 @@ async function cargarMapa() {
   const nivel = mapaNivel.value
   mapaLoading.value = true
   mapaError.value = ''
+  mapaProgreso.value = null
+  const reportarProgreso = (loaded: number, total: number) => {
+    if (total > 0) mapaProgreso.value = Math.min(100, (loaded / total) * 100)
+  }
   try {
     let fc: any = null
     if (nivel === 'departamentos' || nivel === 'provincias') {
@@ -1043,9 +1139,9 @@ async function cargarMapa() {
       const geo = await getMunicipiosGeoJson()
       fc = filtrarGeoJson(geo, { idDepartamento: filtroDepto.value, idProvincia: filtroProv.value, idMunicipio: null })
     } else if (nivel === 'comunidades') {
-      fc = await getComunidadesGeoJson(filtroMun.value ?? undefined)
+      fc = await getComunidadesGeoJson(filtroMun.value ?? undefined, reportarProgreso)
     } else {
-      fc = await getManzanosGeoJson(filtroMun.value ?? undefined)
+      fc = await getManzanosGeoJson(filtroMun.value ?? undefined, reportarProgreso)
     }
     mapaGeo = fc
     mapaNivelActual.value = nivel
@@ -1058,9 +1154,13 @@ async function cargarMapa() {
       if (b && b.isValid()) mapa.fitBounds(b, { padding: [30, 30], maxZoom: 10 })
     } catch { /* noop */ }
   } catch (e: any) {
-    mapaError.value = e?.message || 'Error al cargar el mapa'
+    const esTimeout = e?.code === 'ECONNABORTED' || /timeout/i.test(e?.message || '')
+    mapaError.value = esTimeout
+      ? 'La descarga del mapa tardó demasiado. Pulsa Reintentar.'
+      : (e?.message || 'Error al cargar el mapa')
   } finally {
     mapaLoading.value = false
+    mapaProgreso.value = null
   }
 }
 
@@ -1130,7 +1230,7 @@ async function initMapa() {
         return `<div class="mapa-popup"><b>${nombre}</b>` +
           `<span class="mapa-popup-sub">${tipoLargo(etiquetaNivelMapa[mapaNivelActual.value ?? 'departamentos'])}</span>` +
           (jer.length ? `<span class="mapa-popup-ine-line">${jer.join(' · ')}</span>` : '') +
-          `<div class="mapa-popup-count">Población: <b>${formatNumber(d?.poblacion ?? 0)}</b> · Viviendas: <b>${formatNumber(d?.viviendas ?? 0)}</b></div>` +
+          `<div class="mapa-popup-count">${metricaHtml('poblacion', 'Población', d?.poblacion)} · ${metricaHtml('viviendas', 'Viviendas', d?.viviendas)}</div>` +
           (d ? '' : `<span class="mapa-popup-sub">Sin datos censados</span>`) +
           `<span class="mapa-popup-hint">Haz clic para profundizar</span></div>`
       }, { maxWidth: 300 })
@@ -1148,7 +1248,7 @@ async function initMapa() {
 }
 
 watch(mapaNivel, () => { void cargarMapa() })
-watch([mapaDatos, mapaCortes, () => unidadSel.value?.codigo_ine], () => { actualizarEstilosMapa() })
+watch([mapaDatos, mapaCortes, mapaMetrica, () => unidadSel.value?.codigo_ine], () => { actualizarEstilosMapa() })
 
 const COLORS = ['#3B82F6', '#0F766E', '#f59e0b', '#7C3AED', '#DC2626', '#0369A1', '#16A34A', '#94A3B8', '#ec4899']
 
@@ -1425,6 +1525,35 @@ function clearGeograficos() {
   load()
 }
 
+const refreshing = ref(false)
+
+/** Reintenta descargar todo lo que haya fallado, conservando los filtros aplicados. */
+async function refrescar() {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    comKey = ''
+    manKey = ''
+    filasComunidades.value = []
+    filasManzanos.value = []
+    cacheProvincias.value = null
+    cacheMunicipios.value = null
+
+    if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
+    if (filtroDepto.value && !catalogos.provincias.length) await catalogos.fetchProvincias(filtroDepto.value)
+    if (filtroProv.value && filtroDepto.value && !catalogos.municipios.length) {
+      await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+    }
+    await cargarProvincias()
+    await cargarMunicipios()
+    await load()
+  } catch (e: any) {
+    error.value = e?.response?.data?.detail || e?.message || 'Error al refrescar los datos del censo'
+  } finally {
+    refreshing.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -1480,10 +1609,14 @@ onMounted(async () => {
   cargarMunicipios()
   if (scope.value === 'departamento' || scope.value === 'municipio') {
     filtroDepto.value = auth.idDepartamento
-    filtroProv.value = auth.idProvincia
-    filtroMun.value = auth.idMunicipio
-    if (scope.value === 'departamento' && filtroDepto.value) {
+    // Rol 9: provincia/municipio son filtros opcionales, se dejan sin seleccionar.
+    filtroProv.value = scope.value === 'municipio' ? auth.idProvincia : null
+    filtroMun.value = scope.value === 'municipio' ? auth.idMunicipio : null
+    if (filtroDepto.value) {
       await catalogos.fetchProvincias(filtroDepto.value)
+    }
+    if (filtroProv.value && filtroDepto.value) {
+      await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
     }
   }
   await load()
@@ -1592,6 +1725,10 @@ onBeforeUnmount(() => {
 .filtro-group .input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
 .filtro-group .input:disabled { background: var(--gray-100); color: var(--gray-400); cursor: not-allowed; }
 .filtros-actions { display: flex; gap: 8px; align-items: flex-end; padding-bottom: 2px; }
+    .filtros-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+    .refresh-ico { flex: none; }
+    .refresh-ico.is-spinning { animation: refreshSpin 0.9s linear infinite; }
+    @keyframes refreshSpin { to { transform: rotate(360deg); } }
 
 .filtro-unit-switch { flex: 0 1 auto; min-width: 180px; }
 .unit-switch {
@@ -1723,17 +1860,45 @@ onBeforeUnmount(() => {
 .legend-item { display: flex; align-items: center; gap: 8px; line-height: 1.7; }
 .legend-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
 .legend-note { margin-top: 6px; color: var(--gray-400); font-size: 10px; }
+
+.btn-fullscreen-overlay {
+  position: absolute; top: 12px; right: 12px; z-index: 1001;
+  width: 36px; height: 36px; border-radius: var(--radius-md);
+  background: rgba(255,255,255,0.9); backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200); box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background 0.2s, transform 0.2s;
+}
+.btn-fullscreen-overlay:hover {
+  background: var(--white); transform: scale(1.05);
+}
+
 .map-loading-overlay {
-  position: absolute; inset: 0; z-index: 600;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: rgba(248, 250, 252, 0.75); color: var(--gray-500); font-size: 13px;
-  backdrop-filter: blur(2px);
-}
+    position: absolute; inset: 0; z-index: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    background: rgba(248, 250, 252, 0.75); color: var(--gray-500); font-size: 13px;
+    backdrop-filter: blur(2px);
+    }
+    .map-progress { width: 260px; max-width: 80%; display: flex; flex-direction: column; gap: 8px; }
+    .map-progress-track { height: 8px; background: var(--gray-200); border-radius: 999px; overflow: hidden; }
+    .map-progress-bar {
+      height: 100%; background: var(--primary); border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .map-progress-bar.is-indeterminate {
+      width: 40%; animation: mapProgressSlide 1.2s ease-in-out infinite;
+    }
+    @keyframes mapProgressSlide {
+      0% { margin-left: -45%; }
+      100% { margin-left: 105%; }
+    }
+    .map-progress-label { font-size: 12px; color: var(--gray-500); text-align: center; }
 .map-error {
-  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 600;
-  background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA;
-  padding: 8px 14px; border-radius: 8px; font-size: 12px; max-width: 90%;
-}
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 600;
+    background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA;
+    padding: 8px 14px; border-radius: 8px; font-size: 12px; max-width: 90%;
+    display: flex; align-items: center; gap: 8px;
+    }
 .mapa-popup { font-size: 13px; }
 .mapa-popup b { font-size: 14px; color: var(--gray-900); }
 .mapa-popup-sub { display: block; color: var(--gray-500); font-size: 11px; margin-top: 2px; }

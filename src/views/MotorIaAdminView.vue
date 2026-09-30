@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 import BusquedaTab from '../components/motoria/BusquedaTab.vue'
 import DocumentosTab from '../components/motoria/DocumentosTab.vue'
 import CalidadesTab from '../components/motoria/CalidadesTab.vue'
@@ -17,6 +18,7 @@ import DocChatModal from '../components/motoria/DocChatModal.vue'
 import { useModals } from '../composables/useModals'
 
 const route = useRoute()
+const auth = useAuthStore()
 const { pdfState, closePdf, docChatState, closeDocChat } = useModals()
 
 const TAB_MAP: Record<string, any> = {
@@ -31,6 +33,10 @@ const TAB_MAP: Record<string, any> = {
 
 const currentTab = computed(() => {
   const sub = route.params.tab as string
+  if (sub === 'tipos' && auth.idRol !== 1) return DocumentosTab
+  if (sub === 'llm' && auth.idRol !== 1) return DocumentosTab
+  if (sub === 'proveedores' && auth.idRol !== 1) return DocumentosTab
+  if (sub === 'uso' && auth.idRol !== 1) return DocumentosTab
   return TAB_MAP[sub] || BusquedaTab
 })
 </script>

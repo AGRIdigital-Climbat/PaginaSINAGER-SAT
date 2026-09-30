@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import type { ReporteResumen, ReporteEstadoFiltro } from '../types'
 import { useAuthStore } from './auth'
 import { edanLocalidadesService } from '../api/edanLocalidades'
-import { scopeParamsPorRol } from '../utils/scope'
+import { mergeScopeParams } from '../utils/scope'
 import { edanV2Service } from '../api/edanV2'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
 import { normalizarLocalidadDocumento } from '../utils/edanGrupos'
@@ -308,7 +308,9 @@ const isSyncing = ref(false)
     isLoading.value = true
     error.value = null
     try {
-      const localidades = await edanLocalidadesService.getFiltradasPaginado({ ...scopeParamsPorRol(), ...params as Record<string, any> })
+      // El alcance por rol manda: los params del componente solo pueden
+      // restringirlo, nunca ampliarlo (un null/undefined no puede borrar el scope).
+      const localidades = await edanLocalidadesService.getFiltradasPaginado(mergeScopeParams(params))
       reportes.value = localidades.map(localidadToReporte)
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar localidades'
