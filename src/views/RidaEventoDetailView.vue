@@ -1,0 +1,653 @@
+<template>
+  <div class="rida-page">
+    <!-- ═══════ CABECERA DEL RIDA ═══════ -->
+    <section class="rida-hero">
+      <div class="hero-top">
+        <div class="hero-texto">
+          <span class="hero-eyebrow">RIDA habilitados</span>
+          <h1 class="hero-title">RIDA #{{ id }}</h1>
+          <p class="hero-sub" v-if="evento">
+            <span v-if="evento.codigoEdan" class="hero-chip">EDAN {{ evento.codigoEdan }}</span>
+            <span v-if="evento.tipoEvento?.nombre">{{ evento.tipoEvento.nombre }}</span>
+          </p>
+        </div>
+
+        <div class="hero-derecha" v-if="evento">
+          <dl class="hero-meta">
+            <div class="hero-meta-item">
+              <dt>Ubicación</dt>
+              <dd>{{ ubicacion || '—' }}</dd>
+            </div>
+            <div class="hero-meta-item">
+              <dt>Habilitado</dt>
+              <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
+            </div>
+          </dl>
+          <div class="hero-acciones" v-if="claveEstado === 'habilitado'">
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="store.guardando"
+              @click="confirmarCierre"
+            >
+              Cerrar RIDA
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
+    <div v-if="store.error" class="rida-alert">{{ store.error }}</div>
+
+    <div v-if="evento?.anulado" class="rida-bloqueo rida-bloqueo-danger">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <div>
+        <strong>RIDA anulado</strong>
+        <p v-if="evento.motivoAnulacion">Motivo: {{ evento.motivoAnulacion }}</p>
+        <p v-else>Este RIDA fue anulado y ya no admite registros.</p>
+      </div>
+    </div>
+
+    <!-- ═══════ RESUMEN ═══════ -->
+    <div v-if="evento" class="rida-kpis">
+      <RidaKpiCard compact label="Localidades" :value="localidades.length" tone="rida" :icon="ICON_LOC" />
+      <RidaKpiCard compact label="Familias" :value="evento.nFamilias || 0" tone="success" :icon="ICON_FAM" />
+      <RidaKpiCard compact label="Integrantes" :value="evento.nIntegrantes || 0" tone="purple" :icon="ICON_PERS" />
+      <RidaKpiCard compact label="Necesidades" :value="evento.nNecesidades || 0" tone="info" :icon="ICON_NEC" />
+    </div>
+
+    <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
+    <div class="rida-seccion" v-if="evento && localidades.length">
+      <div class="rida-seccion-texto">
+        <h2>RIDA por localidad</h2>
+        <p>
+          El EDAN municipal se conformó por {{ localidades.length }}
+          {{ localidades.length === 1 ? 'comunidad' : 'comunidades' }}. En cada una se lleva su
+          propio registro de familias.
+        </p>
+      </div>
+      <span class="rida-count-badge">{{ filtradas.length }} de {{ localidades.length }}</span>
+    </div>
+
+    <!-- Filtro por estado (patrón de las demás rutas) -->
+    <div v-if="localidades.length" class="rida-segment">
+      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'todos' }" @click="filtroEstado = 'todos'">
+        Todas <span class="rida-seg-count">{{ localidades.length }}</span>
+      </button>
+      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'pendiente' }" @click="filtroEstado = 'pendiente'">
+        Pendientes <span class="rida-seg-count">{{ conteo('pendiente') }}</span>
+      </button>
+      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'proceso' }" @click="filtroEstado = 'proceso'">
+        En proceso <span class="rida-seg-count">{{ conteo('proceso') }}</span>
+      </button>
+      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'cerrado' }" @click="filtroEstado = 'cerrado'">
+        Cerradas <span class="rida-seg-count">{{ conteo('cerrado') }}</span>
+      </button>
+    </div>
+
+    <div v-if="localidades.length" class="toolbar">
+      <div class="search-box">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input v-model="busqueda" type="text" class="search-input" placeholder="Buscar por nombre de comunidad o localidad..." />
+        <button v-if="busqueda" type="button" class="search-clear" @click="busqueda = ''">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <span class="result-count">{{ filtradas.length }} de {{ localidades.length }}</span>
+    </div>
+
+    <RidaSkeleton v-if="store.loading && !localidades.length" :filas="3" height="120px" />
+
+    <div v-else-if="!localidades.length" class="rida-empty card">
+      <p v-if="evento">Este RIDA todavía no tiene localidades registradas.</p>
+      <p v-else>No se pudo cargar el RIDA.</p>
+    </div>
+
+    <div v-else-if="!filtradas.length" class="rida-empty card">
+      <p>Ninguna localidad coincide con los filtros.</p>
+      <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar filtros</button>
+    </div>
+
+    <div v-else class="rida-lista">
+      <article
+        v-for="l in filtradas"
+        :key="String(l.idFormulario ?? l.idEdanLocalidad)"
+        class="rida-row"
+        :class="`es-${claveEstadoFormularioDe(l)}`"
+      >
+        <div class="rida-row-main">
+          <div class="rida-row-titulo">
+            <span class="rida-row-icono">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+            <h3 class="rida-row-title">{{ l.localidad || 'Localidad' }}</h3>
+          </div>
+          <p class="rida-row-sub">
+            {{ [l.municipioNombre, l.departamentoNombre].filter(Boolean).join(' · ') || '—' }}
+            <span class="rida-row-id">#{{ l.idFormulario ?? l.idEdanLocalidad ?? '—' }}</span>
+          </p>
+        </div>
+
+        <div class="rida-row-stats">
+          <span class="rida-row-stat"><b>{{ l.nFamilias || 0 }}</b> familias</span>
+          <span class="rida-row-stat"><b>{{ l.nIntegrantes || 0 }}</b> integrantes</span>
+          <span class="rida-row-stat"><b>{{ l.nNecesidades || 0 }}</b> necesidades</span>
+        </div>
+
+        <div class="rida-row-estado">
+          <RidaEstadoBadge
+            tipo="formulario"
+            :codigo="l.estadoCodigo"
+            :nombre="l.estadoNombre"
+          />
+        </div>
+
+        <button
+          v-if="l.idFormulario"
+          type="button"
+          class="btn btn-sm rida-row-btn"
+          :class="claveEstadoFormularioDe(l) === 'cerrado' ? 'btn-ghost' : 'btn-primary'"
+          @click="abrirFormulario(l)"
+        >
+          {{ etiquetaAccion(l) }}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </article>
+    </div>
+
+    <ConfirmDialog />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useRidaEventosStore } from '../stores/ridaEventos'
+import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
+import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
+import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
+import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
+import { useConfirm } from '../composables/useConfirm'
+import { claveEstadoEvento, claveEstadoFormulario } from '../utils/rida'
+import type { ClaveEstadoFormulario } from '../utils/rida'
+import type { LocalidadEvento } from '../types/rida'
+
+const ICON_LOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+const ICON_FAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+const ICON_PERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>'
+const ICON_NEC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>'
+
+const route = useRoute()
+const router = useRouter()
+const store = useRidaEventosStore()
+const { confirmar } = useConfirm()
+
+const id = computed(() => Number(route.params.id))
+const evento = computed(() => store.eventoActivo)
+const localidades = computed<LocalidadEvento[]>(() => store.localidades)
+
+const busqueda = ref('')
+const filtroEstado = ref('todos')
+
+const ubicacion = computed(() =>
+  evento.value
+    ? [evento.value.municipio?.nombre, evento.value.provincia?.nombre, evento.value.departamento?.nombre]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+)
+
+const claveEstado = computed(() => (evento.value ? claveEstadoEvento(evento.value) : 'habilitado'))
+
+const filtradas = computed(() => {
+  const q = busqueda.value.trim().toLowerCase()
+  return localidades.value.filter((l) => {
+    if (filtroEstado.value !== 'todos' && claveEstadoFormularioDe(l) !== filtroEstado.value) return false
+    if (!q) return true
+    return [l.localidad, l.municipioNombre, l.departamentoNombre]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(q)
+  })
+})
+
+function claveEstadoFormularioDe(l: LocalidadEvento): ClaveEstadoFormulario {
+  return claveEstadoFormulario(l.estadoCodigo || l.estadoNombre)
+}
+
+function conteo(clave: ClaveEstadoFormulario): number {
+  return localidades.value.filter((l) => claveEstadoFormularioDe(l) === clave).length
+}
+
+function etiquetaAccion(l: LocalidadEvento): string {
+  const k = claveEstadoFormularioDe(l)
+  if (k === 'cerrado') return 'Ver registro'
+  if (k === 'proceso') return 'Continuar empadronamiento'
+  return 'Registrar familias'
+}
+
+function limpiarFiltros() {
+  busqueda.value = ''
+  filtroEstado.value = 'todos'
+}
+
+function fecha(f: string | null | undefined): string {
+  if (!f) return '—'
+  const d = new Date(f)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-BO')
+}
+
+function abrirFormulario(l: LocalidadEvento) {
+  if (!l.idFormulario) return
+  router.push({ name: 'rida-formulario-detalle', params: { id: String(l.idFormulario) } })
+}
+
+async function confirmarCierre() {
+  const e = evento.value
+  if (!e) return
+  const ok = await confirmar({
+    titulo: 'Cerrar RIDA',
+    mensaje: `Se cerrará el RIDA #${e.idEventoRida} (EDAN ${e.codigoEdan || e.idEdan}). Ya no se podrán registrar familias en sus localidades.`,
+    confirmText: 'Cerrar RIDA',
+    danger: false
+  })
+  if (ok) await store.cerrar(e.idEventoRida)
+}
+
+onMounted(async () => {
+  if (Number.isFinite(id.value) && id.value > 0) await store.abrirEvento(id.value)
+})
+</script>
+
+<style scoped>
+.rida-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ═══════ Cabecera ═══════ */
+.rida-hero {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 20px 22px;
+}
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px 28px;
+  flex-wrap: wrap;
+}
+.hero-derecha {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px 32px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 260px;
+}
+.hero-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--rida);
+}
+.hero-title {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--gray-800);
+  margin: 4px 0 0;
+}
+.hero-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--gray-500);
+  margin-top: 6px;
+}
+.hero-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--rida-light);
+  color: var(--rida-dark);
+  border: 1px solid #BAE6FD;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: monospace;
+}
+.hero-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.hero-meta-item {
+  padding-left: 14px;
+  border-left: 2px solid var(--gray-200);
+}
+.hero-meta-item dt {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--gray-400);
+}
+.hero-meta-item dd {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-700);
+  margin: 2px 0 0;
+  white-space: nowrap;
+}
+
+/* ═══════ Avisos ═══════ */
+.rida-toast {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rida-toast.ok { background: var(--success-light); color: var(--success-dark); }
+.rida-toast.error { background: var(--danger-light); color: var(--danger-dark); }
+.rida-alert {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--danger-light);
+  color: var(--danger-dark);
+  font-size: 13px;
+}
+.rida-bloqueo {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--danger-light);
+  border-left: 4px solid var(--danger);
+  background: var(--danger-light);
+  color: var(--gray-800);
+}
+.rida-bloqueo svg { color: var(--danger); flex-shrink: 0; margin-top: 2px; }
+.rida-bloqueo strong { font-size: 14px; font-weight: 700; }
+.rida-bloqueo p { font-size: 13px; color: var(--gray-600); margin-top: 2px; }
+
+/* ═══════ KPIs ═══════ */
+.rida-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+/* ═══════ Sección: RIDA por localidad ═══════ */
+.rida-seccion {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.rida-seccion-texto h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--gray-800);
+  margin: 0;
+}
+.rida-seccion-texto p {
+  font-size: 12.5px;
+  color: var(--gray-500);
+  margin: 4px 0 0;
+  max-width: 640px;
+}
+.rida-count-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rida-dark);
+  background: var(--rida-light);
+  border: 1px solid #BAE6FD;
+  border-radius: 999px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+
+/* ═══════ Filtro por estado ═══════ */
+.rida-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius);
+  padding: 4px;
+  box-shadow: var(--shadow-sm);
+}
+.rida-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+.rida-seg:hover { color: var(--gray-700); background: var(--gray-50); }
+.rida-seg.active { background: var(--gray-800); color: #fff; }
+.rida-seg-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--gray-200);
+  color: var(--gray-600);
+}
+.rida-seg.active .rida-seg-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+/* ═══════ Buscador ═══════ */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 480px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  transition: var(--transition);
+}
+.search-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-100);
+}
+.search-input {
+  border: none;
+  outline: none;
+  padding: 9px 0;
+  font-family: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: var(--gray-800);
+  flex: 1;
+}
+.search-clear {
+  border: none;
+  background: transparent;
+  color: var(--gray-400);
+  cursor: pointer;
+  padding: 3px;
+  display: flex;
+}
+.search-clear:hover { color: var(--gray-600); }
+.result-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-400);
+  white-space: nowrap;
+}
+
+/* ═══════ Lista de localidades (filas) ═══════ */
+.rida-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rida-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-left: 4px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  padding: 13px 18px;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition);
+}
+.rida-row:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--gray-300);
+  border-left-color: var(--rida);
+}
+.rida-row.es-pendiente { border-left-color: var(--warning); }
+.rida-row.es-proceso { border-left-color: var(--success); }
+.rida-row.es-cerrado { border-left-color: var(--gray-400); }
+.rida-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.rida-row-titulo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.rida-row-icono {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--rida-light);
+  color: var(--rida);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rida-row-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gray-800);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rida-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--gray-500);
+  margin: 4px 0 0;
+  padding-left: 37px;
+}
+.rida-row-id {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gray-500);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.rida-row-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.rida-row-stat {
+  font-size: 12.5px;
+  color: var(--gray-500);
+  white-space: nowrap;
+  padding: 5px 11px;
+  background: var(--gray-50);
+  border-radius: 999px;
+}
+.rida-row-stat b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--rida-dark);
+  margin-right: 3px;
+}
+.rida-row-estado {
+  width: 112px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.rida-row-btn {
+  width: 232px;
+  flex-shrink: 0;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* ═══════ Vacíos ═══════ */
+.rida-empty {
+  text-align: center;
+  color: var(--gray-500);
+  padding: 40px 16px;
+}
+
+@media (max-width: 900px) {
+  .rida-row { flex-wrap: wrap; gap: 12px; }
+  .rida-row-main { flex-basis: 100%; }
+  .rida-row-sub { padding-left: 0; }
+  .rida-row-stats { flex-wrap: wrap; }
+  .rida-row-estado { width: auto; }
+  .rida-row-btn { flex: 1; width: auto; min-width: 180px; }
+}
+@media (max-width: 768px) {
+  .hero-top { flex-direction: column; align-items: flex-start; }
+  .hero-derecha { justify-content: flex-start; min-width: 0; }
+  .hero-meta-item dd { white-space: normal; }
+  .rida-seccion { flex-direction: column; align-items: flex-start; }
+  .toolbar { flex-wrap: wrap; }
+  .search-box { max-width: none; flex-basis: 100%; }
+}
+</style>

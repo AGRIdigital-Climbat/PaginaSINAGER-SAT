@@ -3,8 +3,8 @@ import { useAuthStore } from '../stores/auth'
 /**
  * Parámetros de alcance geográfico según el rol del usuario.
  * Como el backend no restringe estos GET, el frontend fuerza el alcance:
- * - Roles 1/2 (nacional): sin restricción, { }.
- * - Roles 3/4/5 (departamento): id_departamento del usuario.
+ * - Roles 1/2/3/4 (nacional): sin restricción, { }.
+ * - Roles 5/9 (departamento): id_departamento del usuario.
  * - Roles 6/7/8 (municipio): id_municipio (+ provincia/departamento) del usuario.
  */
 export function scopeParamsPorRol(): Record<string, any> {
@@ -17,9 +17,29 @@ export function scopeParamsPorRol(): Record<string, any> {
     if (auth.idDepartamento) p.id_departamento = auth.idDepartamento
     return p
   }
-  if (rol === 3 || rol === 4 || rol === 5) {
+  if (rol === 5 || rol === 9) {
     if (auth.idDepartamento) p.id_departamento = auth.idDepartamento
     return p
   }
   return {}
+}
+
+const GEO_KEYS = ['id_departamento', 'id_provincia', 'id_municipio'] as const
+
+/**
+ * Combina los filtros del componente con el alcance del rol sin que puedan
+ * ampliarlo: una geo-key del componente solo wins si trae valor; si viene
+ * `null`/`undefined` se conserva (o se descarta) la del alcance, nunca lo borra.
+ * El resto de parámetros (tipo de evento, fechas, etc.) pasan tal cual.
+ */
+export function mergeScopeParams(params: Record<string, any> = {}): Record<string, any> {
+  const scope = scopeParamsPorRol()
+  const query: Record<string, any> = { ...params }
+  for (const k of GEO_KEYS) {
+    if (query[k] == null) {
+      if (scope[k] != null) query[k] = scope[k]
+      else delete query[k]
+    }
+  }
+  return query
 }

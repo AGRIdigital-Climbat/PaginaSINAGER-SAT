@@ -37,11 +37,14 @@
               <router-link
                 v-for="item in section.items.filter(i => i.visible !== false)"
                 :key="item.to"
-                :to="item.to"
+                :to="item.disabled ? '' : item.to"
                 class="nav-item"
-                 :class="{ active: isActive(item.to) }"
-                :title="item.label"
-                @click="mobileOpen = false"
+                 :class="{
+                   active: isActive(item),
+                   'nav-item-disabled': item.disabled
+                 }"
+                :title="item.disabled ? item.disabledReason : item.label"
+                @click="mobileOpen = false; if (item.disabled) $event.preventDefault()"
               >
                 <span class="nav-icon" v-html="item.icon"></span>
                 <span class="nav-label" v-if="!sidebarCollapsed">{{ item.label }}</span>
@@ -72,7 +75,7 @@
             </svg>
           </button>
         </div>
-         <div class="topbar-title">{{ pageTitle || 'SINAGER-SAT' }}</div>
+         <div class="topbar-title">{{ mobileTitle }}</div>
         <div class="topbar-actions">
           <router-link to="/" class="btn-ghost btn-icon" title="Página principal">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -102,7 +105,16 @@
               <span>Volver</span>
             </button>
           </Transition>
-          <div class="content-header-title">{{ pageTitle }}</div>
+          <div class="content-header-title">
+            <span v-if="pageCrumbs.length" class="content-header-crumb">
+              <template v-for="(c, i) in pageCrumbs" :key="i">
+                <span v-if="i > 0" class="crumb-sep">›</span>
+                <router-link v-if="c.to" :to="c.to" class="crumb-item crumb-link">{{ c.label }}</router-link>
+                <span v-else class="crumb-item">{{ c.label }}</span>
+              </template>
+            </span>
+            <span v-if="pageTitle" class="content-header-name">{{ pageTitle }}</span>
+          </div>
         </div>
         <div class="content-header-actions">
           <router-link to="/" class="btn btn-ghost btn-sm" title="Volver a la página principal">
@@ -150,10 +162,12 @@ import { useAuthStore } from '../../stores/auth'
 import { useReportesStore } from '../../stores/reportes'
 import { useEdanStore } from '../../stores/edan'
 import { useCatalogosStore } from '../../stores/catalogos'
+import { useRidaStore } from '../../stores/rida'
 
 const auth = useAuthStore()
 const reportes = useReportesStore()
 const edan = useEdanStore()
+const rida = useRidaStore()
 const catalogos = useCatalogosStore()
 const route = useRoute()
 const router = useRouter()
@@ -176,7 +190,7 @@ function toggleSection(title: string) {
   openSections.value[title] = !openSections.value[title]
 }
 
-const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2)
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9)
 
 const showBack = computed(() => !ROOT_ROUTES.has(route.path))
 
@@ -195,8 +209,8 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/edanmunicipal/firma',
   '/sinagersat/edanmunicipal/documentos',
   '/sinagersat/edanmunicipal/mapa-calor',
-  '/sinagersat/rida/nuevo',
-  '/sinagersat/rida/historial',
+  '/sinagersat/rida/eventos',
+  '/sinagersat/rida/personas',
   '/sinagersat/motor-ia/biblioteca',
   '/sinagersat/motor-ia/tipos',
   '/sinagersat/motor-ia/llm',
@@ -207,6 +221,30 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/censo',
   '/sinagersat/perfil'
 ])
+
+/** Ruta jerárquica en el header para rutas de 2º y 3º nivel (RIDA). Los niveles con `to` son navegables. */
+type Crumb = { label: string; to?: string }
+
+const pageCrumbs = computed<Crumb[]>(() => {
+  const path = route.path
+  const inicio: Crumb = { label: 'RIDA habilitados', to: '/sinagersat/rida' }
+  if (path.match(/\/sinagersat\/rida\/formulario\//)) {
+    const f = rida.formularioActivo
+    const crumbs: Crumb[] = [inicio]
+    if (f?.idEventoRida) crumbs.push({ label: `RIDA #${f.idEventoRida}`, to: `/sinagersat/rida/evento/${f.idEventoRida}` })
+    crumbs.push({ label: f?.localidadNombre || `Formulario #${route.params.id}` })
+    return crumbs
+  }
+  if (path.match(/\/sinagersat\/rida\/evento\//)) {
+    return [inicio, { label: `RIDA #${route.params.id}` }]
+  }
+  return []
+})
+
+/** Título para el topbar móvil: si la vista no define título, usa el último nivel de la miga. */
+const mobileTitle = computed(
+  () => pageTitle.value || pageCrumbs.value[pageCrumbs.value.length - 1] || 'SINAGER-SAT'
+)
 
 const pageTitle = computed(() => {
   const path = route.path
@@ -227,8 +265,10 @@ const pageTitle = computed(() => {
   if (path.endsWith('/edanmunicipal/documentos')) return 'Documentos'
   if (path.endsWith('/edanmunicipal/mapa-calor')) return 'Mapa de calor'
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
-  if (path.endsWith('/rida/nuevo')) return 'Nuevo Registro RIDA'
-  if (path.endsWith('/rida/historial')) return 'Historial RIDA'
+  if (path.match(/\/sinagersat\/rida\/formulario\//)) return ''
+  if (path.match(/\/sinagersat\/rida\/evento\//)) return ''
+  if (path.endsWith('/rida/personas')) return 'Buscar Personas RIDA'
+  if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA habilitados'
   if (path.endsWith('/motor-ia/biblioteca')) return 'Biblioteca'
   if (path.endsWith('/motor-ia/tipos')) return 'Tipos de norma'
   if (path.endsWith('/motor-ia/llm')) return 'Modo IA'
@@ -280,13 +320,24 @@ const userInitials = computed(() => {
   return (parts[0]?.[0] || '') + (parts[1]?.[0] || '') || 'U'
 })
 
+interface MenuItem {
+  to: string
+  label: string
+  icon: string
+  visible?: boolean
+  disabled?: boolean
+  disabledReason?: string
+  /** Prefijos extra para mantener el item marcado en sus vistas hijas. */
+  match?: string[]
+}
+
 const menuSections = computed(() => {
   const rol = auth.idRol
-  const canRea = rol === 1 || rol === 2 || rol === 6 || rol === 7
+  const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 7 || rol === 9
   const canEdan = rol !== 7
-  const canRida = rol === 1 || rol === 2
+  const canRida = rol === 1 || rol === 6 || rol === 7 || rol === 8 || rol === 9
 
-  return [
+  const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
     {
       title: 'EDAN Localidad',
       visible: canRea,
@@ -294,6 +345,7 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/edanlocal/nuevo',
           label: 'Nuevo Reporte',
+          visible: rol !== 2 && rol !== 3 && rol !== 4 && rol !== 9,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
@@ -354,14 +406,16 @@ const menuSections = computed(() => {
       visible: canRida,
       items: [
         {
-          to: '/sinagersat/rida/nuevo',
-          label: 'Nuevo Registro',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
+          to: '/sinagersat/rida/eventos',
+          match: ['/sinagersat/rida/eventos', '/sinagersat/rida/evento', '/sinagersat/rida/formulario'],
+          label: 'RIDA habilitados',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
         },
         {
-          to: '/sinagersat/rida/historial',
-          label: 'Historial',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
+          to: '/sinagersat/rida/personas',
+          match: ['/sinagersat/rida/personas'],
+          label: 'Buscar Personas',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
         }
       ]
     },
@@ -377,19 +431,19 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/motor-ia/tipos',
           label: 'Tipos de norma',
-          visible: rol === 1 || rol === 2,
+          visible: rol === 1,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/llm',
           label: 'Modo IA',
-          visible: rol === 1 || rol === 2,
+          visible: rol === 1,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/proveedores',
           label: 'Proveedores de IA',
-          visible: rol === 1 || rol === 2,
+          visible: rol === 1,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h2"/><path d="M6 13h12"/><path d="M22 15V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v9"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>'
         },
         {
@@ -412,7 +466,6 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/ajustes/catalogos',
           label: 'Catálogos',
-          visible: rol === 1,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>'
         },
         {
@@ -428,10 +481,19 @@ const menuSections = computed(() => {
       ]
     }
   ]
+  return sections
 })
 
-function isActive(path: string) {
-  return route.path === path || route.path.startsWith(`${path}/`)
+/**
+ * `item.to` puede traer query string, que `route.path` nunca contiene, por eso
+ * se compara contra `route.fullPath` en ese caso. `item.match` son prefijos
+ * extra para que un item siga marcado al estar en sus vistas hijas
+ * (evento -> localidad -> formulario), sin encender dos items a la vez.
+ */
+function isActive(item: { to: string; match?: string[] }) {
+  if (item.to.includes('?')) return route.fullPath === item.to
+  const bases = item.match?.length ? item.match : [item.to.split('?')[0]]
+  return bases.some((base) => route.path === base || route.path.startsWith(`${base}/`))
 }
 
 function handleLogout() {
@@ -661,6 +723,16 @@ onMounted(() => {
   color: var(--primary);
 }
 
+.nav-item-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nav-item-disabled:hover {
+  background: transparent;
+  color: var(--gray-500);
+}
+
 .nav-item.active .nav-icon {
   color: var(--primary);
 }
@@ -769,9 +841,46 @@ onMounted(() => {
 }
 
 .content-header-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.content-header-crumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--gray-400);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.content-header-crumb .crumb-sep { color: var(--gray-300); flex-shrink: 0; }
+.content-header-crumb .crumb-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.content-header-crumb .crumb-item:last-child {
+  font-weight: 700;
+  color: var(--gray-900);
+}
+/* La miga solo es clickeable: hereda el color/tipografía original del crumb. */
+.content-header-crumb .crumb-link,
+.content-header-crumb .crumb-link:visited,
+.content-header-crumb .crumb-link:hover {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.content-header-name {
   font-size: 18px;
   font-weight: 700;
   color: var(--gray-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .content-header-actions {

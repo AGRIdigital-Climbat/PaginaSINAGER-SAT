@@ -46,7 +46,8 @@ const router = createRouter({
         {
           path: 'edanlocal/nuevo',
           name: 'edanlocal-nuevo',
-          component: () => import('../views/ReporteFormView.vue')
+          component: () => import('../views/ReporteFormView.vue'),
+          meta: { excluirRoles: [2, 3, 4, 9] }
         },
         {
           path: 'edanlocal/historial',
@@ -144,17 +145,40 @@ const router = createRouter({
         {
           path: 'rida',
           name: 'rida',
-          redirect: '/sinagersat/rida/historial'
+          redirect: '/sinagersat/rida/eventos'
         },
         {
           path: 'rida/nuevo',
           name: 'rida-nuevo',
-          component: () => import('../views/RidaPlaceholderView.vue')
+          redirect: '/sinagersat/rida/eventos'
         },
         {
+          // Ruta legacy: el query ?nuevo=1 se descarta aquí y ya no dispara ninguna acción.
           path: 'rida/historial',
           name: 'rida-historial',
-          component: () => import('../views/RidaPlaceholderView.vue')
+          redirect: { path: '/sinagersat/rida/eventos' }
+        },
+        {
+          path: 'rida/eventos',
+          name: 'rida-eventos',
+          component: () => import('../views/RidaEventosView.vue')
+        },
+        {
+          path: 'rida/personas',
+          name: 'rida-personas',
+          component: () => import('../views/RidaPersonasView.vue')
+        },
+        {
+          path: 'rida/evento/:id',
+          name: 'rida-evento-detalle',
+          component: () => import('../views/RidaEventoDetailView.vue'),
+          props: true
+        },
+        {
+          path: 'rida/formulario/:id',
+          name: 'rida-formulario-detalle',
+          component: () => import('../views/RidaFormularioDetailView.vue'),
+          props: true
         },
 
         /* ── Motor IA (Admin) ── */
@@ -184,8 +208,7 @@ const router = createRouter({
         {
           path: 'ajustes/catalogos',
           name: 'ajustes-catalogos',
-          component: () => import('../views/CatalogosAdminView.vue'),
-          meta: { requiresSuperadmin: true }
+          component: () => import('../views/CatalogosAdminView.vue')
         },
         {
           path: 'censo',
@@ -213,10 +236,16 @@ router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     next({ name: 'login', query: { redirect: to.fullPath } })
-  } else if (to.meta.requiresAdmin && !(auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 6)) {
+  } else if (Array.isArray(to.meta.excluirRoles) && to.meta.excluirRoles.includes(auth.idRol)) {
     next({ name: 'edanlocal-graficos' })
-  } else if (to.meta.requiresSuperadmin && auth.idRol !== 1) {
-    next({ name: 'edanlocal-graficos' })
+  } else if (to.path === '/sinagersat/motor-ia/tipos' && auth.idRol !== 1) {
+    next('/sinagersat/motor-ia/biblioteca')
+  } else if (to.path === '/sinagersat/motor-ia/llm' && auth.idRol !== 1) {
+    next('/sinagersat/motor-ia/biblioteca')
+  } else if (to.path === '/sinagersat/motor-ia/proveedores' && auth.idRol !== 1) {
+    next('/sinagersat/motor-ia/biblioteca')
+  } else if (to.path === '/sinagersat/motor-ia/uso' && auth.idRol !== 1) {
+    next('/sinagersat/motor-ia/biblioteca')
   } else if (to.meta.requiresGuest && auth.isAuthenticated) {
     next({ name: 'edanlocal-graficos' })
   } else {

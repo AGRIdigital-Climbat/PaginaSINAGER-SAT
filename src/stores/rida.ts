@@ -1,0 +1,312 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { ridaService } from '../api/rida'
+import { mergeScopeParams } from '../utils/scope'
+import {
+  ALBERGUES_PROVISIONAL,
+  DISCAPACIDADES_PROVISIONAL,
+  PARENTESCOS_PROVISIONAL
+} from '../utils/rida'
+import type {
+  Familia,
+  FamiliaCreate,
+  FormularioRida,
+  FormularioRidaCreate,
+  Integrante,
+  IntegranteCreate,
+  RidaCatalogoItem,
+  RidaFormulariosFiltro,
+  UbicacionFamilia,
+  UbicacionFamiliaCreate
+} from '../types/rida'
+
+function errMsg(e: any): string {
+  return (
+    e.response?.data?.detail ||
+    e.response?.data?.message ||
+    (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')
+      ? 'Sin conexión al servidor. Verifica tu red.'
+      : e.message) ||
+    'Ocurrió un error'
+  )
+}
+
+export const useRidaStore = defineStore('rida', () => {
+  const formularios = ref<FormularioRida[]>([])
+  const formularioActivo = ref<FormularioRida | null>(null)
+  const familiaActiva = ref<Familia | null>(null)
+
+  const loading = ref(false)
+  const guardando = ref(false)
+  const error = ref('')
+  const mensaje = ref('')
+  const mensajeTipo = ref<'ok' | 'error'>('ok')
+
+  const parentescos = ref<RidaCatalogoItem[]>([...PARENTESCOS_PROVISIONAL])
+  const discapacidades = ref<RidaCatalogoItem[]>([...DISCAPACIDADES_PROVISIONAL])
+  const albergues = ref<RidaCatalogoItem[]>([...ALBERGUES_PROVISIONAL])
+  const estadosFormulario = ref<RidaCatalogoItem[]>([])
+  const catalogosCargados = ref(false)
+
+  const familias = computed<Familia[]>(() => formularioActivo.value?.familias ?? [])
+  const integrantes = computed<Integrante[]>(() => familiaActiva.value?.integrantes ?? [])
+  const ubicaciones = computed<UbicacionFamilia[]>(() => familiaActiva.value?.ubicaciones ?? [])
+
+  function notificar(texto: string, tipo: 'ok' | 'error' = 'ok') {
+    mensaje.value = texto
+    mensajeTipo.value = tipo
+    setTimeout(() => {
+      if (mensaje.value === texto) mensaje.value = ''
+    }, 4000)
+  }
+
+  function parentescoNombre(id: number | null): string {
+    if (!id) return '—'
+    return parentescos.value.find((p) => p.id === id)?.nombre || `#${id}`
+  }
+
+  function discapacidadNombre(id: number | null): string {
+    if (!id) return '—'
+    return discapacidades.value.find((p) => p.id === id)?.nombre || `#${id}`
+  }
+
+  function albergueNombre(id: number | null): string {
+    if (!id) return '—'
+    return albergues.value.find((p) => p.id === id)?.nombre || `#${id}`
+  }
+
+  async function cargarCatalogos(): Promise<void> {
+    if (catalogosCargados.value) return
+    const [par, dis, alb, est] = await Promise.allSettled([
+      ridaService.catalogoParentesco(),
+      ridaService.catalogoTipoDiscapacidad(),
+      ridaService.catalogoTipoAlbergue(),
+      ridaService.catalogoEstadoFormulario()
+    ])
+    if (par.status === 'fulfilled' && par.value.length) parentescos.value = par.value
+    if (dis.status === 'fulfilled' && dis.value.length) discapacidades.value = dis.value
+    if (alb.status === 'fulfilled' && alb.value.length) albergues.value = alb.value
+    if (est.status === 'fulfilled' && est.value.length) estadosFormulario.value = est.value
+    catalogosCargados.value = true
+  }
+
+  /* ═══════ Formularios ═══════ */
+  async function cargarFormularios(filtros: RidaFormulariosFiltro = {}): Promise<void> {
+    loading.value = true
+    error.value = ''
+    try {
+      formularios.value = await ridaService.listarFormularios(mergeScopeParams(filtros))
+    } catch (e: any) {
+      error.value = errMsg(e)
+      formularios.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function cargarMisFormularios(filtros: RidaFormulariosFiltro = {}): Promise<void> {
+    loading.value = true
+    error.value = ''
+    try {
+      formularios.value = await ridaService.misFormularios(mergeScopeParams(filtros))
+    } catch (e: any) {
+      error.value = errMsg(e)
+      formularios.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function crearFormulario(payload: FormularioRidaCreate): Promise<FormularioRida | null> {
+    guardando.value = true
+    try {
+      const creado = await ridaService.crearFormulario(payload)
+      formularioActivo.value = creado
+      notificar('Formulario RIDA creado correctamente')
+      return creado
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return null
+    } finally {
+      guardando.value = false
+    }
+  }
+
+  async function abrirFormulario(idFormulario: number): Promise<FormularioRida | null> {
+    loading.value = true
+    error.value = ''
+    try {
+      formularioActivo.value = await ridaService.obtenerFormulario(idFormulario)
+      return formularioActivo.value
+    } catch (e: any) {
+      error.value = errMsg(e)
+      return null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function cerrarFormulario() {
+    formularioActivo.value = null
+    familiaActiva.value = null
+  }
+
+  /* ═══════ Familias ═══════ */
+  async function crearFamilia(idFormulario: number, payload: FamiliaCreate): Promise<Familia | null> {
+    guardando.value = true
+    try {
+      const creada = await ridaService.crearFamilia(idFormulario, payload)
+      if (formularioActivo.value) {
+        formularioActivo.value.familias = [...formularioActivo.value.familias, creada]
+      }
+      notificar('Familia registrada correctamente')
+      return creada
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return null
+    } finally {
+      guardando.value = false
+    }
+  }
+
+  async function abrirFamilia(idFamilia: number): Promise<Familia | null> {
+    loading.value = true
+    error.value = ''
+    try {
+      familiaActiva.value = await ridaService.obtenerFamilia(idFamilia)
+      return familiaActiva.value
+    } catch (e: any) {
+      error.value = errMsg(e)
+      return null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function cerrarFamilia() {
+    familiaActiva.value = null
+  }
+
+  async function eliminarFamilia(idFamilia: number): Promise<boolean> {
+    try {
+      await ridaService.eliminarFamilia(idFamilia)
+      if (formularioActivo.value) {
+        formularioActivo.value.familias = formularioActivo.value.familias.filter(
+          (f) => f.idFamilia !== idFamilia
+        )
+      }
+      notificar('Familia eliminada')
+      return true
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return false
+    }
+  }
+
+  /* ═══════ Integrantes ═══════ */
+  async function crearIntegrante(idFamilia: number, payload: IntegranteCreate): Promise<Integrante | null> {
+    guardando.value = true
+    try {
+      const creado = await ridaService.crearIntegrante(idFamilia, payload)
+      if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
+        familiaActiva.value.integrantes = [...familiaActiva.value.integrantes, creado]
+      }
+      notificar('Integrante registrado')
+      return creado
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return null
+    } finally {
+      guardando.value = false
+    }
+  }
+
+  async function actualizarIntegrante(
+    idIntegrante: number,
+    payload: Partial<IntegranteCreate>
+  ): Promise<Integrante | null> {
+    guardando.value = true
+    try {
+      const actualizado = await ridaService.actualizarIntegrante(idIntegrante, payload)
+      if (familiaActiva.value) {
+        familiaActiva.value.integrantes = familiaActiva.value.integrantes.map((i) =>
+          i.idIntegrante === idIntegrante ? actualizado : i
+        )
+      }
+      notificar('Integrante actualizado')
+      return actualizado
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return null
+    } finally {
+      guardando.value = false
+    }
+  }
+
+  async function eliminarIntegrante(idIntegrante: number): Promise<boolean> {
+    try {
+      await ridaService.eliminarIntegrante(idIntegrante)
+      if (familiaActiva.value) {
+        familiaActiva.value.integrantes = familiaActiva.value.integrantes.filter(
+          (i) => i.idIntegrante !== idIntegrante
+        )
+      }
+      notificar('Integrante eliminado')
+      return true
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return false
+    }
+  }
+
+  /* ═══════ Ubicaciones ═══════ */
+  async function crearUbicacion(idFamilia: number, payload: UbicacionFamiliaCreate): Promise<UbicacionFamilia | null> {
+    try {
+      const creada = await ridaService.crearUbicacion(idFamilia, payload)
+      if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
+        familiaActiva.value.ubicaciones = [...familiaActiva.value.ubicaciones, creada]
+      }
+      notificar('Ubicación agregada')
+      return creada
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return null
+    }
+  }
+
+  return {
+    formularios,
+    formularioActivo,
+    familiaActiva,
+    loading,
+    guardando,
+    error,
+    mensaje,
+    mensajeTipo,
+    parentescos,
+    discapacidades,
+    albergues,
+    estadosFormulario,
+    familias,
+    integrantes,
+    ubicaciones,
+    parentescoNombre,
+    discapacidadNombre,
+    albergueNombre,
+    notificar,
+    cargarCatalogos,
+    cargarFormularios,
+    cargarMisFormularios,
+    crearFormulario,
+    abrirFormulario,
+    cerrarFormulario,
+    crearFamilia,
+    abrirFamilia,
+    cerrarFamilia,
+    eliminarFamilia,
+    crearIntegrante,
+    actualizarIntegrante,
+    eliminarIntegrante,
+    crearUbicacion
+  }
+})
