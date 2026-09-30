@@ -47,6 +47,7 @@
                   <tr>
                     <th>Artículo</th>
                     <th>Categoría</th>
+                    <th class="rn-off">ID offline</th>
                     <th class="rn-num">Cantidad</th>
                     <th class="rn-num">Prioridad</th>
                     <th class="rn-num">Estado</th>
@@ -57,6 +58,12 @@
                   <tr v-for="(n, idx) in store.necesidades" :key="n.idNecesidad" :class="{ 'rn-alt': idx % 2 === 1 }">
                     <td><strong>{{ n.articuloNombre || `#${n.idArticulo}` }}</strong></td>
                     <td>{{ n.categoriaNombre || '—' }}</td>
+                    <td class="rn-off">
+                      <span v-if="n.idNecesidadOff" class="rn-off-id" :title="n.idNecesidadOff">
+                        {{ cortoUuid(n.idNecesidadOff) }}
+                      </span>
+                      <span v-else class="rn-none" title="Registrada antes de generar el id offline">—</span>
+                    </td>
                     <td class="rn-num">{{ n.cantidad }} <span class="rn-um">{{ n.unidadDeMedida || '' }}</span></td>
                     <td class="rn-num"><span class="rn-prio" :class="`p${n.prioridad}`">{{ n.prioridad }}</span></td>
                     <td class="rn-num">
@@ -82,7 +89,7 @@
                     </td>
                   </tr>
                   <tr v-if="!store.necesidades.length">
-                    <td colspan="6" class="rn-empty">Sin necesidades registradas.</td>
+                    <td colspan="7" class="rn-empty">Sin necesidades registradas.</td>
                   </tr>
                 </tbody>
               </table>
@@ -414,6 +421,11 @@ async function toggleEstado(n: Necesidad) {
   emit('saved')
 }
 
+/** UUID abreviado para la tabla; el valor completo va en el title. */
+function cortoUuid(uuid: string): string {
+  return uuid.length > 13 ? `${uuid.slice(0, 8)}…` : uuid
+}
+
 async function confirmarEliminar(n: Necesidad) {
   const ok = await confirmar({
     titulo: 'Eliminar necesidad',
@@ -693,9 +705,28 @@ async function confirmarEliminar(n: Necesidad) {
   border-radius: var(--radius-md);
   background: var(--white);
 }
+.rn-off-id {
+  display: inline-block;
+  max-width: 92px;
+  font-family: monospace;
+  font-size: 11.5px;
+  color: var(--rida-dark);
+  background: var(--rida-light);
+  border: 1px solid #BAE6FD;
+  border-radius: 5px;
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
+}
+.rn-none {
+  color: var(--gray-300);
+  font-weight: 700;
+}
 .rn-table {
   width: 100%;
-  min-width: 680px;
+  min-width: 780px;
   border-collapse: collapse;
   border-spacing: 0;
   font-size: 13px;

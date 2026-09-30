@@ -200,6 +200,7 @@ export interface RidaEdanAprobado {
 
 export interface PersonaBusqueda {
   idIntegrante?: number | null
+  idIntegranteOff?: string | null
   idFamilia?: number | null
   idEdanLocalidad?: number | null
   nombre?: string | null

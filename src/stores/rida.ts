@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { ridaService } from '../api/rida'
 import { mergeScopeParams } from '../utils/scope'
+import { resolverIdOffline } from '../utils/offlineId'
 import {
   ALBERGUES_PROVISIONAL,
   DISCAPACIDADES_PROVISIONAL,
@@ -154,8 +155,13 @@ export const useRidaStore = defineStore('rida', () => {
   /* ═══════ Familias ═══════ */
   async function crearFamilia(idFormulario: number, payload: FamiliaCreate): Promise<Familia | null> {
     guardando.value = true
+    const idFamiliaOff = resolverIdOffline(payload.idFamiliaOff)
     try {
-      const creada = await ridaService.crearFamilia(idFormulario, payload)
+      const creada = await ridaService.crearFamilia(idFormulario, {
+        ...payload,
+        idFamiliaOff
+      })
+      creada.idFamiliaOff = creada.idFamiliaOff ?? idFamiliaOff
       if (formularioActivo.value) {
         formularioActivo.value.familias = [...formularioActivo.value.familias, creada]
       }
@@ -206,8 +212,13 @@ export const useRidaStore = defineStore('rida', () => {
   /* ═══════ Integrantes ═══════ */
   async function crearIntegrante(idFamilia: number, payload: IntegranteCreate): Promise<Integrante | null> {
     guardando.value = true
+    const idIntegranteOff = resolverIdOffline(payload.idIntegranteOff)
     try {
-      const creado = await ridaService.crearIntegrante(idFamilia, payload)
+      const creado = await ridaService.crearIntegrante(idFamilia, {
+        ...payload,
+        idIntegranteOff
+      })
+      creado.idIntegranteOff = creado.idIntegranteOff ?? idIntegranteOff
       if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
         familiaActiva.value.integrantes = [...familiaActiva.value.integrantes, creado]
       }
@@ -226,8 +237,13 @@ export const useRidaStore = defineStore('rida', () => {
     payload: Partial<IntegranteCreate>
   ): Promise<Integrante | null> {
     guardando.value = true
+    // El id offline es la identidad estable del registro: nunca se envía en una
+    // edición, solo se crea una vez en el alta.
+    const { idIntegranteOff: _of, ...datos } = payload
+    const anterior = familiaActiva.value?.integrantes.find((i) => i.idIntegrante === idIntegrante)
     try {
-      const actualizado = await ridaService.actualizarIntegrante(idIntegrante, payload)
+      const actualizado = await ridaService.actualizarIntegrante(idIntegrante, datos)
+      actualizado.idIntegranteOff = actualizado.idIntegranteOff ?? anterior?.idIntegranteOff ?? null
       if (familiaActiva.value) {
         familiaActiva.value.integrantes = familiaActiva.value.integrantes.map((i) =>
           i.idIntegrante === idIntegrante ? actualizado : i
@@ -261,8 +277,13 @@ export const useRidaStore = defineStore('rida', () => {
 
   /* ═══════ Ubicaciones ═══════ */
   async function crearUbicacion(idFamilia: number, payload: UbicacionFamiliaCreate): Promise<UbicacionFamilia | null> {
+    const idUbicacionOff = resolverIdOffline(payload.idUbicacionOff)
     try {
-      const creada = await ridaService.crearUbicacion(idFamilia, payload)
+      const creada = await ridaService.crearUbicacion(idFamilia, {
+        ...payload,
+        idUbicacionOff
+      })
+      creada.idUbicacionOff = creada.idUbicacionOff ?? idUbicacionOff
       if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
         familiaActiva.value.ubicaciones = [...familiaActiva.value.ubicaciones, creada]
       }

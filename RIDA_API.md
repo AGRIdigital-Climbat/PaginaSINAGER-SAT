@@ -14,7 +14,8 @@
 4. [Empadronamiento + Catálogos](#empadronamiento--catálogos)
 5. [Motor de Búsqueda de Personas](#motor-de-búsqueda-potente-de-personas)
 6. [RIDA > Sync (Offline)](#rida--sync-offline-first)
-7. [Ejemplos de Uso](#ejemplos-de-uso)
+7. [Identidad offline (`id_*_off`)](#identidad-offline-id_off)
+8. [Ejemplos de Uso](#ejemplos-de-uso)
 
 ---
 
@@ -330,6 +331,42 @@ Sincronización de datos para dispositivos móviles sin conexión.
 - **Resuelve vínculos:** `id_familia_off` → `id_familia` del servidor
 - **No falla completo:** Errores individuales en `errores[]`
 - **Devuelve mapeos:** `off → server` para reenlace en dispositivo
+
+### 🆔 Identidad offline (`id_*_off`)
+
+Mismo concepto que el `id_local` de EDAN (ver `SINCRONIZACION.md`): es la
+**identidad estable del registro entre dispositivos** y se genera en el cliente.
+
+| Registro RIDA | Campo offline | Equivalente EDAN |
+|---|---|---|
+| Familia | `id_familia_off` | `edan.edan_localidades.id_local` |
+| Integrante | `id_integrante_off` | `edan.edan.id_local` |
+| Ubicación | `id_ubicacion_off` | — |
+| Necesidad | `id_necesidad_off` | — |
+
+Reglas:
+
+- **Formato:** UUID v4 plano de 36 caracteres (cabe en `VARCHAR(64)`), idéntico al
+  `id_local` de EDAN. Helper en `src/utils/offlineId.ts`
+  (`generarIdOffline`, `esIdOfflineValido`, `resolverIdOffline`).
+- **Se genera también en altas online:** la web genera el id offline al crear, aunque
+  la creación sea en línea, para que el registro pueda adoptarse después desde el
+  dispositivo que captura sin conexión (equivalente al escenario "Web → App" de
+  `SINCRONIZACION.md`).
+- **Se genera una vez y no cambia:** los reintentos y la cola offline reutilizan el
+  mismo id (`payload.idXxxOff ?? generarIdOffline()`), de modo que el push nunca
+  duplica.
+- **Dedupe por id offline:** el `sync` hace UPSERT por `id_*_off`; los ids del servidor
+  (`id_familia`, `id_integrante`, ...) son referencias internas y nunca se usan como
+  clave de comparación.
+- **Formulario raíz sin id offline:** el formulario se crea siempre online desde la web
+  y se ancla a `id_edan_localidad`; la cadena offline arranca en la familia.
+
+Campos requeridos por el esquema en los POST de alta: `id_familia_off`
+(`POST /formularios/{id}/familias`), `id_integrante_off`
+(`POST /familias/{id}/integrantes`), `id_ubicacion_off`
+(`POST /familias/{id}/ubicaciones`) e `id_necesidad_off` (opcional) en
+`POST /necesidades/...`.
 
 ---
 

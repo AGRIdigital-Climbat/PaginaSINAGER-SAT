@@ -5,6 +5,7 @@
         <tr>
           <th>Integrante</th>
           <th>Tipo / N° documento</th>
+          <th class="rit-off">ID offline</th>
           <th>Parentesco</th>
           <th class="rit-c">Sexo</th>
           <th class="rit-c">Edad</th>
@@ -34,6 +35,12 @@
             </div>
             <span v-else class="rit-none">—</span>
           </td>
+          <td class="rit-off">
+            <span v-if="i.idIntegranteOff" class="rit-off-id" :title="i.idIntegranteOff">
+              {{ cortoUuid(i.idIntegranteOff) }}
+            </span>
+            <span v-else class="rit-none" title="Registrado antes de generar el id offline">—</span>
+          </td>
           <td>
             <span class="rit-parentesco" :title="i.parentescoNombre || parentescoNombre(i.idParentesco)">
               {{ i.parentescoNombre || parentescoNombre(i.idParentesco) }}
@@ -61,7 +68,7 @@
           </td>
         </tr>
         <tr v-if="!integrantes.length">
-          <td colspan="7" class="rit-empty">Sin integrantes registrados.</td>
+          <td colspan="8" class="rit-empty">Sin integrantes registrados.</td>
         </tr>
       </tbody>
     </table>
@@ -96,6 +103,11 @@ function discapacidadNombre(id: number | null): string {
   if (!id) return '—'
   return props.discapacidades.find((p) => p.id === id)?.nombre || `#${id}`
 }
+
+/** UUID abreviado para la tabla; el valor completo va en el title. */
+function cortoUuid(uuid: string): string {
+  return uuid.length > 13 ? `${uuid.slice(0, 8)}…` : uuid
+}
 </script>
 
 <style scoped>
@@ -107,7 +119,7 @@ function discapacidadNombre(id: number | null): string {
 }
 .rit-table {
   width: 100%;
-  min-width: 760px;
+  min-width: 860px;
   border-collapse: collapse;
   border-spacing: 0;
   font-size: 13px;
@@ -231,6 +243,21 @@ function discapacidadNombre(id: number | null): string {
   font-size: 12.5px;
   color: var(--gray-800);
   letter-spacing: 0.01em;
+}
+.rit-off-id {
+  display: inline-block;
+  max-width: 92px;
+  font-family: monospace;
+  font-size: 11.5px;
+  color: var(--rida-dark);
+  background: var(--rida-light);
+  border: 1px solid #BAE6FD;
+  border-radius: 5px;
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: help;
 }
 .rit-none {
   color: var(--gray-300);

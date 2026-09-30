@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { ridaNecesidadesService } from '../api/ridaNecesidades'
+import { resolverIdOffline } from '../utils/offlineId'
 import type {
   Necesidad,
   NecesidadCreate,
@@ -71,24 +72,33 @@ export const useRidaNecesidadesStore = defineStore('ridaNecesidades', () => {
   }
 
   async function crearNecesidad(idFamilia: number, payload: NecesidadCreate): Promise<Necesidad | null> {
+    const idNecesidadOff = resolverIdOffline(payload.idNecesidadOff)
     try {
-      const creada = await ridaNecesidadesService.crearParaFamilia(idFamilia, payload)
+      const creada = await ridaNecesidadesService.crearParaFamilia(idFamilia, {
+        ...payload,
+        idNecesidadOff
+      })
+      creada.idNecesidadOff = creada.idNecesidadOff ?? idNecesidadOff
       necesidades.value = [...necesidades.value, creada]
       return creada
-    } catch (e: any) {
+    } catch (e) {
       error.value = errMsg(e)
       return null
     }
   }
 
   async function actualizarNecesidad(idNecesidad: number, payload: NecesidadUpdate): Promise<Necesidad | null> {
+    // NecesidadUpdate no incluye idNecesidadOff: en la edición nunca se envía,
+    // el id offline del alta original se conserva.
+    const anterior = necesidades.value.find((n) => n.idNecesidad === idNecesidad)
     try {
       const actualizada = await ridaNecesidadesService.actualizar(idNecesidad, payload)
+      actualizada.idNecesidadOff = actualizada.idNecesidadOff ?? anterior?.idNecesidadOff ?? null
       necesidades.value = necesidades.value.map((n) =>
         n.idNecesidad === idNecesidad ? actualizada : n
       )
       return actualizada
-    } catch (e: any) {
+    } catch (e) {
       error.value = errMsg(e)
       return null
     }
