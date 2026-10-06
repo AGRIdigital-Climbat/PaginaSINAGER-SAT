@@ -3,161 +3,412 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronóstico de corto plazo</h1>
-        <p class="sinb-page-sub">Pronósticos temporales de días a <strong>semanas</strong>, por categoría y confianza — alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Pronósticos temporales de días a <strong>semanas</strong>, por categoría y confianza — ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
-        <button v-if="puedeEscribir(auth.idRol)" type="button" class="btn btn-primary btn-sm" @click="modalNuevo = true">Nuevo temporal</button>
       </div>
     </div>
 
-    <!-- Filtros tipo B (decisión 28): el endpoint no acepta geo -->
-    <SinbFiltrosGeo solo-contenido @cambio="onGeoChange">
-      <template #extra>
-        <div class="filtro-group">
-          <label>Categoría</label>
-          <select class="input" v-model="categoria" @change="recargar">
-            <option value="">Todas</option>
-            <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Confianza</label>
-          <select class="input" v-model="confianza" @change="recargar">
-            <option value="">Todas</option>
-            <option value="ALTA">Alta</option>
-            <option value="MEDIA">Media</option>
-            <option value="BAJA">Baja</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Estado</label>
-          <select class="input" v-model="estado" @change="recargar">
-            <option value="">Todos</option>
-            <option v-for="e in ESTADOS" :key="e" :value="e">{{ etiquetaEstado(e) }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Emisión desde</label>
-          <input type="date" class="input" v-model="desde" @change="recargar" />
-        </div>
-      </template>
-    </SinbFiltrosGeo>
+    <!-- Pestañas Mapa | Tabla de datos (la selección viaja en ?tab=) -->
+    <div class="sinb-tabs">
+      <button
+        v-for="t in TABS"
+        :key="t"
+        type="button"
+        class="sinb-tab"
+        :class="{ active: tab === t }"
+        @click="cambiarTab(t)"
+      >{{ t }}</button>
+    </div>
 
-    <div class="toolbar">
-      <div class="search-box">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por valor esperado o categoría…" />
+    <!-- ═══ PESTAÑA: MAPA ═══ -->
+    <section v-show="tab === 'Mapa'" class="avisos-seccion">
+      <div class="sinb-chart-card">
+        <div class="sinb-chart-head">
+          <span class="sinb-chart-title">Mapa nacional — pronósticos por municipio y comunidad</span>
+        </div>
+        <SinbMapaTemporales :temporales="items" :cargando="cargando" :error="error"
+          :estado-label="estadoLabel" @reintentar="recargar">
+          <!-- Selectores SOBRE el mapa, en la fila del buscador (glass):
+               Categoría · Estado · Confianza — mismos valores que la Tabla -->
+          <template #controles>
+            <select class="mapa-sel" v-model="categoria" @change="cambiarFiltroServer"
+              title="Filtrar por categoría de pronóstico">
+              <option value="">Categoría: todas</option>
+              <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+            <select class="mapa-sel" v-model="estadoSel" @change="cambiarFiltroServer"
+              title="Filtrar por estado del pronóstico">
+              <option value="">Estado: todos</option>
+              <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
+            </select>
+            <select class="mapa-sel" v-model="confianza" @change="cambiarFiltroServer"
+              title="Filtrar por confianza">
+              <option value="">Confianza: todas</option>
+              <option value="ALTA">Alta</option>
+              <option value="MEDIA">Media</option>
+              <option value="BAJA">Baja</option>
+            </select>
+          </template>
+        </SinbMapaTemporales>
       </div>
-      <span class="result-count">{{ total }} registro{{ total === 1 ? '' : 's' }}</span>
-    </div>
+    </section>
 
-    <div v-if="error" class="empty-state" style="margin-bottom:16px">
-      <p class="empty-state-title">No se pudieron cargar los pronósticos</p>
-      <p class="empty-state-text">{{ error }}</p>
-      <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="recargar">Reintentar</button>
-    </div>
+    <!-- ═══ PESTAÑA: TABLA DE DATOS ═══ -->
+    <section v-show="tab === 'Tabla de datos'" class="avisos-seccion">
+      <!-- Filtros geo (cliente) + filtros de contenido del endpoint.
+           "Limpiar" resetea TODO (@limpiar → onLimpiar). -->
+      <SinbFiltrosGeo @cambio="onGeoChange" @limpiar="onLimpiar">
+        <template #extra>
+          <div class="filtro-group">
+            <label>Categoría</label>
+            <select class="input" v-model="categoria" @change="cambiarFiltroServer">
+              <option value="">Todas</option>
+              <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Estado</label>
+            <select class="input" v-model="estadoSel" @change="cambiarFiltroServer">
+              <option value="">Todos</option>
+              <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Confianza</label>
+            <select class="input" v-model="confianza" @change="cambiarFiltroServer">
+              <option value="">Todas</option>
+              <option value="ALTA">Alta</option>
+              <option value="MEDIA">Media</option>
+              <option value="BAJA">Baja</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Emisión desde</label>
+            <input type="date" class="input" v-model="desde" @change="cambiarFiltroServer" />
+          </div>
+        </template>
+      </SinbFiltrosGeo>
 
-    <div class="sinb-table-wrap">
-      <table class="sinb-table">
-        <thead>
-          <tr>
-            <th>Emisión</th>
-            <th>Vigencia</th>
-            <th>Categoría</th>
-            <th>Valor esperado</th>
-            <th>Confianza</th>
-            <th>Estado</th>
-            <th style="width:110px">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="t in filtradas" :key="clave(t)">
-            <td>{{ fecha(t.fecha_emision) }}</td>
-            <td>{{ fecha(t.fecha_inicio) }} → {{ fecha(t.fecha_fin) }}</td>
-            <td>{{ texto(t.nombre_categoria ?? t.categoria_pronostico ?? t.id_categoria) }}</td>
-            <td>{{ texto(t.texto_observador) }}</td>
-            <td><span class="sinb-badge" :class="claseConfianza(t.confianza)">{{ (t.confianza || '—').toLowerCase() }}</span></td>
-            <td><span class="sinb-badge" :class="claseEstado(t.estado)">{{ etiquetaEstado(t.estado) }}</span></td>
-            <td>
-              <router-link :to="`/sinb/pronostico/temporales/${clave(t)}`" class="btn btn-ghost btn-sm">Ver</router-link>
-            </td>
-          </tr>
-          <tr v-if="!filtradas.length && !cargando && !error">
-            <td colspan="7" style="text-align:center;color:var(--gray-400);padding:28px">
-              No hay pronósticos temporales para los filtros seleccionados.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
-      <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
-      <div style="display:flex;gap:6px">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--; recargar()">← Anterior</button>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++; recargar()">Siguiente →</button>
+      <div v-if="error" class="empty-state" style="margin-bottom:16px">
+        <p class="empty-state-title">No se pudieron cargar los pronósticos</p>
+        <p class="empty-state-text">{{ error }}</p>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="recargar">Reintentar</button>
       </div>
-    </div>
-    <SinbTemporalModal :visible="modalNuevo" @close="modalNuevo = false" />
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por valor esperado, comunidad, municipio o código…" />
+        </div>
+        <span class="result-count">{{ filasTabla.length }} pronóstico{{ filasTabla.length === 1 ? '' : 's' }}</span>
+      </div>
+
+      <div class="sinb-table-wrap">
+        <table class="sinb-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Emisión</th>
+              <th>Inicio</th>
+              <th>Fin</th>
+              <th>Comunidad</th>
+              <th>Cód. comunidad</th>
+              <th>Municipio</th>
+              <th>Cód. INE</th>
+              <th>Categoría</th>
+              <th>Valor esperado</th>
+              <th>Confianza</th>
+              <th>Estado</th>
+              <th>Observadores</th>
+              <th>ID</th>
+              <th>ID PT</th>
+              <th>ID mun.</th>
+              <th>ID categoría</th>
+              <th>Creado en</th>
+              <th style="width:110px">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in paginaFilas" :key="clave(t)">
+              <td class="col-cod">{{ texto(t.codigo) }}</td>
+              <td class="col-emision">{{ fecha(t.fecha_emision) }}</td>
+              <td class="col-emision">{{ fecha(t.fecha_inicio) }}</td>
+              <td class="col-emision">{{ fecha(t.fecha_fin) }}</td>
+              <td class="col-com-nom">{{ nombreComunidad(t) }}</td>
+              <td class="col-cod">{{ texto(t.codigo_comunidad) }}</td>
+              <td>{{ nombreMunicipio(t) }}</td>
+              <td class="col-cod">{{ ineMunicipio(t) }}</td>
+              <td>{{ nombreCategoria(t) }}</td>
+              <td><span class="celda-trunca" :title="texto(t.texto_observador)">{{ texto(t.texto_observador) }}</span></td>
+              <td><span class="sinb-badge" :class="claseConfianza(t.confianza)">{{ (t.confianza || '—').toLowerCase() }}</span></td>
+              <td><span class="sinb-badge" :class="claseEstado(t.estado)">{{ etiquetaEstado(t.estado) }}</span></td>
+              <td><span class="celda-trunca" :title="nombresObservadores(t)">{{ nombresObservadores(t) }}</span></td>
+              <td><span class="col-id" :title="texto(t.id)">{{ texto(t.id) }}</span></td>
+              <td><span class="col-id" :title="texto(t.id_pt_off)">{{ texto(t.id_pt_off) }}</span></td>
+              <td class="col-cod">{{ texto(t.id_municipio) }}</td>
+              <td><span class="col-id" :title="texto(t.id_categoria)">{{ texto(t.id_categoria) }}</span></td>
+              <td class="col-emision">{{ fechaHora(t.creado_en) }}</td>
+              <td>
+                <div class="acciones">
+                  <!-- Sólo el usuario que creó el pronóstico puede editarlo -->
+                  <router-link
+                    v-if="esCreador(t)"
+                    :to="`/sinb/pronostico/temporales/${clave(t)}`"
+                    class="btn btn-ghost btn-sm"
+                  >Editar</router-link>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    disabled
+                    :title="motivoNoEditar(t)"
+                  >Editar</button>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="!paginaFilas.length && !cargando && !error">
+              <td colspan="19" style="text-align:center;color:var(--gray-400);padding:28px">
+                No hay pronósticos temporales para los filtros seleccionados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
+        <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--">← Anterior</button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++">Siguiente →</button>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
-import SinbTemporalModal from '../../components/modales/SinbTemporalModal.vue'
-import { listarTemporales } from '../../api/pronosticos'
+import SinbMapaTemporales from '../../components/mapa/SinbMapaTemporales.vue'
+import { listarTodosTemporales, temporales } from '../../api/pronosticos'
 import { listarCatalogo } from '../../api/catalogos'
 import { mensajeError } from '../../api/env'
+import { getComunidades } from '../../api/shared'
+import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
-import { getAlcanceGeo, puedeEscribir } from '../../utils/roles'
+import { getAlcanceGeo } from '../../utils/roles'
 
-/* ═══ C3 — Lista de pronósticos temporales (GET /sinb/pronostico-corto).
-   Filtros tipo B: id_categoria, confianza, estado, fecha_emision_desde (ya no hay id_campo_pronostico). ═══ */
+/* ═══ Pronóstico de corto plazo (temporales) con pestañas Mapa | Tabla de datos.
+    · Estado (Todos · Emitido · En revisión · Aceptado · Rechazado) →
+      GET /sinb/pronostico-corto?estado=… — COMÚN a ambas pestañas;
+      listarTodosTemporales pagina hasta agotar y el resto se filtra en cliente.
+    · Mapa: SinbMapaTemporales (coropleta por cantidad + marcadores por
+      comunidad, siempre vista nacional); el popup muestra TODOS los campos
+      de la API (incl. observadores del GET /{id}).
+    · Tabla: filtros geo + búsqueda + paginación en CLIENTE (el endpoint no
+      acepta id_departamento/id_provincia). Nombre de comunidad e INE municipal
+      resueltos con GET /shared/comunidades (cacheado por municipio); el
+      nombre del municipio sale del GeoJSON compartido.
+    · Acciones: SÓLO Editar y SÓLO para el creador (id_usuario_subio).
+      Sin Eliminar y sin "Nuevo temporal" (decisiones de usuario). ═══ */
+
+const TABS = ['Mapa', 'Tabla de datos'] as const
+type Tab = typeof TABS[number]
+
+const ESTADOS = [
+  { k: 'EMITIDO', label: 'Emitido' },
+  { k: 'EN_REVISION', label: 'En revisión' },
+  { k: 'ACEPTADO', label: 'Aceptado' },
+  { k: 'RECHAZADO', label: 'Rechazado' }
+]
 
 const TAM = 15
-const ESTADOS = ['EMITIDO', 'EN_REVISION', 'ACEPTADO', 'RECHAZADO']
 
+const route = useRoute()
+const router = useRouter()
 const auth = useSinbAuthStore()
-const modalNuevo = ref(false)
+
 const cargando = ref(false)
 const error = ref('')
 const items = ref<any[]>([])
-const total = ref(0)
-const pagina = ref(0)
 const categorias = ref<any[]>([])
+
+const tab = ref<Tab>('Mapa')
+const estadoSel = ref('')
+const pagina = ref(0)
+const busqueda = ref('')
+const geoParams = ref<Record<string, any>>({})
+/** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
+const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
+
+/** codigo_comunidad → { nombre, ineMun } vía GET /shared/comunidades (cacheado por municipio). */
+const nomsCom = ref<Map<string, { nombre: string; ineMun: string }>>(new Map())
+const comPromesas = new Map<number, Promise<void>>()
 
 const categoria = ref('')
 const confianza = ref('')
-const estado = ref('')
 const desde = ref('')
-const busqueda = ref('')
+
+/** Resuelve en paralelo los nombres de comunidad y el INE municipal de los
+ *  municipios presentes en el dataset (1 llamada por municipio, cacheada;
+ *  si falla se reintenta en la próxima recarga). */
+async function resolverComunidades() {
+  const ids = [...new Set(items.value
+    .map((t) => Number(t?.id_municipio))
+    .filter((n) => Number.isFinite(n) && n > 0))]
+  const faltan = ids.filter((id) => !comPromesas.has(id))
+  await Promise.all(faltan.map((id) => {
+    const p = getComunidades({ id_municipio: id, limit: 500 })
+      .then((lista) => {
+        for (const c of lista) {
+          const cod = String(c?.codigo_ine ?? '')
+          if (!cod) continue
+          nomsCom.value.set(cod, {
+            nombre: String(c?.nombre ?? ''),
+            ineMun: String(c?.municipio?.codigo_ine ?? '')
+          })
+        }
+      })
+      .catch(() => { comPromesas.delete(id) })
+    comPromesas.set(id, p)
+    return p
+  }))
+}
+
+/** Enriquece cada fila con sus observadores vía GET /{id} (el detalle es el
+ *  único que trae `observadores[]`). Lotes de 6, máx. 100 filas; si algo
+ *  falla la fila queda con lista vacía ("—"). Al terminar se emite un nuevo
+ *  array para que el mapa repinte los popups con la lista completa. */
+let detGen = 0
+async function enriquecerDetalles() {
+  const gen = ++detGen
+  const pend = items.value
+    .filter((t: any) => !Array.isArray(t?.observadores))
+    .slice(0, 100) as any[]
+  if (!pend.length) return
+  const LOTE = 6
+  for (let i = 0; i < pend.length; i += LOTE) {
+    if (gen !== detGen) return
+    await Promise.all(pend.slice(i, i + LOTE).map(async (t) => {
+      try {
+        const d: any = await temporales.obtener(t.id)
+        const obj = d?.pronostico ?? d?.temporal ?? d ?? {}
+        const obs = Array.isArray(obj.observadores) ? obj.observadores : (Array.isArray(d?.observadores) ? d.observadores : [])
+        t.observadores = obs
+      } catch { t.observadores = [] }
+    }))
+  }
+  if (gen === detGen) items.value = [...items.value]
+}
 
 const textoAlcance = computed(() => {
   const a = getAlcanceGeo(auth.idRol)
   return a === 'nacional' ? 'nacional (Bolivia)' : a
 })
-const paginas = computed(() => Math.max(1, Math.ceil(total.value / TAM)))
 
-const filtradas = computed(() => {
-  const q = busqueda.value.trim().toLowerCase()
-  if (!q) return items.value
-  return items.value.filter((t) =>
-    [t.texto_observador, t.notas, t.nombre_categoria, t.categoria_pronostico, t.id_categoria, t.confianza]
-      .some((v) => v != null && String(v).toLowerCase().includes(q))
-  )
+function etiquetaEstado(e: any): string {
+  const mapa: Record<string, string> = { EMITIDO: 'Emitido', EN_REVISION: 'En revisión', ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado' }
+  return mapa[String(e ?? '').toUpperCase()] || (e != null && e !== '' ? String(e) : 'Sin estado')
+}
+
+const estadoLabel = computed(() => {
+  const mapa: Record<string, string> = { '': 'registrados', EMITIDO: 'emitidos', EN_REVISION: 'en revisión', ACEPTADO: 'aceptados', RECHAZADO: 'rechazados' }
+  return mapa[estadoSel.value] ?? 'registrados'
 })
 
-function clave(t: any) { return t.id_pt ?? t.id_pronostico_temporal ?? t.id ?? Math.random() }
+/* ─── Tabla: filtros geo + búsqueda en CLIENTE sobre el dataset completo ─── */
+const filasTabla = computed(() => {
+  const q = busqueda.value.trim().toLowerCase()
+  const g = geoParams.value
+  const idDep = g.id_departamento != null && g.id_departamento !== '' ? Number(g.id_departamento) : null
+  const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
+  const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
+  const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
+  return items.value.filter((t) => {
+    const m = Number(t?.id_municipio)
+    if (idMun != null && m !== idMun) return false
+    if (cod && String(t?.codigo_comunidad ?? '') !== cod) return false
+    if (idDep != null || idProv != null) {
+      const mg = munGeo.value.get(m)
+      if (idDep != null && (!mg || mg.dep !== idDep)) return false
+      if (idProv != null && (!mg || mg.prov !== idProv)) return false
+    }
+    if (q) {
+      const codCom = String(t.codigo_comunidad ?? '')
+      const nomResuelto = codCom ? nomsCom.value.get(codCom)?.nombre ?? '' : ''
+      const hit = [
+        t.codigo, t.texto_observador, t.categoria_nombre, t.id_categoria, t.codigo_comunidad,
+        nomResuelto, nombreMunicipio(t), t.estado, t.confianza, t.id, t.id_pt_off,
+        nombresObservadores(t)
+      ].some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
+      if (!hit) return false
+    }
+    return true
+  })
+})
+
+const paginas = computed(() => Math.max(1, Math.ceil(filasTabla.value.length / TAM)))
+const paginaFilas = computed(() => filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+
+watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
+watch(busqueda, () => { pagina.value = 0 })
+
+/* ─── Helpers defensivos (toda fila/columna con fallback —) ─── */
+function clave(t: any) { return t.id ?? t.id_pronostico_temporal ?? Math.random() }
 function texto(v: any, alt = '—') { return v != null && v !== '' ? String(v) : alt }
+
 function fecha(v: any) {
   if (!v) return '—'
-  try { return new Date(String(v)).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) } catch { return String(v) }
+  const s = String(v)
+  try {
+    const d = new Date(s)
+    if (Number.isNaN(d.getTime())) return s.slice(0, 10)
+    return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  } catch { return s }
 }
-function etiquetaEstado(e: any) {
-  const mapa: Record<string, string> = { EMITIDO: 'Emitido', EN_REVISION: 'En revisión', ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado' }
-  return mapa[String(e ?? '').toUpperCase()] || texto(e, 'Sin estado')
+function fechaHora(v: any) {
+  if (!v) return '—'
+  const s = String(v)
+  try {
+    const d = new Date(s)
+    if (Number.isNaN(d.getTime())) return s
+    return d.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+  } catch { return s }
+}
+/** Nombre de la comunidad (catálogo /shared/comunidades); fallback: código. */
+function nombreComunidad(t: any): string {
+  const cod = String(t?.codigo_comunidad ?? '')
+  const hit = cod ? nomsCom.value.get(cod) : undefined
+  return hit?.nombre || cod || '—'
+}
+/** Código INE del municipio (traído con la comunidad; fallback: GeoJSON). */
+function ineMunicipio(t: any): string {
+  const cod = String(t?.codigo_comunidad ?? '')
+  const hit = cod ? nomsCom.value.get(cod) : undefined
+  if (hit?.ineMun) return hit.ineMun
+  const ine = munGeo.value.get(Number(t?.id_municipio))?.ine
+  return ine ?? '—'
+}
+/** Nombre del municipio desde el GeoJSON compartido; fallback: el id. */
+function nombreMunicipio(t: any): string {
+  const nom = munGeo.value.get(Number(t?.id_municipio))?.nombre
+  return nom || texto(t?.id_municipio)
+}
+function nombreCategoria(t: any) {
+  const directo = t?.categoria_nombre ?? t?.nombre_categoria ?? t?.categoria_pronostico
+  if (directo != null && directo !== '') return texto(directo)
+  const id = t?.id_categoria
+  const c = categorias.value.find((x) => String(x.id) === String(id))
+  return texto(c?.nombre ?? id)
+}
+function nombresObservadores(t: any): string {
+  const obs = Array.isArray(t?.observadores) ? t.observadores : null
+  if (!obs) return '…'
+  if (!obs.length) return '—'
+  return obs.map((o: any) => o?.nombre ?? o?.usuario ?? '—').join(', ')
 }
 function claseEstado(e: any) {
   const v = String(e ?? '').toUpperCase()
@@ -173,18 +424,67 @@ function claseConfianza(c: any) {
   return 'sinb-badge-sindato'
 }
 
+/* ─── Permisos de acción: SÓLO el creador (id_usuario_subio === usuario
+       logueado) puede editar. Sin Eliminar (decisión de usuario). ─── */
+function miUsuarioId(): number | null {
+  const id = (auth.user as any)?.userId
+  return id == null || id === '' ? null : Number(id)
+}
+function esCreador(t: any): boolean {
+  const mio = miUsuarioId()
+  const creador = t?.id_usuario_subio
+  if (mio == null || !Number.isFinite(mio)) return false
+  if (creador == null || creador === '') return false
+  return Number(creador) === mio
+}
+function motivoNoEditar(t: any): string {
+  if (!esCreador(t)) return 'Sólo el usuario que creó este pronóstico puede editarlo'
+  return 'Editar este pronóstico'
+}
+
+/* ─── Pestañas y filtros ─── */
+function cambiarTab(t: Tab) {
+  if (tab.value === t) return
+  tab.value = t
+  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : 'mapa' } })
+}
+
+function cambiarFiltroServer() {
+  pagina.value = 0
+  void recargar()
+}
+
+/** "Limpiar" de SinbFiltrosGeo: resetea TODOS los filtros propios de la vista
+ *  (los geo los reinicia el propio componente y su @cambio llega con debounce). */
+function onLimpiar() {
+  estadoSel.value = ''
+  categoria.value = ''
+  confianza.value = ''
+  desde.value = ''
+  busqueda.value = ''
+  pagina.value = 0
+  void recargar()
+}
+
+function onGeoChange(params: Record<string, any>) {
+  geoParams.value = params
+  pagina.value = 0
+}
+
+/* ─── Carga: TODOS los pronósticos del estado/filtro elegido ─── */
 async function recargar() {
   cargando.value = true
   error.value = ''
-  const params: Record<string, any> = { skip: pagina.value * TAM, limit: TAM }
+  const params: Record<string, any> = {}
+  if (estadoSel.value) params.estado = estadoSel.value
   if (categoria.value) params.id_categoria = categoria.value
   if (confianza.value) params.confianza = confianza.value
-  if (estado.value) params.estado = estado.value
   if (desde.value) params.fecha_emision_desde = desde.value
   try {
-    const res = await listarTemporales(params)
+    const res = await listarTodosTemporales(params)
     items.value = res.items
-    total.value = res.total
+    void resolverComunidades()
+    void enriquecerDetalles()
   } catch (e) {
     error.value = mensajeError(e)
     items.value = []
@@ -193,14 +493,81 @@ async function recargar() {
   }
 }
 
-function onGeoChange() { pagina.value = 0; recargar() }
-
 onMounted(async () => {
   auth.asegurarCargado()
-  recargar()
-  const rs = await Promise.allSettled([
-    listarCatalogo('/sinb/categoria-pronostico')
-  ])
-  categorias.value = rs[0].status === 'fulfilled' ? rs[0].value : []
+  if (route.query.tab === 'tabla') tab.value = 'Tabla de datos'
+  void recargar()
+  try { categorias.value = await listarCatalogo('/sinb/categoria-pronostico') } catch { categorias.value = [] }
+  /* Mapa municipio → departamento/provincia/código INE/nombre (filtros en cliente) */
+  try {
+    const g = await getMunicipiosGeoJson()
+    const m = new Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>()
+    for (const f of (g?.features ?? [])) {
+      const id = Number(f?.properties?.id)
+      if (!Number.isFinite(id)) continue
+      m.set(id, {
+        dep: f?.properties?.departamento?.id != null ? Number(f.properties.departamento.id) : null,
+        prov: f?.properties?.provincia?.id != null ? Number(f.properties.provincia.id) : null,
+        ine: f?.properties?.codigo_ine != null ? String(f.properties.codigo_ine) : null,
+        nombre: f?.properties?.nombre != null ? String(f.properties.nombre) : ''
+      })
+    }
+    munGeo.value = m
+  } catch { /* sin GeoJSON: los filtros depto/prov no podrán aplicarse */ }
 })
 </script>
+
+<style scoped>
+.celda-trunca { display: block; max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-emision { white-space: nowrap; }
+.col-com-nom { font-weight: 700; color: var(--gray-900, #0F172A); white-space: nowrap; }
+.col-cod {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--gray-500, #6B7280);
+  white-space: nowrap;
+}
+/* UUIDs largos: truncados en la celda, completos en el title */
+.col-id {
+  display: block;
+  max-width: 96px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--gray-500, #6B7280);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.avisos-seccion { margin-top: 16px; }
+
+/* Selectores SOBRE el mapa (fila glass del buscador): Categoría · Estado ·
+   Confianza — mismo acabado glass que los chips/Ajustar de SinbMapaAvisos. */
+.mapa-avi-top .mapa-sel {
+  height: 34px;
+  max-width: 170px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0F172A;
+  outline: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.mapa-avi-top .mapa-sel:hover { background: rgba(255, 255, 255, 0.92); }
+.mapa-avi-top .mapa-sel:focus {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #0EA5E9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+}
+@media (max-width: 720px) {
+  .mapa-avi-top .mapa-sel { max-width: 140px; }
+}
+</style>

@@ -37,6 +37,7 @@ export interface FiltrosTemporal extends ParamsConsulta {
   fecha_emision_desde?: string
   confianza?: string
   estado?: string
+  codigo_comunidad?: string
 }
 
 function limpiar(params: ParamsConsulta): ParamsConsulta {
@@ -55,12 +56,60 @@ export async function listarEstacionales(params: FiltrosEstacional = {}) {
   return { items, total: total ?? items.length }
 }
 
+/**
+ * GET /sinb/pronostico-largo paginado HASTA AGOTAR — la API limita
+ * `limit ≤ 100`. Se usa para el mapa (coropleta por municipio + marcadores
+ * por comunidad) y para la tabla de la vista, que filtra/pagina en cliente.
+ */
+export async function listarTodosEstacionales(
+  params: FiltrosEstacional = {},
+  maxPaginas = 100
+): Promise<{ items: any[]; total: number }> {
+  const TAM = 100
+  const limpio = limpiar(params)
+  const items: any[] = []
+  for (let p = 0; p < maxPaginas; p++) {
+    const res = await client.get('/sinb/pronostico-largo', {
+      params: { ...limpio, skip: p * TAM, limit: TAM },
+      timeout: 60000
+    })
+    const lote = extraerLista(res.data)
+    items.push(...lote)
+    if (lote.length < TAM) break /* última página */
+  }
+  return { items, total: items.length }
+}
+
 /** GET /sinb/pronostico-corto → { items, total }. */
 export async function listarTemporales(params: FiltrosTemporal = {}) {
   const res = await client.get('/sinb/pronostico-corto', { params: limpiar(params) })
   const items = extraerLista(res.data)
   const total = extraerTotal(res.data)
   return { items, total: total ?? items.length }
+}
+
+/**
+ * GET /sinb/pronostico-corto paginado HASTA AGOTAR — la API limita
+ * `limit ≤ 100`. Se usa para el mapa (coropleta por municipio + marcadores
+ * por comunidad) y para la tabla de la vista, que filtra/pagina en cliente.
+ */
+export async function listarTodosTemporales(
+  params: FiltrosTemporal = {},
+  maxPaginas = 100
+): Promise<{ items: any[]; total: number }> {
+  const TAM = 100
+  const limpio = limpiar(params)
+  const items: any[] = []
+  for (let p = 0; p < maxPaginas; p++) {
+    const res = await client.get('/sinb/pronostico-corto', {
+      params: { ...limpio, skip: p * TAM, limit: TAM },
+      timeout: 60000
+    })
+    const lote = extraerLista(res.data)
+    items.push(...lote)
+    if (lote.length < TAM) break /* última página */
+  }
+  return { items, total: items.length }
 }
 
 /**

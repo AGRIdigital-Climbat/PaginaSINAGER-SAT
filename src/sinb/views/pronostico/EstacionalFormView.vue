@@ -21,6 +21,8 @@
 
     <p class="regla-registro">⏱ <strong>Regla:</strong> el pronóstico de largo plazo cubre <strong>meses o temporadas</strong> — no horas ni días (eso es el aviso o el corto plazo).</p>
 
+    <div v-if="esEdicion && soloLectura" class="wiz-solo-lectura">{{ motivoSoloLectura }}</div>
+
     <div class="wiz-card">
       <div class="wiz-fields">
         <div class="wiz-field" v-if="codigo">
@@ -217,7 +219,30 @@ const auth = useSinbAuthStore()
 
 const esEdicion = computed(() => !!route.params.id)
 const idActual = computed(() => String(route.params.id ?? ''))
-const soloLectura = computed(() => !puedeEscribir(auth.idRol))
+
+/** id_usuario_subio del registro (lo trae el GET /{id}) — sólo el creador edita. */
+const creadorId = ref<number | null>(null)
+
+const miId = computed(() => {
+  const id = (auth.user as any)?.userId
+  return id == null || id === '' ? null : Number(id)
+})
+
+/** Sólo lectura: sin permiso de escritura por rol, o (en edición) si no soy
+ *  el creador del pronóstico (id_usuario_subio). Si la API no devolviera el
+ *  creador se permite editar (defensivo). */
+const soloLectura = computed(() => {
+  if (!puedeEscribir(auth.idRol)) return true
+  if (!esEdicion.value) return false
+  if (creadorId.value == null) return false
+  return creadorId.value !== miId.value
+})
+
+const motivoSoloLectura = computed(() =>
+  !puedeEscribir(auth.idRol)
+    ? 'Su rol no tiene permiso de edición.'
+    : 'Sólo el usuario que creó este pronóstico puede editarlo.'
+)
 
 const cargando = ref(false)
 const guardando = ref(false)
@@ -326,6 +351,7 @@ function onCategoria(b: BloqueRow) {
 async function cargarDetalle(id: string) {
   const d: any = await estacionales.obtener(id)
   const obj = d?.pronostico ?? d?.estacional ?? d ?? {}
+  creadorId.value = obj.id_usuario_subio == null || obj.id_usuario_subio === '' ? null : Number(obj.id_usuario_subio)
 
   codigo.value = String(obj.codigo ?? '')
   form.fecha_emision = String(obj.fecha_emision ?? '').slice(0, 10)
@@ -524,6 +550,16 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.wiz-solo-lectura {
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
 .sinb-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sinb-accent, #15803d); margin: 0 0 4px; }
 .wiz-card { background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb); border-radius: var(--radius-lg, 16px); padding: 26px 28px; box-shadow: 0 1px 3px rgba(9, 13, 20, 0.04); }
 .wiz-fields { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }

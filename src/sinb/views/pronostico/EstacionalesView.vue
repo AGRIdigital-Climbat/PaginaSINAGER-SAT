@@ -3,187 +3,462 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronóstico de largo plazo</h1>
-        <p class="sinb-page-sub">Pronósticos de <strong>meses o temporadas</strong>, con escenarios y observadores (§1.2) — alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Pronósticos de <strong>meses o temporadas</strong>, con escenarios y observadores (§1.2) — ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
-        <button v-if="puedeEscribir(auth.idRol)" type="button" class="btn btn-primary btn-sm" @click="modalNuevo = true">Nuevo estacional</button>
       </div>
     </div>
 
-    <!-- Filtros tipo B (decisión 28): SIN geo — el endpoint no acepta parámetros territoriales -->
-    <SinbFiltrosGeo solo-contenido @cambio="onGeoChange">
-      <template #extra>
-        <div class="filtro-group">
-          <label>Categoría de pronóstico</label>
-          <select class="input" v-model="categoria" @change="recargar">
-            <option value="">Todos</option>
-            <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Estado</label>
-          <select class="input" v-model="estado" @change="recargar">
-            <option value="">Todos</option>
-            <option v-for="e in ESTADOS" :key="e" :value="e">{{ etiquetaEstado(e) }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Emisión desde</label>
-          <input type="date" class="input" v-model="desde" @change="recargar" />
-        </div>
-        <div class="filtro-group">
-          <label>Emisión hasta</label>
-          <input type="date" class="input" v-model="hasta" @change="recargar" />
-        </div>
-      </template>
-    </SinbFiltrosGeo>
+    <!-- Pestañas Mapa | Tabla de datos (la selección viaja en ?tab=) -->
+    <div class="sinb-tabs">
+      <button
+        v-for="t in TABS"
+        :key="t"
+        type="button"
+        class="sinb-tab"
+        :class="{ active: tab === t }"
+        @click="cambiarTab(t)"
+      >{{ t }}</button>
+    </div>
 
-    <div class="toolbar">
-      <div class="search-box">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por código, indicador, texto u estado…" />
+    <!-- ═══ PESTAÑA: MAPA ═══ -->
+    <section v-show="tab === 'Mapa'" class="avisos-seccion">
+      <div class="sinb-chart-card">
+        <div class="sinb-chart-head">
+          <span class="sinb-chart-title">Mapa nacional — pronósticos estacionales por municipio y comunidad</span>
+        </div>
+        <SinbMapaEstacionales :estacionales="items" :cargando="cargando" :error="error"
+          :estado-label="estadoLabel" @reintentar="recargar">
+          <!-- Selectores SOBRE el mapa, en la fila del buscador (glass):
+               Categoría · Estado — mismos valores que la Tabla -->
+          <template #controles>
+            <select class="mapa-sel" v-model="categoria" @change="cambiarFiltroServer"
+              title="Filtrar por categoría de pronóstico">
+              <option value="">Categoría: todas</option>
+              <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+            <select class="mapa-sel" v-model="estadoSel" @change="cambiarFiltroServer"
+              title="Filtrar por estado del pronóstico">
+              <option value="">Estado: todos</option>
+              <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
+            </select>
+          </template>
+        </SinbMapaEstacionales>
       </div>
-      <span class="result-count">{{ total }} registro{{ total === 1 ? '' : 's' }}</span>
-    </div>
+    </section>
 
-    <div v-if="error" class="empty-state" style="margin-bottom:16px">
-      <p class="empty-state-title">No se pudieron cargar los pronósticos</p>
-      <p class="empty-state-text">{{ error }}</p>
-      <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="recargar">Reintentar</button>
-    </div>
+    <!-- ═══ PESTAÑA: TABLA DE DATOS ═══ -->
+    <section v-show="tab === 'Tabla de datos'" class="avisos-seccion">
+      <!-- Filtros geo (cliente) + filtros de contenido del endpoint.
+           "Limpiar" resetea TODO (@limpiar → onLimpiar). -->
+      <SinbFiltrosGeo @cambio="onGeoChange" @limpiar="onLimpiar">
+        <template #extra>
+          <div class="filtro-group">
+            <label>Categoría de pronóstico</label>
+            <select class="input" v-model="categoria" @change="cambiarFiltroServer">
+              <option value="">Todas</option>
+              <option v-for="c in categorias" :key="c.id" :value="c.id">{{ c.nombre }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Estado</label>
+            <select class="input" v-model="estadoSel" @change="cambiarFiltroServer">
+              <option value="">Todos</option>
+              <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
+            </select>
+          </div>
+          <div class="filtro-group">
+            <label>Emisión desde</label>
+            <input type="date" class="input" v-model="desde" @change="cambiarFiltroServer" />
+          </div>
+          <div class="filtro-group">
+            <label>Emisión hasta</label>
+            <input type="date" class="input" v-model="hasta" @change="cambiarFiltroServer" />
+          </div>
+        </template>
+      </SinbFiltrosGeo>
 
-    <div class="sinb-table-wrap">
-      <table class="sinb-table">
-        <thead>
-          <tr>
-            <th style="width:118px">Código</th>
-            <th>Emisión</th>
-            <th>Periodo</th>
-            <th>Observación biocultural</th>
-            <th>Texto del observador</th>
-            <th>Estado</th>
-            <th style="width:80px">Ver</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="e in filtradas" :key="clave(e)">
-            <td><strong>{{ texto(e.codigo) }}</strong></td>
-            <td>{{ fecha(e.fecha_emision) }}</td>
-            <td>{{ fecha(e.periodo_inicio) }} → {{ fecha(e.periodo_fin) }}</td>
-            <td>
-              <template v-if="cadena(e).principal">
-                <div class="cad-principal">{{ cadena(e).principal }}</div>
-                <div class="cad-secundaria" v-if="cadena(e).secundario">{{ cadena(e).secundario }}</div>
-              </template>
-              <span v-else>—</span>
-            </td>
-            <td>{{ recorte(e.texto_observador) }}</td>
-            <td><span class="sinb-badge" :class="claseEstado(e.estado)">{{ etiquetaEstado(e.estado) }}</span></td>
-            <td>
-              <router-link :to="`/sinb/pronostico/estacionales/${clave(e)}`" class="btn btn-ghost btn-sm">Ver</router-link>
-            </td>
-          </tr>
-          <tr v-if="!filtradas.length && !cargando && !error">
-            <td colspan="7" style="text-align:center;color:var(--gray-400);padding:28px">
-              No hay pronósticos estacionales para los filtros seleccionados.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
-      <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
-      <div style="display:flex;gap:6px">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--; recargar()">← Anterior</button>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++; recargar()">Siguiente →</button>
+      <div v-if="error" class="empty-state" style="margin-bottom:16px">
+        <p class="empty-state-title">No se pudieron cargar los pronósticos</p>
+        <p class="empty-state-text">{{ error }}</p>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="recargar">Reintentar</button>
       </div>
-    </div>
-    <SinbEstacionalModal :visible="modalNuevo" @close="modalNuevo = false" />
+
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por código, comunidad, municipio, cadena u observador…" />
+        </div>
+        <span class="result-count">{{ filasTabla.length }} pronóstico{{ filasTabla.length === 1 ? '' : 's' }}</span>
+      </div>
+
+      <!-- TODOS los campos de la respuesta (scroll horizontal en .sinb-table-wrap) -->
+      <div class="sinb-table-wrap">
+        <table class="sinb-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Emisión</th>
+              <th>Inicio</th>
+              <th>Fin</th>
+              <th>Estado</th>
+              <th>Tipo registro</th>
+              <th>Comunidad</th>
+              <th>Cód. comunidad</th>
+              <th>Municipio</th>
+              <th>Cód. INE</th>
+              <th>Grupo</th>
+              <th>Indicador</th>
+              <th>Característica</th>
+              <th>Comportamiento</th>
+              <th>Texto observador</th>
+              <th>Latitud</th>
+              <th>Longitud</th>
+              <th>Altitud</th>
+              <th>Notas contexto</th>
+              <th>Categorías</th>
+              <th>Escenarios</th>
+              <th>Confianza</th>
+              <th>Método validación</th>
+              <th>Regla pronóstica</th>
+              <th>Ejecutar en</th>
+              <th>Fuente</th>
+              <th>Orden</th>
+              <th>Recomendaciones</th>
+              <th>Observadores</th>
+              <th>Creado en</th>
+              <th>Actualizado en</th>
+              <th>ID</th>
+              <th>ID usuario subió</th>
+              <th>ID municipio</th>
+              <th>ID grupo</th>
+              <th>ID indicador</th>
+              <th>ID característica</th>
+              <th>ID comportamiento</th>
+              <th>ID categoría</th>
+              <th>ID item OFF</th>
+              <th>ID bloque</th>
+              <th style="width:110px">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in paginaFilas" :key="clave(e)">
+              <td class="col-cod">{{ texto(e.codigo) }}</td>
+              <td class="col-emision">{{ fecha(e.fecha_emision) }}</td>
+              <td class="col-emision">{{ fecha(e.periodo_inicio) }}</td>
+              <td class="col-emision">{{ fecha(e.periodo_fin) }}</td>
+              <td><span class="sinb-badge" :class="claseEstado(e.estado)">{{ etiquetaEstado(e.estado) }}</span></td>
+              <td>{{ texto(e.tipo_registro) }}</td>
+              <td class="col-com-nom">{{ nombreComunidad(e) }}</td>
+              <td class="col-cod">{{ texto(e.codigo_comunidad) }}</td>
+              <td>{{ nombreMunicipio(e) }}</td>
+              <td class="col-cod">{{ ineMunicipio(e) }}</td>
+              <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.grupo)">{{ texto(e.cadena_biocultural?.grupo) }}</span></td>
+              <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.indicador)">{{ texto(e.cadena_biocultural?.indicador) }}</span></td>
+              <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.caracteristica)">{{ texto(e.cadena_biocultural?.caracteristica) }}</span></td>
+              <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.comportamiento)">{{ texto(e.cadena_biocultural?.comportamiento) }}</span></td>
+              <td><span class="celda-trunca" :title="texto(e.texto_observador)">{{ texto(e.texto_observador) }}</span></td>
+              <td class="col-cod">{{ texto(e.contexto?.latitud) }}</td>
+              <td class="col-cod">{{ texto(e.contexto?.longitud) }}</td>
+              <td class="col-cod">{{ texto(e.contexto?.altitud) }}</td>
+              <td><span class="celda-trunca" :title="texto(e.contexto?.notas)">{{ texto(e.contexto?.notas) }}</span></td>
+              <td><span class="celda-trunca" :title="catsTxt(e)">{{ catsTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="escenariosTxt(e)">{{ escenariosTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="confTxt(e)">{{ confTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="metTxt(e)">{{ metTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="reglaTxt(e)">{{ reglaTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="ejecTxt(e)">{{ ejecTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="fuenteTxt(e)">{{ fuenteTxt(e) }}</span></td>
+              <td class="col-cod">{{ ordenTxt(e) }}</td>
+              <td><span class="celda-trunca" :title="recomTxt(e)">{{ recomTxt(e) }}</span></td>
+              <td><span class="celda-trunca" :title="nombresObservadores(e)">{{ nombresObservadores(e) }}</span></td>
+              <td class="col-emision">{{ fechaHora(e.creado_en) }}</td>
+              <td class="col-emision">{{ fechaHora(e.actualizado_en) }}</td>
+              <td><span class="col-id" :title="texto(e.id)">{{ texto(e.id) }}</span></td>
+              <td class="col-cod">{{ texto(e.id_usuario_subio) }}</td>
+              <td class="col-cod">{{ texto(e.id_municipio) }}</td>
+              <td><span class="col-id" :title="texto(e.cadena_biocultural?.id_grupo)">{{ texto(e.cadena_biocultural?.id_grupo) }}</span></td>
+              <td><span class="col-id" :title="texto(e.cadena_biocultural?.id_indicador_natural)">{{ texto(e.cadena_biocultural?.id_indicador_natural) }}</span></td>
+              <td><span class="col-id" :title="texto(e.cadena_biocultural?.id_caracteristica)">{{ texto(e.cadena_biocultural?.id_caracteristica) }}</span></td>
+              <td><span class="col-id" :title="texto(e.cadena_biocultural?.id_comportamiento)">{{ texto(e.cadena_biocultural?.id_comportamiento) }}</span></td>
+              <td><span class="col-id" :title="idsBloque(e, 'id_categoria')">{{ idsBloque(e, 'id_categoria') }}</span></td>
+              <td><span class="col-id" :title="idsBloque(e, 'id_item_off')">{{ idsBloque(e, 'id_item_off') }}</span></td>
+              <td><span class="col-id" :title="idsBloque(e, 'id')">{{ idsBloque(e, 'id') }}</span></td>
+              <td>
+                <div class="acciones">
+                  <!-- Sólo el usuario que creó el pronóstico puede editarlo -->
+                  <router-link
+                    v-if="esCreador(e)"
+                    :to="`/sinb/pronostico/estacionales/${clave(e)}`"
+                    class="btn btn-ghost btn-sm"
+                  >Editar</router-link>
+                  <button
+                    v-else
+                    type="button"
+                    class="btn btn-ghost btn-sm"
+                    disabled
+                    :title="motivoNoEditar(e)"
+                  >Editar</button>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="!paginaFilas.length && !cargando && !error">
+              <td colspan="42" style="text-align:center;color:var(--gray-400);padding:28px">
+                No hay pronósticos estacionales para los filtros seleccionados.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
+        <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--">← Anterior</button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++">Siguiente →</button>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
-import SinbEstacionalModal from '../../components/modales/SinbEstacionalModal.vue'
-import { listarEstacionales } from '../../api/pronosticos'
+import SinbMapaEstacionales from '../../components/mapa/SinbMapaEstacionales.vue'
+import { listarTodosEstacionales } from '../../api/pronosticos'
 import { listarCatalogo } from '../../api/catalogos'
 import { mensajeError } from '../../api/env'
+import { getComunidades } from '../../api/shared'
+import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
-import { getAlcanceGeo, puedeEscribir } from '../../utils/roles'
+import { getAlcanceGeo } from '../../utils/roles'
 
-/* ═══ C3 — Lista de pronósticos estacionales (GET /sinb/pronostico-largo).
-   Filtros tipo B (decisión 28): id_categoria + estado + fechas (ya no hay id_campo_pronostico).
-   Columnas según la respuesta 1.4.0: codigo, cadena_biocultural, texto_observador,
-   pronosticos[].categoria_nombre (ya no existen `notas` ni `nombre_categoria`). ═══ */
+/* ═══ Pronóstico de largo plazo (estacionales) con pestañas Mapa | Tabla de
+    datos — mismo diseño que Temporales.
+    · Estado (Todos · Emitido · En revisión · Aceptado · Rechazado) y Categoría
+      → GET /sinb/pronostico-largo — COMÚN a ambas pestañas;
+      listarTodosEstacionales pagina hasta agotar y el resto se filtra en
+      cliente (el endpoint NO acepta id_departamento/id_provincia).
+    · Mapa: SinbMapaEstacionales (coropleta por cantidad + marcadores por
+      comunidad, siempre vista nacional); el popup muestra TODOS los campos
+      de la API (cadena biocultural, contexto, bloques con escenarios,
+      recomendaciones y observadores — ya vienen en el listado).
+    · Tabla: TODOS los campos con scroll horizontal + filtros geo en cliente
+      + búsqueda + paginación en cliente. Nombre de comunidad e INE municipal
+      resueltos con GET /shared/comunidades (cacheado por municipio); el
+      nombre del municipio sale del GeoJSON compartido.
+    · Acciones: SÓLO Editar y SÓLO para el creador (id_usuario_subio).
+      Sin Eliminar y sin "Nuevo estacional" (decisiones de usuario). ═══ */
 
-const TAM = 15
-const ESTADOS = ['EMITIDO', 'EN_REVISION', 'ACEPTADO', 'RECHAZADO']
+const TABS = ['Mapa', 'Tabla de datos'] as const
+type Tab = typeof TABS[number]
 
+const ESTADOS = [
+  { k: 'EMITIDO', label: 'Emitido' },
+  { k: 'EN_REVISION', label: 'En revisión' },
+  { k: 'ACEPTADO', label: 'Aceptado' },
+  { k: 'RECHAZADO', label: 'Rechazado' }
+]
+
+const TAM = 10
+
+const route = useRoute()
+const router = useRouter()
 const auth = useSinbAuthStore()
-const modalNuevo = ref(false)
+
 const cargando = ref(false)
 const error = ref('')
 const items = ref<any[]>([])
-const total = ref(0)
-const pagina = ref(0)
 const categorias = ref<any[]>([])
 
+const tab = ref<Tab>('Mapa')
+const estadoSel = ref('')
+const pagina = ref(0)
+const busqueda = ref('')
+const geoParams = ref<Record<string, any>>({})
+/** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
+const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
+
+/** codigo_comunidad → { nombre, ineMun } vía GET /shared/comunidades (cacheado por municipio). */
+const nomsCom = ref<Map<string, { nombre: string; ineMun: string }>>(new Map())
+const comPromesas = new Map<number, Promise<void>>()
+
 const categoria = ref('')
-const estado = ref('')
 const desde = ref('')
 const hasta = ref('')
-const busqueda = ref('')
+
+/** Resuelve en paralelo los nombres de comunidad y el INE municipal de los
+ *  municipios presentes en el dataset (1 llamada por municipio, cacheada;
+ *  si falla se reintenta en la próxima recarga). */
+async function resolverComunidades() {
+  const ids = [...new Set(items.value
+    .map((t) => Number(t?.id_municipio))
+    .filter((n) => Number.isFinite(n) && n > 0))]
+  const faltan = ids.filter((id) => !comPromesas.has(id))
+  await Promise.all(faltan.map((id) => {
+    const p = getComunidades({ id_municipio: id, limit: 500 })
+      .then((lista) => {
+        for (const c of lista) {
+          const cod = String(c?.codigo_ine ?? '')
+          if (!cod) continue
+          nomsCom.value.set(cod, {
+            nombre: String(c?.nombre ?? ''),
+            ineMun: String(c?.municipio?.codigo_ine ?? '')
+          })
+        }
+      })
+      .catch(() => { comPromesas.delete(id) })
+    comPromesas.set(id, p)
+    return p
+  }))
+}
 
 const textoAlcance = computed(() => {
   const a = getAlcanceGeo(auth.idRol)
   return a === 'nacional' ? 'nacional (Bolivia)' : a
 })
-const paginas = computed(() => Math.max(1, Math.ceil(total.value / TAM)))
 
-const filtradas = computed(() => {
-  const q = busqueda.value.trim().toLowerCase()
-  if (!q) return items.value
-  return items.value.filter((e) => camposBusqueda(e).some((v) => v != null && String(v).toLowerCase().includes(q)))
+function etiquetaEstado(e: any): string {
+  const mapa: Record<string, string> = { EMITIDO: 'Emitido', EN_REVISION: 'En revisión', ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado' }
+  return mapa[String(e ?? '').toUpperCase()] || (e != null && e !== '' ? String(e) : 'Sin estado')
+}
+
+const estadoLabel = computed(() => {
+  const mapa: Record<string, string> = { '': 'registrados', EMITIDO: 'emitidos', EN_REVISION: 'en revisión', ACEPTADO: 'aceptados', RECHAZADO: 'rechazados' }
+  return mapa[estadoSel.value] ?? 'registrados'
 })
 
-/** Textos sobre los que busca el usuario (campos reales de la respuesta 1.4.0). */
-function camposBusqueda(e: any): any[] {
-  const c = e?.cadena_biocultural ?? {}
-  const cats = Array.isArray(e?.pronosticos) ? e.pronosticos.map((p: any) => p.categoria_nombre) : []
-  return [
-    e.codigo,
-    e.texto_observador,
-    e.estado,
-    c.grupo,
-    c.indicador,
-    c.caracteristica,
-    c.comportamiento,
-    ...cats
-  ]
+/* ─── Bloques anidados (pronosticos[]) y sus campos combinados ─── */
+function bloques(e: any): any[] { return Array.isArray(e?.pronosticos) ? e.pronosticos : [] }
+
+/** Valores de un campo de TODOS los bloques, unidos (o "—"). */
+function juntar(e: any, fn: (b: any) => any, sep = ', '): string {
+  const vals = bloques(e)
+    .map(fn)
+    .filter((v) => v != null && v !== '')
+    .map((v) => String(v))
+  return vals.length ? vals.join(sep) : '—'
 }
 
-/** Observación biocultural de la fila: indicador arriba, característica → comportamiento abajo. */
-function cadena(e: any) {
-  const c = e?.cadena_biocultural
-  if (!c) return { principal: '', secundario: '' }
-  const principal = [c.grupo, c.indicador].filter(Boolean).join(' · ')
-  const secundario = [c.caracteristica, c.comportamiento].filter(Boolean).join(' → ')
-  return { principal, secundario }
+/* Combinaciones por columna (helpers nombrados para usarlos en el template) */
+function catsTxt(e: any) { return juntar(e, (b: any) => b?.categoria_nombre) }
+function confTxt(e: any) { return juntar(e, (b: any) => b?.confianza) }
+function metTxt(e: any) { return juntar(e, (b: any) => b?.metodo_validacion) }
+function reglaTxt(e: any) { return juntar(e, (b: any) => b?.id_regla_pronostica) }
+function ejecTxt(e: any) { return juntar(e, (b: any) => b?.ejecutar_en) }
+function fuenteTxt(e: any) { return juntar(e, (b: any) => b?.fuente) }
+function ordenTxt(e: any) { return juntar(e, (b: any) => b?.orden) }
+function idsBloque(e: any, campo: string) { return juntar(e, (b: any) => b?.[campo]) }
+
+/** Escenarios de todos los bloques: "Atrasada 100% · Mucho 100%". */
+function escenariosTxt(e: any): string {
+  const out: string[] = []
+  for (const b of bloques(e)) {
+    const escs = Array.isArray(b?.escenarios) ? b.escenarios : []
+    for (const s of escs) {
+      out.push(`${s?.nombre ?? '—'}${s?.probabilidad != null ? ' ' + s.probabilidad + '%' : ''}`)
+    }
+  }
+  return out.length ? out.join(' · ') : '—'
 }
 
+/** Nombres de recomendaciones: "Epoca de siembra, …". */
+function recomTxt(e: any): string {
+  const rs = Array.isArray(e?.recomendaciones) ? e.recomendaciones : []
+  return rs.length
+    ? rs.map((r: any) => r?.recomendacion_nombre ?? '—').join(', ')
+    : '—'
+}
+
+/* ─── Tabla: filtros geo + búsqueda en CLIENTE sobre el dataset completo ─── */
+const filasTabla = computed(() => {
+  const q = busqueda.value.trim().toLowerCase()
+  const g = geoParams.value
+  const idDep = g.id_departamento != null && g.id_departamento !== '' ? Number(g.id_departamento) : null
+  const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
+  const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
+  const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
+  return items.value.filter((e) => {
+    const m = Number(e?.id_municipio)
+    if (idMun != null && m !== idMun) return false
+    if (cod && String(e?.codigo_comunidad ?? '') !== cod) return false
+    if (idDep != null || idProv != null) {
+      const mg = munGeo.value.get(m)
+      if (idDep != null && (!mg || mg.dep !== idDep)) return false
+      if (idProv != null && (!mg || mg.prov !== idProv)) return false
+    }
+    if (q) {
+      const codCom = String(e.codigo_comunidad ?? '')
+      const nomResuelto = codCom ? nomsCom.value.get(codCom)?.nombre ?? '' : ''
+      const c = e?.cadena_biocultural ?? {}
+      const hit = [
+        e.codigo, e.texto_observador, e.estado, e.tipo_registro, codCom,
+        nomResuelto, nombreMunicipio(e),
+        c.grupo, c.indicador, c.caracteristica, c.comportamiento,
+        catsTxt(e),
+        nombresObservadores(e)
+      ].some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
+      if (!hit) return false
+    }
+    return true
+  })
+})
+
+const paginas = computed(() => Math.max(1, Math.ceil(filasTabla.value.length / TAM)))
+const paginaFilas = computed(() => filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+
+watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
+watch(busqueda, () => { pagina.value = 0 })
+
+/* ─── Helpers defensivos (toda fila/columna con fallback —) ─── */
 function clave(e: any) { return e.id ?? e.id_pe ?? e.id_pronostico_estacional ?? Math.random() }
 function texto(v: any, alt = '—') { return v != null && v !== '' ? String(v) : alt }
-function recorte(v: any) { if (!v) return '—'; const s = String(v); return s.length > 46 ? s.slice(0, 46) + '…' : s }
+
 function fecha(v: any) {
   if (!v) return '—'
-  try { return new Date(String(v)).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) } catch { return String(v) }
+  const s = String(v)
+  try {
+    const d = new Date(s)
+    if (Number.isNaN(d.getTime())) return s.slice(0, 10)
+    return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  } catch { return s }
 }
-function etiquetaEstado(e: any) {
-  const mapa: Record<string, string> = { EMITIDO: 'Emitido', EN_REVISION: 'En revisión', ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado' }
-  return mapa[String(e ?? '').toUpperCase()] || texto(e, 'Sin estado')
+function fechaHora(v: any) {
+  if (!v) return '—'
+  const s = String(v)
+  try {
+    const d = new Date(s)
+    if (Number.isNaN(d.getTime())) return s
+    return d.toLocaleString('es-BO', { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' })
+  } catch { return s }
+}
+/** Nombre de la comunidad (catálogo /shared/comunidades); fallback: código. */
+function nombreComunidad(e: any): string {
+  const cod = String(e?.codigo_comunidad ?? '')
+  const hit = cod ? nomsCom.value.get(cod) : undefined
+  return hit?.nombre || cod || '—'
+}
+/** Código INE del municipio (traído con la comunidad; fallback: GeoJSON). */
+function ineMunicipio(e: any): string {
+  const cod = String(e?.codigo_comunidad ?? '')
+  const hit = cod ? nomsCom.value.get(cod) : undefined
+  if (hit?.ineMun) return hit.ineMun
+  const ine = munGeo.value.get(Number(e?.id_municipio))?.ine
+  return ine ?? '—'
+}
+/** Nombre del municipio desde el GeoJSON compartido; fallback: el id. */
+function nombreMunicipio(e: any): string {
+  const nom = munGeo.value.get(Number(e?.id_municipio))?.nombre
+  return nom || texto(e?.id_municipio)
+}
+function nombresObservadores(e: any): string {
+  const obs = Array.isArray(e?.observadores) ? e.observadores : null
+  if (!obs) return '—'
+  if (!obs.length) return '—'
+  return obs.map((o: any) => o?.nombre ?? o?.usuario ?? '—').join(', ')
 }
 function claseEstado(e: any) {
   const v = String(e ?? '').toUpperCase()
@@ -193,18 +468,66 @@ function claseEstado(e: any) {
   return 'sinb-badge-outline'
 }
 
+/* ─── Permisos de acción: SÓLO el creador (id_usuario_subio === usuario
+       logueado) puede editar. Sin Eliminar (decisión de usuario). ─── */
+function miUsuarioId(): number | null {
+  const id = (auth.user as any)?.userId
+  return id == null || id === '' ? null : Number(id)
+}
+function esCreador(e: any): boolean {
+  const mio = miUsuarioId()
+  const creador = e?.id_usuario_subio
+  if (mio == null || !Number.isFinite(mio)) return false
+  if (creador == null || creador === '') return false
+  return Number(creador) === mio
+}
+function motivoNoEditar(e: any): string {
+  if (!esCreador(e)) return 'Sólo el usuario que creó este pronóstico puede editarlo'
+  return 'Editar este pronóstico'
+}
+
+/* ─── Pestañas y filtros ─── */
+function cambiarTab(t: Tab) {
+  if (tab.value === t) return
+  tab.value = t
+  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : 'mapa' } })
+}
+
+function cambiarFiltroServer() {
+  pagina.value = 0
+  void recargar()
+}
+
+/** "Limpiar" de SinbFiltrosGeo: resetea TODOS los filtros propios de la vista
+ *  (los geo los reinicia el propio componente y su @cambio llega con debounce). */
+function onLimpiar() {
+  estadoSel.value = ''
+  categoria.value = ''
+  desde.value = ''
+  hasta.value = ''
+  busqueda.value = ''
+  pagina.value = 0
+  void recargar()
+}
+
+function onGeoChange(params: Record<string, any>) {
+  geoParams.value = params
+  pagina.value = 0
+}
+
+/* ─── Carga: TODOS los pronósticos del estado/filtro elegido ─── */
 async function recargar() {
   cargando.value = true
   error.value = ''
-  const params: Record<string, any> = { skip: pagina.value * TAM, limit: TAM }
+  const params: Record<string, any> = {}
+  if (estadoSel.value) params.estado = estadoSel.value
   if (categoria.value) params.id_categoria = categoria.value
-  if (estado.value) params.estado = estado.value
   if (desde.value) params.fecha_emision_desde = desde.value
   if (hasta.value) params.fecha_emision_hasta = hasta.value
   try {
-    const res = await listarEstacionales(params)
+    const res = await listarTodosEstacionales(params)
     items.value = res.items
-    total.value = res.total
+    void resolverComunidades()
   } catch (e) {
     error.value = mensajeError(e)
     items.value = []
@@ -213,16 +536,81 @@ async function recargar() {
   }
 }
 
-function onGeoChange() { pagina.value = 0; recargar() }
-
 onMounted(async () => {
   auth.asegurarCargado()
-  recargar()
+  if (route.query.tab === 'tabla') tab.value = 'Tabla de datos'
+  void recargar()
   try { categorias.value = await listarCatalogo('/sinb/categoria-pronostico') } catch { categorias.value = [] }
+  /* Mapa municipio → departamento/provincia/código INE/nombre (filtros en cliente) */
+  try {
+    const g = await getMunicipiosGeoJson()
+    const m = new Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>()
+    for (const f of (g?.features ?? [])) {
+      const id = Number(f?.properties?.id)
+      if (!Number.isFinite(id)) continue
+      m.set(id, {
+        dep: f?.properties?.departamento?.id != null ? Number(f.properties.departamento.id) : null,
+        prov: f?.properties?.provincia?.id != null ? Number(f.properties.provincia.id) : null,
+        ine: f?.properties?.codigo_ine != null ? String(f.properties.codigo_ine) : null,
+        nombre: f?.properties?.nombre != null ? String(f.properties.nombre) : ''
+      })
+    }
+    munGeo.value = m
+  } catch { /* sin GeoJSON: los filtros depto/prov no podrán aplicarse */ }
 })
 </script>
 
 <style scoped>
-.cad-principal { font-weight: 700; color: var(--gray-800, #1F2937); line-height: 1.35; }
-.cad-secundaria { margin-top: 2px; font-size: 12.5px; color: var(--gray-500, #6B7280); line-height: 1.4; }
+.celda-trunca { display: block; max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col-emision { white-space: nowrap; }
+.col-com-nom { font-weight: 700; color: var(--gray-900, #0F172A); white-space: nowrap; }
+.col-cod {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--gray-500, #6B7280);
+  white-space: nowrap;
+}
+/* UUIDs largos: truncados en la celda, completos en el title */
+.col-id {
+  display: block;
+  max-width: 96px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--gray-500, #6B7280);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.avisos-seccion { margin-top: 16px; }
+
+/* Selectores SOBRE el mapa (fila glass del buscador): Categoría · Estado —
+   mismo acabado glass que los chips/Ajustar de SinbMapaEstacionales. */
+.mapa-avi-top .mapa-sel {
+  height: 34px;
+  max-width: 170px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0F172A;
+  outline: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.mapa-avi-top .mapa-sel:hover { background: rgba(255, 255, 255, 0.92); }
+.mapa-avi-top .mapa-sel:focus {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #0EA5E9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+}
+@media (max-width: 720px) {
+  .mapa-avi-top .mapa-sel { max-width: 140px; }
+}
 </style>

@@ -4,7 +4,7 @@
       <div class="mapa-dig-carga-mapa">
         <!-- badges de fecha fantasma SOBRE el mapa (mismo layout que los reales) -->
         <div class="mapa-dig-carga-fecha">
-          <span class="mapa-dig-pie-lab">Día</span>
+          <span class="mapa-dig-pie-lab">Fechas</span>
           <span v-for="n in 16" :key="n" class="mapa-dig-carga-badge" />
         </div>
         <!-- menú + controles fantasma (mismo layout que los reales) -->
@@ -19,7 +19,7 @@
         <div class="mapa-dig-carga-center">
           <span class="mapa-dig-carga-ring" />
           <strong class="mapa-dig-carga-titulo">Cargando mapa nacional…</strong>
-          <span class="mapa-dig-carga-sub">343 municipios · coropleta de 16 días · Open-Meteo</span>
+          <span class="mapa-dig-carga-sub">343 municipios · coropleta de 16 días</span>
         </div>
       </div>
     </div>
@@ -121,7 +121,7 @@
 
         <!-- Badges de fecha SOBRE el mapa, en la parte INFERIOR, con scroll horizontal -->
         <div class="mapa-dig-fecha-overlay">
-          <span class="mapa-dig-pie-lab">Día</span>
+          <span class="mapa-dig-pie-lab">Fechas</span>
           <div class="mapa-dig-scroll">
             <button v-for="f in fechas" :key="f" type="button" class="mapa-dig-fecha"
               :class="{ on: fechaSel === f }" @click="fechaSel = f">
@@ -140,6 +140,7 @@ import { municipiosSharedGeoJson } from '../../api/mapas'
 import { mensajeError } from '../../api/env'
 import { disolverPor } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
+import { VARIABLES, SIN_DATO, colorDe } from '../../utils/varsDigitales'
 import SinbMunicipioModal from './SinbMunicipioModal.vue'
 
 /* ═══ Mapa nacional del PRONÓSTICO DIGITAL — coropleta (degradé) por municipio.
@@ -175,62 +176,8 @@ const emit = defineEmits<{ reintentar: [] }>()
 const auth = useSinbAuthStore()
 auth.asegurarCargado()
 
-/** `rangos` = cortes FIJOS meteorológicos (no cuantiles): la clase sale de
-    v < rangos[0] | rangos[0] ≤ v < rangos[1] | … | v ≥ rangos[último].
-    Hay siempre paleta.length = rangos.length + 1 clases. */
-interface Variable { key: string; label: string; unit: string; dec: number; rangos: number[]; paleta: string[] }
-
-/* Paletas fijas (orden de valor bajo → alto), dominios y cortes por variable
-   (paleta.length = rangos.length + 1 SIEMPRE) con cortes en NÚMEROS REDONDOS:
-   · Temperatura (-10…40 °C): -5, 0, 5, 10, 15, 20, 25, 35 → 9 colores
-     azul oscuro → azul → celeste → verde → amarillo → naranja → rojo →
-     carmesí → rojo oscuro
-   · Humedad máx y mín (0…100 %): 10, 20, …, 90 (décadas) → 10 colores
-     blanco → cian → azul (degradé interpolado, misma familia del usuario)
-   · Lluvia (0…40 mm): 5, 10, 20, 30 → blanco → cian → azul → morado → carmesí
-   · Prob. lluvia (0…100 %): 10, 30, 50, 70, 90
-   · Viento (0…100 km/h): 10, 20, …, 90 (de 10 en 10) → 10 colores
-     calma en celestes → verde → amarillo → naranja → ROJO cada vez más
-     oscuro (viento más fuerte = rojo más intenso, hasta #7F0000)
-   · Radiación (0…30 MJ/m²·día): 5, 10, 15, 20, 25, 30 → 7 colores
-   · UV: escala oficial OMS/EPA → 3, 6, 8, 11 (bajo, moderado, alto, muy alto,
-     extremo) — NO es una escala de múltiplos de 10, son los umbrales oficiales
-   · Evapotranspiración (mm/día): clases FAO-56 ET₀ → 2, 4, 6, 8
-   Nubes no está: la API /mapa no devuelve nubosidad.
-   Todas las variables existen en GET /sinb/pronostico-digital/mapa (05/10/2026). */
-const VARIABLES: Variable[] = [
-  { key: 'tempMax', label: 'Temp. máxima', unit: '°C', dec: 1,
-    rangos: [-5, 0, 5, 10, 15, 20, 25, 35],
-    paleta: ['#00008B', '#1E90FF', '#87CEEB', '#90EE90', '#FFFF00', '#FFA500', '#FF4500', '#DC143C', '#8B0000'] },
-  { key: 'tempMin', label: 'Temp. mínima', unit: '°C', dec: 1,
-    rangos: [-5, 0, 5, 10, 15, 20, 25, 35],
-    paleta: ['#00008B', '#1E90FF', '#87CEEB', '#90EE90', '#FFFF00', '#FFA500', '#FF4500', '#DC143C', '#8B0000'] },
-  { key: 'precip', label: 'Lluvia', unit: 'mm', dec: 1, rangos: [5, 10, 20, 30],
-    paleta: ['#FFFFFF', '#00FFFF', '#0000FF', '#800080', '#DC143C'] },
-  { key: 'prob', label: 'Prob. de lluvia', unit: '%', dec: 0, rangos: [10, 30, 50, 70, 90],
-    paleta: ['#FFFFFF', '#CCF5FF', '#66D9FF', '#1E90FF', '#0000FF', '#00008B'] },
-  { key: 'humedad', label: 'Humedad máxima', unit: '%', dec: 0,
-    rangos: [10, 20, 30, 40, 50, 60, 70, 80, 90],
-    paleta: ['#FFFFFF', '#BFFFFF', '#7FFFFF', '#40FFFF', '#00FFFF',
-      '#00CCFF', '#0099FF', '#0066FF', '#0033FF', '#0000FF'] },
-  { key: 'humedadMin', label: 'Humedad mínima', unit: '%', dec: 0,
-    rangos: [10, 20, 30, 40, 50, 60, 70, 80, 90],
-    paleta: ['#FFFFFF', '#BFFFFF', '#7FFFFF', '#40FFFF', '#00FFFF',
-      '#00CCFF', '#0099FF', '#0066FF', '#0033FF', '#0000FF'] },
-  { key: 'viento', label: 'Viento', unit: 'km/h', dec: 1,
-    rangos: [10, 20, 30, 40, 50, 60, 70, 80, 90],
-    paleta: ['#E0F7FA', '#80DEEA', '#66BB6A', '#FFF176', '#FFA726',
-      '#FF7043', '#EF5350', '#D32F2F', '#B71C1C', '#7F0000'] },
-  { key: 'radiacion', label: 'Radiación', unit: 'MJ/m²', dec: 1,
-    rangos: [5, 10, 15, 20, 25, 30],
-    paleta: ['#4527A0', '#1E88E5', '#29B6F6', '#66BB6A', '#FFEE58', '#FFA726', '#E53935'] },
-  { key: 'uv', label: 'Índice UV', unit: 'UV', dec: 0, rangos: [3, 6, 8, 11],
-    paleta: ['#00E400', '#FFFF00', '#FF8C00', '#FF0000', '#B10DC9'] },
-  { key: 'eto', label: 'Evapotranspiración', unit: 'mm', dec: 1, rangos: [2, 4, 6, 8],
-    paleta: ['#E1F5FE', '#66D9FF', '#FFE082', '#FF7043', '#5D4037'] }
-]
-const SIN_DATO = '#E5E7EB'
-
+/* Variables + paletas + cortes fijos viven en utils/varsDigitales (compartido
+   con la tabla matriz de DigitalesView — mismo color en mapa y tabla). */
 const varSel = ref<string>('tempMax')
 const fechaSel = ref('')
 const errorGeo = ref('')
@@ -518,23 +465,6 @@ const indice = computed(() => {
 const porFecha = computed(() => indice.value.get(fechaSel.value) ?? new Map<number, any>())
 const variable = computed(() => VARIABLES.find((v) => v.key === varSel.value) ?? VARIABLES[0])
 
-/** Clase (índice de paleta) según los cortes FIJOS de la variable. */
-function claseDe(valor: any): number | null {
-  const v = Number(valor)
-  if (!Number.isFinite(v)) return null
-  const r = variable.value.rangos
-  let i = 0
-  while (i < r.length && v >= r[i]) i++
-  return i
-}
-
-function colorDe(valor: any): string {
-  const i = claseDe(valor)
-  if (i == null) return SIN_DATO
-  const p = variable.value.paleta
-  return p[Math.min(i, p.length - 1)]
-}
-
 function filaDe(id: number) { return porFecha.value.get(id) ?? null }
 
 const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
@@ -597,7 +527,7 @@ function estiloMun(f: any) {
   const fila = filaDe(id)
   const hay = fila != null && Number.isFinite(Number(fila?.[variable.value.key]))
   return {
-    fillColor: hay ? colorDe(fila[variable.value.key]) : SIN_DATO,
+    fillColor: hay ? colorDe(fila[variable.value.key], variable.value) : SIN_DATO,
     color: '#FFFFFF',
     weight: 0.4,
     opacity: 0.9,
@@ -867,7 +797,7 @@ onBeforeUnmount(() => {
 /* ─── Estado de carga (esqueleto animado con el mismo layout real) ─── */
 .mapa-dig-carga-mapa {
   position: relative;
-  height: 480px;
+  height: 560px;
   border: 1px solid var(--gray-200, #E5E7EB);
   border-radius: 12px;
   overflow: hidden;
@@ -995,7 +925,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
-  .mapa-dig-carga-mapa { height: 380px; }
+  .mapa-dig-carga-mapa { height: 440px; }
   .mapa-dig-carga-chips { right: 56px; }
   .mapa-dig-carga-titulo { font-size: 15px; }
   .mapa-dig-busca { width: 150px; }
@@ -1005,7 +935,7 @@ onBeforeUnmount(() => {
 /* z-index:0 → contexto de apilamiento: LOS CONTROLES DE LEAFLET (leyenda y
    zoom, z-index 800) quedan atrapados dentro del mapa y nunca tapan al popup
    (640), a los badges de fecha (610), al menú (620) ni al botón FS (630). */
-.mapa-dig-mapa { position: relative; z-index: 0; height: 480px; width: 100%; background: var(--gray-100, #F3F4F6); }
+.mapa-dig-mapa { position: relative; z-index: 0; height: 560px; width: 100%; background: var(--gray-100, #F3F4F6); }
 /* En pantalla completa el wrap mide 100vh → el mapa llena todo el contenedor
    (mismo enfoque que los mapas EDAN, que usan height:100%). */
 .mapa-dig-wrap.en-fullscreen .mapa-dig-mapa { height: 100%; }
@@ -1299,7 +1229,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
-  .mapa-dig-mapa { height: 380px; }
+  .mapa-dig-mapa { height: 440px; }
   .mapa-dig-menu-panel { min-width: 214px; max-height: 300px; }
   .mapa-dig-fecha-overlay { gap: 7px; }
 }

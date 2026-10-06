@@ -47,7 +47,7 @@
       </div>
       <div class="sinb-kpi">
         <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
-        <div><div class="sinb-kpi-value">{{ n(digitales.length) }}</div><div class="sinb-kpi-label">Digitales (Open-Meteo)</div></div>
+        <div><div class="sinb-kpi-value">{{ n(digitales.length) }}</div><div class="sinb-kpi-label">Pronósticos digitales</div></div>
       </div>
     </div>
 
@@ -159,7 +159,7 @@ const fichas = computed(() => {
       tipo: 'Digital', clase: 'sinb-badge-outline',
       id: d.id ?? Math.random(),
       titulo: `${d.nombre_municipio ?? d.municipio ?? 'Municipio'} · ${fechaCorta(d.fecha ?? d.fecha_dia)}`,
-      sub: 'Open-Meteo (sin confianza)',
+      sub: 'Digital · sin confianza',
       fecha: fechaCorta(d.fecha ?? d.fecha_dia),
       to: '/sinb/pronostico/digitales'
     })

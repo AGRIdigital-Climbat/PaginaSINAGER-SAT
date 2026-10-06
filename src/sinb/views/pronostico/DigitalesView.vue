@@ -3,13 +3,24 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronósticos digitales</h1>
-        <p class="sinb-page-sub">Dato automático de Open-Meteo — <strong>no es pronóstico humano</strong> y se etiqueta aparte — alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Predicción automática — 16 días para los 343 municipios de Bolivia · Seleccione un municipio para abrir su detalle y, dentro del modal, averiguar la información de cada comunidad</p>
       </div>
       <div class="sinb-page-actions">
-        <span class="sinb-badge sinb-badge-sindato">Open-Meteo · solo lectura</span>
         <span v-if="cargando || cargandoMapa" class="sinb-badge sinb-badge-outline">Cargando…</span>
         <button type="button" class="btn btn-ghost btn-sm" :disabled="cargando || cargandoMapa" @click="actualizar">Actualizar</button>
       </div>
+    </div>
+
+    <!-- Pestañas Mapa | Tabla de datos (la selección viaja en ?tab=) -->
+    <div class="sinb-tabs">
+      <button
+        v-for="t in TABS"
+        :key="t"
+        type="button"
+        class="sinb-tab"
+        :class="{ active: tab === t }"
+        @click="cambiarTab(t)"
+      >{{ t }}</button>
     </div>
 
     <!-- ══ Sección desactivada por pedido (sólo se muestra el mapa):
@@ -37,14 +48,101 @@
       </SinbFiltrosGeo>
     </template>
 
-    <!-- Mapa nacional: coropleta (degradé) por municipio — sin marcadores -->
-    <div class="sinb-chart-card" style="margin-top:18px">
-      <div class="sinb-chart-head">
-        <span class="sinb-chart-title">Mapa nacional — pronóstico de 16 días</span>
+    <!-- ═══ PESTAÑA: MAPA ═══ -->
+    <section v-show="tab === 'Mapa'">
+      <!-- Mapa nacional: coropleta (degradé) por municipio — sin marcadores -->
+      <div class="sinb-chart-card" style="margin-top:18px">
+        <div class="sinb-chart-head">
+          <span class="sinb-chart-title">Mapa nacional — pronóstico de 16 días</span>
+        </div>
+        <SinbMapaDigitales :filas="filasMapa" :cargando="cargandoMapa"
+          :error="errorMapa" @reintentar="cargarMapaNacional" />
       </div>
-      <SinbMapaDigitales :filas="filasMapa" :cargando="cargandoMapa"
-        :error="errorMapa" @reintentar="cargarMapaNacional" />
-    </div>
+    </section>
+
+    <!-- ═══ PESTAÑA: TABLA DE DATOS ═══ -->
+    <section v-show="tab === 'Tabla de datos'">
+      <!-- Mismo filtro geo que el resto de rutas (catálogos shared):
+           departamento → provincia → municipio. La tabla SIEMPRE lista
+           MUNICIPIOS: depto → sus municipios; provincia → los de esa
+           provincia; municipio → ese. Sin comunidad (/mapa es municipal). -->
+      <SinbFiltrosGeo
+        :mostrar-comunidad="false"
+        style="margin-top:18px"
+        @cambio="onGeoChange"
+        @limpiar="onLimpiar"
+      >
+        <template #extra>
+          <div class="filtro-group">
+            <label>Variable</label>
+            <select class="input" v-model="varSel">
+              <option v-for="v in VARIABLES" :key="v.key" :value="v.key">{{ v.label }} ({{ v.unit }})</option>
+            </select>
+          </div>
+        </template>
+      </SinbFiltrosGeo>
+
+      <div class="toolbar" style="margin-top:14px">
+        <span class="result-count">
+          {{ matrizFilas.length }} municipio{{ matrizFilas.length === 1 ? '' : 's' }}
+          · {{ fechasTabla.length }} días · {{ variableActiva.label }} ({{ variableActiva.unit }})
+        </span>
+        <span class="result-count" style="color:var(--gray-400)">Fondo por rangos fijos · letra blanca o negra según el color</span>
+      </div>
+
+      <div v-if="errorMapa" class="empty-state" style="margin-top:14px">
+        <p class="empty-state-title">No se pudieron cargar los datos de la tabla</p>
+        <p class="empty-state-text">{{ errorMapa }}</p>
+        <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="cargarMapaNacional">Reintentar</button>
+      </div>
+
+      <!-- Scroll horizontal: la columna Municipio y las geo quedan fijas (sticky) -->
+      <div v-else class="sinb-table-wrap" style="margin-top:6px">
+        <table class="sinb-table dig-matriz">
+          <thead>
+            <tr>
+              <th class="c-dep">Departamento</th>
+              <th class="c-prov">Provincia</th>
+              <th class="c-mun">Municipio</th>
+              <th v-for="f in fechasTabla" :key="f" class="c-fecha">{{ fechaCortaTabla(f) }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="cargandoMapa">
+              <td :colspan="3 + fechasTabla.length" style="text-align:center;color:var(--gray-400);padding:28px">
+                Cargando datos…
+              </td>
+            </tr>
+            <template v-else-if="!filasPagina.length">
+              <tr>
+                <td :colspan="3 + fechasTabla.length" style="text-align:center;color:var(--gray-400);padding:28px">
+                  No hay municipios para los filtros seleccionados.
+                </td>
+              </tr>
+            </template>
+            <tr v-for="(fila, i) in filasPagina" :key="fila.id + '-' + i">
+              <td v-if="fila.depSpan" :rowspan="fila.depSpan" class="c-dep">{{ fila.dep }}</td>
+              <td v-if="fila.provSpan" :rowspan="fila.provSpan" class="c-prov">{{ fila.prov }}</td>
+              <td class="c-mun">{{ fila.mun }}</td>
+              <td
+                v-for="f in fechasTabla"
+                :key="f"
+                class="c-fecha"
+                :style="{ background: fila.celdas[f].bg, color: fila.celdas[f].fg }"
+              >{{ fila.celdas[f].txt }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
+        <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargandoMapa" @click="pagina--">← Anterior</button>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargandoMapa" @click="pagina++">Siguiente →</button>
+        </div>
+      </div>
+    </section>
 
     <!-- ══ Todo lo siguiente está DESACTIVADO por pedido (la vista sólo
              muestra el mapa). Se recupera con `mostrarPronostico = true`. ══ -->
@@ -130,7 +228,6 @@
     <div class="sinb-chart-card" style="margin-top:18px">
       <div class="sinb-chart-head">
         <span class="sinb-chart-title">Consulta directa por coordenadas</span>
-        <span class="sinb-badge sinb-badge-sindato">Open-Meteo · solo lectura</span>
       </div>
 
       <div class="coord-fila">
@@ -180,6 +277,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
 import SinbChartTools from '../../components/common/SinbChartTools.vue'
 import SinbMapaDigitales from '../../components/mapa/SinbMapaDigitales.vue'
@@ -187,7 +285,8 @@ import { useChartEcharts } from '../../../composables/useChartEcharts'
 import { listarDigitales, consultarMapaDigital, consultarHourly } from '../../api/pronosticos'
 import { mensajeError } from '../../api/env'
 import { useSinbAuthStore } from '../../stores/auth'
-import { getAlcanceGeo } from '../../utils/roles'
+import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
+import { VARIABLES, SIN_DATO, colorDe, textoSobre } from '../../utils/varsDigitales'
 
 /* ═══ C4 — Pronósticos digitales (Open-Meteo, SOLO LECTURA y etiquetados aparte).
    GET /sinb/pronostico-digital/diario (geo + fechas) para la tabla y la gráfica,
@@ -201,6 +300,29 @@ const auth = useSinbAuthStore()
    DESACTIVADA por pedido: la vista sólo muestra el mapa nacional.
    Se recupera poniendo esto en true. */
 const mostrarPronostico = ref(false)
+
+/* ─── Pestañas Mapa | Tabla de datos (la selección viaja en ?tab=) ─── */
+const TABS = ['Mapa', 'Tabla de datos'] as const
+type Tab = typeof TABS[number]
+const route = useRoute()
+const router = useRouter()
+const tab = ref<Tab>('Mapa')
+function cambiarTab(t: Tab) {
+  tab.value = t
+  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : 'mapa' } })
+}
+
+/* ─── Tabla matriz: variable pintada + paginado de 25 (municipios agrupados
+       por departamento → provincia; filtros geo en cliente como los demás) ─── */
+const varSel = ref('tempMax')
+const variableActiva = computed(() => VARIABLES.find((v) => v.key === varSel.value) ?? VARIABLES[0])
+const TAM = 25
+const pagina = ref(0)
+/** id_municipio → { dep, prov } (fallback de filtro) + id → nombre de
+    departamento/provincia: /mapa no trae esos nombres, el GeoJSON sí. */
+const munGeo = ref<Map<number, { dep: number | null; prov: number | null }>>(new Map())
+const depPorId = ref<Map<number, string>>(new Map())
+const provPorId = ref<Map<number, string>>(new Map())
 
 const cargando = ref(false)
 const error = ref('')
@@ -217,11 +339,6 @@ const lon = ref<number | string>('')
 const consultando = ref(false)
 const errorCoord = ref('')
 const filasCoord = ref<any[]>([])
-
-const textoAlcance = computed(() => {
-  const a = getAlcanceGeo(auth.idRol)
-  return a === 'nacional' ? 'nacional (Bolivia)' : a
-})
 
 /* ─── Lectura defensiva de la respuesta ─── */
 function valorDe(obj: any, claves: string[]): any {
@@ -263,11 +380,15 @@ function str(f: any, claves: string[]): string {
    sunrise, sunset, id_municipio, municipio_nombre, provincia_nombre,
    departamento_nombre, fuente + humedad_relativa_max/min, evapotranspiracion,
    viento_velocidad_max, viento_direccion, radiacion_solar, uv_index_max.
-   /mapa (modo mapa) → los mismos menos sunrise/sunset/fuente, más
-   id_departamento, id_provincia, latitud, longitud. Numéricos llegan como strings. */
+   /mapa (modo mapa) → los mismos SIN sunrise/sunset/fuente y SIN nombres de
+   depto/prov (solo trae municipio_nombre), más id_departamento, id_provincia,
+   latitud, longitud → los nombres de depto/prov se resuelven desde el GeoJSON.
+   Numéricos llegan como strings. */
 const CLAVES = {
   fecha: ['fecha', 'date', 'time', 'fecha_dia', 'dia'],
   idMunicipio: ['id_municipio', 'id_mun', 'municipio_id'],
+  idDepartamento: ['id_departamento'],
+  idProvincia: ['id_provincia'],
   tempMax: ['temp_max', 'temperature_2m_max', 'tmax', 'temp_maxima', 'max_temp', 'temperatura_max'],
   tempMin: ['temp_min', 'temperature_2m_min', 'tmin', 'temp_minima', 'min_temp', 'temperatura_min'],
   precip: ['precipitacion_suma', 'precipitacion', 'precipitacion_mm', 'precip_mm', 'precipitation', 'lluvia', 'rain', 'precipitation_sum'],
@@ -466,6 +587,9 @@ async function traerTodo(base: Record<string, any>, maxPaginas = 6) {
 }
 
 async function recargar() {
+  /* La sección /diario (filtros/KPIs/gráfica/tabla clásica) está DESACTIVADA:
+     el filtro geo de la pestaña Tabla no debe disparar esta llamada. */
+  if (!mostrarPronostico.value) return
   cargando.value = true
   error.value = ''
   const params: Record<string, any> = { ...geoParams.value }
@@ -520,6 +644,8 @@ async function cargarMapaNacional() {
 const filasMapa = computed(() =>
   filasNac.value.map((f) => ({
     id_municipio: num(f, CLAVES.idMunicipio),
+    id_departamento: num(f, CLAVES.idDepartamento),
+    id_provincia: num(f, CLAVES.idProvincia),
     fecha: str(f, CLAVES.fecha),
     tempMax: num(f, CLAVES.tempMax),
     tempMin: num(f, CLAVES.tempMin),
@@ -540,11 +666,134 @@ const filasMapa = computed(() =>
   }))
 )
 
+/* ─── Tabla matriz: 1 municipio = 1 fila · fechas = columnas · SIEMPRE
+       municipios agrupados por departamento → provincia → alfabético. ─── */
+const fechasTabla = computed(() => {
+  const s = new Set(filasMapa.value.map((f) => f.fecha).filter(Boolean))
+  return [...s].sort()
+})
+
+const matrizFilas = computed(() => {
+  const g = geoParams.value
+  const idDep = g.id_departamento != null && g.id_departamento !== '' ? Number(g.id_departamento) : null
+  const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
+  const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
+  const porMun = new Map<number, { id: number; dep: string; prov: string; mun: string; porFecha: Map<string, any> }>()
+  for (const f of filasMapa.value) {
+    const id = Number(f.id_municipio)
+    if (!Number.isFinite(id)) continue
+    if (idMun != null && id !== idMun) continue
+    const mg = munGeo.value.get(id)
+    const rDep = f.id_departamento ?? mg?.dep ?? null
+    const rProv = f.id_provincia ?? mg?.prov ?? null
+    if (idDep != null && rDep !== idDep) continue
+    if (idProv != null && rProv !== idProv) continue
+    let e = porMun.get(id)
+    if (!e) {
+      e = {
+        id,
+        dep: f.departamento || (rDep != null ? depPorId.value.get(rDep) || '—' : '—'),
+        prov: f.provincia || (rProv != null ? provPorId.value.get(rProv) || '—' : '—'),
+        mun: f.municipio || '—',
+        porFecha: new Map()
+      }
+      porMun.set(id, e)
+    }
+    if (f.fecha) e.porFecha.set(String(f.fecha), f)
+  }
+  return [...porMun.values()].sort((a, b) =>
+    a.dep.localeCompare(b.dep, 'es') ||
+    a.prov.localeCompare(b.prov, 'es') ||
+    a.mun.localeCompare(b.mun, 'es')
+  )
+})
+
+const paginas = computed(() => Math.max(1, Math.ceil(matrizFilas.value.length / TAM)))
+
+/** Página actual con rowspan calculados (departamento/provincia agrupados)
+    y las celdas de color ya resueltas para la variable activa. */
+const filasPagina = computed(() => {
+  const base = matrizFilas.value.slice(pagina.value * TAM, pagina.value * TAM + TAM)
+  const va = variableActiva.value
+  return base.map((f, i) => {
+    const ant = i > 0 ? base[i - 1] : null
+    const nuevoDep = !ant || ant.dep !== f.dep
+    const nuevoProv = !ant || ant.dep !== f.dep || ant.prov !== f.prov
+    let depSpan = 1
+    if (nuevoDep) while (i + depSpan < base.length && base[i + depSpan].dep === f.dep) depSpan++
+    let provSpan = 1
+    if (nuevoProv) {
+      while (
+        i + provSpan < base.length &&
+        base[i + provSpan].dep === f.dep &&
+        base[i + provSpan].prov === f.prov
+      ) provSpan++
+    }
+    const celdas: Record<string, { bg: string; fg: string; txt: string }> = {}
+    for (const fecha of fechasTabla.value) {
+      const raw = f.porFecha.get(fecha)?.[va.key]
+      const n = Number(raw)
+      if (raw == null || raw === '' || !Number.isFinite(n)) {
+        celdas[fecha] = { bg: SIN_DATO, fg: '#9CA3AF', txt: '—' }
+      } else {
+        const bg = colorDe(n, va)
+        celdas[fecha] = { bg, fg: textoSobre(bg), txt: n.toFixed(va.dec) }
+      }
+    }
+    return { ...f, depSpan: nuevoDep ? depSpan : 0, provSpan: nuevoProv ? provSpan : 0, celdas }
+  })
+})
+
+watch(geoParams, () => { pagina.value = 0 })
+watch(varSel, () => { pagina.value = 0 })
+watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
+
+const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
+function fechaCortaTabla(v: any) {
+  const m = String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return String(v ?? '').slice(0, 10)
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return `${DIAS_SEMANA[d.getDay()]}. ${m[3]}/${m[2]}`
+}
+
+/** GeoJSON compartido: municipio → ids dep/prov (fallback de filtro) y
+    id → nombre de departamento/provincia (para las columnas de la tabla). */
+async function cargarMunGeo() {
+  if (munGeo.value.size) return
+  try {
+    const g = await getMunicipiosGeoJson()
+    const m = new Map<number, { dep: number | null; prov: number | null }>()
+    const deps = new Map<number, string>()
+    const provs = new Map<number, string>()
+    for (const f of (g?.features ?? [])) {
+      const id = Number(f?.properties?.id)
+      if (!Number.isFinite(id)) continue
+      m.set(id, {
+        dep: f?.properties?.departamento?.id != null ? Number(f.properties.departamento.id) : null,
+        prov: f?.properties?.provincia?.id != null ? Number(f.properties.provincia.id) : null
+      })
+      const d = f?.properties?.departamento
+      if (d?.id != null && d.nombre) deps.set(Number(d.id), String(d.nombre))
+      const p = f?.properties?.provincia
+      if (p?.id != null && p.nombre) provs.set(Number(p.id), String(p.nombre))
+    }
+    munGeo.value = m
+    depPorId.value = deps
+    provPorId.value = provs
+  } catch { /* sin GeoJSON: los filtros depto/prov no podrán aplicarse */ }
+}
+
 /* El buscador de municipios y los botones de encuadre viven SOBRE el mapa
    (fila del Menú, dentro de SinbMapaDigitales). */
 
 function onGeoChange(params: Record<string, any>) {
   geoParams.value = params
+  recargar()
+}
+
+/** "Limpiar" de SinbFiltrosGeo (sección Tabla): resetea los filtros geo. */
+function onLimpiar() {
+  geoParams.value = {}
   recargar()
 }
 
@@ -644,8 +893,10 @@ async function consultar() {
 
 onMounted(() => {
   auth.asegurarCargado()
+  if (route.query.tab === 'tabla') tab.value = 'Tabla de datos'
   if (mostrarPronostico.value) recargar()
   cargarMapaNacional()
+  void cargarMunGeo()
   nextTick(() => chartDigital.updateOption())
 })
 </script>
@@ -659,4 +910,42 @@ onMounted(() => {
 .coord-fila .btn { margin-top: 24px; }
 .req { color: #dc2626; font-weight: 800; }
 .hint { font-size: 12px; color: var(--gray-400, #9ca3af); margin: 6px 0 0; line-height: 1.5; }
+
+/* ─── Tabla matriz: columnas Departamento/Provincia/Municipio fijas (sticky)
+       mientras la tabla hace scroll horizontal entre las fechas. ─── */
+.dig-matriz { width: max-content; min-width: 100%; }
+.dig-matriz td, .dig-matriz th { white-space: nowrap; }
+.dig-matriz thead th { position: sticky; top: 0; z-index: 2; }
+.dig-matriz .c-dep {
+  position: sticky; left: 0;
+  width: 150px; min-width: 150px; max-width: 150px;
+  background: var(--white, #fff); z-index: 1;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.dig-matriz .c-prov {
+  position: sticky; left: 150px;
+  width: 140px; min-width: 140px; max-width: 140px;
+  background: var(--white, #fff); z-index: 1;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.dig-matriz .c-mun {
+  position: sticky; left: 290px;
+  width: 170px; min-width: 170px; max-width: 170px;
+  background: var(--white, #fff); z-index: 1;
+  border-right: 1px solid var(--gray-200, #E5E7EB);
+  overflow: hidden; text-overflow: ellipsis;
+}
+.dig-matriz thead .c-dep, .dig-matriz thead .c-prov, .dig-matriz thead .c-mun {
+  z-index: 4; background: var(--gray-50, #F9FAFB);
+}
+.dig-matriz td { padding: 6px 8px; font-size: 12.5px; text-align: center; font-weight: 700; }
+.dig-matriz td.c-dep, .dig-matriz td.c-prov, .dig-matriz td.c-mun {
+  text-align: left; padding-left: 14px; padding-right: 10px;
+  color: var(--gray-700, #374151);
+}
+.dig-matriz td.c-mun { font-weight: 600; color: var(--gray-600, #4B5563); }
+.dig-matriz .c-fecha { min-width: 78px; }
+.dig-matriz tbody tr:hover td.c-dep,
+.dig-matriz tbody tr:hover td.c-prov,
+.dig-matriz tbody tr:hover td.c-mun { background: var(--sinb-50, #EEF2FF); }
 </style>

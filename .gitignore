@@ -31,3 +31,6 @@ temp-apprea/
 # Copias de trabajo locales
 *.bak
 *.stable
+
+# Copia local de referencia (proyecto Laravel ajeno, 164 MB)
+web-referencia-SINB/
