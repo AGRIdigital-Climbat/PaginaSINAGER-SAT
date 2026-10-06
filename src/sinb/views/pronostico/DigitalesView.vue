@@ -3,7 +3,7 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronósticos digitales</h1>
-        <p class="sinb-page-sub">Predicción automática — 16 días para los 343 municipios de Bolivia · Seleccione un municipio para abrir su detalle y, dentro del modal, averiguar la información de cada comunidad</p>
+        <p class="sinb-page-sub">Predicción automática — 16 días para los 343 municipios de Bolivia · Seleccione un municipio para abrir su detalle y el pronóstico completo a nivel municipio</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando || cargandoMapa" class="sinb-badge sinb-badge-outline">Cargando…</span>

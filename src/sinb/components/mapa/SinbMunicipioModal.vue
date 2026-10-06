@@ -15,11 +15,6 @@
                   · <span class="mm-geo-lab">Provincia: </span>{{ municipio?.provincia?.nombre || municipio?.provincia }}
                 </template>
               </p>
-              <p v-if="comSel" class="mm-com-line">
-                <span class="mm-com-line-lab">Comunidad</span>
-                <b>{{ comSel.nombre }}</b>
-                <span class="mm-com-line-ine">{{ comSel.codigo_ine }}</span>
-              </p>
             </div>
             <button type="button" class="mm-close" aria-label="Cerrar" @click="cerrar">✕</button>
           </header>
@@ -77,42 +72,6 @@
                   <span class="mm-pill-val">{{ uvHero }}</span>
                 </div>
 
-                <!-- Comunidades: total + buscador con listado en vivo (misma fila que los chips) -->
-                <section class="mm-combar">
-                  <div class="mm-com-count" :title="comCargando ? 'Cargando comunidades…' : 'Comunidades registradas en el municipio'">
-                    <span class="mm-com-num">{{ comCargando ? '…' : (totalCom || '0') }}</span>
-                    <span class="mm-com-count-lab">comunidades</span>
-                  </div>
-
-                  <div class="mm-com-search">
-                    <input v-model="qCom" type="search" class="mm-com-input"
-                      placeholder="Escriba para buscar una comunidad…"
-                      @focus="comAbierto = true" @input="comAbierto = true" />
-                    <div v-if="comAbierto" class="mm-com-drop">
-                      <div v-if="comCargando" class="mm-com-vacio">Cargando comunidades…</div>
-                      <template v-else>
-                        <button v-for="c in comFiltradas" :key="c.codigo_ine" type="button"
-                          class="mm-com-item" :class="{ on: comSel?.codigo_ine === c.codigo_ine }"
-                          @mousedown.prevent @click="seleccionarComunidad(c)">
-                          <span class="mm-com-nom">{{ c.nombre }}</span>
-                          <span class="mm-com-ine">{{ c.codigo_ine }}</span>
-                        </button>
-                        <div v-if="!comFiltradas.length" class="mm-com-vacio">
-                          {{ comunidades.length ? `Sin resultados para «${qCom}»` : 'Sin comunidades registradas' }}
-                        </div>
-                      </template>
-                    </div>
-                  </div>
-
-                  <div v-if="comSel" class="mm-com-actual">
-                    <span class="mm-com-actual-nom">{{ comSel.nombre }}</span>
-                    <button type="button" class="mm-com-quit" aria-label="Volver al municipio" @click="limpiarComunidad">✕</button>
-                  </div>
-
-                  <p v-if="comCargandoPron" class="mm-com-estado">Cargando pronóstico de {{ comSel?.nombre }}…</p>
-                  <p v-else-if="comErrorPron" class="mm-com-estado err">{{ comErrorPron }}</p>
-                  <p v-else-if="comError" class="mm-com-estado err">{{ comError }}</p>
-                </section>
                 </div>
               </div>
             </section>
@@ -221,9 +180,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { censoService } from '../../../api/censo'
-import { consultarPronosticoComunidad, consultarPronosticoCoords } from '../../api/pronosticos'
-import { extraerLista, mensajeError } from '../../api/env'
 
 const props = defineProps<{
   visible: boolean
@@ -466,132 +422,13 @@ function fechaDdMmYyyy(f: string | null | undefined): string {
   return s
 }
 
-/* ─── Comunidades del municipio (shared) + pronóstico de 16 días por coords ─── */
-const comunidades = ref<any[]>([])
-const comCargando = ref(false)
-const comError = ref('')
-const qCom = ref('')
-const comAbierto = ref(false)
-const comSel = ref<any | null>(null)
-const filasCom = ref<any[]>([])
-const comCargandoPron = ref(false)
-const comErrorPron = ref('')
-
-const totalCom = computed(() => comunidades.value.length)
-
-/** Sin acentos/minúsculas para comparar mientras se escribe. */
-function normTxt(v: any): string {
-  return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-}
-
-const comFiltradas = computed(() => {
-  const q = normTxt(qCom.value)
-  const arr = comunidades.value
-  if (!q) return arr
-  return arr.filter((c) => normTxt(c?.nombre).includes(q) || normTxt(c?.codigo_ine).includes(q))
-})
-
-/** Trae TODAS las comunidades del municipio (una sola petición, límite alto). */
-async function cargarComunidades() {
-  comunidades.value = []
-  comError.value = ''
-  limpiarComunidad()
-  const id = Number((props.municipio as any)?.id ?? NaN)
-  if (!Number.isFinite(id)) return
-  comCargando.value = true
-  try {
-    const lista = await censoService.buscarComunidades('', id, 5000)
-    if (Number((props.municipio as any)?.id ?? NaN) !== id) return
-    comunidades.value = Array.isArray(lista) ? lista : []
-  } catch (e) {
-    comError.value = mensajeError(e)
-  } finally {
-    comCargando.value = false
-  }
-}
-
 /** Alias defensivos. Campos REALES verificados 05/10/2026 (mismos que
     /diario y /mapa): temp_max, temp_min, precipitacion_suma,
     precipitacion_prob_max, humedad_relativa_max/min, viento_velocidad_max,
     viento_direccion, radiacion_solar, uv_index_max, evapotranspiracion,
-    sunrise/sunset, fuente; la variante comunidad agrega codigo_ine,
-    comunidad_nombre, latitud y longitud. */
-function normalizarFilasCom(resp: any): any[] {
-  const lista = extraerLista(resp)
-  const alias: Record<string, string[]> = {
-    fecha: ['fecha', 'date', 'time', 'fecha_dia', 'dia'],
-    tempMax: ['temp_max', 'tempMax', 'temperature_2m_max', 'tmax', 'temp_maxima', 'max_temp'],
-    tempMin: ['temp_min', 'tempMin', 'temperature_2m_min', 'tmin', 'temp_minima', 'min_temp'],
-    prob: ['precipitacion_prob_max', 'prob_precipitacion_max', 'precipitation_probability_max', 'prob_lluvia', 'prob', 'precipProb'],
-    precip: ['precipitacion_suma', 'precipitacion', 'precipitacion_mm', 'precip_mm', 'precipitation', 'precip', 'lluvia'],
-    humedad: ['humedad_relativa_max', 'relative_humidity_2m_max', 'humedad_max', 'humedad'],
-    humedadMin: ['humedad_relativa_min', 'relative_humidity_2m_min', 'humedad_min', 'humedadMin'],
-    viento: ['viento_velocidad_max', 'wind_speed_10m_max', 'wind_speed', 'viento_max', 'viento'],
-    vientoDir: ['viento_direccion', 'wind_direction_10m', 'direccion_viento', 'viento_dir', 'vientoDir'],
-    radiacion: ['radiacion_solar', 'shortwave_radiation_sum', 'radiacion', 'solar'],
-    uv: ['uv_index_max', 'uv_index', 'uv'],
-    id_municipio: ['id_municipio', 'idMunicipio', 'id_mun']
-  }
-  const out: any[] = []
-  for (const f of lista) {
-    if (!f || typeof f !== 'object') continue
-    const o: any = { ...f }
-    for (const [dest, fuentes] of Object.entries(alias)) {
-      if (o[dest] == null) {
-        for (const k of fuentes) {
-          if (o[k] != null) { o[dest] = o[k]; break }
-        }
-      }
-    }
-    if (o.fecha != null) out.push(o)
-  }
-  return out
-}
-
-/** Selecciona una comunidad → 16 días por sus coordenadas (fallback por INE). */
-async function seleccionarComunidad(c: any) {
-  if (!c?.codigo_ine) return
-  comSel.value = c
-  comAbierto.value = false
-  qCom.value = String(c.nombre ?? '')
-  filasCom.value = []
-  comErrorPron.value = ''
-  comCargandoPron.value = true
-  const ine = String(c.codigo_ine)
-  try {
-    let resp: any = null
-    try {
-      resp = await consultarPronosticoComunidad(ine)
-    } catch {
-      const lat = num(c?.lat)
-      const lon = num(c?.lon)
-      if (lat != null && lon != null) resp = await consultarPronosticoCoords(lat, lon)
-    }
-    if (comSel.value?.codigo_ine !== ine) return
-    const filas = normalizarFilasCom(resp)
-    if (!filas.length) comErrorPron.value = 'La API no devolvió datos para esta comunidad.'
-    else filasCom.value = filas
-  } catch (e) {
-    if (comSel.value?.codigo_ine === ine) comErrorPron.value = mensajeError(e)
-  } finally {
-    comCargandoPron.value = false
-  }
-}
-
-/** Vuelve al pronóstico del municipio (limpia filas + marcador). */
-function limpiarComunidad() {
-  comSel.value = null
-  filasCom.value = []
-  comErrorPron.value = ''
-  qCom.value = ''
-  comAbierto.value = false
-  quitarMarcadorComunidad()
-}
-
-const filasBase = computed(() => (comSel.value && filasCom.value.length ? filasCom.value : props.filas))
-
+    sunrise/sunset, fuente. */
 const filasOrd = computed(() => {
-  const arr = [...filasBase.value]
+  const arr = [...props.filas]
   arr.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
   return arr
 })
@@ -604,38 +441,8 @@ const diaSeleccionadoRaw = computed(() => rowSel.value?.fecha || '')
 const mapaThumbRef = ref<HTMLElement | null>(null)
 let Lmod: any = null
 let mapThumb: any = null
-let marcadorCom: any = null
-
-/** Pin de la comunidad seleccionada (divIcon; sin circleMarker/marcadores de coropleta). */
-const PIN_COM =
-  '<span style="display:block;width:14px;height:14px;border-radius:50% 50% 50% 0;' +
-  'transform:rotate(-45deg);background:#DC2626;border:2px solid #fff;' +
-  'box-shadow:0 1px 3px rgba(15,23,42,.55)"></span>'
-
-function quitarMarcadorComunidad() {
-  if (marcadorCom) {
-    try { marcadorCom.remove() } catch { /* ya removido */ }
-    marcadorCom = null
-  }
-}
-
-function pintarMarcadorComunidad() {
-  quitarMarcadorComunidad()
-  if (!mapThumb || !Lmod) return
-  const lat = num(comSel.value?.lat)
-  const lon = num(comSel.value?.lon)
-  if (lat == null || lon == null) return
-  const L: any = (Lmod as any).default ?? Lmod
-  try {
-    marcadorCom = L.marker([lat, lon], {
-      keyboard: false,
-      icon: L.divIcon({ className: 'mm-com-pin', html: PIN_COM, iconSize: [16, 16], iconAnchor: [8, 16] })
-    }).addTo(mapThumb)
-  } catch { /* ignore */ }
-}
 
 function destruirThumb() {
-  marcadorCom = null
   if (mapThumb) {
     try { mapThumb.remove() } catch { /* ya destruido */ }
     mapThumb = null
@@ -682,7 +489,6 @@ async function montarThumb() {
   const b = capa.getBounds?.()
   if (b?.isValid?.()) mapThumb.fitBounds(b, { padding: [8, 8] })
   else mapThumb.setView([-16.5, -68.1], 6)
-  pintarMarcadorComunidad()
   setTimeout(() => { try { mapThumb?.invalidateSize() } catch { /* ignore */ } }, 260)
 }
 
@@ -988,32 +794,9 @@ watch(
   }
 )
 
-/* Carga las comunidades del municipio al abrir/cambiar y sincroniza el pin */
-watch(
-  () => [props.visible, (props.municipio as any)?.id] as const,
-  ([vis]) => {
-    if (vis) void cargarComunidades()
-    else { comunidades.value = []; limpiarComunidad(); comError.value = '' }
-  },
-  { immediate: true }
-)
-
-watch(comSel, () => { nextTick(() => pintarMarcadorComunidad()) })
-
-/* Cierra el despliegue de comunidades al hacer clic fuera */
-function onClickDoc(e: MouseEvent) {
-  const el = e.target as HTMLElement | null
-  if (comAbierto.value && !el?.closest?.('.mm-com-search')) comAbierto.value = false
-}
-watch(comAbierto, (v) => {
-  if (v) document.addEventListener('mousedown', onClickDoc)
-  else document.removeEventListener('mousedown', onClickDoc)
-})
-
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
-  document.removeEventListener('mousedown', onClickDoc)
   document.body.style.overflow = ''
   destruirThumb()
 })
@@ -1076,189 +859,6 @@ onBeforeUnmount(() => {
 .mm-close:hover { background: rgba(255, 255, 255, .25); }
 
 .mm-body { padding: 20px 24px 0; overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; }
-
-/* ─── Comunidades: contador + buscador con listado en vivo ─── */
-.mm-combar {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: center;
-  background: transparent;
-  border: none;
-  padding: 0;
-}
-
-.mm-com-count {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
-  border-radius: 14px;
-  padding: 6px 12px;
-  white-space: nowrap;
-}
-
-.mm-com-num { font-size: 18px; font-weight: 800; color: #0284C7; line-height: 1; }
-.mm-com-count-lab {
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  color: #0369A1;
-}
-
-.mm-com-search { position: relative; min-width: 0; }
-
-.mm-com-input {
-  width: 100%;
-  height: 36px;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 0 12px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #0F172A;
-  background: #F8FAFC;
-  outline: none;
-  transition: border-color .12s, box-shadow .12s, background .12s;
-}
-.mm-com-input::placeholder { color: #94A3B8; font-weight: 600; }
-.mm-com-input:focus { border-color: #0284C7; background: #fff; box-shadow: 0 0 0 3px rgba(2, 132, 199, .15); }
-
-.mm-com-drop {
-  position: absolute;
-  z-index: 70;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  max-height: 232px;
-  overflow-y: auto;
-  background: #fff;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  box-shadow: 0 14px 32px -10px rgba(15, 23, 42, .3);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mm-com-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  border: none;
-  background: transparent;
-  padding: 8px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  text-align: left;
-  transition: background .1s;
-}
-.mm-com-item:hover { background: #F1F5F9; }
-.mm-com-item.on { background: #EFF6FF; }
-.mm-com-nom {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #0F172A;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-com-item.on .mm-com-nom { color: #0284C7; }
-.mm-com-ine { font-size: 11px; font-weight: 700; color: #94A3B8; white-space: nowrap; }
-.mm-com-vacio { padding: 10px; font-size: 12.5px; font-weight: 600; color: #94A3B8; }
-
-.mm-com-actual {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 260px;
-  background: #0F172A;
-  border-radius: 14px;
-  padding: 6px 8px 6px 12px;
-}
-.mm-com-actual-nom {
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-com-quit {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  border: none;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .2);
-  color: #fff;
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background .12s;
-}
-.mm-com-quit:hover { background: rgba(255, 255, 255, .4); }
-
-.mm-com-estado {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #0369A1;
-}
-.mm-com-estado.err { color: #DC2626; }
-
-/* Distintivo de la comunidad activa en el header (alto contraste sobre el header oscuro) */
-.mm-com-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 8px 0 0;
-  padding: 5px 6px 5px 12px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 55%, #38BDF8 100%);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: .01em;
-  line-height: 1.2;
-  box-shadow: 0 2px 12px rgba(2, 132, 199, .6), inset 0 1px 0 rgba(255, 255, 255, .35);
-}
-.mm-com-line-lab {
-  font-size: 10.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: rgba(255, 255, 255, .85);
-  border-right: 1px solid rgba(255, 255, 255, .4);
-  padding-right: 8px;
-}
-.mm-com-line b {
-  color: #fff;
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgba(8, 47, 73, .45);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mm-com-line-ine {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, .28);
-  border: 1px solid rgba(255, 255, 255, .3);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #F0F9FF;
-  white-space: nowrap;
-}
 
 .mm-hero {
   padding: 14px 16px;
