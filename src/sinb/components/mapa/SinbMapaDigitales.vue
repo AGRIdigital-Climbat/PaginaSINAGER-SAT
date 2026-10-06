@@ -61,6 +61,8 @@
               @focus="munAbierto = true" @input="munAbierto = true"
               @keydown.esc="munAbierto = false"
               @keydown.enter.prevent="municipiosFiltrados.length && elegirMunicipio(municipiosFiltrados[0])" />
+            <button v-if="qMun" type="button" class="mapa-dig-busca-clear" aria-label="Limpiar búsqueda"
+              @click="limpiarBusca">✕</button>
             <div v-if="munAbierto" class="mapa-dig-busca-drop">
               <template v-if="municipiosFiltrados.length">
                 <button v-for="m in municipiosFiltrados" :key="m.id" type="button" class="mapa-dig-busca-item"
@@ -317,6 +319,12 @@ function cerrarBuscaFuera(e: PointerEvent) {
   }
 }
 
+/** ✕ del buscador: limpia el texto y vuelve a mostrar la lista completa. */
+function limpiarBusca() {
+  qMun.value = ''
+  munAbierto.value = true
+}
+
 /* ─── Pantalla completa del mapa (mismo patrón que los mapas EDAN:
        el contenedor pasa a position:fixed a pantalla completa, se bloquea el
        scroll del body y se refresca el tamaño de Leaflet). ─── */
@@ -441,7 +449,7 @@ function centrarMunicipio(id: number) {
 
 /* ─── Resaltado: contorno GRUESO del municipio elegido (buscador, click
        o "Ajustar a mi municipio"). Se repinta tras cada `pintar()`. ─── */
-const RESALTE = { color: '#0284C7', weight: 3.5, opacity: 1 }
+const RESALTE = { color: '#000000', weight: 3.5, opacity: 1 }
 let munResaltado: number | null = null
 
 function aplicarResalte(l: any) {
@@ -1054,7 +1062,7 @@ onBeforeUnmount(() => {
 .mapa-dig-busca-input {
   width: 100%;
   height: 34px;
-  padding: 0 10px 0 31px;
+  padding: 0 30px 0 31px;
   border-radius: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.7);
   background: rgba(255, 255, 255, 0.75);
@@ -1068,6 +1076,27 @@ onBeforeUnmount(() => {
   transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 .mapa-dig-busca-input::placeholder { color: #64748B; font-weight: 600; }
+.mapa-dig-busca-clear {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.14);
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.mapa-dig-busca-clear:hover { background: rgba(15, 23, 42, 0.3); color: #0F172A; }
 .mapa-dig-busca-input:focus {
   background: rgba(255, 255, 255, 0.96);
   border-color: #0EA5E9;
