@@ -1,0 +1,665 @@
+/* ═══════════════════════════════════════════════════════════════════
+   ESTILOS DEL MÓDULO SIN-B — identidad de Paleta.md §5 sobre la MISMA
+   base visual de EDAN/RIDA (global.css). Todo va con prefijo `.sinb-`
+   o acotado a `.sinb-app` para no afectar al resto del ecosistema.
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --sinb: #2ECC71;
+  --sinb-accent: #15803D;
+  --sinb-accent-hover: #166534;
+  --sinb-bg: #FCFDFC;   /* fondo de página CASI BLANCO (decisión 25) — prácticamente blanco */
+  --sinb-dark: #14532D;
+  --sinb-light: #DCFCE7;
+  --sinb-50: #F0FDF4;
+  --sinb-100: #DCFCE7;
+  --sinb-200: #BBF7D0;
+  --sinb-600: #16A34A;
+  --sinb-700: #15803D;
+  --sinb-800: #166534;
+  --sinb-900: #14532D;
+  /* Escala de riesgo (color + ícono + texto) */
+  --riesgo-bajo: #2ECC71;
+  --riesgo-medio: #F59E0B;
+  --riesgo-alto: #F97316;
+  --riesgo-critico: #EF4444;
+  --riesgo-sin-dato: #9CA3AF;
+}
+
+/* ═══════════ Shell (encima de la copia de AppLayout) ═══════════ */
+.sinb-app .logo-text { color: var(--sinb-accent); }
+.sinb-app .nav-item.active {
+  background: var(--sinb-50);
+  color: var(--sinb-accent);
+}
+.sinb-app .nav-item.active .nav-icon { color: var(--sinb-accent); }
+.sinb-app .nav-item:hover { background: var(--sinb-50); color: var(--sinb-800); }
+.sinb-app .btn-sidebar.active { background: var(--sinb-50); color: var(--sinb-accent); }
+.sinb-app .user-avatar { background: linear-gradient(135deg, var(--sinb), var(--sinb-700)); }
+.sinb-app .connection-dot.online { background: var(--sinb); box-shadow: 0 0 6px rgba(46, 204, 113, 0.4); }
+
+/* Botones primarios en verde SIN-B */
+.sinb-app .btn-primary,
+.sinb-login .btn-primary {
+  background: var(--sinb-accent);
+  border-color: var(--sinb-accent);
+}
+.sinb-app .btn-primary:hover:not(:disabled),
+.sinb-login .btn-primary:hover:not(:disabled) {
+  background: var(--sinb-accent-hover);
+  border-color: var(--sinb-accent-hover);
+}
+.sinb-app .btn-tab.active,
+.sinb-app .btn-chip.active,
+.sinb-app .btn-filter.active {
+  background: var(--sinb-50);
+  border-color: var(--sinb);
+  color: var(--sinb-accent);
+}
+.sinb-app .btn-ghost:hover:not(:disabled) { color: var(--sinb-accent); border-color: var(--sinb-200); background: var(--sinb-50); }
+
+/* Fondo de página del módulo */
+.sinb-app .content { background: var(--sinb-bg); }
+
+/* ═══════════ Encabezados de página ═══════════ */
+.sinb-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.sinb-page-title { font-size: 20px; font-weight: 800; color: var(--gray-900); letter-spacing: -0.02em; }
+.sinb-page-sub { font-size: 13px; color: var(--gray-500); margin-top: 4px; }
+.sinb-page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ═══════════ Tarjetas KPI ═══════════ */
+.sinb-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.sinb-kpi {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.sinb-kpi-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius);
+  background: var(--sinb-50);
+  color: var(--sinb-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sinb-kpi-value { font-size: 22px; font-weight: 800; color: var(--gray-900); line-height: 1.1; }
+.sinb-kpi-label { font-size: 12px; color: var(--gray-500); font-weight: 500; }
+
+/* ═══════════ Pestañas (patrón EDAN) ═══════════ */
+.sinb-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--gray-200);
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+.sinb-tab {
+  padding: 10px 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gray-500);
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+.sinb-tab:hover { color: var(--sinb-accent); }
+.sinb-tab.active { color: var(--sinb-accent); border-bottom-color: var(--sinb); }
+
+/* ═══════════ Tablas ═══════════ */
+.sinb-table-wrap {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  box-shadow: var(--shadow-sm);
+}
+.sinb-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.sinb-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gray-500);
+  font-weight: 700;
+  padding: 12px 14px;
+  background: var(--gray-50);
+  border-bottom: 1px solid var(--gray-200);
+  white-space: nowrap;
+}
+.sinb-table td { padding: 11px 14px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); }
+.sinb-table tbody tr:hover { background: var(--sinb-50); }
+.sinb-table tbody tr:last-child td { border-bottom: none; }
+
+/* ═══════════ Badges y escala de riesgo (color + texto) ═══════════ */
+.sinb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.sinb-badge-bajo      { background: #DCFCE7; color: #14532D; }
+.sinb-badge-medio     { background: #FEF3C7; color: #92400E; }
+.sinb-badge-alto      { background: #FFEDD5; color: #9A3412; }
+.sinb-badge-critico   { background: #FEE2E2; color: #991B1B; }
+.sinb-badge-sindato   { background: var(--gray-100); color: var(--gray-500); }
+.sinb-badge-verde     { background: var(--sinb-100); color: var(--sinb-900); }
+.sinb-badge-outline   { background: transparent; border: 1px solid var(--sinb-200); color: var(--sinb-accent); }
+
+/* ═══════════ Asistente por pasos (wizard) ═══════════ */
+.sinb-steps {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.sinb-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gray-500);
+  white-space: nowrap;
+  cursor: default;
+}
+.sinb-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gray-200);
+  color: var(--gray-600);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sinb-step.active { border-color: var(--sinb); background: var(--sinb-50); color: var(--sinb-900); }
+.sinb-step.active .sinb-step-num { background: var(--sinb-accent); color: white; }
+.sinb-step.done { border-color: var(--sinb-200); color: var(--sinb-accent); }
+.sinb-step.done .sinb-step-num { background: var(--sinb); color: white; }
+
+/* ═══════════ Cadena biocultural (5 niveles en cascada) ═══════════ */
+.sinb-chain { display: flex; flex-direction: column; gap: 12px; }
+.sinb-chain-level {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+.sinb-chain-level.locked { opacity: 0.55; pointer-events: none; }
+.sinb-chain-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sinb-accent);
+  margin-bottom: 10px;
+}
+.sinb-chain-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.sinb-chain-opt {
+  padding: 7px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  background: var(--gray-50);
+  font-size: 13px;
+  color: var(--gray-700);
+  cursor: pointer;
+  transition: var(--transition);
+}
+.sinb-chain-opt:hover { border-color: var(--sinb); color: var(--sinb-accent); }
+.sinb-chain-opt.selected {
+  background: var(--sinb-50);
+  border-color: var(--sinb);
+  color: var(--sinb-900);
+  font-weight: 700;
+}
+
+/* ═══════════ Gráficas interactivas (§1.8) ═══════════ */
+.sinb-chart-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 18px;
+}
+.sinb-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.sinb-chart-title { font-size: 14px; font-weight: 700; color: var(--gray-800); }
+.sinb-chart-tools { display: flex; align-items: center; gap: 6px; }
+.sinb-chart { width: 100%; min-height: 280px; }
+
+/* ═══════════ Mapa ═══════════ */
+.sinb-map {
+  width: 100%;
+  height: calc(100dvh - 210px);
+  min-height: 420px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+}
+.sinb-map-panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 500;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+}
+.sinb-layer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: var(--white);
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: left;
+}
+.sinb-layer-toggle:hover { border-color: var(--sinb-200); color: var(--sinb-accent); }
+.sinb-layer-toggle.active { background: var(--sinb-50); border-color: var(--sinb); color: var(--sinb-900); }
+.sinb-layer-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.sinb-map-container { position: relative; }
+
+/* ═══════════ Galería de bioindicadores ═══════════ */
+.sinb-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.sinb-search-input {
+  flex: 1;
+  min-width: 220px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.sinb-search-input .input { padding-left: 38px; }
+.sinb-search-input svg { position: absolute; left: 12px; color: var(--gray-400); pointer-events: none; }
+.sinb-facets { display: flex; gap: 8px; flex-wrap: wrap; }
+.sinb-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+.sinb-ind-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: var(--transition);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+.sinb-ind-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); border-color: var(--sinb-200); }
+.sinb-ind-photo {
+  height: 140px;
+  background: var(--sinb-50);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sinb);
+  overflow: hidden;
+}
+.sinb-ind-photo img { width: 100%; height: 100%; object-fit: cover; }
+.sinb-ind-body { padding: 12px 14px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.sinb-ind-name { font-size: 14.5px; font-weight: 700; color: var(--gray-900); }
+.sinb-ind-sci { font-size: 12px; font-style: italic; color: var(--gray-500); }
+.sinb-ind-group { font-size: 11px; font-weight: 700; color: var(--sinb-accent); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ═══════════ Filtros / barra de listados ═══════════ */
+.sinb-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.sinb-filters .input, .sinb-filters select { font-size: 13px; padding: 8px 10px; }
+
+/* ═══════════ Estados / modales ═══════════ */
+.sinb-app .empty-state { background: var(--white); border-radius: var(--radius-md); border: 1px dashed var(--gray-300); }
+.sinb-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 13, 20, 0.6);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.sinb-modal {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  width: min(640px, 96vw);
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.3);
+}
+.sinb-modal-lg { width: min(880px, 96vw); }
+.sinb-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray-200);
+}
+.sinb-modal-title { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+.sinb-modal-body { padding: 20px; }
+.sinb-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--gray-200);
+}
+
+/* ═══════════ Chips de observadores (§1.2) ═══════════ */
+.sinb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sinb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--sinb-50);
+  border: 1px solid var(--sinb-200);
+  color: var(--sinb-900);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.sinb-chip button {
+  border: none;
+  background: transparent;
+  color: var(--sinb-700);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+
+/* ═══════════ Detalle / fichas ═══════════ */
+.sinb-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.sinb-field-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gray-400);
+  margin-bottom: 3px;
+}
+.sinb-field-value { font-size: 14px; font-weight: 600; color: var(--gray-800); }
+
+/* ═══════════ Reportes enriquecidos ═══════════ */
+.sinb-report-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-left: 4px solid var(--sinb);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.sinb-report-title { font-size: 15px; font-weight: 700; color: var(--gray-900); margin-bottom: 4px; }
+.sinb-report-desc { font-size: 12.5px; color: var(--gray-500); margin-bottom: 12px; }
+
+/* ═══════════ Login SIN-B ═══════════ */
+.sinb-login .login-page { background: linear-gradient(135deg, var(--sinb-dark) 0%, var(--sinb-accent) 45%, var(--sinb) 100%); }
+.sinb-login .login-branding { background: linear-gradient(160deg, var(--sinb-dark) 0%, var(--sinb-accent) 100%); }
+.sinb-login .login-institution { color: var(--sinb-accent); }
+.sinb-login .login-footer a { color: var(--sinb-accent); }
+.sinb-login .btn-primary { background: var(--sinb-accent); border-color: var(--sinb-accent); }
+.sinb-login .btn-primary:hover:not(:disabled) { background: var(--sinb-accent-hover); }
+
+/* ═══════════ Filtros de ruta — réplica EXACTA del patrón EDAN (§1.11)
+   (.filtros-card / .filtros-row / .filtro-group / .filtros-bar / .toolbar).
+   En EDAN estas clases están en <style scoped> de cada vista; aquí se definen
+   UNA vez bajo .sinb-app y las usan todas las rutas SIN-B con SinbFiltrosGeo. ═══════ */
+.sinb-app .filtros-card {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.sinb-app .filtros-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.sinb-app .filtro-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1;
+}
+
+.sinb-app .filtro-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.sinb-app .filtro-group .input {
+  padding: 8px 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  background: var(--white);
+  color: var(--gray-800);
+  transition: border-color 0.2s;
+}
+
+.sinb-app .filtro-group .input:focus {
+  border-color: var(--sinb);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(46, 204, 113, 0.12);
+}
+
+.sinb-app .filtro-group .input:disabled {
+  background: var(--gray-100);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+
+.sinb-app .filtros-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+
+/* Segmentos de estado (filtros-bar) */
+.sinb-app .filtros-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.sinb-app .filtro-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+
+.sinb-app .filtro-item:hover { color: var(--gray-700); background: var(--gray-50); }
+.sinb-app .filtro-item.active { background: var(--gray-800); color: #fff; }
+
+.sinb-app .filtro-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--gray-200);
+  color: var(--gray-600);
+}
+
+.sinb-app .filtro-item.active .filtro-count { background: rgba(255, 255, 255, 0.18); color: #fff; }
+
+/* Toolbar: buscador + conteo */
+.sinb-app .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.sinb-app .search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 480px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  transition: var(--transition);
+}
+
+.sinb-app .search-box:focus-within {
+  border-color: var(--sinb);
+  box-shadow: 0 0 0 3px var(--sinb-100);
+}
+
+.sinb-app .search-input {
+  border: none;
+  outline: none;
+  padding: 9px 0;
+  font-family: inherit;
+  font-size: 13px;
+  background: transparent;
+  color: var(--gray-800);
+  flex: 1;
+}
+
+.sinb-app .search-clear {
+  border: none;
+  background: transparent;
+  color: var(--gray-400);
+  cursor: pointer;
+  padding: 3px;
+  display: flex;
+}
+.sinb-app .search-clear:hover { color: var(--gray-600); }
+
+.sinb-app .result-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-400);
+}
+
+@media (max-width: 768px) {
+  .sinb-app .filtros-row { flex-direction: column; }
+  .sinb-app .filtro-group { min-width: 100%; }
+  .sinb-app .filtros-bar { width: 100%; }
+}
+
+/* ═══════════ Responsive ═══════════ */
+@media (max-width: 768px) {
+  .sinb-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .sinb-map { height: 60dvh; }
+  .sinb-page-header { flex-direction: column; }
+  .sinb-map-panel { max-width: 210px; }
+}
+@media (max-width: 480px) {
+  .sinb-kpi-grid { grid-template-columns: 1fr; }
+}

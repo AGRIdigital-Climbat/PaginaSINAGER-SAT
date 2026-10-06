@@ -1,0 +1,67 @@
+import axios from 'axios'
+import { deepFixMojibake } from '../../utils/camelCase'
+
+/* ═══════════════════════════════════════════════════════════════════
+   CLIENTE API DEL MÓDULO SIN-B — independiente del de EDAN/RIDA.
+   ─────────────────────────────────────────────────────────────────────
+   • Base: https://api.climbat.net/api/v2 (API v2, grupo SIN-B + shared + ndvi)
+   • Token propio: localStorage `sinb_token` (NUNCA toca `rea_token`).
+   • 401 → limpia `sinb_*` y redirige a /sinb/login (no a /login de EDAN).
+   ═══════════════════════════════════════════════════════════════════ */
+
+export const SINB_API_HOST = 'https://api.climbat.net'
+export const SINB_API_BASE_URL = `${SINB_API_HOST}/api/v2`
+
+export const SINB_STORAGE_TOKEN = 'sinb_token'
+export const SINB_STORAGE_USER = 'sinb_user'
+
+/** URL de descarga de un archivo alojado en upload/v2. */
+export function sinbDownloadUrl(ruta: string): string {
+  if (!ruta) return ''
+  if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
+  return `${SINB_API_BASE_URL}/upload/descargar/${encodeURIComponent(ruta)}`
+}
+
+const client = axios.create({
+  baseURL: SINB_API_BASE_URL,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+    Accept: 'application/json'
+  }
+})
+
+client.interceptors.request.use((config) => {
+  const token = localStorage.getItem(SINB_STORAGE_TOKEN)
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
+client.interceptors.response.use(
+  (response) => {
+    if (
+      response.config.responseType !== 'blob' &&
+      typeof response.data !== 'string' &&
+      !(response.data instanceof Blob)
+    ) {
+      response.data = deepFixMojibake(response.data)
+    }
+    return response
+  },
+  (error) => {
+    if (error.response?.status === 401) {
+      const path = window.location.pathname
+      if (path.startsWith('/sinb') && path !== '/sinb/login') {
+        localStorage.removeItem(SINB_STORAGE_TOKEN)
+        localStorage.removeItem(SINB_STORAGE_USER)
+        window.location.href = '/sinb/login'
+      }
+    }
+    if (error.response?.data && !(error.response.data instanceof Blob)) {
+      error.response.data = deepFixMojibake(error.response.data)
+    }
+    return Promise.reject(error)
+  }
+)
+
+export default client

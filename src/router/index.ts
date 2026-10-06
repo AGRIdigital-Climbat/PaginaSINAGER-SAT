@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import sinbRouteList from '../sinb/router'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -231,6 +232,9 @@ const router = createRouter({
     }
   ]
 })
+
+/* Módulo independiente SIN-B (TAREAS_SINB §3): quitar esta línea desinstala el módulo. */
+sinbRouteList.forEach((r) => router.addRoute(r))
 
 router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()

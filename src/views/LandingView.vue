@@ -23,7 +23,8 @@
             </div>
           </div>
           <a href="#contacto" class="menu-link">Contacto</a>
-          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
+          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'EDAN-RIDA' }}</router-link>
+          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb btn-sm">{{ isSinbAuthed ? 'Ir a SIN-B' : 'SIN-B' }}</router-link>
         </nav>
 
         <button class="btn btn-ghost btn-sm burger" @click="mobileOpen = !mobileOpen">
@@ -40,7 +41,8 @@
         <a href="#bivapad" @click="mobileOpen=false">· BIVAPAD</a>
         <a href="#dewetra" @click="mobileOpen=false">· DEWETRA</a>
         <a href="#contacto" @click="mobileOpen=false">Contacto</a>
-        <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
+        <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
+        <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb" style="margin-top:8px">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
       </div>
     </header>
 
@@ -50,7 +52,8 @@
         <h1>Sistema Integrado de Información y Alerta para la Gestión de Riesgo de Desastres</h1>
         <p class="lead">SINAGER-SAT — a cargo del <strong>Viceministerio de Defensa Civil</strong>: la base de información de amenazas, vulnerabilidades y escenarios de riesgo, de vigilancia, observación y alerta y capacidad de respuesta, al servicio del SISRADE para la toma de decisiones y la gestión de riesgo.</p>
         <div class="hero-actions">
-          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary">{{ isAuthed ? 'Ir a la plataforma' : 'Acceder al Sistema' }}</router-link>
+          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
+          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
           <a href="#componentes" class="btn btn-ghost">Ver componentes</a>
         </div>
       </div>
@@ -100,7 +103,8 @@
             <a href="https://defensacivil.gob.bo" target="_blank" rel="noopener">Defensa Civil Bolivia</a>
             <a href="https://www.gob.bo" target="_blank" rel="noopener">Portal Gob.bo</a>
             <a href="https://defensacivil.gob.bo/index.php/sinager-sat/" target="_blank" rel="noopener">SINAGER-SAT oficial</a>
-            <router-link to="/login">Acceder al Sistema</router-link>
+            <router-link to="/login">Acceder EDAN-RIDA</router-link><br />
+            <router-link to="/sinb/login">Acceder SIN-B</router-link>
           </div>
           <div>
             <h4>Redes</h4>
@@ -118,9 +122,15 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { useSinbAuthStore } from '../sinb/stores/auth'
 
 const auth = useAuthStore()
 const isAuthed = computed(() => auth.isAuthenticated)
+
+/* Sesión SIN-B independiente (claves sinb_token/sinb_user) — carga perezosa segura. */
+const sinbAuth = useSinbAuthStore()
+sinbAuth.asegurarCargado()
+const isSinbAuthed = computed(() => sinbAuth.isAuthenticated)
 
 const mobileOpen = ref(false)
 
@@ -189,6 +199,18 @@ const cards = [
 </script>
 
 <style scoped>
+/* Botón de acceso SIN-B (identidad verde Paleta.md) — par del btn-primary EDAN-RIDA. */
+.btn-sinb {
+  background: var(--sinb, #2ECC71);
+  border-color: var(--sinb, #2ECC71);
+  color: #fff;
+}
+.btn-sinb:hover:not(:disabled) {
+  background: var(--sinb-accent, #15803D);
+  border-color: var(--sinb-accent, #15803D);
+  color: #fff;
+}
+
 * { box-sizing: border-box; }
 .landing { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--secondary); min-height: 100vh; display: flex; flex-direction: column; }
 
