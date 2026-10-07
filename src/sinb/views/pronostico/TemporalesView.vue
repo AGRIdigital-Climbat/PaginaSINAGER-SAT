@@ -3,7 +3,7 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronóstico de corto plazo</h1>
-        <p class="sinb-page-sub">Pronósticos temporales de días a <strong>semanas</strong>, por categoría y confianza — ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> · alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Pronósticos temporales de días a <strong>semanas</strong>, por categoría y confianza — ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> o en <strong>Gráficos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
@@ -179,6 +179,47 @@
         </div>
       </div>
     </section>
+
+    <!-- ═══ PESTAÑA: GRÁFICOS (dashboard nacional — todos los registros) ═══ -->
+    <section v-show="tab === 'Gráficos'" class="avisos-seccion">
+      <SinbFiltrosGeo @cambio="onGeoChange" @limpiar="onLimpiar">
+        <template #extra>
+          <div class="filtro-group">
+            <label>Tiempo</label>
+            <select class="input" v-model="tiempo" title="Mostrar según la fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">{{ o.t }}</option>
+            </select>
+          </div>
+        </template>
+      </SinbFiltrosGeo>
+
+      <div class="sinb-kpi-grid" style="margin-top:14px">
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l-1-8z"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisTemp.total }}</div><div class="sinb-kpi-label">Pronósticos ({{ estadoLabel }})</div></div>
+        </div>
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisTemp.muns }}</div><div class="sinb-kpi-label">Municipios</div></div>
+        </div>
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisTemp.coms }}</div><div class="sinb-kpi-label">Comunidades</div></div>
+        </div>
+      </div>
+
+      <div v-show="baseGraficas.length" class="graf-grid">
+        <SinbGrafica titulo="Emisiones por día" :option="opSerie" :filas="fSerie" nombre="temp-emisiones" />
+        <SinbGrafica titulo="Pronósticos por categoría" :option="opCat" :filas="fCat" nombre="temp-categorias" />
+        <SinbGrafica titulo="Estado del pronóstico" :option="opEstado" :filas="fEstado" nombre="temp-estado" />
+        <SinbGrafica titulo="Confianza informada" :option="opConf" :filas="fConf" nombre="temp-confianza" />
+        <SinbGrafica titulo="Top 10 municipios" :option="opTopMun" :filas="fTopMun" nombre="temp-municipios" />
+        <SinbGrafica titulo="Pronósticos por departamento" :option="opDep" :filas="fDep" nombre="temp-departamentos" />
+      </div>
+      <div v-if="!baseGraficas.length" class="sinb-empty-graf">
+        Sin pronósticos para los filtros actuales — cambia estado, periodo o ubicación.
+      </div>
+    </section>
   </div>
 </template>
 
@@ -186,7 +227,9 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
+import SinbGrafica from '../../components/common/SinbGrafica.vue'
 import SinbMapaTemporales from '../../components/mapa/SinbMapaTemporales.vue'
+import { useCatalogosStore } from '../../stores/catalogos'
 import { listarTodosTemporales, temporales } from '../../api/pronosticos'
 import { listarCatalogo } from '../../api/catalogos'
 import { mensajeError } from '../../api/env'
@@ -195,6 +238,7 @@ import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
 import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
+import { PALETA, barOption, donutOption, lineaOption, cuentaPor, topN, serieTemporal } from '../../utils/opcionesGraficos'
 
 /* ═══ Pronóstico de corto plazo (temporales) con pestañas Mapa | Tabla de datos.
     · Estado (Todos · Emitido · En revisión · Aceptado · Rechazado) →
@@ -210,7 +254,7 @@ import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
     · Acciones: SÓLO Editar y SÓLO para el creador (id_usuario_subio).
       Sin Eliminar y sin "Nuevo temporal" (decisiones de usuario). ═══ */
 
-const TABS = ['Mapa', 'Tabla de datos'] as const
+const TABS = ['Mapa', 'Tabla de datos', 'Gráficos'] as const
 type Tab = typeof TABS[number]
 
 const ESTADOS = [
@@ -225,6 +269,7 @@ const TAM = 15
 const route = useRoute()
 const router = useRouter()
 const auth = useSinbAuthStore()
+const catalogos = useCatalogosStore()
 
 const cargando = ref(false)
 const error = ref('')
@@ -443,11 +488,88 @@ function motivoNoEditar(t: any): string {
   return 'Editar este pronóstico'
 }
 
+/* ─── PESTAÑA GRÁFICOS: base = dataset completo + filtros geo/tiempo ─── */
+const baseGraficas = computed(() => {
+  const g = geoParams.value
+  const idDep = g.id_departamento != null && g.id_departamento !== '' ? Number(g.id_departamento) : null
+  const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
+  const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
+  const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
+  return itemsFiltradas.value.filter((t) => {
+    const m = Number(t?.id_municipio)
+    if (idMun != null && m !== idMun) return false
+    if (cod && String(t?.codigo_comunidad ?? '') !== cod) return false
+    if (idDep != null || idProv != null) {
+      const mg = munGeo.value.get(m)
+      if (idDep != null && (!mg || mg.dep !== idDep)) return false
+      if (idProv != null && (!mg || mg.prov !== idProv)) return false
+    }
+    return true
+  })
+})
+
+function nomDep(id: number | null | undefined): string {
+  if (id == null) return 'Sin dato'
+  const d = catalogos.departamentos.find((x) => Number(x.id) === Number(id))
+  return d?.nombre ?? `Dep. ${id}`
+}
+
+const kpisTemp = computed(() => {
+  const arr = baseGraficas.value
+  const muns = new Set<number>()
+  const coms = new Set<string>()
+  for (const t of arr) {
+    const m = Number(t?.id_municipio)
+    if (Number.isFinite(m) && m > 0) muns.add(m)
+    const c = String(t?.codigo_comunidad ?? '')
+    if (c) coms.add(c)
+  }
+  return { total: arr.length, muns: muns.size, coms: coms.size }
+})
+
+const porCategoria = computed(() => topN(cuentaPor(baseGraficas.value, (t) => nombreCategoria(t) || null), 12))
+const porEstado = computed(() => cuentaPor(baseGraficas.value, (t) => etiquetaEstado(t?.estado)))
+const porConfianza = computed(() => cuentaPor(baseGraficas.value, (t) => {
+  const c = t?.confianza
+  return c != null && c !== '' ? String(c).toUpperCase() : 'Sin confianza'
+}))
+const porDepartamento = computed(() => cuentaPor(baseGraficas.value, (t) => {
+  const mg = munGeo.value.get(Number(t?.id_municipio))
+  return mg?.dep != null ? nomDep(mg.dep) : null
+}))
+const serieEmision = computed(() => {
+  const m = new Map<string, number>()
+  for (const t of baseGraficas.value) {
+    const d = String(t?.fecha_emision ?? '').slice(0, 10)
+    if (!d) continue
+    m.set(d, (m.get(d) ?? 0) + 1)
+  }
+  return serieTemporal(m)
+})
+const topMunicipios = computed(() => topN(cuentaPor(baseGraficas.value, (t) => {
+  const mg = munGeo.value.get(Number(t?.id_municipio))
+  return mg?.nombre || (t?.id_municipio != null ? `Mun. ${t.id_municipio}` : null)
+}), 10))
+
+const opCat = computed(() => barOption(porCategoria.value, { color: PALETA[0], unidad: 'pronósticos' }))
+const opEstado = computed(() => donutOption(porEstado.value, { colores: ['#15803D', '#F59E0B', '#0EA5E9', '#EF4444', '#94A3B8'] }))
+const opConf = computed(() => donutOption(porConfianza.value, { colores: ['#15803D', '#F59E0B', '#EF4444', '#94A3B8'] }))
+const opDep = computed(() => barOption(porDepartamento.value, { color: PALETA[2], unidad: 'pronósticos' }))
+const opSerie = computed(() => lineaOption(serieEmision.value.labels, [{ nombre: 'Emisiones', datos: serieEmision.value.datos, color: PALETA[0], area: true }]))
+const opTopMun = computed(() => barOption(topMunicipios.value, { h: true, color: PALETA[3], unidad: 'pronósticos' }))
+
+const fCat = computed(() => [['Categoría', 'Pronósticos'], ...porCategoria.value] as any[][])
+const fEstado = computed(() => [['Estado', 'Pronósticos'], ...porEstado.value] as any[][])
+const fConf = computed(() => [['Confianza', 'Pronósticos'], ...porConfianza.value] as any[][])
+const fDep = computed(() => [['Departamento', 'Pronósticos'], ...porDepartamento.value] as any[][])
+const fSerie = computed(() => [['Fecha', 'Emisiones'], ...serieEmision.value.labels.map((l, i) => [l, serieEmision.value.datos[i]])] as any[][])
+const fTopMun = computed(() => [['Municipio', 'Pronósticos'], ...topMunicipios.value] as any[][])
+
 /* ─── Pestañas y filtros ─── */
 function cambiarTab(t: Tab) {
   if (tab.value === t) return
   tab.value = t
-  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : 'mapa' } })
+  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : t === 'Gráficos' ? 'graficos' : 'mapa' } })
 }
 
 function cambiarFiltroServer() {
@@ -496,6 +618,8 @@ async function recargar() {
 onMounted(async () => {
   auth.asegurarCargado()
   if (route.query.tab === 'tabla') tab.value = 'Tabla de datos'
+  if (route.query.tab === 'graficos') tab.value = 'Gráficos'
+  void catalogos.fetchDepartamentos()
   void recargar()
   try { categorias.value = await listarCatalogo('/sinb/categoria-pronostico') } catch { categorias.value = [] }
   /* Mapa municipio → departamento/provincia/código INE/nombre (filtros en cliente) */
@@ -541,6 +665,11 @@ onMounted(async () => {
 .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .avisos-seccion { margin-top: 16px; }
+
+/* Grillas de la pestaña Gráficos */
+.graf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+@media (max-width: 1100px) { .graf-grid { grid-template-columns: 1fr; } }
+.sinb-empty-graf { margin-top: 16px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 14px 16px; font-size: 13.5px; font-weight: 600; }
 
 /* Selectores SOBRE el mapa (fila glass del buscador): Categoría · Estado —
    mismo acabado glass que los chips/Ajustar de SinbMapaAvisos. */

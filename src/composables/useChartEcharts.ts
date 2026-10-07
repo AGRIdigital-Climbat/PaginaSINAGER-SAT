@@ -15,20 +15,21 @@ export function useChartEcharts(
     if (!containerRef.value) return
     const echarts = await import('echarts/core')
     const { BarChart } = await import('echarts/charts')
-    const { PieChart, LineChart } = await import('echarts/charts')
+    const { PieChart, LineChart, HeatmapChart } = await import('echarts/charts')
     const {
       GridComponent,
       TooltipComponent,
       LegendComponent,
       TitleComponent,
-      DataZoomComponent
+      DataZoomComponent,
+      VisualMapComponent
     } = await import('echarts/components')
     const { CanvasRenderer } = await import('echarts/renderers')
 
     echarts.use([
-      BarChart, PieChart, LineChart,
+      BarChart, PieChart, LineChart, HeatmapChart,
       GridComponent, TooltipComponent, LegendComponent, TitleComponent, DataZoomComponent,
-      CanvasRenderer
+      VisualMapComponent, CanvasRenderer
     ])
 
     chart.value = echarts.init(containerRef.value, undefined, { renderer: 'canvas' })

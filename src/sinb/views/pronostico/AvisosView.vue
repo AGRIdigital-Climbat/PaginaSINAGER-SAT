@@ -3,7 +3,7 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Avisos (hasta 3 días)</h1>
-        <p class="sinb-page-sub">Alertas inmediatas por comunidad: se emiten y vencen en horas, <strong>máximo 3 días (72 h)</strong> · ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> · alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Alertas inmediatas por comunidad: se emiten y vencen en horas, <strong>máximo 3 días (72 h)</strong> · ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> o en <strong>Gráficos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
@@ -155,6 +155,65 @@
         </div>
       </div>
     </section>
+
+    <!-- ═══ PESTAÑA: GRÁFICOS (dashboard nacional — todos los registros) ═══ -->
+    <section v-show="tab === 'Gráficos'" class="avisos-seccion">
+      <SinbFiltrosGeo @cambio="onGeoChange">
+        <template #extra>
+          <div class="filtro-group">
+            <label>Tiempo</label>
+            <select class="input" v-model="tiempo" title="Mostrar avisos según su fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">{{ o.t }}</option>
+            </select>
+          </div>
+        </template>
+      </SinbFiltrosGeo>
+
+      <!-- Estado también aplica a los gráficos (por defecto "Todas" al entrar) -->
+      <div class="avisos-estado" style="margin-top:12px">
+        <div class="avisos-estado-chips">
+          <button
+            v-for="e in ESTADOS"
+            :key="e.k"
+            type="button"
+            class="avisos-chip"
+            :class="{ on: estadoSel === e.k }"
+            @click="cambiarEstado(e.k)"
+          >{{ e.label }}</button>
+        </div>
+        <span class="result-count avisos-estado-total">{{ resumenEstado }}</span>
+      </div>
+
+      <div class="sinb-kpi-grid" style="margin-top:14px">
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisAvisos.total }}</div><div class="sinb-kpi-label">Avisos ({{ estadoLabel }})</div></div>
+        </div>
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisAvisos.muns }}</div><div class="sinb-kpi-label">Municipios</div></div>
+        </div>
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisAvisos.coms }}</div><div class="sinb-kpi-label">Comunidades</div></div>
+        </div>
+        <div class="sinb-kpi">
+          <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+          <div><div class="sinb-kpi-value">{{ kpisAvisos.promHoras == null ? '—' : kpisAvisos.promHoras + ' h' }}</div><div class="sinb-kpi-label">Vigencia promedio</div></div>
+        </div>
+      </div>
+
+      <div v-show="baseGraficas.length" class="graf-grid">
+        <SinbGrafica titulo="Avisos emitidos por día" :option="opSerie" :filas="fSerie" nombre="av-emision" />
+        <SinbGrafica titulo="Avisos por categoría" :option="opCat" :filas="fCat" nombre="av-categorias" />
+        <SinbGrafica titulo="Vigencia (horas de alerta)" :option="opVigencia" :filas="fVigencia" nombre="av-vigencia" />
+        <SinbGrafica titulo="Top 10 municipios" :option="opTopMun" :filas="fTopMun" nombre="av-municipios" />
+        <SinbGrafica titulo="Avisos por departamento" :option="opDep" :filas="fDep" nombre="av-departamentos" />
+      </div>
+      <div v-if="!baseGraficas.length" class="sinb-empty-graf">
+        Sin avisos para el estado/periodo/ubicación elegidos — cambia los filtros de arriba.
+      </div>
+    </section>
   </div>
 </template>
 
@@ -162,6 +221,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
+import SinbGrafica from '../../components/common/SinbGrafica.vue'
 import SinbMapaAvisos from '../../components/mapa/SinbMapaAvisos.vue'
 import { listarTodosAvisos, avisos } from '../../api/avisos'
 import { listarCatalogo } from '../../api/catalogos'
@@ -171,6 +231,8 @@ import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
 import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
+import { PALETA, barOption, donutOption, lineaOption, cuentaPor, topN, serieTemporal } from '../../utils/opcionesGraficos'
+import { useCatalogosStore } from '../../stores/catalogos'
 
 /* ═══ Avisos (horas, máx. 3 días) con pestañas Mapa | Tabla de datos.
    · Estado (Activos · Vencidos · Todas) → GET /sinb/avisos?vigente=… — COMÚN
@@ -183,7 +245,7 @@ import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
      municipios). Nombre de comunidad e INE municipal resueltos con
      GET /shared/comunidades (cacheado por municipio). ═══ */
 
-const TABS = ['Mapa', 'Tabla de datos'] as const
+const TABS = ['Mapa', 'Tabla de datos', 'Gráficos'] as const
 type Tab = typeof TABS[number]
 
 const ESTADOS = [
@@ -198,6 +260,7 @@ const TAM = 15
 const route = useRoute()
 const router = useRouter()
 const auth = useSinbAuthStore()
+const catalogos = useCatalogosStore()
 
 const cargando = ref(false)
 const error = ref('')
@@ -212,8 +275,8 @@ const pagina = ref(0)
 const busqueda = ref('')
 const tiempo = ref('')
 const geoParams = ref<Record<string, any>>({})
-/** id_municipio → { dep, prov, ine } desde el GeoJSON compartido (filtros en cliente). */
-const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null }>>(new Map())
+/** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
+const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
 
 /** codigo_comunidad → { nombre, ineMun } vía GET /shared/comunidades (cacheado por municipio). */
 const nomsCom = ref<Map<string, { nombre: string; ineMun: string }>>(new Map())
@@ -420,11 +483,107 @@ async function eliminar(a: any) {
   }
 }
 
+/* ─── PESTAÑA GRÁFICOS: base = dataset completo + filtros geo/tiempo ─── */
+const baseGraficas = computed(() => {
+  const g = geoParams.value
+  const idDep = g.id_departamento != null && g.id_departamento !== '' ? Number(g.id_departamento) : null
+  const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
+  const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
+  const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
+  return itemsFiltradas.value.filter((a) => {
+    const m = Number(a?.id_municipio)
+    if (idMun != null && m !== idMun) return false
+    if (cod && String(a?.codigo_comunidad ?? '') !== cod) return false
+    if (idDep != null || idProv != null) {
+      const mg = munGeo.value.get(m)
+      if (idDep != null && (!mg || mg.dep !== idDep)) return false
+      if (idProv != null && (!mg || mg.prov !== idProv)) return false
+    }
+    return true
+  })
+})
+
+function nomDep(id: number | null | undefined): string {
+  if (id == null) return 'Sin dato'
+  const d = catalogos.departamentos.find((x) => Number(x.id) === Number(id))
+  return d?.nombre ?? `Dep. ${id}`
+}
+
+function nomCatAviso(a: any): string {
+  const directo = a?.categoria_nombre ?? a?.nombre_categoria
+  if (directo != null && directo !== '') return String(directo)
+  const c = categorias.value.find((x) => String(x.id) === String(a?.id_categoria))
+  return c?.nombre != null && c.nombre !== '' ? String(c.nombre) : 'Sin categoría'
+}
+
+const kpisAvisos = computed(() => {
+  const arr = baseGraficas.value
+  const muns = new Set<number>()
+  const coms = new Set<string>()
+  let horasSum = 0
+  let horasN = 0
+  for (const a of arr) {
+    const m = Number(a?.id_municipio)
+    if (Number.isFinite(m) && m > 0) muns.add(m)
+    const c = String(a?.codigo_comunidad ?? '')
+    if (c) coms.add(c)
+    const h = Number(a?.vigencia_horas)
+    if (Number.isFinite(h)) { horasSum += h; horasN++ }
+  }
+  return { total: arr.length, muns: muns.size, coms: coms.size, promHoras: horasN ? Math.round(horasSum / horasN) : null }
+})
+
+const porCategoria = computed(() => topN(cuentaPor(baseGraficas.value, (a) => nomCatAviso(a)), 12))
+const porDepartamento = computed(() => cuentaPor(baseGraficas.value, (a) => {
+  const mg = munGeo.value.get(Number(a?.id_municipio))
+  return mg?.dep != null ? nomDep(mg.dep) : null
+}))
+const serieEmision = computed(() => {
+  const m = new Map<string, number>()
+  for (const a of baseGraficas.value) {
+    const d = String(emision(a) ?? '').slice(0, 10)
+    if (!d || d === '—') continue
+    m.set(d, (m.get(d) ?? 0) + 1)
+  }
+  return serieTemporal(m)
+})
+const topMunicipios = computed(() => topN(cuentaPor(baseGraficas.value, (a) => {
+  const mg = munGeo.value.get(Number(a?.id_municipio))
+  return mg?.nombre || (a?.id_municipio != null ? `Mun. ${a.id_municipio}` : null)
+}), 10))
+const porVigencia = computed(() => cuentaPor(baseGraficas.value, (a) => {
+  const h = Number(a?.vigencia_horas)
+  if (!Number.isFinite(h)) return 'Sin vigencia'
+  if (h <= 6) return '≤ 6 h'
+  if (h <= 12) return '7-12 h'
+  if (h <= 24) return '13-24 h'
+  if (h <= 48) return '25-48 h'
+  return '49-72 h'
+}))
+
+const opCat = computed(() => barOption(porCategoria.value, { color: PALETA[0], unidad: 'avisos' }))
+const opDep = computed(() => barOption(porDepartamento.value, { color: PALETA[2], unidad: 'avisos' }))
+const opSerie = computed(() => lineaOption(serieEmision.value.labels, [{ nombre: 'Avisos emitidos', datos: serieEmision.value.datos, color: '#EA580C', area: true }], { unidad: 'avisos' }))
+const opTopMun = computed(() => barOption(topMunicipios.value, { h: true, color: PALETA[3], unidad: 'avisos' }))
+const opVigencia = computed(() => donutOption(porVigencia.value, { colores: ['#EA580C', '#F59E0B', '#FDE047', '#4ADE80', '#0EA5E9', '#94A3B8'] }))
+
+const fCat = computed(() => [['Categoría', 'Avisos'], ...porCategoria.value] as any[][])
+const fDep = computed(() => [['Departamento', 'Avisos'], ...porDepartamento.value] as any[][])
+const fSerie = computed(() => [['Fecha', 'Avisos'], ...serieEmision.value.labels.map((l, i) => [l, serieEmision.value.datos[i]])] as any[][])
+const fTopMun = computed(() => [['Municipio', 'Avisos'], ...topMunicipios.value] as any[][])
+const fVigencia = computed(() => [['Vigencia', 'Avisos'], ...porVigencia.value] as any[][])
+
 /* ─── Pestañas y chips de estado ─── */
 function cambiarTab(t: Tab) {
   if (tab.value === t) return
   tab.value = t
-  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : 'mapa' } })
+  /* En Gráficos se parte de "Todas" para que los vencidos también se analicen. */
+  if (t === 'Gráficos' && estadoSel.value !== 'todas') {
+    estadoSel.value = 'todas'
+    pagina.value = 0
+    void recargar()
+  }
+  void router.replace({ query: { ...route.query, tab: t === 'Tabla de datos' ? 'tabla' : t === 'Gráficos' ? 'graficos' : 'mapa' } })
 }
 
 function cambiarEstado(k: EstadoSel) {
@@ -461,19 +620,22 @@ async function recargar() {
 onMounted(async () => {
   auth.asegurarCargado()
   if (route.query.tab === 'tabla') tab.value = 'Tabla de datos'
+  if (route.query.tab === 'graficos') { tab.value = 'Gráficos'; estadoSel.value = 'todas' }
+  void catalogos.fetchDepartamentos()
   void recargar()
   try { categorias.value = await listarCatalogo('/sinb/categoria-pronostico') } catch { categorias.value = [] }
   /* Mapa municipio → departamento/provincia para filtrar en cliente */
   try {
     const g = await getMunicipiosGeoJson()
-    const m = new Map<number, { dep: number | null; prov: number | null; ine: string | null }>()
+    const m = new Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>()
     for (const f of (g?.features ?? [])) {
       const id = Number(f?.properties?.id)
       if (!Number.isFinite(id)) continue
       m.set(id, {
         dep: f?.properties?.departamento?.id != null ? Number(f.properties.departamento.id) : null,
         prov: f?.properties?.provincia?.id != null ? Number(f.properties.provincia.id) : null,
-        ine: f?.properties?.codigo_ine != null ? String(f.properties.codigo_ine) : null
+        ine: f?.properties?.codigo_ine != null ? String(f.properties.codigo_ine) : null,
+        nombre: f?.properties?.nombre != null ? String(f.properties.nombre) : ''
       })
     }
     munGeo.value = m
@@ -531,11 +693,42 @@ onMounted(async () => {
 
 .avisos-seccion { margin-top: 16px; }
 
+/* Grillas de la pestaña Gráficos */
+.graf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+@media (max-width: 1100px) { .graf-grid { grid-template-columns: 1fr; } }
+.sinb-empty-graf { margin-top: 16px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 14px 16px; font-size: 13.5px; font-weight: 600; }
+
 /* Versión de los chips SOBRE el mapa (fila glass del buscador): más compactos */
 .mapa-avi-top .avisos-estado-chips { padding: 3px; gap: 2px; }
 .mapa-avi-top .avisos-chip { padding: 5px 11px; font-size: 12.5px; }
 
+/* Selector "Tiempo" SOBRE el mapa: mismo acabado glass que en los otros
+   mapas (Estacionales · Temporales). */
+.mapa-avi-top .mapa-sel {
+  height: 34px;
+  max-width: 170px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0F172A;
+  outline: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.mapa-avi-top .mapa-sel:hover { background: rgba(255, 255, 255, 0.92); }
+.mapa-avi-top .mapa-sel:focus {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #0EA5E9;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
+}
 @media (max-width: 720px) {
   .avisos-estado-total { margin-left: 0; }
+  .mapa-avi-top .mapa-sel { max-width: 140px; }
 }
 </style>

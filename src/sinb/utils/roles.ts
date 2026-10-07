@@ -27,13 +27,11 @@ export function puedeValidar(idRol: number | null | undefined): boolean {
   return idRol === 1 || idRol === 2 || idRol === 4 || idRol === 6 || idRol === 8 || idRol === 9
 }
 
-/** Ámbito geográfico del rol — MISMO mapeo que EDAN (`getAlcanceGeo` de src/utils/roles.ts):
- *  rol 1 → **nacional** (vista geográfica completa) · 1/2/3/4 → nacional · 5/9 → departamento · 6/7/8 → municipio. */
-export function alcance(idRol: number | null | undefined): 'nacional' | 'departamento' | 'municipio' {
-  if (idRol === 1) return 'nacional' // superadmin: siempre vista nacional
-  if (idRol === 6 || idRol === 7 || idRol === 8) return 'municipio'
-  if (idRol === 5 || idRol === 9) return 'departamento'
-  return 'nacional' // 1/2/3/4 y desconocidos → nacional
+/** Ámbito geográfico del rol — TODOS los roles acceden a nivel nacional
+ *  (decisión 07/10/2026): destraba los selects de ubicación de los modales y
+ *  las etiquetas "alcance" de las vistas. La autorización real sigue en el servidor. */
+export function alcance(_idRol: number | null | undefined): 'nacional' | 'departamento' | 'municipio' {
+  return 'nacional'
 }
 
 /** Idéntico a `getAlcanceGeo` de EDAN (alias legible). */
