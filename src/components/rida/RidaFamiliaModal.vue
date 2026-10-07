@@ -122,6 +122,12 @@
               </div>
             </div>
           </template>
+
+          <!-- ═══ SOLICITUD DE AYUDA HUMANITARIA (paso 3) ═══ -->
+          <SolicitudDesdeFamilia
+            v-if="!modoForm && familiaCreada && idFormularioActual"
+            :id-formulario="idFormularioActual"
+          />
         </div>
 
         <div class="rfm-foot">
@@ -177,6 +183,7 @@ import RidaIntegranteForm from './RidaIntegranteForm.vue'
 import RidaIntegranteTabla from './RidaIntegranteTabla.vue'
 import RidaAvatarStack from './RidaAvatarStack.vue'
 import RidaVulnerabilidadChips from './RidaVulnerabilidadChips.vue'
+import SolicitudDesdeFamilia from '../solicitudes/SolicitudDesdeFamilia.vue'
 import { useConfirm } from '../../composables/useConfirm'
 import type { Integrante, IntegranteCreate } from '../../types/rida'
 
@@ -198,6 +205,9 @@ const esNueva = computed(() => !props.idFamilia)
 const idFamilia = computed(() => (esNueva.value ? (store.familiaActiva?.idFamilia ?? 0) : Number(props.idFamilia)))
 const formulario = computed(() => store.formularioActivo)
 const familiaActiva = computed(() => store.familiaActiva)
+
+/** Localidad del formulario abierto; origen de las solicitudes de ayuda. */
+const idFormularioActual = computed(() => formulario.value?.idFormulario ?? null)
 
 const familiaCreada = ref(false)
 const modoForm = ref(false)

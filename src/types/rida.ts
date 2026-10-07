@@ -144,6 +144,17 @@ export interface EventoRida {
   numLocalidades: number
 }
 
+/**
+ * Motivo por el que un evento RIDA no puede anularse.
+ * El OpenAPI v2 (`POST /api/v2/rida/evento/{id_evento_rida}/anular`) documenta
+ * una sola regla: "Solo se pueden anular eventos en estado HABILITADO".
+ */
+export interface BloqueoAnulacion {
+  codigo: 'anulado' | 'estado'
+  texto: string
+  detalle: string | null
+}
+
 /** Filtros de `GET /rida/eventos` según OpenAPI v2. */
 export interface RidaEventosFiltro {
   idEstado?: number | null
@@ -318,12 +329,17 @@ export interface Necesidad {
   fechaModificacion: string | null
 }
 
+/**
+ * Alta de una necesidad: basta la **categoría de ayuda**. Artículo, cantidad,
+ * prioridad y estado ya no se piden en el alta (se dejan de enviar); los campos
+ * quedan opcionales por compatibilidad con datos y endpoints previos.
+ */
 export interface NecesidadCreate {
-  idArticulo: number
   idCategoriaAyuda: number
-  cantidad: number | string
-  prioridad?: number
-  estado?: boolean
+  idArticulo?: number | null
+  cantidad?: number | string | null
+  prioridad?: number | null
+  estado?: boolean | null
   idFamilia?: number | null
   idFormulario?: number | null
   idNecesidadOff?: string | null

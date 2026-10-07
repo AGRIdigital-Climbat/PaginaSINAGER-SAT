@@ -336,6 +336,9 @@ const menuSections = computed(() => {
   const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 7 || rol === 9
   const canEdan = rol !== 7
   const canRida = rol === 1 || rol === 6 || rol === 7 || rol === 8 || rol === 9
+  // Solicitudes de ayuda: el rol 2 entra como supervisor de solo lectura y el
+  // 5 (DGR Gobernación) visará su nivel en la cadena de aprobación.
+  const canSolicitudes = rol === 1 || rol === 2 || rol === 3 || rol === 5 || rol === 6 || rol === 7 || rol === 8 || rol === 9
 
   const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
     {
@@ -403,19 +406,35 @@ const menuSections = computed(() => {
     },
     {
       title: 'RIDA',
-      visible: canRida,
+      visible: canRida || canSolicitudes,
       items: [
         {
           to: '/sinagersat/rida/eventos',
           match: ['/sinagersat/rida/eventos', '/sinagersat/rida/evento', '/sinagersat/rida/formulario'],
           label: 'RIDA habilitados',
+          visible: canRida,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
         },
         {
           to: '/sinagersat/rida/personas',
           match: ['/sinagersat/rida/personas'],
           label: 'Buscar Personas',
+          visible: canRida,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
+        },
+        {
+          to: '/sinagersat/solicitudes',
+          match: ['/sinagersat/solicitudes', '/sinagersat/solicitud/'],
+          label: 'Solicitudes de ayuda',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
+        },
+        {
+          /* Consolidado nacional: solo quien valida a nivel departamental/nacional. */
+          to: '/sinagersat/solicitudes/consolidado',
+          match: ['/sinagersat/solicitudes/consolidado'],
+          label: 'Consolidado de ayuda',
+          visible: rol === 1 || rol === 3 || rol === 5 || rol === 9,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
         }
       ]
     },

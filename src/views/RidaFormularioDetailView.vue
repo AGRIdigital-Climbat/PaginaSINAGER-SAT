@@ -101,7 +101,54 @@
       />
     </div>
 
+    <!-- ═══════ SOLICITUDES DE AYUDA ═══════ -->
+    <div class="rida-seccion" v-if="formulario">
+      <div class="rida-seccion-texto">
+        <h2>Solicitudes de ayuda</h2>
+        <p>Expedientes de ayuda humanitaria creados sobre esta localidad.</p>
+      </div>
+      <div class="sol-acciones">
+        <button
+          v-if="puedeCrearSolicitud"
+          type="button"
+          class="btn btn-solicitudes"
+          @click="nuevaSolicitudAbierta = true"
+        >
+          Nueva solicitud
+        </button>
+        <button type="button" class="btn btn-ghost" @click="abrirListadoSolicitudes">
+          Ver todas
+        </button>
+      </div>
+    </div>
+
+    <div v-if="solFormCargando" class="rida-vacio-inline">Cargando solicitudes…</div>
+
+    <div v-else-if="solFormulario.length" class="sol-lista">
+      <article v-for="sol in solFormulario" :key="sol.idSolicitud" class="sol-row">
+        <div class="sol-row-main">
+          <strong class="sol-row-titulo">Solicitud #{{ sol.idSolicitud }}</strong>
+          <span class="sol-row-sub">{{ sol.nombreModalidad || '—' }}</span>
+        </div>
+        <span class="sol-badge" :class="`sol-badge--${tonoEtapa(sol.etapa)}`">{{ etiquetaEtapa(sol.etapa) }}</span>
+        <span class="sol-row-fecha">{{ fecha(sol.fechaInicio) }}</span>
+        <button type="button" class="btn btn-sm btn-primary" @click="abrirSolicitud(sol.idSolicitud)">Abrir</button>
+      </article>
+    </div>
+
+    <div v-else class="rida-vacio-inline">
+      Esta localidad todavía no tiene solicitudes de ayuda.
+    </div>
+
     <ConfirmDialog />
+
+    <NuevaSolicitudModal
+      :visible="nuevaSolicitudAbierta"
+      :id-formulario="id"
+      :subtitulo="formulario?.localidadNombre || `Formulario #${id}`"
+      @close="nuevaSolicitudAbierta = false"
+      @created="irASolicitud"
+    />
 
     <RidaFamiliaModal
       :visible="modalAbierto"
@@ -121,9 +168,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useRidaStore } from '../stores/rida'
+import { useAuthStore } from '../stores/auth'
 import { ridaNecesidadesService } from '../api/ridaNecesidades'
+import { solicitudesService } from '../api/solicitudes'
 import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
 import RidaFamiliaCard from '../components/rida/RidaFamiliaCard.vue'
 import RidaFamiliaModal from '../components/rida/RidaFamiliaModal.vue'
@@ -131,8 +180,11 @@ import RidaNecesidadModal from '../components/rida/RidaNecesidadModal.vue'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
 import RidaBuscadorPersonas from '../components/rida/RidaBuscadorPersonas.vue'
+import NuevaSolicitudModal from '../components/solicitudes/NuevaSolicitudModal.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import { useConfirm } from '../composables/useConfirm'
+import { etiquetaEtapa, puedeGestionarSolicitudes, tonoEtapa } from '../utils/solicitudes'
+import type { Solicitud } from '../types/solicitud'
 import type { Familia, PersonaBusqueda } from '../types/rida'
 
 const ICON_FAMILIA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
@@ -143,10 +195,44 @@ const ICON_GESTANTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const ICON_NECESIDAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4L12 22l-9-9V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>'
 
 const route = useRoute()
+const router = useRouter()
 const store = useRidaStore()
+const auth = useAuthStore()
 const { confirmar } = useConfirm()
 
 const id = computed(() => Number(route.params.id))
+
+/* ═══════ Solicitudes de ayuda del formulario ═══════ */
+const solFormulario = ref<Solicitud[]>([])
+const solFormCargando = ref(false)
+const nuevaSolicitudAbierta = ref(false)
+const puedeCrearSolicitud = computed(() => puedeGestionarSolicitudes(auth.idRol))
+
+async function cargarSolicitudesFormulario() {
+  if (!id.value) return
+  solFormCargando.value = true
+  try {
+    const { rows } = await solicitudesService.listar({ idFormulario: id.value, limit: 20 })
+    solFormulario.value = rows
+  } catch {
+    solFormulario.value = []
+  } finally {
+    solFormCargando.value = false
+  }
+}
+
+function abrirSolicitud(idSolicitud: number) {
+  router.push({ name: 'solicitud-detalle', params: { id: String(idSolicitud) } })
+}
+
+function abrirListadoSolicitudes() {
+  router.push({ name: 'solicitudes' })
+}
+
+function irASolicitud(idSolicitud: number) {
+  cargarSolicitudesFormulario()
+  abrirSolicitud(idSolicitud)
+}
 const formulario = computed(() => store.formularioActivo)
 const familias = computed(() => store.familias)
 const todosIntegrantes = computed(() => familias.value.flatMap((f) => f.integrantes || []))
@@ -278,6 +364,7 @@ onMounted(async () => {
   await store.cargarCatalogos()
   await recargar()
   await cargarNecesidades()
+  await cargarSolicitudesFormulario()
 })
 </script>
 
@@ -417,6 +504,8 @@ onMounted(async () => {
   gap: 10px;
 }
 
+/* ═══════ Acciones (mis solicitudes) ═══════ */
+
 /* ═══════ Sección familias ═══════ */
 .rida-seccion {
   display: flex;
@@ -495,6 +584,55 @@ onMounted(async () => {
   color: var(--gray-500);
   max-width: 340px;
 }
+
+/* ═══════ Solicitudes de ayuda ═══════ */
+.btn-solicitudes {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--rida);
+  border: 1.5px solid var(--rida);
+  color: var(--white);
+}
+.btn-solicitudes:hover:not(:disabled) { filter: brightness(0.94); }
+.sol-acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rida-vacio-inline {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  padding: 18px;
+  font-size: 13px;
+  color: var(--gray-500);
+  text-align: center;
+}
+.sol-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.sol-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+}
+.sol-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sol-row-titulo { font-size: 13.5px; font-weight: 700; color: var(--gray-800); }
+.sol-row-sub { font-size: 12px; color: var(--gray-500); }
+.sol-row-fecha { font-size: 12px; color: var(--gray-400); white-space: nowrap; }
+.sol-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sol-badge--neutral { background: var(--gray-100); color: var(--gray-600); }
+.sol-badge--info { background: #DBEAFE; color: #1D4ED8; }
+.sol-badge--warning { background: #FEF3C7; color: #92400E; }
+.sol-badge--success { background: #DCFCE7; color: #15803D; }
+.sol-badge--danger { background: #FEE2E2; color: #B91C1C; }
 
 @media (max-width: 768px) {
   .hero-top { flex-direction: column; align-items: flex-start; }

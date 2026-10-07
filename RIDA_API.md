@@ -1,46 +1,46 @@
-# 📋 APIs RIDA - Documentación Completa
+# Ã°Å¸ââ¹ APIs RIDA - DocumentaciÃÂ³n Completa
 
-**Versión:** v2.25.0  
+**VersiÃÂ³n:** v2.25.0  
 **Fecha:** 30 de septiembre de 2026  
 **Base URL:** `/api/v2/rida`
 
 ---
 
-## 📖 Índice
+## Ã°Å¸ââ ÃÂndice
 
 1. [RIDA > Padres (Eventos)](#rida--padres-eventos)
 2. [RIDA > Hijos (Empadronamiento)](#rida--hijos-empadronamiento)
 3. [Anular Evento por Error](#anular-evento-rida-habilitado-por-error)
-4. [Empadronamiento + Catálogos](#empadronamiento--catálogos)
-5. [Motor de Búsqueda de Personas](#motor-de-búsqueda-potente-de-personas)
+4. [Empadronamiento + CatÃÂ¡logos](#empadronamiento--catÃÂ¡logos)
+5. [Motor de BÃºsqueda de Personas](#motor-de-bÃÂºsqueda-potente-de-personas)
 6. [RIDA > Sync (Offline)](#rida--sync-offline-first)
 7. [Identidad offline (`id_*_off`)](#identidad-offline-id_off)
 8. [Ejemplos de Uso](#ejemplos-de-uso)
 
 ---
 
-## 🎯 RIDA > Padres (Eventos)
+## Ã°Å¸Å½Â¯ RIDA > Padres (Eventos)
 
-Los **Eventos RIDA** representan un desastre o emergencia habilitado para empadronamiento. Son el **PADRE** en la jerarquía.
+Los **Eventos RIDA** representan un desastre o emergencia habilitado para empadronamiento. Son el **PADRE** en la jerarquÃÂ­a.
 
-### Estructura Jerárquica
+### Estructura JerÃÂ¡rquica
 
 ```
 EVENTO RIDA (Padre)
-├── id_evento_rida: 1
-├── id_edan: 79 (EDAN aprobado que origina el RIDA)
-├── estado: HABILITADO (1) o CERRADO (2)
-├── fecha_habilitacion: 2026-09-30
-├── id_usuario_habilito: 2
-└── LOCALIDADES (Hijos)
-    ├── Localidad 1 → Formulario 32
-    ├── Localidad 2 → Formulario 33
-    └── Localidad 3 → Formulario 34
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ id_evento_rida: 1
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ id_edan: 79 (EDAN aprobado que origina el RIDA)
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ estado: HABILITADO (1) o CERRADO (2)
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ fecha_habilitacion: 2026-09-30
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ id_usuario_habilito: 2
+Ã¢ââÃ¢ââ¬Ã¢ââ¬ LOCALIDADES (Hijos)
+    Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Localidad 1 Ã¢â â Formulario 32
+    Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Localidad 2 Ã¢â â Formulario 33
+    Ã¢ââÃ¢ââ¬Ã¢ââ¬ Localidad 3 Ã¢â â Formulario 34
 ```
 
 ### Endpoints
 
-| Método | Endpoint | Descripción |
+| MÃÂ©todo | Endpoint | DescripciÃ³n |
 |--------|----------|-------------|
 | `GET` | `/eventos` | Listar eventos RIDA (padres) |
 | `GET` | `/evento/{id_evento_rida}` | Obtener evento con localidades |
@@ -48,7 +48,7 @@ EVENTO RIDA (Padre)
 | `POST` | `/evento/{id_evento_rida}/cerrar` | Cerrar evento (finalizar empadronamiento) |
 | `POST` | `/evento/{id_evento_rida}/anular` | **Anular evento habilitado por error** |
 
-### Respuesta Típica
+### Respuesta TÃÂ­pica
 
 ```json
 {
@@ -78,33 +78,33 @@ EVENTO RIDA (Padre)
 
 ---
 
-## 👨‍👩‍👧‍👦 RIDA > Hijos (Empadronamiento)
+## Ã°Å¸âÂ¨Ã¢â¬ÂÃ°Å¸âÂ©Ã¢â¬ÂÃ°Å¸âÂ§Ã¢â¬ÂÃ°Å¸âÂ¦ RIDA > Hijos (Empadronamiento)
 
 Los **Hijos** son los datos de empadronamiento asociados a un evento RIDA.
 
-### Jerarquía de Hijos
+### JerarquÃÂ­a de Hijos
 
 ```
 Formulario (por localidad)
-├── id_formulario: 32
-├── id_edan_localidad: 325643
-├── estado: PENDIENTE (1), EN_PROCESO (2), CERRADO (3)
-└── Familias
-    ├── Familia 1
-    │   ├── Integrante 1 (Jefe)
-    │   ├── Integrante 2 (Esposo/a)
-    │   ├── Integrante 3 (Hijo)
-    │   └── Ubicaciones GPS
-    └── Familia 2
-        └── ...
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ id_formulario: 32
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ id_edan_localidad: 325643
+Ã¢âÅÃ¢ââ¬Ã¢ââ¬ estado: PENDIENTE (1), EN_PROCESO (2), CERRADO (3)
+Ã¢ââÃ¢ââ¬Ã¢ââ¬ Familias
+    Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Familia 1
+    Ã¢ââ   Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Integrante 1 (Jefe)
+    Ã¢ââ   Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Integrante 2 (Esposo/a)
+    Ã¢ââ   Ã¢âÅÃ¢ââ¬Ã¢ââ¬ Integrante 3 (Hijo)
+    Ã¢ââ   Ã¢ââÃ¢ââ¬Ã¢ââ¬ Ubicaciones GPS
+    Ã¢ââÃ¢ââ¬Ã¢ââ¬ Familia 2
+        Ã¢ââÃ¢ââ¬Ã¢ââ¬ ...
 ```
 
 ### Endpoints de Hijos
 
-| Método | Endpoint | Descripción |
+| MÃÂ©todo | Endpoint | DescripciÃ³n |
 |--------|----------|-------------|
 | `GET` | `/evento/{id_evento_rida}/localidades` | Listar localidades del evento |
-| `GET` | `/formularios/{id_formulario}` | Formulario con árbol completo |
+| `GET` | `/formularios/{id_formulario}` | Formulario con ÃÂ¡rbol completo |
 | `GET` | `/formularios/{id_formulario}/familias` | Familias de un formulario |
 | `GET` | `/familias/{id_familia}` | Familia con integrantes |
 | `GET` | `/familias/{id_familia}/integrantes` | Integrantes de familia |
@@ -114,9 +114,9 @@ Formulario (por localidad)
 
 ### Campos de Integrantes (Nuevos)
 
-| Campo | Tipo | Descripción |
+| Campo | Tipo | DescripciÃ³n |
 |-------|------|-------------|
-| `numero_documento` | VARCHAR(20) | Número de carnet O certificado |
+| `numero_documento` | VARCHAR(20) | NÃÂºmero de carnet O certificado |
 | `tipo_documento` | VARCHAR(20) | `CARNET` o `CERTIFICADO` |
 | `nombre` | VARCHAR(100) | Nombre completo |
 | `apellido` | VARCHAR(100) | Apellido completo |
@@ -127,111 +127,43 @@ Formulario (por localidad)
 
 **Regla:** No se permite registrar la misma persona dos veces con:
 - **Mismo tipo de documento** (CARNET o CERTIFICADO)
-- **Mismo número de documento**
+- **Mismo nÃÂºmero de documento**
 - **Mismo nombre + apellido**
 - **Misma fecha de nacimiento**
 
 ```
-❌ DUPLICADO: CARNET 12345678 + Juan Pérez + 1990-01-15 (ya existe)
-✅ VÁLIDO: CERTIFICADO 12345678 + Juan Pérez + 1990-01-15 (distinto tipo)
-✅ VÁLIDO: CARNET 87654321 + Juan Pérez + 1990-01-15 (distinto número)
+Ã¢ÂÅ DUPLICADO: CARNET 12345678 + Juan PÃÂ©rez + 1990-01-15 (ya existe)
+Ã¢Åâ¦ VÃÂLIDO: CERTIFICADO 12345678 + Juan PÃÂ©rez + 1990-01-15 (distinto tipo)
+Ã¢Åâ¦ VÃÂLIDO: CARNET 87654321 + Juan PÃÂ©rez + 1990-01-15 (distinto nÃÂºmero)
 ```
 
 ---
 
-## 🚫 Anular Evento RIDA (Habilitado por Error)
+## Anular Evento RIDA
 
-Cuando se habilita un evento RIDA por error, se puede **ANULAR** siempre que:
+Contrato oficial (OpenAPI v2): POST /api/v2/rida/evento/{id_evento_rida}/anular?motivo=...
 
-### ✅ Condiciones para Anular
+### Regla de negocio
+- Solo se pueden anular eventos en estado **HABILITADO**.
 
-1. El evento debe estar en estado **HABILITADO** (no cerrado)
-2. **NO** debe tener formularios creados
-3. **NO** debe tener familias registradas
-4. **NO** debe tener integrantes empadronados
-5. **NO** debe tener necesidades registradas
+### ParÃ¡metros
+| ParÃ¡metro | Tipo | UbicaciÃ³n | Requerido | DescripciÃ³n |
+|----------|------|-----------|----------|-------------|
+| id_evento_rida | integer | path | SÃ­ | ID del evento RIDA |
+| motivo | string | query | SÃ­ | Motivo de anulaciÃ³n (mÃ­nimo 10 caracteres) |
 
-### ❌ Error si hay datos
+### Respuestas
+- 200 OK â DataItemResponse[EventoRidaResponse]
+- 422 Unprocessable Entity â HTTPValidationError (detalle con errores de validaciÃ³n)
 
-```json
-{
-  "detail": "No se puede anular: el evento tiene formularios de empadronamiento asociados. "
-            "Primero elimine todos los formularios y sus datos (familias, integrantes, necesidades)."
-}
-```
-
-### Endpoint
-
-```http
-POST /api/v2/rida/evento/{id_evento_rida}/anular?motivo=Se%20habilitó%20por%20error%20el%20EDAN%20incorrecto
-Authorization: Bearer {token}
-```
-
-### Campos de Auditoría
-
-| Campo | Descripción |
-|-------|-------------|
-| `anulado` | `true` si el evento fue anulado |
-| `id_usuario_anulo` | Usuario que anuló el evento |
-| `fecha_anulacion` | Fecha y hora de anulación |
-| `motivo_anulacion` | Motivo especificado (mínimo 10 caracteres) |
-
-### Flujo de Anulación
-
-```
-1. Usuario habilita EDAN 79 por error
-   → Se crea evento_rida id=1
-   → Estado: HABILITADO
-
-2. Usuario se da cuenta del error ANTES de empadronar
-   → POST /evento/1/anular?motivo=...
-   
-3. Sistema valida:
-   ✅ ¿Estado es HABILITADO? → SÍ
-   ✅ ¿Tiene formularios? → NO
-   ✅ ¿Tiene familias? → NO
-   
-4. Sistema anula:
-   → anulado = TRUE
-   → id_usuario_anulo = 2
-   → fecha_anulacion = NOW()
-   → motivo_anulacion = "..."
-```
+### Notas
+- El motivo debe tener al menos 10 caracteres (minLength: 10).
+- No existen bloqueos documentados en OpenAPI v2 para formularios/familias/integrantes/necesidades; cualquier restricciÃ³n adicional es de negocio del backend y se devolverÃ¡ en el campo detail con cÃ³digo 422/409 segÃºn corresponda.
 
 ---
+## Ã°Å¸âÂ Motor de BÃºsqueda Potente de Personas
 
-## 📚 Empadronamiento + Catálogos
-
-### Catálogos Disponibles
-
-Todos los catálogos están en el grupo **"Empadronamiento + Catálogos"** y **NO tienen paginación** (traen todos los registros).
-
-| Catálogo | Endpoint | Contenido |
-|----------|----------|-----------|
-| Estados de Formulario | `GET /empadronamiento/cat-estado-formulario` | PENDIENTE(1), EN_PROCESO(2), CERRADO(3) |
-| Tipos de Albergue | `GET /empadronamiento/cat-tipo-albergue` | Albergues temporales, casas de familia, etc. |
-| Parentescos | `GET /empadronamiento/cat-parentesco` | Jefe, Esposo/a, Hijo/a, etc. |
-| Discapacidades | `GET /empadronamiento/cat-tipo-discapacidad` | Física, Visual, Auditiva, etc. |
-| Estados de Evento | `GET /evento/cat-estado-evento` | HABILITADO(1), CERRADO(2) |
-| Categorías Ayuda | `GET /necesidades/cat-categorias` | Alimentos, Abrigo, Salud, etc. |
-| Artículos | `GET /necesidades/cat-articulos` | Arroz, Frijol, Manta, etc. |
-
-### Formularios (CRUD)
-
-| Método | Endpoint | Descripción |
-|--------|----------|-------------|
-| `GET` | `/empadronamiento/formularios` | Listar formularios (paginado) |
-| `GET` | `/empadronamiento/formularios/mis` | Mis formularios (rol 6/7) |
-| `GET` | `/empadronamiento/formularios/{id}` | Formulario con árbol completo |
-| `POST` | `/empadronamiento/formularios` | Crear formulario |
-| `PUT` | `/empadronamiento/formularios/{id}` | Actualizar estado |
-| `DELETE` | `/empadronamiento/formularios/{id}` | Eliminar formulario |
-
----
-
-## 🔍 Motor de Búsqueda Potente de Personas
-
-El endpoint más potente para buscar personas (integrantes) en todo el sistema RIDA.
+El endpoint mÃÂ¡s potente para buscar personas (integrantes) en todo el sistema RIDA.
 
 ### Endpoint
 
@@ -239,14 +171,14 @@ El endpoint más potente para buscar personas (integrantes) en todo el sistema R
 GET /api/v2/rida/empadronamiento/personas/buscar
 ```
 
-### Parámetros de Búsqueda
+### ParÃ¡metros de BÃÂºsqueda
 
-| Parámetro | Tipo | Descripción | Ejemplo |
+| ParÃÂ¡metro | Tipo | DescripciÃ³n | Ejemplo |
 |-----------|------|-------------|---------|
-| `busqueda` | string | Búsqueda libre (nombre, apellido, documento) | `?busqueda=Juan` |
+| `busqueda` | string | BÃÂºsqueda libre (nombre, apellido, documento) | `?busqueda=Juan` |
 | `nombre` | string | Filtrar por nombre | `?nombre=Juan` |
 | `apellido` | string | Filtrar por apellido | `?apellido=Perez` |
-| `numero_documento` | string | Número exacto de documento | `?numero_documento=12345678` |
+| `numero_documento` | string | NÃÂºmero exacto de documento | `?numero_documento=12345678` |
 | `tipo_documento` | string | CARNET o CERTIFICADO | `?tipo_documento=CARNET` |
 | `fecha_nacimiento` | string | Fecha exacta (YYYY-MM-DD) | `?fecha_nacimiento=1990-01-15` |
 | `sexo` | string | M o F | `?sexo=M` |
@@ -254,34 +186,34 @@ GET /api/v2/rida/empadronamiento/personas/buscar
 | `id_municipio` | int | Filtrar por municipio | `?id_municipio=70101` |
 | `id_parentesco` | int | Filtrar por parentesco | `?id_parentesco=1` |
 | `es_jefe` | bool | Jefe de familia | `?es_jefe=true` |
-| `skip` | int | Offset para paginación | `?skip=0` |
-| `limit` | int | Límite de resultados (1-200) | `?limit=50` |
+| `skip` | int | Offset para paginaciÃÂ³n | `?skip=0` |
+| `limit` | int | LÃÂ­mite de resultados (1-200) | `?limit=50` |
 | `todos` | bool | Devolver todos sin paginar | `?todos=true` |
 
 ### Ejemplos de Uso
 
-#### 1. Búsqueda por nombre
+#### 1. BÃÂºsqueda por nombre
 
 ```bash
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?nombre=Juan&limit=10" \
   -H "Authorization: Bearer {token}"
 ```
 
-#### 2. Búsqueda por documento
+#### 2. BÃÂºsqueda por documento
 
 ```bash
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?numero_documento=12345678" \
   -H "Authorization: Bearer {token}"
 ```
 
-#### 3. Búsqueda geográfica (municipio)
+#### 3. BÃÂºsqueda geogrÃÂ¡fica (municipio)
 
 ```bash
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?id_municipio=70101&limit=50" \
   -H "Authorization: Bearer {token}"
 ```
 
-#### 4. Búsqueda combinada
+#### 4. BÃÂºsqueda combinada
 
 ```bash
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?apellido=Perez&sexo=M&es_jefe=true" \
@@ -293,7 +225,7 @@ curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?apellido
 ```json
 {
   "success": true,
-  "message": "Búsqueda completada correctamente",
+  "message": "BÃÂºsqueda completada correctamente",
   "data": [
     {
       "id_integrante": 8,
@@ -316,23 +248,23 @@ curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?apellido
 
 ---
 
-## 🔄 RIDA > Sync (Offline-First)
+## Ã°Å¸ââ RIDA > Sync (Offline-First)
 
-Sincronización de datos para dispositivos móviles sin conexión.
+SincronizaciÃÂ³n de datos para dispositivos mÃÂ³viles sin conexiÃÂ³n.
 
-| Endpoint | Método | Descripción |
+| Endpoint | MÃÂ©todo | DescripciÃ³n |
 |----------|--------|-------------|
 | `/empadronamiento/sync` | POST | Sincronizar formulario + familias + integrantes + ubicaciones |
 | `/necesidades/sync` | POST | Sincronizar necesidades (batch offline) |
 
-### Características
+### CaracterÃÂ­sticas
 
 - **Idempotente:** Usa `id_*_off` para UPSERT
-- **Resuelve vínculos:** `id_familia_off` → `id_familia` del servidor
+- **Resuelve vÃÂ­nculos:** `id_familia_off` Ã¢â â `id_familia` del servidor
 - **No falla completo:** Errores individuales en `errores[]`
-- **Devuelve mapeos:** `off → server` para reenlace en dispositivo
+- **Devuelve mapeos:** `off Ã¢â â server` para reenlace en dispositivo
 
-### 🆔 Identidad offline (`id_*_off`)
+### Ã°Å¸â â Identidad offline (`id_*_off`)
 
 Mismo concepto que el `id_local` de EDAN (ver `SINCRONIZACION.md`): es la
 **identidad estable del registro entre dispositivos** y se genera en el cliente.
@@ -341,25 +273,25 @@ Mismo concepto que el `id_local` de EDAN (ver `SINCRONIZACION.md`): es la
 |---|---|---|
 | Familia | `id_familia_off` | `edan.edan_localidades.id_local` |
 | Integrante | `id_integrante_off` | `edan.edan.id_local` |
-| Ubicación | `id_ubicacion_off` | — |
-| Necesidad | `id_necesidad_off` | — |
+| UbicaciÃ³n | `id_ubicacion_off` | Ã¢â¬â |
+| Necesidad | `id_necesidad_off` | Ã¢â¬â |
 
 Reglas:
 
-- **Formato:** UUID v4 plano de 36 caracteres (cabe en `VARCHAR(64)`), idéntico al
+- **Formato:** UUID v4 plano de 36 caracteres (cabe en `VARCHAR(64)`), idÃÂ©ntico al
   `id_local` de EDAN. Helper en `src/utils/offlineId.ts`
   (`generarIdOffline`, `esIdOfflineValido`, `resolverIdOffline`).
-- **Se genera también en altas online:** la web genera el id offline al crear, aunque
-  la creación sea en línea, para que el registro pueda adoptarse después desde el
-  dispositivo que captura sin conexión (equivalente al escenario "Web → App" de
+- **Se genera tambiÃÂ©n en altas online:** la web genera el id offline al crear, aunque
+  la creaciÃÂ³n sea en lÃÂ­nea, para que el registro pueda adoptarse despuÃÂ©s desde el
+  dispositivo que captura sin conexiÃÂ³n (equivalente al escenario "Web Ã¢â â App" de
   `SINCRONIZACION.md`).
 - **Se genera una vez y no cambia:** los reintentos y la cola offline reutilizan el
   mismo id (`payload.idXxxOff ?? generarIdOffline()`), de modo que el push nunca
   duplica.
 - **Dedupe por id offline:** el `sync` hace UPSERT por `id_*_off`; los ids del servidor
   (`id_familia`, `id_integrante`, ...) son referencias internas y nunca se usan como
-  clave de comparación.
-- **Formulario raíz sin id offline:** el formulario se crea siempre online desde la web
+  clave de comparaciÃÂ³n.
+- **Formulario raÃÂ­z sin id offline:** el formulario se crea siempre online desde la web
   y se ancla a `id_edan_localidad`; la cadena offline arranca en la familia.
 
 Campos requeridos por el esquema en los POST de alta: `id_familia_off`
@@ -370,9 +302,9 @@ Campos requeridos por el esquema en los POST de alta: `id_familia_off`
 
 ---
 
-## 📊 Consolidados por Evento y Formulario
+## Ã°Å¸âÅ  Consolidados por Evento y Formulario
 
-Todos los endpoints de lista incluyen consolidados automáticos:
+Todos los endpoints de lista incluyen consolidados automÃÂ¡ticos:
 
 ### En Eventos (Padre)
 
@@ -413,29 +345,29 @@ Todos los endpoints de lista incluyen consolidados automáticos:
 
 ---
 
-## 🔐 Roles y Permisos
+## Ã°Å¸âÂ Roles y Permisos
 
-### Roles para Gestión de Eventos
+### Roles para GestiÃÂ³n de Eventos
 
 | Rol | ID | Habilitar | Cerrar | Anular |
 |-----|----|-----------|--------|--------|
-| Super Admin | 1 | ✅ | ✅ | ✅ |
-| Admin | 2 | ✅ | ✅ | ✅ |
-| DGR Gobernación | 5 | ✅ | ✅ | ✅ |
-| VIDECI Departamental | 9 | ✅ | ✅ | ✅ |
+| Super Admin | 1 | Ã¢Åâ¦ | Ã¢Åâ¦ | Ã¢Åâ¦ |
+| Admin | 2 | Ã¢Åâ¦ | Ã¢Åâ¦ | Ã¢Åâ¦ |
+| DGR GobernaciÃÂ³n | 5 | Ã¢Åâ¦ | Ã¢Åâ¦ | Ã¢Åâ¦ |
+| VIDECI Departamental | 9 | Ã¢Åâ¦ | Ã¢Åâ¦ | Ã¢Åâ¦ |
 
 ### Roles para Escritura (Empadronamiento)
 
 | Rol | ID | Crear/Editar |
 |-----|----|--------------|
-| Super Admin | 1 | ✅ |
-| Admin | 2 | ✅ |
-| UGR Municipio | 6 | ✅ |
-| Responsable Local | 7 | ✅ |
+| Super Admin | 1 | Ã¢Åâ¦ |
+| Admin | 2 | Ã¢Åâ¦ |
+| UGR Municipio | 6 | Ã¢Åâ¦ |
+| Responsable Local | 7 | Ã¢Åâ¦ |
 
 ---
 
-## 📝 Ejemplos de Uso Completo
+## Ã°Å¸âÂ Ejemplos de Uso Completo
 
 ### 1. Habilitar Evento RIDA
 
@@ -455,7 +387,7 @@ curl -X POST "http://localhost:8000/api/v2/rida/evento/79/habilitar" \
     "num_localidades": 3,
     "localidades": [
       {"localidad": "Comunidad San Miguel", "id_formulario": 32},
-      {"localidad": "Barrio Nueva Jerusalén", "id_formulario": 33},
+      {"localidad": "Barrio Nueva JerusalÃÂ©n", "id_formulario": 33},
       {"localidad": "Zona Los Pinos", "id_formulario": 34}
     ]
   }
@@ -465,8 +397,8 @@ curl -X POST "http://localhost:8000/api/v2/rida/evento/79/habilitar" \
 ### 2. Anular Evento por Error
 
 ```bash
-# Anular evento habilitado por error (debe estar vacío)
-curl -X POST "http://localhost:8000/api/v2/rida/evento/1/anular?motivo=Se%20habilitó%20el%20EDAN%20incorrecto%20por%20error%20de%20digitación" \
+# Anular evento habilitado por error (debe estar vacÃÂ­o)
+curl -X POST "http://localhost:8000/api/v2/rida/evento/1/anular?motivo=Se%20habilitÃÂ³%20el%20EDAN%20incorrecto%20por%20error%20de%20digitaciÃÂ³n" \
   -H "Authorization: Bearer {token}"
 
 # Respuesta exitosa:
@@ -478,7 +410,7 @@ curl -X POST "http://localhost:8000/api/v2/rida/evento/1/anular?motivo=Se%20habi
     "anulado": true,
     "id_usuario_anulo": 2,
     "fecha_anulacion": "2026-09-30T15:30:00",
-    "motivo_anulacion": "Se habilitó el EDAN incorrecto por error de digitación"
+    "motivo_anulacion": "Se habilitÃÂ³ el EDAN incorrecto por error de digitaciÃÂ³n"
   }
 }
 
@@ -492,16 +424,16 @@ curl -X POST "http://localhost:8000/api/v2/rida/evento/1/anular?motivo=Se%20habi
 ### 3. Buscar Personas
 
 ```bash
-# Búsqueda por apellido y departamento
+# BÃÂºsqueda por apellido y departamento
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?apellido=Perez&id_departamento=7&limit=20" \
   -H "Authorization: Bearer {token}"
 
-# Búsqueda por documento (evitar duplicados antes de crear)
+# BÃÂºsqueda por documento (evitar duplicados antes de crear)
 curl "http://localhost:8000/api/v2/rida/empadronamiento/personas/buscar?numero_documento=12345678&tipo_documento=CARNET" \
   -H "Authorization: Bearer {token}"
 ```
 
-### 4. Crear Integrante (con validación de duplicados)
+### 4. Crear Integrante (con validaciÃ³n de duplicados)
 
 ```bash
 # Crear integrante nuevo
@@ -509,7 +441,7 @@ curl -X POST "http://localhost:8000/api/v2/rida/empadronamiento/familias/6/integ
   -H "Authorization: Bearer {token}" \
   -H "Content-Type: application/json" \
   -d '{
-    "nombre": "María",
+    "nombre": "MarÃÂ­a",
     "apellido": "Gonzalez",
     "fecha_nacimiento": "1995-05-20",
     "sexo": "F",
@@ -520,7 +452,7 @@ curl -X POST "http://localhost:8000/api/v2/rida/empadronamiento/familias/6/integ
 
 # Error si ya existe:
 {
-  "detail": "Ya existe una persona registrada con CARNET 9876543, nombre María Gonzalez, fecha nacimiento 1995-05-20"
+  "detail": "Ya existe una persona registrada con CARNET 9876543, nombre MarÃÂ­a Gonzalez, fecha nacimiento 1995-05-20"
 }
 ```
 
@@ -538,33 +470,33 @@ curl "http://localhost:8000/api/v2/rida/eventos?todos=true" \
 
 ---
 
-## 🔗 Swagger / OpenAPI
+## Ã°Å¸ââ Swagger / OpenAPI
 
-**Documentación Interactiva:** http://localhost:8000/docs/v2
+**DocumentaciÃÂ³n Interactiva:** http://localhost:8000/docs/v2
 
 **Tags Disponibles:**
-- Empadronamiento + Catálogos
+- Empadronamiento + CatÃÂ¡logos
 - RIDA > Padres
 - RIDA > Hijos
-- RIDA > Búsqueda
+- RIDA > BÃÂºsqueda
 - RIDA > Sync
 - Repositorio > Documentos
 
 ---
 
-## 📌 Resumen de Cambios v2.25.0
+## Ã°Å¸âÅ Resumen de Cambios v2.25.0
 
-| Feature | Descripción |
+| Feature | DescripciÃ³n |
 |---------|-------------|
-| ✅ **Anular Evento** | endpoint `POST /evento/{id}/anular` para deshacer habilitación por error |
-| ✅ **Validación Vacío** | No permite anular si hay familias/integrantes/necesidades |
-| ✅ **Tipo Documento** | Campos `numero_documento` y `tipo_documento` (CARNET/CERTIFICADO) |
-| ✅ **Control Duplicados** | Índice único por tipo_documento + numero + nombre + fecha |
-| ✅ **Búsqueda Potente** | `GET /empadronamiento/personas/buscar` con 12 filtros |
-| ✅ **Consolidados** | `n_familias`, `n_integrantes`, `n_necesidades` en todos los GET |
-| ✅ **Paginación** | `skip`, `limit`, `todos=true` en todas las listas |
-| ✅ **Catálogos** | Todos juntos en "Empadronamiento + Catálogos", sin paginación |
+| Ã¢Åâ¦ **Anular Evento** | endpoint `POST /evento/{id}/anular` para deshacer habilitaciÃÂ³n por error |
+| Ã¢Åâ¦ **ValidaciÃÂ³n VacÃÂ­o** | No permite anular si hay familias/integrantes/necesidades |
+| Ã¢Åâ¦ **Tipo Documento** | Campos `numero_documento` y `tipo_documento` (CARNET/CERTIFICADO) |
+| Ã¢Åâ¦ **Control Duplicados** | ÃÂndice ÃÂºnico por tipo_documento + numero + nombre + fecha |
+| Ã¢Åâ¦ **BÃÂºsqueda Potente** | `GET /empadronamiento/personas/buscar` con 12 filtros |
+| Ã¢Åâ¦ **Consolidados** | `n_familias`, `n_integrantes`, `n_necesidades` en todos los GET |
+| Ã¢Åâ¦ **PaginaciÃÂ³n** | `skip`, `limit`, `todos=true` en todas las listas |
+| Ã¢Åâ¦ **CatÃÂ¡logos** | Todos juntos en "Empadronamiento + CatÃÂ¡logos", sin paginaciÃÂ³n |
 
 ---
 
-**Fin de la documentación**
+**Fin de la documentaciÃÂ³n**

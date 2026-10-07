@@ -203,17 +203,26 @@ function textoEstado(estado: EstadoRef['estado']): string {
   return estado.codigo || estado.nombre || ''
 }
 
-interface Anulable extends EstadoRef {
-  nFamilias?: number | null
-  nIntegrantes?: number | null
-  nNecesidades?: number | null
-}
-
 /** rida.cat_estado_evento: HABILITADO(1), CERRADO(2). `anulado` manda sobre el estado. */
 export function claveEstadoEvento(e: EstadoRef): ClaveEstadoEvento {
   if (e.anulado) return 'anulado'
   const n = norm(textoEstado(e.estado))
   if (n.includes('cerrad') || e.idEstado === 2) return 'cerrado'
+  return 'habilitado'
+}
+
+/**
+ * Estado del evento RIDA deducido de la fila de EDAN aprobados, sin peticiones.
+ * La lista `/rida/edan-aprobados` ya trae `evento_estado_codigo`, así que el
+ * pre-chequeo de anulación puede resolverse al instante en el cliente.
+ */
+export function claveEstadoEdanAprobado(edan: {
+  eventoEstadoCodigo?: string | null
+  eventoEstadoNombre?: string | null
+}): ClaveEstadoEvento {
+  const n = norm(edan.eventoEstadoCodigo || edan.eventoEstadoNombre)
+  if (n.includes('anulad')) return 'anulado'
+  if (n.includes('cerrad')) return 'cerrado'
   return 'habilitado'
 }
 
@@ -235,30 +244,4 @@ export function etiquetaEstadoFormulario(
   estado: Parameters<typeof claveEstadoFormulario>[0]
 ): string {
   return ETIQUETA_FORMULARIO[claveEstadoFormulario(estado)]
-}
-
-/**
- * Según RIDA_API.md el evento solo se anula estando HABILITADO y sin datos:
- * sin familias, sin integrantes y sin necesidades.
- */
-export function puedeAnularEvento(e: Anulable): boolean {
-  if (claveEstadoEvento(e) !== 'habilitado') return false
-  return !e.nFamilias && !e.nIntegrantes && !e.nNecesidades
-}
-
-/** Motivo por el que "Anular" está deshabilitado; cadena vacía si sí se puede. */
-export function motivoAnulacionBloqueado(e: Anulable): string {
-  if (claveEstadoEvento(e) === 'anulado') return 'El evento ya está anulado.'
-  if (claveEstadoEvento(e) === 'cerrado') return 'El evento está cerrado y no se puede anular.'
-  if (!puedeAnularEvento(e)) {
-    return 'No se puede anular: el evento tiene familias, integrantes o necesidades registradas.'
-  }
-  return ''
-}
-
-/** Motivo de anulación: el backend exige mínimo 10 caracteres. */
-export const MOTIVO_ANULACION_MIN = 10
-
-export function motivoAnulacionValido(motivo: string): boolean {
-  return motivo.trim().length >= MOTIVO_ANULACION_MIN
 }

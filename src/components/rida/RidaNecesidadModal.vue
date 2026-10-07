@@ -18,8 +18,8 @@
 
           <!-- Sin catálogos -->
           <div v-if="sinCatalogos" class="rn-vacio">
-            <p>No hay categorías o artículos de ayuda configurados.</p>
-            <p class="rn-vacio-sub">Un administrador debe crearlos en <b>Configuración › Catálogos › RIDA</b>.</p>
+            <p>No hay categorías de ayuda configuradas.</p>
+            <p class="rn-vacio-sub">Un administrador debe crearlas en <b>Configuración › Catálogos › RIDA</b>.</p>
           </div>
 
           <template v-else>
@@ -30,13 +30,8 @@
                   <h3 class="rn-bloque-title">Necesidades registradas</h3>
                   <p class="rn-bloque-sub">
                     {{ store.necesidades.length }} necesidad{{ store.necesidades.length === 1 ? '' : 'es' }}
-                    registrada{{ store.necesidades.length === 1 ? '' : 's' }}
-                    <template v-if="store.necesidades.length"> · {{ entregadas }} entregada{{ entregadas === 1 ? '' : 's' }}</template>
+                    registrada{{ store.necesidades.length === 1 ? '' : 's' }} · una por categoría de ayuda
                   </p>
-                </div>
-                <div class="rn-lista-chips">
-                  <span class="rn-chip rn-chip--pend"><b>{{ pendientes }}</b> pendientes</span>
-                  <span class="rn-chip rn-chip--ok"><b>{{ entregadas }}</b> entregadas</span>
                 </div>
               </div>
 
@@ -45,37 +40,19 @@
               <table class="rn-table">
                 <thead>
                   <tr>
-                    <th>Artículo</th>
                     <th>Categoría</th>
                     <th class="rn-off">ID offline</th>
-                    <th class="rn-num">Cantidad</th>
-                    <th class="rn-num">Prioridad</th>
-                    <th class="rn-num">Estado</th>
                     <th class="rn-acc">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="(n, idx) in store.necesidades" :key="n.idNecesidad" :class="{ 'rn-alt': idx % 2 === 1 }">
-                    <td><strong>{{ n.articuloNombre || `#${n.idArticulo}` }}</strong></td>
-                    <td>{{ n.categoriaNombre || '—' }}</td>
+                    <td><strong>{{ n.categoriaNombre || `#${n.idCategoriaAyuda}` }}</strong></td>
                     <td class="rn-off">
                       <span v-if="n.idNecesidadOff" class="rn-off-id" :title="n.idNecesidadOff">
                         {{ cortoUuid(n.idNecesidadOff) }}
                       </span>
                       <span v-else class="rn-none" title="Registrada antes de generar el id offline">—</span>
-                    </td>
-                    <td class="rn-num">{{ n.cantidad }} <span class="rn-um">{{ n.unidadDeMedida || '' }}</span></td>
-                    <td class="rn-num"><span class="rn-prio" :class="`p${n.prioridad}`">{{ n.prioridad }}</span></td>
-                    <td class="rn-num">
-                      <button
-                        type="button"
-                        class="rn-estado"
-                        :class="{ ok: n.estado }"
-                        :title="n.estado ? 'Marcar como pendiente' : 'Marcar como entregada'"
-                        @click="toggleEstado(n)"
-                      >
-                        {{ n.estado ? 'Entregada' : 'Pendiente' }}
-                      </button>
                     </td>
                     <td class="rn-table-actions">
                       <div class="rn-actions-inner">
@@ -89,7 +66,7 @@
                     </td>
                   </tr>
                   <tr v-if="!store.necesidades.length">
-                    <td colspan="7" class="rn-empty">Sin necesidades registradas.</td>
+                    <td colspan="3" class="rn-empty">Sin necesidades registradas.</td>
                   </tr>
                 </tbody>
               </table>
@@ -105,44 +82,15 @@
               <div class="rn-bloque-body">
                 <h3 class="rn-bloque-title">{{ editandoId ? 'Editar necesidad' : 'Nueva necesidad' }}</h3>
                 <p class="rn-bloque-sub">
-                  {{ editandoId ? 'Modifica los datos y guarda los cambios.' : 'Registra un artículo de ayuda para esta familia.' }}
+                  {{ editandoId ? 'Modifica la categoría y guarda los cambios.' : 'Registra una categoría de ayuda para esta familia.' }}
                 </p>
 
                 <div class="rn-form">
                   <div class="input-group">
                     <label class="required">Categoría</label>
-                    <select v-model="form.idCategoriaAyuda" class="input" @change="onCategoriaChange">
+                    <select v-model="form.idCategoriaAyuda" class="input">
                       <option :value="null">Seleccionar</option>
                       <option v-for="c in store.categoriasActivas" :key="c.idCategoriaAyuda" :value="c.idCategoriaAyuda">{{ c.nombre }}</option>
-                    </select>
-                  </div>
-                  <div class="input-group">
-                    <label class="required">Artículo</label>
-                    <select v-model="form.idArticulo" class="input" :disabled="!form.idCategoriaAyuda">
-                      <option :value="null">Seleccionar</option>
-                      <option v-for="a in articulosFiltrados" :key="a.idArticulo" :value="a.idArticulo">
-                        {{ a.nombre }}<template v-if="a.unidadDeMedida"> ({{ a.unidadDeMedida }})</template>
-                      </option>
-                    </select>
-                  </div>
-                  <div class="input-group">
-                    <label class="required">Cantidad</label>
-                    <div class="rn-cantidad">
-                      <input v-model.number="form.cantidad" type="number" min="0" step="any" class="input" placeholder="0" />
-                      <span v-if="unidadSeleccionada" class="rn-unidad">{{ unidadSeleccionada }}</span>
-                    </div>
-                  </div>
-                  <div class="input-group">
-                    <label>Prioridad</label>
-                    <select v-model.number="form.prioridad" class="input">
-                      <option v-for="p in PRIORIDADES" :key="p" :value="p">{{ p }}</option>
-                    </select>
-                  </div>
-                  <div class="input-group">
-                    <label>Estado</label>
-                    <select v-model="form.estado" class="input">
-                      <option :value="false">Pendiente</option>
-                      <option :value="true">Entregada</option>
                     </select>
                   </div>
                 </div>
@@ -153,8 +101,7 @@
                   <ul class="rn-carrito">
                     <li v-for="item in carrito" :key="item.key">
                       <div>
-                        <strong>{{ item.articuloNombre }}</strong>
-                        <span class="rn-item-sub">{{ item.categoriaNombre }} · {{ item.cantidad }} {{ item.unidadDeMedida || '' }} · Prioridad {{ item.prioridad }}</span>
+                        <strong>{{ item.categoriaNombre }}</strong>
                       </div>
                       <button type="button" class="btn-remove" title="Quitar" @click="quitarItem(item.key)">✕</button>
                     </li>
@@ -187,7 +134,7 @@
             <span v-else class="rn-foot-hint">Sin ítems pendientes</span>
             <div class="rn-foot-actions">
               <button type="button" class="btn btn-ghost" @click="salirForm">Cancelar</button>
-              <button type="button" class="btn btn-primary" :disabled="!puedeAgregar" :title="!puedeAgregar ? 'Completa categoría, artículo y cantidad' : ''" @click="agregar">
+              <button type="button" class="btn btn-primary" :disabled="!puedeAgregar" :title="!puedeAgregar ? 'Selecciona una categoría' : ''" @click="agregar">
                 {{ editandoId ? 'Guardar cambios' : '+ Agregar a la lista' }}
               </button>
               <button v-if="carrito.length" type="button" class="btn btn-success" :disabled="guardandoCarrito" @click="guardarCarrito">
@@ -220,18 +167,10 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const store = useRidaNecesidadesStore()
 const { confirmar } = useConfirm()
 
-const PRIORIDADES = [1, 2, 3, 4, 5]
-
 interface CarritoItem {
   key: number
   idCategoriaAyuda: number
   categoriaNombre: string
-  idArticulo: number
-  articuloNombre: string
-  unidadDeMedida: string | null
-  cantidad: number
-  prioridad: number
-  estado: boolean
 }
 
 const carrito = ref<CarritoItem[]>([])
@@ -242,18 +181,9 @@ const formError = ref('')
 const aviso = ref('')
 let itemKey = 0
 
-const form = reactive<{
-  idCategoriaAyuda: number | null
-  idArticulo: number | null
-  cantidad: number | null
-  prioridad: number
-  estado: boolean
-}>({
-  idCategoriaAyuda: null,
-  idArticulo: null,
-  cantidad: null,
-  prioridad: 3,
-  estado: false
+/** Una necesidad es la categoría de ayuda que la familia requiere. */
+const form = reactive<{ idCategoriaAyuda: number | null }>({
+  idCategoriaAyuda: null
 })
 
 const familia = computed(() => props.familia)
@@ -266,32 +196,12 @@ const sinCatalogos = computed(
   () => store.catalogosCargados && !store.categoriasActivas.length
 )
 
-const articulosFiltrados = computed(() => store.articulosDeCategoria(form.idCategoriaAyuda))
-
-const unidadSeleccionada = computed(() => {
-  if (!form.idArticulo) return ''
-  return articulosFiltrados.value.find((a) => a.idArticulo === form.idArticulo)?.unidadDeMedida || ''
-})
-
-const puedeAgregar = computed(
-  () => !!form.idCategoriaAyuda && !!form.idArticulo && form.cantidad != null && Number(form.cantidad) > 0
-)
-
-const entregadas = computed(() => store.necesidades.filter((n) => n.estado).length)
-const pendientes = computed(() => store.necesidades.length - entregadas.value)
+const puedeAgregar = computed(() => form.idCategoriaAyuda != null)
 
 function resetForm() {
   form.idCategoriaAyuda = null
-  form.idArticulo = null
-  form.cantidad = null
-  form.prioridad = 3
-  form.estado = false
   formError.value = ''
   editandoId.value = null
-}
-
-function onCategoriaChange() {
-  form.idArticulo = null
 }
 
 async function inicializar() {
@@ -319,42 +229,31 @@ function cerrar() {
 function agregar() {
   formError.value = ''
   if (!puedeAgregar.value) {
-    formError.value = 'Completa categoría, artículo y una cantidad mayor a 0.'
+    formError.value = 'Selecciona una categoría.'
     return
   }
-  const art = articulosFiltrados.value.find((a) => a.idArticulo === form.idArticulo)
-  if (!art) return
 
   if (editandoId.value) {
-    guardarEdicion(art)
+    guardarEdicion()
     return
   }
 
   carrito.value.push({
     key: ++itemKey,
     idCategoriaAyuda: form.idCategoriaAyuda!,
-    categoriaNombre: store.nombreCategoria(form.idCategoriaAyuda),
-    idArticulo: art.idArticulo,
-    articuloNombre: art.nombre,
-    unidadDeMedida: art.unidadDeMedida,
-    cantidad: Number(form.cantidad),
-    prioridad: form.prioridad,
-    estado: form.estado
+    categoriaNombre: store.nombreCategoria(form.idCategoriaAyuda)
   })
   resetForm()
 }
 
-async function guardarEdicion(art: { nombre: string; unidadDeMedida: string | null }) {
-  if (!editandoId.value) return
+async function guardarEdicion() {
+  if (!editandoId.value || form.idCategoriaAyuda == null) return
+  const nombre = store.nombreCategoria(form.idCategoriaAyuda)
   const ok = await store.actualizarNecesidad(editandoId.value, {
-    idArticulo: form.idArticulo,
-    idCategoriaAyuda: form.idCategoriaAyuda,
-    cantidad: Number(form.cantidad),
-    prioridad: form.prioridad,
-    estado: form.estado
+    idCategoriaAyuda: form.idCategoriaAyuda
   })
   if (ok) {
-    aviso.value = `Necesidad "${art.nombre}" actualizada.`
+    aviso.value = `Necesidad "${nombre}" actualizada.`
     resetForm()
     modoForm.value = false
     emit('saved')
@@ -372,11 +271,7 @@ async function guardarCarrito() {
   let creadas = 0
   for (const item of carrito.value) {
     const r = await store.crearNecesidad(props.familia.idFamilia, {
-      idArticulo: item.idArticulo,
       idCategoriaAyuda: item.idCategoriaAyuda,
-      cantidad: item.cantidad,
-      prioridad: item.prioridad,
-      estado: item.estado,
       idFormulario: props.familia.idFormulario
     })
     if (r) creadas++
@@ -407,18 +302,9 @@ function finalizar() {
 function editar(n: Necesidad) {
   editandoId.value = n.idNecesidad
   form.idCategoriaAyuda = n.idCategoriaAyuda
-  form.idArticulo = n.idArticulo
-  form.cantidad = Number(n.cantidad) || null
-  form.prioridad = n.prioridad ?? 3
-  form.estado = !!n.estado
   formError.value = ''
   aviso.value = ''
   modoForm.value = true
-}
-
-async function toggleEstado(n: Necesidad) {
-  await store.actualizarNecesidad(n.idNecesidad, { estado: !n.estado })
-  emit('saved')
 }
 
 /** UUID abreviado para la tabla; el valor completo va en el title. */
@@ -429,7 +315,7 @@ function cortoUuid(uuid: string): string {
 async function confirmarEliminar(n: Necesidad) {
   const ok = await confirmar({
     titulo: 'Eliminar necesidad',
-    mensaje: `¿Eliminar "${n.articuloNombre || 'la necesidad'}"?`,
+    mensaje: `¿Eliminar "${n.categoriaNombre || 'la necesidad'}"?`,
     confirmText: 'Eliminar'
   })
   if (!ok) return
@@ -574,28 +460,6 @@ async function confirmarEliminar(n: Necesidad) {
   justify-content: space-between;
   gap: 14px;
 }
-.rn-lista-chips {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.rn-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 12px;
-  border-radius: 20px;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--gray-600);
-  background: var(--gray-100);
-  white-space: nowrap;
-}
-.rn-chip b { font-weight: 800; }
-.rn-chip--pend { color: var(--warning); background: var(--warning-light); }
-.rn-chip--ok { color: var(--success); background: var(--success-light); }
 .rn-bloque {
   display: flex;
   gap: 14px;
@@ -651,21 +515,6 @@ async function confirmarEliminar(n: Necesidad) {
   border-color: var(--rida-dark);
   color: var(--white);
 }
-.rn-cantidad {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.rn-unidad {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--rida-accent);
-  background: var(--rida-light);
-  padding: 4px 10px;
-  border-radius: 20px;
-  white-space: nowrap;
-}
 .rn-error {
   color: var(--danger);
   font-size: 12px;
@@ -687,11 +536,6 @@ async function confirmarEliminar(n: Necesidad) {
   border: 1px solid var(--gray-200);
   border-radius: var(--radius);
   background: var(--gray-50);
-}
-.rn-item-sub {
-  display: block;
-  font-size: 12px;
-  color: var(--gray-500);
 }
 .rn-actions {
   display: flex;
@@ -759,22 +603,6 @@ async function confirmarEliminar(n: Necesidad) {
 .rn-table th.rn-num { text-align: center; }
 .rn-table .rn-acc,
 .rn-table th.rn-acc { text-align: right; }
-.rn-um { font-size: 11.5px; color: var(--gray-400); }
-.rn-prio {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 800;
-  background: var(--gray-100);
-  color: var(--gray-600);
-}
-.rn-prio.p1, .rn-prio.p2 { background: var(--danger-light); color: var(--danger); }
-.rn-prio.p3 { background: var(--warning-light); color: var(--warning); }
-.rn-prio.p4, .rn-prio.p5 { background: var(--info-light); color: var(--info); }
 .rn-table-actions {
   text-align: right;
   white-space: nowrap;
@@ -812,26 +640,6 @@ async function confirmarEliminar(n: Necesidad) {
   border-color: var(--danger);
   color: var(--white);
   box-shadow: 0 4px 10px rgba(220, 38, 38, 0.28);
-}
-.rn-estado {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--warning);
-  background: var(--warning-light);
-  color: var(--warning);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 12px;
-  border-radius: 20px;
-  cursor: pointer;
-  transition: var(--transition);
-}
-.rn-estado.ok {
-  border-color: var(--success);
-  background: var(--success-light);
-  color: var(--success);
 }
 .rn-empty {
   text-align: center;

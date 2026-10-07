@@ -7,8 +7,17 @@ import { deepFixMojibake } from '../utils/camelCase'
    Producción:  API_HOST = 'https://api.climbat.net'
    ═══════════════════════════════════════════════════════════════════ */
 export const API_HOST = 'https://api.climbat.net'
-export const API_BASE_URL = `${API_HOST}/api/v1`
-export const API_V2_BASE_URL = `${API_HOST}/api/v2`
+
+/**
+ * En desarrollo el tráfico va contra el proxy de Vite (`/api-climbat`), de modo
+ * que la petición es same-origin: CORS deja de ocultar el status real cuando
+ * openresty responde 502/504 y el interceptor de 401 sigue funcionando.
+ * Se declara más arriba porque se usa en las constantes de abajo.
+ */
+const API_PREFIX = import.meta.env.DEV ? '/api-climbat' : ''
+
+export const API_BASE_URL = `${API_PREFIX}/api/v1`
+export const API_V2_BASE_URL = `${API_PREFIX}/api/v2`
 export const API_MOTORIA_BASE_URL = 'https://sci-supporting-vienna-skins.trycloudflare.com'
 
 /** URL de descarga de una foto/adjunto según versión de API. */

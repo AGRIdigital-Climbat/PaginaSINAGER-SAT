@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+﻿import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
@@ -46,9 +46,15 @@ export default defineConfig({
   plugins: [vue(), jacobitusLaunch()],
   server: {
     proxy: {
-      // Firma Digital: reenvía /api/* a Jacobitus Escritorio (ADSIB)
-      // OJO: el axios de la API (https://api.climbat.net) usa URLs absolutas,
-      // por lo que este proxy solo afecta a las peticiones de firma digital.
+      // API SINAGER-SAT: en desarrollo el frontend llama a /api-climbat/*
+      // (mismo origen) para que el navegador no aplique CORS y los errores
+      // reales del servidor (502/504 de openresty) se puedan leer en Network.
+      '/api-climbat': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^[/]api-climbat/, '')
+      },
+      // Firma Digital: reenvÃ­a /api/* a Jacobitus Escritorio (ADSIB)
       '/api': {
         target: 'https://localhost:9000',
         changeOrigin: true,
@@ -57,8 +63,13 @@ export default defineConfig({
     }
   },
   preview: {
-    // Mismo proxy para servir el build en la estación de firma (npm run preview).
     proxy: {
+      '/api-climbat': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^[/]api-climbat/, '')
+      },
+      // Mismo proxy para servir el build en la estaciÃ³n de firma (npm run preview).
       '/api': {
         target: 'https://localhost:9000',
         changeOrigin: true,

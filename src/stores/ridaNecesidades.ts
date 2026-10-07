@@ -10,9 +10,28 @@ import type {
   RidaCategoriaAyuda
 } from '../types/rida'
 
+/**
+ * Mensaje legible para el usuario. Los 422 de FastAPI traen `detail` como
+ * **lista** de errores de validación (`{type, loc, msg, input}`); se aplana a
+ * "el backend exige campos que el formulario ya no envía" cuando aplica.
+ */
 function errMsg(e: any): string {
+  const detail = e.response?.data?.detail
+  if (Array.isArray(detail)) {
+    const faltantes = detail
+      .filter((d: any) => d?.type === 'missing')
+      .map((d: any) => (d.loc ?? []).filter((p: any) => p !== 'body').join('.'))
+      .filter(Boolean)
+    if (faltantes.length) {
+      return `El backend rechazó la solicitud: exige ${faltantes.join(', ')} en el cuerpo, campos que este formulario ya no envía.`
+    }
+    const campos = detail
+      .map((d: any) => `${(d.loc ?? []).filter((p: any) => p !== 'body').join('.') || 'cuerpo'}: ${d?.msg ?? 'inválido'}`)
+      .join(' · ')
+    return `El backend rechazó la solicitud: ${campos || 'datos inválidos'}.`
+  }
   return (
-    e.response?.data?.detail ||
+    detail ||
     e.response?.data?.message ||
     (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')
       ? 'Sin conexión al servidor.'
