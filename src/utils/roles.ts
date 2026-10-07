@@ -51,6 +51,9 @@ export function getAlcance(idRol: number | null): Alcance {
 
 export function getHomeRoute(idRol: number | null): string {
   if (idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9) return '/sinagersat/ajustes/usuarios'
+  // El 5 (DGR Gobernación) no entra a 'EDAN Localidad' ni a 'ajustes': su
+  // bandeja es la de solicitudes de ayuda del RIDA.
+  if (idRol === 5) return '/sinagersat/solicitudes'
   return '/sinagersat/edanlocal/graficos'
 }
 

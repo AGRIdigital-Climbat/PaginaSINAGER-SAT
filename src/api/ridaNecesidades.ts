@@ -59,6 +59,26 @@ export const ridaNecesidadesService = {
     return unwrapList<Necesidad>(data)
   },
 
+  /**
+   * Necesidades de un formulario con paginación. El endpoint declara `skip`,
+   * `limit` y `todos`; `todos=true` evita perder registros en localidades grandes.
+   */
+  async listarPorFormularioPaginado(
+    idFormulario: number,
+    opts: { skip?: number; limit?: number; todos?: boolean } = {}
+  ): Promise<{ rows: Necesidad[]; total: number }> {
+    const params = limpiar({
+      skip: opts.skip ?? 0,
+      limit: opts.limit ?? 200,
+      todos: opts.todos ?? false
+    })
+    const { data } = await apiV2.get(`${BASE}/formularios/${idFormulario}/necesidades`, { params })
+    const body = data?.data ?? data
+    const rows = (Array.isArray(body) ? body : body ? [body] : []).map((i: any) => toCamelCase(i))
+    const total = typeof data?.total === 'number' ? data.total : rows.length
+    return { rows: rows as Necesidad[], total }
+  },
+
   async crearParaFamilia(idFamilia: number, payload: NecesidadCreate): Promise<Necesidad> {
     const { data } = await apiV2.post(
       `${BASE}/familias/${idFamilia}/necesidades`,

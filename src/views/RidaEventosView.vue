@@ -4,12 +4,12 @@
       <div>
         <h1 class="page-title">RIDA</h1>
         <p class="page-subtitle">
-          EDAN aprobados que originan un RIDA. Habilítalos para crear el RIDA padre
-          o abre los que ya están habilitados.
+          EDAN aprobados que originan un RIDA. Habilítalos para crear el RIDA
+          padre o abre los que ya están habilitados.
         </p>
       </div>
       <div class="page-head-actions">
-        <button type="button" class="btn btn-ghost" @click="cargar">
+        <button type="button" class="btn btn-ghost" @click="store.cargarEdanAprobados()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
           Actualizar
         </button>
@@ -19,106 +19,192 @@
     <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
     <div v-if="store.error" class="rida-alert">{{ store.error }}</div>
 
-    <!-- ═══════ FILTROS ═══════ -->
-    <div class="filtros-card">
-      <div class="filtros-row">
-        <div class="filtro-group">
-          <label>Municipio</label>
-          <select v-model="filtroMunicipio" class="input" :disabled="municipios.length < 2">
-            <option value="">Todos</option>
-            <option v-for="m in municipios" :key="m" :value="m">{{ m }}</option>
-          </select>
-        </div>
+    <!-- ═══════ SECCIÓN: EDAN APROBADOS PARA RIDA ═══════ -->
+    <section class="rida-section">
+      <h2 class="rida-section-title">
+        EDAN aprobados para RIDA
+        <span v-if="edanes.length" class="rida-count-badge">{{ edanes.length }}</span>
+      </h2>
 
-        <div class="filtro-group">
-          <label>Estado del RIDA</label>
-          <select v-model="filtroEstado" class="input">
-            <option value="todos">Todos</option>
-            <option value="habilitado">Habilitados</option>
-            <option value="cerrado">Cerrados</option>
-            <option value="disponible">Sin habilitar</option>
-          </select>
-        </div>
+      <div class="filtros-card">
+        <div class="filtros-row">
+          <div class="filtro-group">
+            <label>Municipio</label>
+            <select v-model="filtroMunicipio" class="input" :disabled="municipios.length < 2">
+              <option value="">Todos</option>
+              <option v-for="m in municipios" :key="m" :value="m">{{ m }}</option>
+            </select>
+          </div>
 
-        <div class="filtros-actions">
-          <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros" title="Limpiar filtros">Limpiar</button>
+          <div class="filtro-group">
+            <label>Estado del RIDA</label>
+            <select v-model="filtroEstado" class="input">
+              <option value="todos">Todos</option>
+              <option value="habilitado">Habilitados</option>
+              <option value="cerrado">Cerrados</option>
+              <option value="disponible">Sin habilitar</option>
+            </select>
+          </div>
+
+          <div class="filtros-actions">
+            <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros" title="Limpiar filtros">Limpiar</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- ═══════ BUSCADOR ═══════ -->
-    <div class="toolbar">
-      <div class="search-box">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input v-model="busqueda" type="text" class="search-input" placeholder="Buscar por código de EDAN o tipo de evento..." />
-        <button v-if="busqueda" type="button" class="search-clear" @click="busqueda = ''">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input v-model="busqueda" type="text" class="search-input" placeholder="Buscar por código de EDAN o tipo de evento..." />
+          <button v-if="busqueda" type="button" class="search-clear" @click="busqueda = ''">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <span class="result-count">{{ filtrados.length }} de {{ edanes.length }}</span>
       </div>
 
-      <span class="result-count">{{ filtrados.length }} de {{ edanes.length }}</span>
-    </div>
+      <div v-if="store.cargandoEdanes" class="rida-vacio-inline">Cargando EDAN aprobados…</div>
 
-    <!-- ═══════ LISTA DE EDAN APROBADOS (GET /rida/edan-aprobados) ═══════ -->
-    <div v-if="store.cargandoEdanes" class="rida-vacio-inline">Cargando EDAN aprobados…</div>
+      <div v-else-if="!edanes.length" class="rida-vacio">
+        <strong>No hay EDAN aprobados en tu alcance</strong>
+        <p>Aprueba un EDAN consolidado para poder habilitar RIDA.</p>
+      </div>
 
-    <div v-else-if="!edanes.length" class="rida-vacio">
-      <strong>No hay EDAN aprobados en tu alcance</strong>
-      <p>Aprueba un EDAN consolidado para poder habilitar RIDA.</p>
-    </div>
+      <div v-else-if="!filtrados.length" class="rida-vacio">
+        <strong>Ningún EDAN coincide con los filtros</strong>
+        <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar filtros</button>
+      </div>
 
-    <div v-else-if="!filtrados.length" class="rida-vacio">
-      <strong>Ningún EDAN coincide con los filtros</strong>
-      <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar filtros</button>
-    </div>
+      <div v-else class="rida-tabla-wrap">
+        <table class="rida-tabla">
+          <thead>
+            <tr>
+              <th>EDAN</th>
+              <th>Municipio</th>
+              <th>Tipo de evento</th>
+              <th>Habilitación</th>
+              <th class="rida-th-accion">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in filtrados" :key="e.idEdan" :class="{ busy: store.guardando }">
+              <td>
+                <strong class="rida-codigo">{{ e.codigoEdan || `EDAN #${e.idEdan}` }}</strong>
+              </td>
+              <td>{{ e.municipioNombre || '—' }}</td>
+              <td>{{ e.tipoEventoNombre || '—' }}</td>
+              <td class="rida-fecha">
+                <span v-if="e.fechaHabilitacion">{{ fecha(e.fechaHabilitacion) }}</span>
+                <span v-else class="rida-sin-badge">—</span>
+              </td>
+              <td class="rida-td-accion">
+                <div v-if="e.idEventoRida" class="rida-acciones">
+                  <button
+                    v-if="e.puedeHabilitar"
+                    type="button"
+                    class="btn btn-sm btn-habilitar"
+                    :disabled="store.guardando"
+                    @click="habilitar(e)"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Habilitar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-success"
+                    @click="abrir(e)"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    Abrir
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-danger-outline"
+                    :disabled="deshabilitandoId === e.idEventoRida"
+                    :title="`Deshabilitar RIDA #${e.idEventoRida}`"
+                    @click="pedirMotivo(e)"
+                  >
+                    <svg
+                      v-if="deshabilitandoId === e.idEventoRida"
+                      class="rida-spin"
+                      width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+                    <svg
+                      v-else
+                      width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    ><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    Deshabilitar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-    <div v-else class="rida-tabla-wrap">
-      <table class="rida-tabla">
-        <thead>
-          <tr>
-            <th>EDAN</th>
-            <th>Municipio</th>
-            <th>Tipo de evento</th>
-            <th>Habilitación</th>
-            <th class="rida-th-accion">Acción</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="e in filtrados" :key="e.idEdan" :class="{ busy: store.guardando }">
-            <td>
-              <strong class="rida-codigo">{{ e.codigoEdan || `EDAN #${e.idEdan}` }}</strong>
-            </td>
-            <td>{{ e.municipioNombre || '—' }}</td>
-            <td>{{ e.tipoEventoNombre || '—' }}</td>
-            <td class="rida-fecha">
-              <span v-if="e.fechaHabilitacion">{{ fecha(e.fechaHabilitacion) }}</span>
-              <span v-else class="rida-sin-badge">—</span>
-            </td>
-            <td class="rida-td-accion">
-              <button
-                v-if="e.puedeHabilitar"
-                type="button"
-                class="btn btn-sm btn-habilitar"
-                :disabled="store.guardando"
-                @click="habilitar(e)"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Habilitar
-              </button>
-              <button
-                v-else-if="e.idEventoRida"
-                type="button"
-                class="btn btn-sm btn-success"
-                @click="abrir(e)"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                Abrir
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- ═══════ MODAL MOTIVO DESHABILITACIÓN ═══════ -->
+    <Transition name="rida-fade">
+      <div v-if="motivoAbierto" class="mi-modal-overlay" @click.self="cerrarMotivo">
+        <div class="mi-modal mi-modal--sm">
+          <div class="mi-modal-head">
+            <h3>Deshabilitar RIDA #{{ motivoEdan?.idEventoRida }}</h3>
+            <button class="mi-modal-close" title="Cerrar" @click="cerrarMotivo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="mi-modal-body">
+            <p class="rida-modal-note">
+              {{ motivoEdan?.municipioNombre || '—' }} — {{ motivoEdan?.tipoEventoNombre || '—' }}
+            </p>
+
+            <!-- Regla del endpoint: solo se anulan eventos en estado HABILITADO -->
+            <div v-if="bloqueos.length" class="rida-chequeo rida-chequeo--error">
+              <strong class="rida-chequeo-titulo">No se puede anular este evento</strong>
+              <ul class="rida-chequeo-lista">
+                <li v-for="b in bloqueos" :key="b.codigo">
+                  {{ b.texto }}
+                  <span v-if="b.detalle" class="rida-chequeo-detalle">— {{ b.detalle }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <div v-else class="rida-chequeo rida-chequeo--ok">
+              El evento está en estado HABILITADO y se puede anular.
+            </div>
+
+            <div class="mi-field">
+              <label class="mi-field-label" for="motivo-deshabilitar">
+                Motivo <b>*</b>
+              </label>
+              <textarea
+                id="motivo-deshabilitar"
+                v-model="motivo"
+                rows="3"
+                class="input"
+                :class="{ error: motivo.length > 0 && !motivoValido }"
+                placeholder="Explica por qué se deshabilita el evento RIDA"
+              />
+              <span class="rida-help" :class="{ 'rida-help--error': motivo.length > 0 && !motivoValido }">
+                {{ motivo.trim().length }}/{{ MOTIVO_MIN }} caracteres mínimo
+              </span>
+            </div>
+          </div>
+
+          <div class="mi-modal-foot">
+            <button class="btn btn-ghost" :disabled="store.guardando" @click="cerrarMotivo">
+              Cancelar
+            </button>
+            <button class="btn btn-danger" :disabled="!motivoValido || store.guardando || !puedeAnular" @click="confirmar">
+              <span v-if="store.guardando" class="mi-spin mi-spin--white"></span>
+              Deshabilitar
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -126,7 +212,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
-import type { RidaEdanAprobado } from '../types/rida'
+import type { BloqueoAnulacion, RidaEdanAprobado } from '../types/rida'
 
 const router = useRouter()
 const store = useRidaEventosStore()
@@ -136,6 +222,18 @@ const filtroEstado = ref('todos')
 const filtroMunicipio = ref('')
 /** Municipios acumulados para que el filtro no se vacíe al aplicarlo. */
 const municipios = ref<string[]>([])
+
+/** El endpoint de anulación exige un motivo de mínimo 10 caracteres. */
+const MOTIVO_MIN = 10
+const motivoAbierto = ref(false)
+const motivoEdan = ref<RidaEdanAprobado | null>(null)
+const motivo = ref('')
+const deshabilitandoId = ref<number | null>(null)
+const motivoValido = computed(() => motivo.value.trim().length >= MOTIVO_MIN)
+
+/** El OpenAPI v2 solo permite anular eventos HABILITADO; se resuelve en cliente. */
+const bloqueos = ref<BloqueoAnulacion[]>([])
+const puedeAnular = computed(() => bloqueos.value.length === 0)
 
 const edanes = computed<RidaEdanAprobado[]>(() => store.edanAprobados)
 
@@ -189,17 +287,14 @@ function limpiarFiltros() {
   filtroMunicipio.value = ''
 }
 
-async function cargar() {
-  await store.cargarEdanAprobados()
-}
-
 /** Habilita RIDA: POST /rida/evento/{id_edan}/habilitar y abre el detalle. */
 async function habilitar(e: RidaEdanAprobado) {
   const idEvento = await store.habilitarDesdeEdan(e.idEdan)
   if (idEvento) {
+    await store.cargarEdanAprobados()
     router.push({ name: 'rida-evento-detalle', params: { id: String(idEvento) } })
   } else {
-    await cargar()
+    await store.cargarEdanAprobados()
   }
 }
 
@@ -210,7 +305,42 @@ function abrir(e: RidaEdanAprobado) {
   }
 }
 
-onMounted(cargar)
+function pedirMotivo(e: RidaEdanAprobado) {
+  motivoEdan.value = e
+  motivo.value = ''
+  bloqueos.value = store.bloqueosAnulacion(e)
+  motivoAbierto.value = true
+}
+
+function cerrarMotivo() {
+  if (store.guardando) return
+  motivoAbierto.value = false
+  motivoEdan.value = null
+  motivo.value = ''
+  bloqueos.value = []
+}
+
+/** Anula el evento con POST /rida/evento/{id}/anular?motivo=... */
+async function confirmar() {
+  const e = motivoEdan.value
+  if (!e?.idEventoRida || !motivoValido.value) return
+
+  deshabilitandoId.value = e.idEventoRida
+  const ok = await store.anular(e.idEventoRida, motivo.value.trim())
+  deshabilitandoId.value = null
+
+  if (ok) {
+    cerrarMotivo()
+    await store.cargarEdanAprobados()
+  } else {
+    // El backend rechazó la petición: recargamos la lista para que el estado
+    // real (HABILITADO / CERRADO / anulado) quede reflejado en el modal.
+    await store.cargarEdanAprobados()
+    if (motivoEdan.value) bloqueos.value = store.bloqueosAnulacion(motivoEdan.value)
+  }
+}
+
+onMounted(() => store.cargarEdanAprobados())
 </script>
 
 <style scoped>
@@ -229,58 +359,75 @@ onMounted(cargar)
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
 .page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
 
+/* Secciones apiladas */
+.rida-section { margin-top: 24px; }
+.rida-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gray-800);
+}
+.rida-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gray-200);
+  color: var(--gray-600);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Toasts */
 .rida-toast {
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 13px;
   border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 14px;
 }
 .rida-toast.ok { background: #F0FDF4; border-color: #BBF7D0; color: #15803D; }
 .rida-toast.error { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
 .rida-alert {
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 13px;
   background: #FEF2F2;
   border: 1px solid #FECACA;
   color: #B91C1C;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 14px;
 }
 
-/* Filtros (patrón de las demás rutas) */
+/* Filtros */
 .filtros-card {
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 14px 20px;
   margin-bottom: 16px;
-  box-shadow: var(--shadow-sm);
 }
-.filtros-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-}
-.filtro-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 150px;
-  flex: 1;
-}
+.filtros-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.filtro-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
 .filtro-group label {
   font-size: 11px;
   font-weight: 600;
-  color: var(--gray-500);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  color: var(--gray-500);
 }
 .filtro-group .input {
   padding: 8px 12px;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-md);
   font-size: 13px;
   background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
   color: var(--gray-800);
   transition: border-color 0.2s;
 }
@@ -294,29 +441,20 @@ onMounted(cargar)
   color: var(--gray-400);
   cursor: not-allowed;
 }
-.filtros-actions {
-  display: flex;
-  gap: 8px;
-  align-items: flex-end;
-  padding-bottom: 2px;
-}
+.filtros-actions { display: flex; align-items: flex-end; gap: 8px; padding-bottom: 2px; }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 18px;
-}
+/* Toolbar */
+.toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
 .search-box {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: 1;
   max-width: 480px;
+  padding: 0 12px;
   background: var(--white);
   border: 1px solid var(--gray-200);
-  border-radius: var(--radius);
-  padding: 0 12px;
+  border-radius: var(--radius-md);
   transition: var(--transition);
 }
 .search-box:focus-within {
@@ -324,53 +462,29 @@ onMounted(cargar)
   box-shadow: 0 0 0 3px var(--primary-100);
 }
 .search-input {
+  flex: 1;
+  padding: 9px 0;
   border: none;
   outline: none;
-  padding: 9px 0;
-  font-family: inherit;
   font-size: 13px;
+  font-family: inherit;
   background: transparent;
   color: var(--gray-800);
-  flex: 1;
 }
 .search-clear {
+  display: flex;
+  padding: 3px;
   border: none;
   background: transparent;
   color: var(--gray-400);
   cursor: pointer;
-  padding: 3px;
-  display: flex;
 }
 .search-clear:hover { color: var(--gray-600); }
-.result-count {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--gray-400);
-  white-space: nowrap;
-}
-@media (max-width: 768px) {
-  .filtro-group { min-width: 100%; }
-  .toolbar { flex-wrap: wrap; }
-  .search-box { max-width: none; flex-basis: 100%; }
-}
-
-/* Botones de acción */
-.btn-habilitar {
-  background: var(--rida);
-  color: var(--white);
-}
-.btn-habilitar:hover:not(:disabled) {
-  background: var(--rida-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(41, 128, 185, 0.3);
-}
-.btn-success:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
+.result-count { font-size: 12px; font-weight: 600; color: var(--gray-400); white-space: nowrap; }
 
 /* Tabla */
 .rida-tabla-wrap {
-  background: #fff;
+  background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 10px;
   overflow-x: auto;
@@ -378,12 +492,12 @@ onMounted(cargar)
 .rida-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
 .rida-tabla thead th {
   text-align: left;
+  padding: 12px 14px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   color: var(--gray-500);
-  padding: 12px 14px;
   border-bottom: 1px solid var(--gray-200);
   white-space: nowrap;
 }
@@ -400,14 +514,75 @@ onMounted(cargar)
 .rida-fecha { color: var(--gray-500); white-space: nowrap; }
 .rida-sin-badge { color: var(--gray-300); }
 .rida-tabla thead th.rida-th-accion,
-.rida-tabla tbody td.rida-td-accion {
-  text-align: right;
-}
+.rida-tabla tbody td.rida-td-accion { text-align: right; }
 .rida-tabla tbody td.rida-td-accion { white-space: nowrap; }
+
+/* Acciones por fila: alineadas a la derecha como el encabezado "Acción" */
+.rida-acciones {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+.rida-spin { animation: rida-spin 0.7s linear infinite; }
+@keyframes rida-spin { to { transform: rotate(360deg); } }
+
+/* Botones */
+.btn-habilitar { background: var(--rida); color: var(--white); }
+.btn-habilitar:hover:not(:disabled) {
+  background: var(--rida-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(41, 128, 185, 0.3);
+}
+.btn-success:hover:not(:disabled) { transform: translateY(-1px); }
+.btn-danger-outline { color: #B91C1C; background: var(--white); border: 1px solid #FECACA; }
+.btn-danger-outline:hover:not(:disabled) { background: #FEF2F2; border-color: #F87171; color: #991B1B; }
+.btn-danger-outline:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.rida-modal-note { margin: 0 0 14px; font-size: 12.5px; color: var(--gray-500); line-height: 1.5; }
+
+/* Pre-chequeo de anulación */
+.rida-chequeo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 11px 13px;
+  border: 1px solid;
+  border-radius: var(--radius-md);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.rida-chequeo--ok {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+  color: #15803D;
+}
+.rida-chequeo--error {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+.rida-chequeo-titulo { font-size: 13px; font-weight: 700; }
+.rida-chequeo-lista {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rida-chequeo-detalle { opacity: 0.85; }
+
+.rida-help { display: block; margin-top: 4px; font-size: 11.5px; color: var(--gray-500); }
+.rida-help--error { color: #B91C1C; font-weight: 600; }
+
+.rida-fade-enter-active, .rida-fade-leave-active { transition: opacity 0.2s ease; }
+.rida-fade-enter-from, .rida-fade-leave-to { opacity: 0; }
 
 /* Vacíos */
 .rida-vacio {
-  background: #fff;
+  background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 10px;
   padding: 28px 20px;
@@ -416,12 +591,31 @@ onMounted(cargar)
 .rida-vacio strong { display: block; font-size: 14px; color: var(--gray-700); margin-bottom: 4px; }
 .rida-vacio p { font-size: 13px; color: var(--gray-500); margin: 0 0 8px; }
 .rida-vacio-inline {
-  background: #fff;
+  background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: 10px;
   padding: 22px;
-  text-align: center;
   font-size: 13px;
   color: var(--gray-500);
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .filtro-group { min-width: 100%; }
+  .toolbar { flex-wrap: wrap; }
+  .search-box { flex-basis: 100%; max-width: none; }
+  .filtros-actions { width: 100%; }
+  .page-head { flex-direction: column; align-items: stretch; }
+  .page-head-actions .btn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 480px) {
+  .mi-modal-overlay { padding: 10px; }
+  .mi-modal--sm { width: calc(100vw - 20px); }
+  .mi-modal-body,
+  .mi-modal-head,
+  .mi-modal-foot { padding-left: 14px; padding-right: 14px; }
+  .mi-modal-foot { flex-wrap: wrap; }
+  .mi-modal-foot .btn { flex: 1 1 auto; justify-content: center; }
 }
 </style>

@@ -1,0 +1,229 @@
+/**
+ * Contrato de `/api/v2/rida/solicitudes/*`.
+ * Los nombres siguen la convención del proyecto: el backend responde en
+ * snake_case y el servicio aplica `toCamelCase`, por eso aquí van en camelCase.
+ */
+
+/** Catálogo de modalidades (4 activas): Ayuda Humanitaria, Respuesta Rápida
+ *  UMEE, Rehabilitación-Insumos y Rehabilitación-Reconstrucción. */
+export interface SolicitudModalidad {
+  idModalidad: number
+  nombre: string
+  descripcion: string | null
+  activo: boolean | null
+}
+
+/** Catálogo de etapas del flujo (17 registros). */
+export interface SolicitudEtapa {
+  idEtapa: number
+  codigo: string
+  nombre: string
+  orden: number
+  activo: boolean | null
+}
+
+/** Requisito (paso) del checklist de una modalidad. */
+export interface SolicitudRequisito {
+  idRequisito: number
+  idModalidad: number
+  orden: number
+  nombrePaso: string
+  idTipoDocumento: number | null
+  instancia: number
+  esDocumento: boolean | null
+  esHitoAprobacion: boolean | null
+  activo: boolean | null
+}
+
+/** Requisito + estado de cumplimiento en una solicitud concreta. */
+export interface SolicitudRequisitoEstado extends SolicitudRequisito {
+  completado: boolean
+  idSolicitudDocumento: number | null
+  idDocumento: number | null
+  fechaSubida: string | null
+  valido: boolean | null
+  observacionesDoc: string | null
+}
+
+export interface Solicitud {
+  idSolicitud: number
+  idFormulario: number
+  idModalidad: number
+  nombreModalidad: string | null
+  /** Etapa actual del flujo, p. ej. BORRADOR, EN_REVISION, EN_APROBACION. */
+  etapa: string
+  idMunicipio: number | null
+  nombreMunicipio: string | null
+  idDepartamento: number | null
+  nombreDepartamento: string | null
+  fechaInicio: string | null
+  aprobUgr: boolean | null
+  aprobUgrFecha: string | null
+  aprobAlcalde: boolean | null
+  aprobAlcaldeFecha: string | null
+  aprobDgr: boolean | null
+  aprobDgrFecha: string | null
+  aprobVidecid: boolean | null
+  aprobVidecidFecha: string | null
+  aprobDireccion: boolean | null
+  aprobDireccionFecha: string | null
+  observaciones: string | null
+  fechaCierre: string | null
+  idUsuarioCrea: number | null
+}
+
+/** Fila de `solicitud_documento` con el requisito y el archivo físico. */
+export interface SolicitudDocumento {
+  idSolicitudDocumento: number | null
+  idDocumento: number | null
+  idRequisito: number | null
+  nombreDocumento: string | null
+  fechaDocumento: string | null
+  observaciones: string | null
+  fechaSubida: string | null
+  valido: boolean | null
+  nombreArchivo: string | null
+  rutaArchivo: string | null
+  requisito?: { idRequisito: number; nombrePaso: string; orden: number } | null
+  documento?: { idDocumento: number; nombre: string; ruta: string | null } | null
+}
+
+export interface SolicitudBitacora {
+  idBitacora: number
+  idSolicitud: number
+  pasoOrden: number
+  pasoNombre: string | null
+  accion: string | null
+  estadoResultante: string | null
+  observaciones: string | null
+  idUsuario: number | null
+  fecha: string | null
+}
+
+export type NivelAprobacionSolicitud = 'ugr' | 'alcalde' | 'dgr' | 'videcid' | 'direccion'
+
+/** Fila del catálogo de niveles de `GET /rida/aprobacion/cadena`. */
+export interface NivelCatalogoAprobacion {
+  codigo: NivelAprobacionSolicitud
+  label: string
+  /** Roles que pueden visar el nivel. */
+  roles: number[]
+  alcance: string
+  /** Posición en la cadena canónica. */
+  orden: number
+}
+
+/**
+ * Configuración de las cadenas de aprobación (`APROBACIONES_RIDA.md` §2.1):
+ * catálogo + cadena por defecto + cadenas por `idModalidad`. Aporta el
+ * backend; sin ella el cliente usa la semilla de 5 niveles.
+ */
+export interface CadenasAprobacion {
+  niveles: NivelCatalogoAprobacion[]
+  /** Cadena aplicable cuando la modalidad no tiene cadena propia. */
+  defecto: NivelAprobacionSolicitud[]
+  /** Claves del objeto convertido a camelCase: `por_modalidad` → `porModalidad`. */
+  porModalidad: Record<string, NivelAprobacionSolicitud[]>
+}
+
+export interface SolicitudCreate {
+  idFormulario: number
+  idModalidad: number
+  observaciones?: string | null
+}
+
+export interface SolicitudUpdate {
+  idModalidad?: number | null
+  observaciones?: string | null
+}
+
+/** Estado real de un nivel según la máquina del backend (§3). */
+export type EstadoNivelAprobacion = 'aprobado' | 'pendiente' | 'observado' | 'espera_correccion'
+
+/** Entrada de `aprobaciones` en `GET /rida/solicitudes/{id}/aprobacion` (§6). */
+export interface AprobacionNivel {
+  estado: EstadoNivelAprobacion
+  /** Motivo de la devolución (sólo en `observado`). */
+  observacion: string | null
+  /** Usuario que visó el nivel. */
+  por: number | null
+  fecha: string | null
+}
+
+/**
+ * Máquina de aprobaciones de una solicitud (`APROBACIONES_RIDA.md` §6):
+ * cadena resuelta + `estado_global` + estado real de cada nivel. `null` en
+ * `aprobaciones` para niveles de la cadena sin fila.
+ */
+export interface AprobacionSolicitud {
+  idSolicitud: number | null
+  idModalidad: number | null
+  cadena: NivelAprobacionSolicitud[]
+  estadoGlobal: string | null
+  aprobaciones: Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>>
+}
+
+/** Cuerpo canónico del `PUT …/aprobacion/{nivel}` (§6). */
+export interface AprobacionRequest {
+  aprobado: boolean
+  observacion?: string | null
+}
+
+export interface TransicionRequest {
+  observaciones?: string | null
+}
+
+/** Filtros de `GET /rida/solicitudes`. El alcance por rol lo añade el store. */
+export interface SolicitudesFiltro {
+  idModalidad?: number | null
+  etapa?: string | null
+  idDepartamento?: number | null
+  idMunicipio?: number | null
+  idFormulario?: number | null
+  q?: string | null
+  skip?: number
+  limit?: number
+  todos?: boolean
+}
+/* ═══════════════ Necesidades y consolidación ═══════════════
+ * Las necesidades vienen de RIDA (`/rida/necesidades/*`); el backend todavía no
+ * expone la validación por necesidad ni el consolidado, así que la vista
+ * nacional se agrega en el cliente.
+ */
+
+/** Fila consolidada por artículo (vista nacional). */
+export interface ConsolidadoArticulo {
+  idArticulo: number
+  codigo: string | null
+  articulo: string
+  unidadDeMedida: string | null
+  categoria: string | null
+  /** Familias con al menos una necesidad de este artículo. */
+  familias: number
+  /** Suma de cantidades de todas las necesidades del artículo. */
+  cantidadTotal: number
+  /** solicitudes del alcance que aportan este artículo. */
+  solicitudes: number
+  /** Suma por unidad, para mostrar varias unidades sin sumar distintas. */
+  porUnidad: { unidad: string; cantidad: number }[]
+}
+
+export interface ConsolidadoResumen {
+  articulos: number
+  familias: number
+  solicitudes: number
+  municipios: number
+  /** Unidades detectadas en las necesidades consolidadas. */
+  unidades: string[]
+}
+
+/** Filtros del consolidado. El alcance por rol lo añade el store. */
+export interface ConsolidadoFiltro {
+  idDepartamento?: number | null
+  idProvincia?: number | null
+  idMunicipio?: number | null
+  idModalidad?: number | null
+  etapa?: string | null
+  /** Tope de solicitudes a consolidar para no saturar la API. */
+  maxSolicitudes?: number
+}

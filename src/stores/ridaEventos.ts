@@ -2,8 +2,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { ridaEventosService } from '../api/ridaEventos'
 import { mergeScopeParams } from '../utils/scope'
-import { etiquetaEstadoEvento } from '../utils/rida'
+import { etiquetaEstadoEvento, claveEstadoEdanAprobado } from '../utils/rida'
 import type {
+  BloqueoAnulacion,
   CatEstadoEvento,
   EventoRida,
   LocalidadEvento,
@@ -12,15 +13,23 @@ import type {
   RidaEventosFiltro
 } from '../types/rida'
 
+/**
+ * Extrae el mensaje del backend. FastAPI responde `detail` como texto en los
+ * errores de negocio, pero como array de `{loc, msg, type}` en un 422
+ * (`HTTPValidationError`), así que hay que normalizar ambos casos.
+ */
 function errMsg(e: any): string {
-  return (
-    e.response?.data?.detail ||
-    e.response?.data?.message ||
-    (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')
-      ? 'Sin conexión al servidor. Verifica tu red.'
-      : e.message) ||
-    'Ocurrió un error'
-  )
+  const d = e?.response?.data
+  if (typeof d?.detail === 'string' && d.detail) return d.detail
+  if (Array.isArray(d?.detail)) {
+    const texto = d.detail.map((x: any) => x?.msg || String(x)).join(' ')
+    if (texto) return texto
+  }
+  if (d?.message) return d.message
+  if (e?.code === 'ERR_NETWORK' || e?.message?.includes('Network Error')) {
+    return 'Sin conexión al servidor. Verifica tu red.'
+  }
+  return e?.message || 'Ocurrió un error'
 }
 
 export const useRidaEventosStore = defineStore('ridaEventos', () => {
@@ -110,7 +119,7 @@ export const useRidaEventosStore = defineStore('ridaEventos', () => {
   async function cargarEdanAprobados(
     filtros: RidaEdanAprobadosFiltro = {}
   ): Promise<void> {
-    cargandoEdanes.value = true
+cargandoEdanes.value = true
     try {
       // mergeScopeParams inyecta id_municipio/id_provincia/id_departamento del
       // UGR logueado (rol 6), así el backend solo devuelve los de su municipio.
@@ -169,11 +178,42 @@ export const useRidaEventosStore = defineStore('ridaEventos', () => {
     }
   }
 
+  /**
+   * Indica si el evento se puede anular según el OpenAPI v2:
+   * `POST /api/v2/rida/evento/{id_evento_rida}/anular` documenta una sola
+   * condición: "Solo se pueden anular eventos en estado HABILITADO".
+   *
+   * No hace peticiones: `/rida/edan-aprobados` ya trae `evento_estado_codigo`,
+   * de modo que el botón responde al instante.
+   */
+  function bloqueosAnulacion(edan: RidaEdanAprobado): BloqueoAnulacion[] {
+    const clave = claveEstadoEdanAprobado(edan)
+    if (clave === 'anulado') {
+      return [{ codigo: 'anulado', texto: 'El evento ya está anulado', detalle: null }]
+    }
+    if (clave === 'cerrado') {
+      return [
+        {
+          codigo: 'estado',
+          texto: 'Solo se pueden anular eventos en estado HABILITADO',
+          detalle: edan.eventoEstadoNombre || edan.eventoEstadoCodigo || null
+        }
+      ]
+    }
+    return []
+  }
+
+
   async function anular(idEventoRida: number, motivo: string): Promise<boolean> {
     guardando.value = true
     try {
       aplicarEvento(await ridaEventosService.anular(idEventoRida, motivo))
       notificar('Evento RIDA anulado')
+      edanAprobados.value = edanAprobados.value.map((e) =>
+        e.idEventoRida === idEventoRida
+          ? { ...e, ridaHabilitado: false, puedeHabilitar: true, idEventoRida: null, eventoEstadoCodigo: 'ANULADO', eventoEstadoNombre: 'Anulado' }
+          : e
+      )
       return true
     } catch (e: any) {
       notificar(errMsg(e), 'error')
@@ -212,6 +252,7 @@ export const useRidaEventosStore = defineStore('ridaEventos', () => {
     cargarLocalidades,
     habilitarDesdeEdan,
     cerrar,
+    bloqueosAnulacion,
     anular,
     cerrarEvento
   }

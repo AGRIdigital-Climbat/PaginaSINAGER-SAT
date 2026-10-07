@@ -184,6 +184,24 @@ const router = createRouter({
           props: true
         },
 
+        /* ── Solicitudes de ayuda (RIDA) ── */
+        {
+          path: 'solicitudes',
+          name: 'solicitudes',
+          component: () => import('../views/SolicitudesView.vue')
+        },
+        {
+          path: 'solicitudes/consolidado',
+          name: 'solicitudes-consolidado',
+          component: () => import('../views/SolicitudesConsolidadoView.vue')
+        },
+        {
+          path: 'solicitud/:id',
+          name: 'solicitud-detalle',
+          component: () => import('../views/SolicitudDetalleView.vue'),
+          props: true
+        },
+
         /* ── Motor IA (Admin) ── */
         {
           path: 'motor-ia',

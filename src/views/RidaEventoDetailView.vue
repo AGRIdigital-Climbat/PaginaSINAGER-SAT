@@ -57,6 +57,24 @@
       <RidaKpiCard compact label="Necesidades" :value="evento.nNecesidades || 0" tone="info" :icon="ICON_NEC" />
     </div>
 
+    <!-- ═══════ SOLICITUDES DE AYUDA ═══════ -->
+    <div v-if="localidades.length" class="rida-acciones">
+      <button
+        v-if="puedeCrearSolicitud"
+        type="button"
+        class="btn btn-solicitudes"
+        @click="nuevaSolicitudAbierta = true"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        Nueva solicitud
+      </button>
+      <button type="button" class="btn btn-ghost" @click="verSolicitudes">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Ver solicitudes del municipio
+      </button>
+      <span class="rida-acciones-sub">La solicitud se crea sobre una localidad de este RIDA</span>
+    </div>
+
     <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
     <div class="rida-seccion" v-if="evento && localidades.length">
       <div class="rida-seccion-texto">
@@ -157,6 +175,14 @@
     </div>
 
     <ConfirmDialog />
+
+    <NuevaSolicitudModal
+      :visible="nuevaSolicitudAbierta"
+      :formularios="localidades"
+      :subtitulo="`RIDA #${id}` + (ubicacion ? ` · ${ubicacion}` : '')"
+      @close="nuevaSolicitudAbierta = false"
+      @created="irASolicitud"
+    />
   </div>
 </template>
 
@@ -167,10 +193,13 @@ import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
+import NuevaSolicitudModal from '../components/solicitudes/NuevaSolicitudModal.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import { useConfirm } from '../composables/useConfirm'
 import { claveEstadoEvento, claveEstadoFormulario } from '../utils/rida'
 import type { ClaveEstadoFormulario } from '../utils/rida'
+import { puedeGestionarSolicitudes } from '../utils/solicitudes'
+import { useAuthStore } from '../stores/auth'
 import type { LocalidadEvento } from '../types/rida'
 
 const ICON_LOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
@@ -181,6 +210,7 @@ const ICON_NEC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const route = useRoute()
 const router = useRouter()
 const store = useRidaEventosStore()
+const auth = useAuthStore()
 const { confirmar } = useConfirm()
 
 const id = computed(() => Number(route.params.id))
@@ -189,6 +219,21 @@ const localidades = computed<LocalidadEvento[]>(() => store.localidades)
 
 const busqueda = ref('')
 const filtroEstado = ref('todos')
+
+const nuevaSolicitudAbierta = ref(false)
+const puedeCrearSolicitud = computed(() => puedeGestionarSolicitudes(auth.idRol))
+
+/** El listado acepta `id_municipio`, que es el alcance real de un RIDA. */
+function verSolicitudes() {
+  router.push({
+    name: 'solicitudes',
+    query: evento.value?.municipio?.id ? { municipio: String(evento.value.municipio.id) } : {}
+  })
+}
+
+function irASolicitud(idSolicitud: number) {
+  router.push({ name: 'solicitud-detalle', params: { id: String(idSolicitud) } })
+}
 
 const ubicacion = computed(() =>
   evento.value
@@ -397,6 +442,38 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
+}
+
+/* ═══════ Mis solicitudes ═══════ */
+.rida-acciones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  background: var(--gray-50);
+}
+.btn-solicitudes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.btn-solicitudes:hover { filter: brightness(0.94); }
+.rida-acciones-sub {
+  font-size: 12px;
+  color: var(--gray-500);
 }
 
 /* ═══════ Sección: RIDA por localidad ═══════ */
@@ -647,6 +724,8 @@ onMounted(async () => {
   .hero-derecha { justify-content: flex-start; min-width: 0; }
   .hero-meta-item dd { white-space: normal; }
   .rida-seccion { flex-direction: column; align-items: flex-start; }
+  .rida-acciones { flex-direction: column; align-items: flex-start; }
+  .btn-solicitudes { width: 100%; justify-content: center; }
   .toolbar { flex-wrap: wrap; }
   .search-box { max-width: none; flex-basis: 100%; }
 }
