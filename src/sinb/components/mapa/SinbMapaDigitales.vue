@@ -10,8 +10,8 @@
         <!-- menú + controles fantasma (mismo layout que los reales) -->
         <div class="mapa-dig-carga-chips">
           <span class="mapa-dig-carga-chip busca" />
-          <span class="mapa-dig-carga-chip">Ajustar a mi municipio</span>
-          <span class="mapa-dig-carga-chip">Ver todo</span>
+          <span class="mapa-dig-carga-chip ico" />
+          <span class="mapa-dig-carga-chip ico" />
           <span class="mapa-dig-carga-chip">Menú: Temp. máxima ▾</span>
         </div>
         <!-- botón pantalla completa fantasma (mismo layout que el real) -->
@@ -77,10 +77,21 @@
             </div>
           </div>
 
-          <button type="button" class="mapa-dig-chip" :disabled="!tieneAlcance"
-            :title="tituloAjustar" @click="ajustarMio">Ajustar a mi municipio</button>
-          <button type="button" class="mapa-dig-chip" title="Volver a la vista nacional"
-            @click="verTodo">Ver todo</button>
+          <button type="button" class="mapa-dig-ibtn" :disabled="!tieneAlcance"
+            :title="tituloAjustar" aria-label="Ajustar a mi municipio" @click="ajustarMio">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </button>
+          <button type="button" class="mapa-dig-ibtn" title="Volver a la vista nacional"
+            aria-label="Ver todo" @click="verTodo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              <line x1="8" y1="11" x2="14" y2="11"/>
+            </svg>
+          </button>
 
           <!-- Variables: menú flotante estilo Meteoblue (botón + panel desplegable) -->
           <div ref="menuEl" class="mapa-dig-menu" :class="{ abierto: menuAbierto }">
@@ -840,6 +851,7 @@ onBeforeUnmount(() => {
   animation: mdPulse 1.4s ease-in-out infinite;
 }
 .mapa-dig-carga-chip.busca { width: 210px; height: 34px; padding: 0; border-radius: 10px; }
+.mapa-dig-carga-chip.ico { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
 .mapa-dig-carga-center {
   position: absolute;
   inset: 0;
@@ -929,7 +941,6 @@ onBeforeUnmount(() => {
   .mapa-dig-carga-chips { right: 56px; }
   .mapa-dig-carga-titulo { font-size: 15px; }
   .mapa-dig-busca { width: 150px; }
-  .mapa-dig-chip { font-size: 12px; padding: 6px 9px; }
 }
 .mapa-dig-wrap { position: relative; border: 1px solid var(--gray-200, #E5E7EB); border-radius: 12px; overflow: hidden; }
 /* z-index:0 → contexto de apilamiento: LOS CONTROLES DE LEAFLET (leyenda y
@@ -955,28 +966,6 @@ onBeforeUnmount(() => {
   pointer-events: none; /* el mapa sigue siendo arrastrable en los huecos */
 }
 .mapa-dig-top > * { pointer-events: auto; }
-
-/* Botón-chip glass (mismo estilo que el Menú) */
-.mapa-dig-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
-  color: #0F172A;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.mapa-dig-chip:hover:not(:disabled) { background: rgba(255, 255, 255, 0.92); }
-.mapa-dig-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Buscador de municipios (glass, alineado con el menú) */
 .mapa-dig-busca { position: relative; width: 210px; }
@@ -1091,6 +1080,27 @@ onBeforeUnmount(() => {
   transition: background 0.2s, transform 0.2s;
 }
 .mapa-dig-fs:hover { background: #fff; transform: scale(1.05); }
+
+/* Botones solo-icono de encuadre (Ajustar a mi municipio · Ver todo):
+   mismo acabado glass que el botón de pantalla completa. */
+.mapa-dig-ibtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200, #E5E7EB);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  color: var(--gray-700, #374151);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, opacity 0.2s;
+}
+.mapa-dig-ibtn:hover:not(:disabled) { background: #fff; transform: scale(1.05); }
+.mapa-dig-ibtn:disabled { opacity: 0.55; cursor: not-allowed; }
 .mapa-dig-menu-btn {
   display: inline-flex;
   align-items: center;

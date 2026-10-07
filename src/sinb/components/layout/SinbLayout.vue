@@ -67,7 +67,7 @@
         </div>
         <div class="topbar-title">{{ mobileTitle }}</div>
         <div class="topbar-actions">
-          <router-link to="/sinb/panel" class="btn-ghost btn-icon" title="Panel">
+          <router-link to="/" class="btn-ghost btn-icon" title="Inicio">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               <polyline points="9 22 9 12 15 12 15 22"/>
@@ -96,11 +96,12 @@
                 <span v-else class="crumb-item">{{ c.label }}</span>
               </template>
             </span>
+            <span v-if="pageCrumbs.length && pageTitle" class="crumb-sep">›</span>
             <span v-if="pageTitle" class="content-header-name">{{ pageTitle }}</span>
           </div>
         </div>
         <div class="content-header-actions">
-          <router-link to="/sinb/panel" class="btn btn-ghost btn-sm" title="Panel SIN-B">
+          <router-link to="/" class="btn btn-ghost btn-sm" title="Inicio SIN-B">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               <polyline points="9 22 9 12 15 12 15 22"/>
@@ -152,14 +153,10 @@ const router = useRouter()
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
 const openSections = ref<Record<string, boolean>>({
-  Inicio: true,
   Pronóstico: true,
-  'Validación de pronóstico': true,
+  'Red de observadores': true,
   'Catálogos bioculturales': true,
-  Mapa: true,
-  'Satélite NDVI': true,
-  Recomendaciones: true,
-  Bioindicadores: true,
+  'Indicadores naturales': true,
   'Configuración': true
 })
 
@@ -176,22 +173,17 @@ function goBack() {
 
 /** Rutas raíz de cada sección (sin botón "Volver"). */
 const ROOT_ROUTES = new Set([
-  '/sinb/panel',
   '/sinb/registrar',
   '/sinb/pronostico',
   '/sinb/pronostico/estacionales',
   '/sinb/pronostico/temporales',
   '/sinb/pronostico/avisos',
   '/sinb/pronostico/digitales',
-  '/sinb/validacion',
   '/sinb/validacion/observadores',
   '/sinb/catalogos',
   '/sinb/catalogos/otros',
-  '/sinb/mapa',
-  '/sinb/ndvi',
-  '/sinb/recomendaciones',
+  '/sinb/bioindicadores/indicadores',
   '/sinb/bioindicadores/galeria',
-  '/sinb/bioindicadores/mapa',
   '/sinb/perfil'
 ])
 
@@ -202,13 +194,11 @@ const pageCrumbs = computed<Crumb[]>(() => {
   if (p.match(/^\/sinb\/pronostico\/estacionales\/[^/]+$/)) return [{ label: 'Pronóstico de largo plazo', to: '/sinb/pronostico/estacionales' }]
   if (p.match(/^\/sinb\/pronostico\/temporales\/[^/]+$/)) return [{ label: 'Pronóstico de corto plazo', to: '/sinb/pronostico/temporales' }]
   if (p.match(/^\/sinb\/pronostico\/avisos\/[^/]+$/)) return [{ label: 'Avisos', to: '/sinb/pronostico/avisos' }]
-  if (p.match(/^\/sinb\/recomendaciones\/[^/]+$/)) return [{ label: 'Recomendaciones', to: '/sinb/recomendaciones' }]
-  if (p.match(/^\/sinb\/bioindicadores\/indicador\/[^/]+$/)) return [{ label: 'Galería', to: '/sinb/bioindicadores/galeria' }]
+      if (p.match(/^\/sinb\/bioindicadores\/indicador\/[^/]+$/)) return [{ label: 'Indicadores', to: '/sinb/bioindicadores/indicadores' }]
   return []
 })
 
 const PAGE_TITLES: [RegExp, string][] = [
-  [/^\/sinb\/panel/, 'Panel'],
   [/^\/sinb\/registrar/, '¿Qué reportar?'],
   [/^\/sinb\/pronostico\/estacionales\/[^/]+/, 'Detalle pronóstico estacional'],
   [/^\/sinb\/pronostico\/estacionales/, 'Pronóstico de largo plazo'],
@@ -219,16 +209,10 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/sinb\/pronostico\/digitales/, 'Pronósticos digitales'],
   [/^\/sinb\/pronostico/, 'Resumen de pronóstico'],
   [/^\/sinb\/validacion\/observadores/, 'Índice de observadores'],
-  [/^\/sinb\/validacion/, 'Validación de pronóstico'],
   [/^\/sinb\/catalogos\/otros/, 'Otros catálogos'],
   [/^\/sinb\/catalogos/, 'Catálogos'],
-  [/^\/sinb\/mapa/, 'Mapa'],
-  [/^\/sinb\/ndvi/, 'Satélite NDVI'],
-  [/^\/sinb\/recomendaciones\/nueva/, 'Nueva recomendación'],
-  [/^\/sinb\/recomendaciones\/[^/]+/, 'Detalle de recomendación'],
-  [/^\/sinb\/recomendaciones/, 'Recomendaciones'],
-  [/^\/sinb\/bioindicadores\/indicador\//, 'Ficha de bioindicador'],
-  [/^\/sinb\/bioindicadores\/mapa/, 'Mapa de bioindicadores'],
+  [/^\/sinb\/bioindicadores\/indicadores/, 'Indicadores naturales'],
+  [/^\/sinb\/bioindicadores\/indicador\//, 'Ficha de indicador natural'],
   [/^\/sinb\/bioindicadores\/galeria/, 'Galería de bioindicadores'],
   [/^\/sinb\/perfil/, 'Mi perfil']
 ]
@@ -258,13 +242,6 @@ const menuSections = computed(() => {
 
   const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
     {
-      title: 'Inicio',
-      visible: ok('inicio'),
-      items: [
-        { to: '/sinb/panel', label: 'Panel', icon: ico('<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>') }
-      ]
-    },
-    {
       title: 'Pronóstico',
       visible: ok('pronostico'),
       items: [
@@ -276,50 +253,28 @@ const menuSections = computed(() => {
       ]
     },
     {
-      title: 'Validación de pronóstico',
+      title: 'Red de observadores',
       visible: ok('validacion'),
       items: [
-        { to: '/sinb/validacion', label: 'Pendientes', icon: ico('<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>') },
         { to: '/sinb/validacion/observadores', label: 'Índice observadores', icon: ico('<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>') }
       ]
     },
     {
-      title: 'Mapa',
-      visible: ok('mapa'),
-      items: [
-        { to: '/sinb/mapa', label: 'Mapa general', icon: ico('<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>') }
-      ]
-    },
-    {
-      title: 'Satélite NDVI',
-      visible: ok('ndvi'),
-      items: [
-        { to: '/sinb/ndvi', label: 'Resumen y series', icon: ico('<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>') }
-      ]
-    },
-    {
-      title: 'Recomendaciones',
-      visible: ok('recomendaciones'),
-      items: [
-        { to: '/sinb/recomendaciones', label: 'Lista', icon: ico('<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>') },
-        { to: '/sinb/recomendaciones/nueva', label: 'Nueva', visible: escribir, icon: ico('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>') }
-      ]
-    },
-    {
-      title: 'Bioindicadores',
+      title: 'Indicadores naturales',
       visible: ok('bioindicadores'),
       items: [
-        { to: '/sinb/bioindicadores/galeria', label: 'Galería', icon: ico('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>') },
-        { to: '/sinb/bioindicadores/mapa', label: 'Mapa de indicadores', icon: ico('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/>') }
+        { to: '/sinb/bioindicadores/indicadores', label: 'Indicador natural', icon: ico('<path d="M11 20A7 7 0 019.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/>') },
+        { to: '/sinb/bioindicadores/galeria', label: 'Galería', icon: ico('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>') }
       ]
     },
     {
       title: 'Configuración',
       visible: ok('configuracion'),
       items: [
-        // Una sola opción de catálogos concentrados (petición del usuario):
-        // desde /sinb/catalogos se llega también a "Otros catálogos".
+        // Catálogos en dos entradas del menú (la cabecera ya no lleva botones
+        // de enlace: pétición del usuario).
         { to: '/sinb/catalogos', label: 'Catálogos', visible: ok('catalogos'), icon: ico('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>') },
+        { to: '/sinb/catalogos/otros', label: 'Otros catálogos', visible: ok('catalogos'), icon: ico('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>') },
         { to: '/sinb/perfil', label: 'Mi perfil', icon: ico('<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>') }
       ]
     }
@@ -518,8 +473,9 @@ onMounted(() => {
 
 .content-header-title {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -533,6 +489,7 @@ onMounted(() => {
   white-space: nowrap;
   overflow: hidden;
 }
+.content-header-title > .crumb-sep { color: var(--gray-300); flex-shrink: 0; }
 .content-header-crumb .crumb-sep { color: var(--gray-300); flex-shrink: 0; }
 .content-header-crumb .crumb-item { overflow: hidden; text-overflow: ellipsis; }
 .content-header-crumb .crumb-item:last-child { font-weight: 700; color: var(--gray-900); }

@@ -19,6 +19,11 @@ export const SINB_STORAGE_USER = 'sinb_user'
 export function sinbDownloadUrl(ruta: string): string {
   if (!ruta) return ''
   if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
+  // Archivos estáticos (/uploads/...): el endpoint /upload/descargar/{ruta}
+  // exige Bearer y un <img src> NO puede mandar Authorization (401 → foto
+  // invisible). El host público sí los sirve (200 image/*).
+  const rel = ruta.startsWith('/') ? ruta : `/${ruta}`
+  if (rel.startsWith('/uploads/')) return `${SINB_API_HOST}${rel}`
   return `${SINB_API_BASE_URL}/upload/descargar/${encodeURIComponent(ruta)}`
 }
 
@@ -32,6 +37,8 @@ const client = axios.create({
 })
 
 client.interceptors.request.use((config) => {
+  /* Login siempre fresco: la petición de /auth/login NUNCA lleva un JWT viejo. */
+  if ((config.url || '').includes('/auth/login')) return config
   const token = localStorage.getItem(SINB_STORAGE_TOKEN)
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config

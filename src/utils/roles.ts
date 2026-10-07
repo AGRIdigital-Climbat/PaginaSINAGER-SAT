@@ -10,6 +10,28 @@ export const ROLES: Record<number, string> = {
   9: 'VIDECI Departamental'
 }
 
+/**
+ * Roles sin acceso a SINAGERSAT: Usuario recolector y Observador local (SIN-B).
+ * En el catalogo live son id 12 y 13; se incluyen 10 y 11 por si la base los
+ * reenumero. Tambien se comparan por nombre (esRolNombreBloqueado) para que el
+ * bloqueo no dependa de la numeracion.
+ */
+export const ROLES_BLOQUEADOS: readonly number[] = [10, 11, 12, 13]
+
+const NOMBRES_ROLES_BLOQUEADOS = ['usuario recolector', 'recolector', 'observador local']
+
+export function esRolBloqueado(idRol: number | null | undefined): boolean {
+  if (idRol === null || idRol === undefined || (idRol as unknown) === '') return false
+  return ROLES_BLOQUEADOS.includes(Number(idRol))
+}
+
+/** Cotejo por nombre: cubre cambios de id en el catalogo /usuarios/roles. */
+export function esRolNombreBloqueado(nombre: string | null | undefined): boolean {
+  const n = String(nombre ?? '').toLowerCase().trim()
+  if (!n) return false
+  return NOMBRES_ROLES_BLOQUEADOS.some((b) => n.includes(b))
+}
+
 export type Alcance = 'nacional' | 'departamento' | 'municipio' | 'propio'
 
 export function getAlcance(idRol: number | null): Alcance {

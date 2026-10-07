@@ -27,7 +27,11 @@
             </div>
             <div class="feature-item">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-              <span>Mapa satelital NDVI y bioindicadores</span>
+              <span>Indicadores naturales con galeria de fotos</span>
+            </div>
+            <div class="feature-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              <span>Mapas de pronostico y catalogos bioculturales</span>
             </div>
           </div>
         </div>
@@ -158,8 +162,8 @@ async function handleLogin() {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* Fondo CASI BLANCO (decisión 25) — el verde identitario vive en el panel de marca y los botones. */
-  background: linear-gradient(135deg, #FFFFFF 0%, var(--sinb-bg, #FCFDFC) 100%);
+  /* Fondo verde identitario SIN-B, tono oscuro (mismo estilo de gradiente que el azul de SINAGER-SAT). */
+  background: linear-gradient(135deg, #052E16 0%, #14532D 55%, #166534 100%);
   position: relative;
   overflow: hidden;
   padding: 20px;
@@ -175,8 +179,8 @@ async function handleLogin() {
   width: 100%;
   height: 100%;
   background-image:
-    radial-gradient(circle at 20% 30%, rgba(46,204,113,0.10) 0%, transparent 50%),
-    radial-gradient(circle at 80% 70%, rgba(21,128,61,0.06) 0%, transparent 50%);
+    radial-gradient(circle at 20% 30%, rgba(255,255,255,0.3) 0%, transparent 50%),
+    radial-gradient(circle at 80% 70%, rgba(255,255,255,0.15) 0%, transparent 50%);
 }
 
 .back-btn {
@@ -186,22 +190,22 @@ async function handleLogin() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--sinb-accent);
+  color: rgba(255,255,255,0.8);
   text-decoration: none;
   font-size: 13px;
   font-weight: 500;
   padding: 8px 14px;
   border-radius: var(--radius);
-  background: rgba(255,255,255,0.9);
+  background: rgba(255,255,255,0.1);
   backdrop-filter: blur(8px);
-  border: 1px solid var(--sinb-200, #BBF7D0);
+  border: 1px solid rgba(255,255,255,0.15);
   transition: all 0.2s;
   z-index: 10;
 }
 
 .back-btn:hover {
-  background: var(--sinb-50, #F0FDF4);
-  color: var(--sinb-dark);
+  background: rgba(255,255,255,0.18);
+  color: white;
 }
 
 .login-layout {

@@ -1,21 +1,28 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { useSinbAuthStore } from './stores/auth'
+import { useAuthStore } from '../stores/auth'
 import { rutaInicio } from './utils/roles'
 
-/* ═══════════════════════════════════════════════════════════════════
-   Router del módulo SIN-B — se registra en src/router/index.ts con:
+/* ────────────────────────────────────────────────────────────────────────
+   Router del módulo SIN-B - se registra en src/router/index.ts con:
        router.addRoute(sinbRoutes as any)
-   Guard propio: sin `sinb_token` → /sinb/login (no usa meta de EDAN).
-   ═══════════════════════════════════════════════════════════════════ */
+   Guard propio: sin `sinb_token`  /sinb/login (no usa meta de EDAN).
+   EXCLUSIVIDAD: o se usa EDAN-RIDA o SIN-B, nunca las dos sesiones a la vez.
+   ──────────────────────────────────────────────────────────────────────── */
 
 function requiereSesionSinb(to: any, _from: any, next: any) {
   const auth = useSinbAuthStore()
   auth.asegurarCargado()
+  /* Auto-limpieza: token en memoria sin storage (lo borró la otra sesión). */
+  if (auth.sesionHuerfana()) auth.logout()
   if (!auth.isAuthenticated) {
     next({ path: '/sinb/login', query: { redirect: to.fullPath } })
-  } else {
-    next()
+    return
   }
+  /* Dentro de SIN-B se cierra la sesión EDAN-RIDA (rea_*). */
+  const edan = useAuthStore()
+  if (edan.isAuthenticated) edan.logout()
+  next()
 }
 
 function soloInvitado(_to: any, _from: any, next: any) {
@@ -39,10 +46,9 @@ export const sinbAppRoutes: RouteRecordRaw = {
   component: () => import('./components/layout/SinbLayout.vue'),
   beforeEnter: requiereSesionSinb,
   children: [
-    { path: '', redirect: '/sinb/panel' },
+    { path: '', redirect: '/sinb/registrar' },
 
-    /* ── 1. Inicio ── */
-    { path: 'panel', name: 'sinb-panel', component: () => import('./views/PanelView.vue') },
+    /* ── Registro (selector de reporte) ── */
     { path: 'registrar', name: 'sinb-registrar', component: () => import('./views/RegistroView.vue') },
 
     /* ── 2. Pronóstico ── */
@@ -55,35 +61,22 @@ export const sinbAppRoutes: RouteRecordRaw = {
     { path: 'pronostico/avisos/:id', name: 'sinb-aviso-detalle', component: () => import('./views/pronostico/AvisoFormView.vue'), props: true },
     { path: 'pronostico/digitales', name: 'sinb-digitales', component: () => import('./views/pronostico/DigitalesView.vue') },
 
-    /* ── 4. Validación de pronóstico ── */
-    { path: 'validacion', name: 'sinb-validacion', component: () => import('./views/validacion/PendientesView.vue') },
+    /* ── 4. Red de observadores ── */
     { path: 'validacion/observadores', name: 'sinb-validacion-observadores', component: () => import('./views/validacion/ObservadoresView.vue') },
 
     /* ── 5. Catálogos bioculturales ── */
     { path: 'catalogos', name: 'sinb-catalogos', component: () => import('./views/catalogos/CadenaView.vue') },
     { path: 'catalogos/otros', name: 'sinb-catalogos-otros', component: () => import('./views/catalogos/OtrosView.vue') },
 
-    /* ── 6. Mapa ── */
-    { path: 'mapa', name: 'sinb-mapa', component: () => import('./views/MapaView.vue') },
-
-    /* ── 7. Satélite NDVI ── */
-    { path: 'ndvi', name: 'sinb-ndvi', component: () => import('./views/ndvi/NdviView.vue') },
-
-    /* ── 8. Recomendaciones ── */
-    { path: 'recomendaciones', name: 'sinb-recomendaciones', component: () => import('./views/recomendaciones/RecomendacionesView.vue') },
-    { path: 'recomendaciones/nueva', name: 'sinb-recomendacion-nueva', component: () => import('./views/recomendaciones/RecomendacionFormView.vue') },
-    { path: 'recomendaciones/:id/editar', name: 'sinb-recomendacion-editar', component: () => import('./views/recomendaciones/RecomendacionFormView.vue'), props: true },
-    { path: 'recomendaciones/:id', name: 'sinb-recomendacion-detalle', component: () => import('./views/recomendaciones/RecomendacionDetalleView.vue'), props: true },
-
-    /* ── 9. Bioindicadores (evidencias) ── */
+    /* ── 6. Indicadores naturales (fichas + evidencias) ── */
+    { path: 'bioindicadores/indicadores', name: 'sinb-indicadores-naturales', component: () => import('./views/bioindicadores/IndicadoresNaturalesView.vue') },
     { path: 'bioindicadores/galeria', name: 'sinb-galeria', component: () => import('./views/bioindicadores/GaleriaView.vue') },
-    { path: 'bioindicadores/mapa', name: 'sinb-bioindicadores-mapa', component: () => import('./views/bioindicadores/MapaBioindicadoresView.vue') },
     { path: 'bioindicadores/indicador/:id', name: 'sinb-indicador-ficha', component: () => import('./views/bioindicadores/FichaIndicadorView.vue'), props: true },
 
     /* ── 10. Configuración ── */
     { path: 'perfil', name: 'sinb-perfil', component: () => import('./views/PerfilView.vue') },
 
-    { path: ':pathMatch(.*)*', redirect: '/sinb/panel' }
+    { path: ':pathMatch(.*)*', redirect: '/sinb/registrar' }
   ]
 }
 

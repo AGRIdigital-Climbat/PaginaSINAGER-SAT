@@ -28,10 +28,10 @@
         <div class="sinb-chart-head">
           <span class="sinb-chart-title">Mapa nacional — pronósticos por municipio y comunidad</span>
         </div>
-        <SinbMapaTemporales :temporales="items" :cargando="cargando" :error="error"
+        <SinbMapaTemporales :temporales="itemsFiltradas" :cargando="cargando" :error="error"
           :estado-label="estadoLabel" @reintentar="recargar">
           <!-- Selectores SOBRE el mapa, en la fila del buscador (glass):
-               Categoría · Estado · Confianza — mismos valores que la Tabla -->
+               Categoría · Estado — mismos valores que la Tabla -->
           <template #controles>
             <select class="mapa-sel" v-model="categoria" @change="cambiarFiltroServer"
               title="Filtrar por categoría de pronóstico">
@@ -43,12 +43,9 @@
               <option value="">Estado: todos</option>
               <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
             </select>
-            <select class="mapa-sel" v-model="confianza" @change="cambiarFiltroServer"
-              title="Filtrar por confianza">
-              <option value="">Confianza: todas</option>
-              <option value="ALTA">Alta</option>
-              <option value="MEDIA">Media</option>
-              <option value="BAJA">Baja</option>
+            <select class="mapa-sel" v-model="tiempo" @change="pagina = 0"
+              title="Mostrar pronósticos según su fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">Tiempo: {{ o.t.toLowerCase() }}</option>
             </select>
           </template>
         </SinbMapaTemporales>
@@ -76,17 +73,14 @@
             </select>
           </div>
           <div class="filtro-group">
-            <label>Confianza</label>
-            <select class="input" v-model="confianza" @change="cambiarFiltroServer">
-              <option value="">Todas</option>
-              <option value="ALTA">Alta</option>
-              <option value="MEDIA">Media</option>
-              <option value="BAJA">Baja</option>
-            </select>
-          </div>
-          <div class="filtro-group">
             <label>Emisión desde</label>
             <input type="date" class="input" v-model="desde" @change="cambiarFiltroServer" />
+          </div>
+          <div class="filtro-group">
+            <label>Tiempo</label>
+            <select class="input" v-model="tiempo" @change="pagina = 0" title="Mostrar según la fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">{{ o.t }}</option>
+            </select>
           </div>
         </template>
       </SinbFiltrosGeo>
@@ -200,6 +194,7 @@ import { getComunidades } from '../../api/shared'
 import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
+import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
 
 /* ═══ Pronóstico de corto plazo (temporales) con pestañas Mapa | Tabla de datos.
     · Estado (Todos · Emitido · En revisión · Aceptado · Rechazado) →
@@ -249,8 +244,8 @@ const nomsCom = ref<Map<string, { nombre: string; ineMun: string }>>(new Map())
 const comPromesas = new Map<number, Promise<void>>()
 
 const categoria = ref('')
-const confianza = ref('')
 const desde = ref('')
+const tiempo = ref('')
 
 /** Resuelve en paralelo los nombres de comunidad y el INE municipal de los
  *  municipios presentes en el dataset (1 llamada por municipio, cacheada;
@@ -319,6 +314,12 @@ const estadoLabel = computed(() => {
   return mapa[estadoSel.value] ?? 'registrados'
 })
 
+/** Ítems dentro del periodo elegido (el Mapa y la Tabla comparten la base). */
+const itemsFiltradas = computed(() => {
+  const corte = corteISO(tiempo.value)
+  return corte ? items.value.filter((t) => enVentana(t?.fecha_emision, corte)) : items.value
+})
+
 /* ─── Tabla: filtros geo + búsqueda en CLIENTE sobre el dataset completo ─── */
 const filasTabla = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -327,7 +328,7 @@ const filasTabla = computed(() => {
   const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
   const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
   const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
-  return items.value.filter((t) => {
+  return itemsFiltradas.value.filter((t) => {
     const m = Number(t?.id_municipio)
     if (idMun != null && m !== idMun) return false
     if (cod && String(t?.codigo_comunidad ?? '') !== cod) return false
@@ -459,8 +460,8 @@ function cambiarFiltroServer() {
 function onLimpiar() {
   estadoSel.value = ''
   categoria.value = ''
-  confianza.value = ''
   desde.value = ''
+  tiempo.value = ''
   busqueda.value = ''
   pagina.value = 0
   void recargar()
@@ -478,7 +479,6 @@ async function recargar() {
   const params: Record<string, any> = {}
   if (estadoSel.value) params.estado = estadoSel.value
   if (categoria.value) params.id_categoria = categoria.value
-  if (confianza.value) params.confianza = confianza.value
   if (desde.value) params.fecha_emision_desde = desde.value
   try {
     const res = await listarTodosTemporales(params)
@@ -542,8 +542,8 @@ onMounted(async () => {
 
 .avisos-seccion { margin-top: 16px; }
 
-/* Selectores SOBRE el mapa (fila glass del buscador): Categoría · Estado ·
-   Confianza — mismo acabado glass que los chips/Ajustar de SinbMapaAvisos. */
+/* Selectores SOBRE el mapa (fila glass del buscador): Categoría · Estado —
+   mismo acabado glass que los chips/Ajustar de SinbMapaAvisos. */
 .mapa-avi-top .mapa-sel {
   height: 34px;
   max-width: 170px;

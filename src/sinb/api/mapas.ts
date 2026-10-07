@@ -23,6 +23,19 @@ export function comunidadesGeoJson(params: ParamsConsulta = {}) {
   return geojson('/sinb/mapa/comunidades/geojson', params)
 }
 
+/** Comunidades SIN parámetros, con caché de sesión: para resolver
+    nombre/municipio por código INE sin repetir la descarga (21k features). */
+let comCache: Promise<any> | null = null
+export function comunidadesGeoJsonCacheado(): Promise<any> {
+  if (!comCache) {
+    comCache = comunidadesGeoJson().catch((e: any) => {
+      comCache = null
+      throw e
+    })
+  }
+  return comCache
+}
+
 /** Municipios (param: id_departamento). */
 export function municipiosGeoJson(params: ParamsConsulta = {}) {
   return geojson('/sinb/mapa/municipios/geojson', params)

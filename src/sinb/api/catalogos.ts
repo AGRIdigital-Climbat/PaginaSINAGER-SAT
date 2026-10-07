@@ -2,9 +2,7 @@ import { crearCrudSinb, type CrudSinb } from './crud'
 
 /* ═══ Catálogos SIN-B (decisión 27: entrada única en Configuración) ═══
    Los recursos CRUD siguen /sinb/{recurso}[/{id}] GET/POST/PUT/DELETE.
-   Los GET de catálogo son "completo" (sin paginación) salvo indicación.
-   En la versión 1.4.0 el spec eliminó `/sinb/dimension-recomendacion` y
-   `/sinb/categoria-comportamiento`, y añadió `/sinb/categoria-recomendacion`. */
+   Los GET de catálogo son "completo" (sin paginación) salvo indicación. */
 
 export const grupos: CrudSinb = crearCrudSinb('/sinb/grupo')
 export const indicadoresNaturales: CrudSinb = crearCrudSinb('/sinb/indicador-natural')
@@ -18,9 +16,6 @@ export const zonasGeograficas: CrudSinb = crearCrudSinb('/sinb/zona-geografica')
    usan ahora `id_categoria`. */
 export const categoriasPronostico: CrudSinb = crearCrudSinb('/sinb/categoria-pronostico')
 export const escenariosCat: CrudSinb = crearCrudSinb('/sinb/escenario')
-/* El spec v2 (1.4.0) eliminó `/sinb/dimension-recomendacion` y
-   `/sinb/categoria-comportamiento`; en su lugar existe `/sinb/categoria-recomendacion`. */
-export const CategoriasRecomendacion: CrudSinb = crearCrudSinb('/sinb/categoria-recomendacion')
 
 /** Fila del catálogo de categorías de pronóstico (GET /sinb/categoria-pronostico). */
 export interface CategoriaPronostico {
@@ -33,14 +28,6 @@ export interface CategoriaPronostico {
 /** Lista completa del catálogo de categorías de pronóstico. */
 export async function listarCategoriasPronostico(): Promise<CategoriaPronostico[]> {
   return listarTodoCatalogo('/sinb/categoria-pronostico')
-}
-
-/** Fila del catálogo de categorías de recomendación (GET /sinb/categoria-recomendacion). */
-export interface CategoriaRecomendacion {
-  id?: string
-  nombre?: string
-  descripcion?: string | null
-  estado?: string | null
 }
 
 /** Lista completa de un catálogo (los GET "completo" no traen paginación). */
@@ -80,13 +67,4 @@ export async function listarTodoCatalogo(base: string): Promise<any[]> {
     skip += items.length
   }
   return out
-}
-
-/**
- * Catálogo COMPLETO de categorías de recomendación (GET /sinb/categoria-recomendacion).
- * Es un catálogo chico (sin filtros en el spec) y alimenta los `select` de las
- * vistas de recomendaciones.
- */
-export async function listarCategoriasRecomendacion(): Promise<CategoriaRecomendacion[]> {
-  return listarTodoCatalogo('/sinb/categoria-recomendacion')
 }

@@ -114,8 +114,14 @@
                 {{ s.nombre }}<template v-if="s.valor_min != null"> ({{ s.valor_min }}-{{ s.valor_max }})</template>
               </option>
             </select>
-            <input type="number" class="input" min="0" max="100" v-model.number="b.pend.probabilidad" placeholder="Prob. %" :disabled="!b.id_categoria" />
-            <button type="button" class="esc-btn" :disabled="!b.pend.id_escenario || b.pend.probabilidad == null" @click="agregarEscenario(b)">+ Agregar</button>
+            <select class="input" v-model="b.pend.confianza" :disabled="!b.pend.id_escenario"
+              aria-label="Confianza del escenario">
+              <option value="">Confianza — opcional</option>
+              <option value="ALTA">ALTA</option>
+              <option value="MEDIA">MEDIA</option>
+              <option value="BAJA">BAJA</option>
+            </select>
+            <button type="button" class="esc-btn" :disabled="!b.pend.id_escenario" @click="agregarEscenario(b)">+ Agregar</button>
           </div>
 
           <p class="hint" v-if="b.id_categoria && !b.cargandoEsc && !b.escenariosCat.length">
@@ -124,13 +130,25 @@
 
           <div v-if="b.escenarios.length" class="esc-lista">
             <div v-for="(s, j) in b.escenarios" :key="s.id_escenario_off ?? s.id_escenario" class="esc-item">
-              <div class="esc-item-txt"><strong>{{ nombreEsc(b, s.id_escenario) }}</strong> — {{ s.probabilidad }} %</div>
+              <div class="esc-item-txt"><strong>{{ nombreEsc(b, s.id_escenario) }}</strong> — confianza {{ s.confianza || 'sin asignar' }}</div>
               <button v-if="!soloLectura" type="button" class="esc-quitar" @click="quitarEscenario(b, j)">Quitar</button>
             </div>
           </div>
         </div>
 
         <button v-if="!soloLectura" type="button" class="btn btn-ghost btn-sm" style="width:100%" @click="agregarBloque">＋ Agregar otro pronóstico</button>
+      </div>
+
+      <!-- Recomendaciones (texto libre, spec 1.4.0) -->
+      <div class="wiz-seccion">
+        <p class="wiz-registros-title">Recomendaciones del productor</p>
+        <p class="hint" style="margin:0 0 10px">Texto libre registrado al crear el pronóstico (lo fija el servidor).</p>
+        <div v-if="recomendaciones.length" class="esc-lista">
+          <div v-for="(r, i) in recomendaciones" :key="r.id_recomendacion ?? i" class="esc-item">
+            <div class="esc-item-txt">{{ r.nombre }}</div>
+          </div>
+        </div>
+        <p class="hint" v-else>Sin recomendaciones — este registro no trae ninguna.</p>
       </div>
 
       <!-- Observadores (§1.2) -->
@@ -142,7 +160,7 @@
           <div v-for="(o, i) in observadoresGuardados" :key="o.id_usuario ?? i" class="wiz-registro-item">
             <div class="wiz-registro-txt">
               {{ o.nombre || o.usuario || ('#' + o.id_usuario) }}
-              <span v-if="o.confianza" class="sinb-badge sinb-badge-outline" style="margin-left:6px">Confianza {{ o.confianza }}</span>
+              <span v-if="o.usuario" class="hint" style="display:inline;margin-left:6px">@{{ o.usuario }}</span>
             </div>
             <button v-if="!soloLectura" type="button" class="btn btn-ghost btn-sm" :disabled="guardando" @click="quitarObservadorGuardado(o)">Quitar</button>
           </div>
@@ -150,15 +168,23 @@
         <p class="hint" v-else>Sin observadores — añada al menos uno.</p>
 
         <div class="wiz-field" v-if="!soloLectura">
-          <select class="input" v-model="observadoresSel" multiple size="5" :disabled="guardando">
-            <option v-for="u in usuariosDisponibles" :key="u.id_usuario" :value="u.id_usuario">{{ u.nombre }} ({{ u.usuario }})</option>
-          </select>
-          <p class="hint">Ctrl/Cmd para elegir varios.
-            {{ usuariosDisponibles.length ? `${usuariosDisponibles.length} usuarios sin vincular.` : 'No se pudo cargar la lista de usuarios.' }}</p>
-          <button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px"
-            :disabled="guardando || !observadoresSel.length" @click="agregarObservadoresSeleccionados">
-            + Agregar observadores
-          </button>
+          <input class="input" type="search" v-model="obsBusca"
+            placeholder="Buscar observador por nombre o usuario…" :disabled="guardando" />
+          <p class="hint" v-if="!obsBusca.trim()">
+            Escriba el nombre para buscar entre los {{ observadoresFiltrados.length }} observadores registrados.
+          </p>
+
+          <div v-if="obsBusca.trim() && observadoresFiltrados.length" class="esc-lista" style="margin-top:8px">
+            <div v-for="u in observadoresFiltrados" :key="u.id_usuario" class="wiz-registro-item">
+              <div class="wiz-registro-txt">
+                {{ u.nombre || u.usuario }}
+                <span class="hint" style="display:inline;margin-left:6px">@{{ u.usuario }}</span>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="guardando"
+                @click="agregarObservador(u)">+ Agregar</button>
+            </div>
+          </div>
+          <p class="hint" v-else-if="obsBusca.trim() && !observadoresFiltrados.length">Ningún observador coincide con «{{ obsBusca }}».</p>
         </div>
       </div>
 
@@ -202,7 +228,7 @@ import client from '../../api/client'
         `id_escenario_off` existentes (verificado contra la API el 04/10/2026).
 
    Escenarios de un bloque YA guardado → endpoints anidados:
-        POST   /{id}/item/{id_item}/escenario?id_escenario=&probabilidad=
+         POST   /{id}/item/{id_item}/escenario?id_escenario=&confianza=
         DELETE /{id}/item/{id_item}/escenario/{id_escenario}
 
    Observadores → POST /sinb/pronostico/{id}/observadores y
@@ -278,7 +304,7 @@ interface BloqueRow {
   escenariosCat: any[]
   cargandoEsc: boolean
   escenarios: any[]
-  pend: { id_escenario: string; probabilidad: number | null }
+  pend: { id_escenario: string; confianza: string }
 }
 
 const bloques = ref<BloqueRow[]>([])
@@ -286,11 +312,28 @@ const bloques = ref<BloqueRow[]>([])
 const estructuraCambiada = ref(false)
 
 const observadoresGuardados = ref<any[]>([])
-const observadoresSel = ref<number[]>([])
+const recomendaciones = ref<any[]>([])
+/** Búsqueda de observadores (rol Observador = 13) — mismo criterio que el modal. */
+const obsBusca = ref('')
 
-const usuariosDisponibles = computed(() =>
-  usuarios.value.filter((u) => !observadoresGuardados.value.some((o) => Number(o.id_usuario) === Number(u.id_usuario)))
-)
+/** Usuarios con rol Observador (13); si la lista no trae roles se muestran todos. */
+const observadoresCatalogo = computed(() => {
+  const us = usuarios.value as any[]
+  const obs = us.filter((u) => Number(u?.id_rol) === 13)
+  return obs.length ? obs : us
+})
+
+const observadoresFiltrados = computed(() => {
+  const q = obsBusca.value.trim().toLowerCase()
+  return observadoresCatalogo.value.filter((u) =>
+    !observadoresGuardados.value.some((o) => Number(o.id_usuario) === Number(u.id_usuario)) &&
+    (!q ||
+      String(u.nombre ?? '').toLowerCase().includes(q) ||
+      String(u.usuario ?? '').toLowerCase().includes(q) ||
+      String(u.celular ?? '').includes(q) ||
+      String(u.carnet ?? '').toLowerCase().includes(q))
+  )
+})
 
 const faltantes = computed(() => {
   const f: string[] = []
@@ -327,7 +370,7 @@ function nuevoBloque(idCategoria = ''): BloqueRow {
     escenariosCat: [],
     cargandoEsc: false,
     escenarios: [],
-    pend: { id_escenario: '', probabilidad: null }
+    pend: { id_escenario: '', confianza: '' }
   }
 }
 
@@ -343,7 +386,7 @@ async function cargarEscenarios(b: BloqueRow) {
 
 function onCategoria(b: BloqueRow) {
   b.escenarios = []
-  b.pend = { id_escenario: '', probabilidad: null }
+  b.pend = { id_escenario: '', confianza: '' }
   if (b.id_categoria && !b.nuevo) estructuraCambiada.value = true
   cargarEscenarios(b)
 }
@@ -385,13 +428,14 @@ async function cargarDetalle(id: string) {
       id: s.id,
       id_escenario_off: s.id_escenario_off,
       id_escenario: s.id_escenario,
-      probabilidad: s.probabilidad ?? 0
+      confianza: s.confianza ?? ''
     })),
-    pend: { id_escenario: '', probabilidad: null }
+    pend: { id_escenario: '', confianza: '' }
   }))
   if (!bloques.value.length) bloques.value = [nuevoBloque()]
 
   observadoresGuardados.value = Array.isArray(obj.observadores) ? obj.observadores : []
+  recomendaciones.value = Array.isArray(obj.recomendaciones) ? obj.recomendaciones : []
 
   await Promise.all(bloques.value.map((b) => cargarEscenarios(b)))
 }
@@ -411,23 +455,22 @@ function quitarBloque(i: number) {
 
 /** Escenario: en un bloque ya guardado se aplica YA; en un bloque nuevo, al guardar. */
 async function agregarEscenario(b: BloqueRow) {
-  if (!b.pend.id_escenario || b.pend.probabilidad == null) return
-  const p = Number(b.pend.probabilidad)
-  if (!(p >= 0 && p <= 100)) return
+  if (!b.pend.id_escenario) return
   if (b.escenarios.some((s) => s.id_escenario === b.pend.id_escenario)) return
+  const conf = b.pend.confianza
   const fila = {
     id: undefined as string | undefined,
     id_escenario_off: generarIdOffline(),
     id_escenario: b.pend.id_escenario,
-    probabilidad: p
+    confianza: conf
   }
   if (!b.nuevo && b.id && esEdicion.value) {
     try {
-      await crearEscenario(idActual.value, b.id, fila.id_escenario, p)
+      await crearEscenario(idActual.value, b.id, fila.id_escenario, conf || null)
     } catch (e) { error.value = mensajeError(e); return }
   }
   b.escenarios.push(fila)
-  b.pend = { id_escenario: '', probabilidad: null }
+  b.pend = { id_escenario: '', confianza: '' }
 }
 
 async function quitarEscenario(b: BloqueRow, i: number) {
@@ -442,20 +485,17 @@ async function quitarEscenario(b: BloqueRow, i: number) {
 
 /* ═══ Observadores (aplicación inmediata) ═══ */
 
-async function agregarObservadoresSeleccionados() {
-  if (!observadoresSel.value.length) return
+async function agregarObservador(u: any) {
+  if (!u) return
+  const id = Number(u.id_usuario)
+  if (observadoresGuardados.value.some((o) => Number(o.id_usuario) === id)) return
   guardando.value = true
   error.value = ''
   try {
-    await agregarObservadores(idActual.value, 'estacional', observadoresSel.value.map(Number))
-    for (const id of observadoresSel.value) {
-      const u = usuarios.value.find((x) => Number(x.id_usuario) === Number(id))
-      if (u && !observadoresGuardados.value.some((o) => Number(o.id_usuario) === Number(id))) {
-        observadoresGuardados.value.push({ id_usuario: id, nombre: u.nombre, usuario: u.usuario, confianza: null })
-      }
-    }
-    observadoresSel.value = []
-    ok.value = 'Observadores agregados ✓'
+    await agregarObservadores(idActual.value, 'estacional', [id])
+    observadoresGuardados.value.push({ id_usuario: id, nombre: u.nombre, usuario: u.usuario })
+    obsBusca.value = ''
+    ok.value = 'Observador agregado ✓'
     setTimeout(() => (ok.value = ''), 2500)
   } catch (e) { error.value = mensajeError(e) } finally { guardando.value = false }
 }
@@ -500,7 +540,7 @@ async function guardar() {
         id_escenarios: b.escenarios.map((s) => ({
           ...(s.id_escenario_off ? { id_escenario_off: s.id_escenario_off } : {}),
           id_escenario: s.id_escenario,
-          probabilidad: s.probabilidad
+          ...(s.confianza ? { confianza: s.confianza } : {})
         }))
       }))
     }
@@ -535,7 +575,8 @@ onMounted(async () => {
     const rs = await Promise.allSettled([
       listarCatalogo('/sinb/categoria-pronostico'),
       (async () => {
-        const res = await client.get('/usuarios/', { params: { skip: 0, limit: 100 } })
+        /* GET /usuarios/?id_rol=13 → sólo Observadores locales (spec 1.4.0). */
+        const res = await client.get('/usuarios/', { params: { id_rol: 13, skip: 0, limit: 200 } })
         return extraerLista(res.data)
       })(),
       cargarDetalle(idActual.value)

@@ -398,6 +398,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useCatalogosStore } from '../stores/catalogos'
 import { useAuthStore } from '../stores/auth'
 import { usuariosService } from '../api/usuarios'
+import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import AppIcon from '../components/motoria/AppIcon.vue'
 import type { Usuario } from '../types'
 
@@ -486,11 +487,12 @@ function sort(field: keyof Usuario) {
 const currentPage = ref(1)
 const itemsPerPage = 10
 
-// Filtrado por busqueda
+// Filtrado por busqueda (los usuarios con roles bloqueados 10/11 nunca se listan)
 const filteredBySearch = computed(() => {
-  if (!searchQuery.value) return usuarios.value
+  const visibles = usuarios.value.filter(u => !esRolBloqueado(u.id_rol))
+  if (!searchQuery.value) return visibles
   const q = searchQuery.value.toLowerCase().trim()
-  return usuarios.value.filter(u =>
+  return visibles.filter(u =>
     u.nombre.toLowerCase().includes(q) ||
     u.usuario.toLowerCase().includes(q) ||
     (u.carnet && u.carnet.toLowerCase().includes(q)) ||
@@ -626,7 +628,8 @@ function exportToCSV() {
   link.click()
 }
 
-/* Orden jerarquico: 1 es el nivel maximo y desciende hasta 9 (municipal). */
+/* Orden jerarquico: 1 es el nivel maximo y desciende hasta 9 (municipal).
+   Los roles bloqueados (10 y 11) no se muestran en ningun selector. */
 const roles = computed(() => {
   const base = catalogos.roles.length
     ? catalogos.roles.map(r => ({ id: r.id_rol, nombre: r.nombre }))
@@ -642,6 +645,7 @@ const roles = computed(() => {
         { id: 9, nombre: 'VIDECI Departamental' }
       ]
   return [...base]
+    .filter(r => !esRolBloqueado(r.id) && !esRolNombreBloqueado(r.nombre))
     .sort((a, b) => a.id - b.id)
     .map((r, i) => ({ ...r, orden: i + 1 }))
 })
@@ -840,6 +844,10 @@ async function onProvinciaChange() {
 async function handleSubmit() {
   formError.value = ''
   const nuevoRol = Number(form.id_rol)
+  if (esRolBloqueado(nuevoRol)) {
+    formError.value = 'Ese rol no esta disponible en SINAGERSAT (acceso exclusivo SIN-B).'
+    return
+  }
   const objetivoEsSuperadmin = editingUser.value?.id_rol === 1
   if (!esSuperadmin.value && nuevoRol === 1) {
     formError.value = 'Solo el Superadministrador puede crear o asignar el rol Superadmin.'

@@ -19,7 +19,11 @@ export function iniciarVigilanciaSesion() {
   function expulsarSesion(cerrarSesion: boolean) {
     const auth = useAuthStore()
     if (cerrarSesion) auth.logout()
-    if (window.location.pathname !== '/login') {
+    const path = window.location.pathname
+    /* Usuario dentro del módulo SIN-B: solo se cierra la sesión EDAN,
+       sin sacarlo de /sinb (cada módulo maneja su propia sesión). */
+    if (path.startsWith('/sinb')) return
+    if (path !== '/login') {
       window.location.href = '/login'
     }
   }

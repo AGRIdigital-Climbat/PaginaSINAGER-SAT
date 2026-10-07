@@ -6,19 +6,15 @@
    ═══════════════════════════════════════════════════════════════════ */
 
 export type SeccionSinb =
-  | 'inicio'
   | 'pronostico'
   | 'validacion'
   | 'catalogos'
-  | 'mapa'
-  | 'ndvi'
-  | 'recomendaciones'
   | 'bioindicadores'
   | 'configuracion'
 
 export const SECCIONES: SeccionSinb[] = [
-  'inicio', 'pronostico', 'validacion', 'catalogos',
-  'mapa', 'ndvi', 'recomendaciones', 'bioindicadores', 'configuracion'
+  'pronostico', 'validacion', 'catalogos',
+  'bioindicadores', 'configuracion'
 ]
 
 /** Escrituras /sinb/* en backend: solo superadmin (1) y admin (2). */
@@ -26,7 +22,7 @@ export function puedeEscribir(idRol: number | null | undefined): boolean {
   return idRol === 1 || idRol === 2
 }
 
-/** Validación de pronóstico y recomendaciones: ámbito municipal+. */
+/** Validación de pronóstico: ámbito municipal+. */
 export function puedeValidar(idRol: number | null | undefined): boolean {
   return idRol === 1 || idRol === 2 || idRol === 4 || idRol === 6 || idRol === 8 || idRol === 9
 }
@@ -48,19 +44,19 @@ export function getAlcanceGeo(idRol: number | null | undefined): AlcanceGeo {
 }
 
 /**
- * Secciones visibles para el rol (9 claves internas; el sidebar agrupa
+ * Secciones visibles para el rol (5 claves internas; el sidebar agrupa
  * los catálogos dentro de **Configuración** — ver §4 de TAREAS_SINB):
  * - **1 (superadmin): SIEMPRE todas — ve todo, sin excepción.**
- * - 2 (admin): las 9 + CRUD completo.
- * - 4,6,8 (UGR/municipal): las 9 (captura + validación, alcance a su municipio).
- * - 3,5,7,9: sin Validación ni Recomendaciones (lectura/captura).
- * - resto: Inicio, Pronóstico, Catálogos, Bioindicadores, Configuración.
+ * - 2 (admin): las 5 + CRUD completo.
+ * - 4,6,8 (UGR/municipal): las 5 (captura + validación, alcance a su municipio).
+ * - 3,5,7,9: sin Validación (lectura/captura).
+ * - resto: Pronóstico, Catálogos, Bioindicadores, Configuración.
  */
 export function seccionesVisibles(idRol: number | null | undefined): SeccionSinb[] {
   // Superadmin: acceso total garantizado (cualquier cambio futuro de la matriz no lo afecta).
   if (idRol === 1) return [...SECCIONES]
 
-  if (idRol == null) return ['inicio', 'pronostico', 'catalogos', 'bioindicadores', 'configuracion']
+  if (idRol == null) return ['pronostico', 'catalogos', 'bioindicadores', 'configuracion']
 
   const admin = puedeEscribir(idRol)
   const municipal = puedeValidar(idRol)
@@ -69,19 +65,19 @@ export function seccionesVisibles(idRol: number | null | undefined): SeccionSinb
 
   if ([3, 5, 7, 9].includes(idRol)) {
     return [
-      'inicio', 'pronostico', 'catalogos',
-      'mapa', 'ndvi', 'bioindicadores', 'configuracion'
+      'pronostico', 'catalogos',
+      'bioindicadores', 'configuracion'
     ]
   }
 
-  return ['inicio', 'pronostico', 'catalogos', 'bioindicadores', 'configuracion']
+  return ['pronostico', 'catalogos', 'bioindicadores', 'configuracion']
 }
 
 export function puedeVer(idRol: number | null | undefined, seccion: SeccionSinb): boolean {
   return seccionesVisibles(idRol).includes(seccion)
 }
 
-/** Ruta inicial tras el login SIN-B. */
+/** Ruta inicial tras el login SIN-B (pantalla por defecto, para todos). */
 export function rutaInicio(): string {
-  return '/sinb/panel'
+  return '/sinb/registrar'
 }

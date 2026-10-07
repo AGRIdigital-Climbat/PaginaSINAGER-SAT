@@ -51,11 +51,12 @@ export interface Significado extends BaseCat {
 export interface ZonaGeografica extends BaseCat {}
 export interface CampoPronostico extends BaseCat {}
 export interface Escenario extends BaseCat {
+  /** Spec 1.4.0: los escenarios ahora llevan confianza ALTA|MEDIA|BAJA
+   *  (el campo `probabilidad` 0-100 quedó obsoleto y se tolera en lectura). */
+  confianza?: string | null
   probabilidad?: number | null
   es_seleccionado?: boolean
 }
-export interface DimensionRecomendacion extends BaseCat {}
-export interface CategoriaComportamiento extends BaseCat {}
 
 /* ── Evidencias de campo (galería de bioindicadores) ── */
 export type Presencia = 'PRESENTE' | 'AUSENTE' | 'NO_OBSERVADO'
@@ -172,19 +173,6 @@ export interface ObservadorIndice {
   [k: string]: any
 }
 
-/* ── Recomendaciones ── */
-export interface RecomendacionLocal {
-  id?: string | number
-  texto?: string
-  recomendacion?: string
-  fk_id_dimension?: string | number | null
-  dimension?: string
-  fk_id_municipio?: number | null
-  codigo_comunidad?: string | null
-  fecha?: string
-  [k: string]: any
-}
-
 /* ── Galería / bioindicadores ── */
 export interface Evidencia {
   id?: string | number
@@ -225,7 +213,6 @@ export interface Envolvente<T> {
 /* ── Panel ── */
 export interface PanelKpis {
   evidencias: number
-  recomendaciones: number
   pronosticosEstacionales: number
   pronosticosTemporales: number
   avisosActivos: number

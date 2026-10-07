@@ -4,7 +4,34 @@ import type { TokenResponse, Usuario } from '../types'
 
 export const authService = {
   async login(usuario: string, contrasena: string): Promise<TokenResponse> {
-    const { data } = await api.post('/auth/login', { usuario, contrasena })
+    /* Login SIEMPRE fresco: sin Authorization viejo, sin cache del navegador
+       y con un reintento si el servidor responde 200 pero sin token. */
+    const cfg = {
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache'
+      },
+      // @ts-ignore — evita que un axios/adapter cachee la respuesta
+      cache: 'no-store'
+    }
+
+    let data: any = null
+    let intento = 0
+    while (true) {
+      intento++
+      const res = await api.post('/auth/login', { usuario, contrasena }, cfg)
+      data = res.data
+      const bruto = data?.data ?? data
+      const token = bruto?.access_token || bruto?.token || bruto?.accessToken || data?.access_token
+      if (token) break
+      if (intento >= 2) {
+        const msg = data?.success === false && (data?.message || data?.detail)
+          ? String(data.message || data.detail)
+          : 'No se recibio token de autenticacion del servidor'
+        throw new Error(msg)
+      }
+      // 200 sin token → respuesta incompleta/cacheada: se reintenta una vez.
+    }
 
     const raw = data.data || data
 

@@ -1,17 +1,9 @@
 <template>
-  <div class="sinb-perfil">
-    <div class="sinb-page-header">
+  <div class="perfil-page">
+    <div class="page-header">
       <div>
-        <p class="sinb-kicker">Configuración · SIN-B</p>
-        <h1 class="sinb-page-title">Mi perfil</h1>
-        <p class="sinb-page-sub">Datos de cuenta, contacto y alcance geográfico — rol {{ rolTexto }}</p>
-      </div>
-      <div class="sinb-page-actions">
-        <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
-        <span class="sinb-badge" :class="activo ? 'sinb-badge-verde' : 'sinb-badge-sindato'">
-          {{ activo ? 'Cuenta activa' : 'Cuenta inactiva' }}
-        </span>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="cargando" @click="cargar">Actualizar</button>
+        <h1 class="page-title">Mi Perfil</h1>
+        <p class="page-subtitle">Gestione su información personal — rol {{ rolTexto }}</p>
       </div>
     </div>
 
@@ -21,147 +13,176 @@
       <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="cargar">Reintentar</button>
     </div>
 
-    <!-- ═══ Datos en tarjetas ═══ -->
-    <div class="perfil-cartas">
-      <div class="perfil-carta">
-        <div class="perfil-carta-head">
-          <span class="perfil-avatar">{{ iniciales }}</span>
-          <div>
-            <p class="perfil-nombre">{{ dato(nombreUsuario) }}</p>
-            <p class="perfil-sub">@{{ dato(cuentaUsuario) }} · {{ rolTexto }}</p>
+    <div class="perfil-layout">
+      <div class="perfil-main">
+        <!-- Cabecera con fondo en degradado + avatar -->
+        <div class="profile-card">
+          <div class="profile-header-bg"></div>
+          <div class="profile-avatar-section">
+            <div class="profile-avatar">{{ iniciales }}</div>
+            <div class="profile-identity">
+              <h2>{{ dato(nombreUsuario) }}</h2>
+              <p>{{ rolTexto }} | @{{ dato(cuentaUsuario) }}</p>
+            </div>
           </div>
         </div>
-        <div class="perfil-filas">
-          <div><p class="sinb-field-label">Identificador</p><p class="sinb-field-value">{{ dato(idUsuario) }}</p></div>
-          <div><p class="sinb-field-label">Cargo</p><p class="sinb-field-value">{{ dato(cargo) }}</p></div>
-          <div><p class="sinb-field-label">Carnet de identidad</p><p class="sinb-field-value">{{ dato(carnet) }}</p></div>
-          <div><p class="sinb-field-label">Estado</p><p class="sinb-field-value">{{ activo ? 'Activo' : 'Inactivo' }}</p></div>
+
+        <!-- ═══ Solo lectura ═══ -->
+        <div class="card" v-if="!editing">
+          <div class="card-header">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <h3>Información personal</h3>
+            <button class="btn btn-primary btn-sm" style="margin-left:auto" :disabled="cargando" @click="startEdit">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Editar
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="info-grid">
+              <div class="info-block">
+                <label>Nombre completo</label>
+                <span>{{ dato(nombreUsuario) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Carnet de identidad</label>
+                <span>{{ dato(carnet) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Correo electrónico</label>
+                <span>{{ dato(correo) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Celular</label>
+                <span>{{ dato(celular) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Cargo</label>
+                <span>{{ dato(cargo) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Comunidad</label>
+                <span>{{ dato(comunidad) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Departamento</label>
+                <span>{{ dato(departamento) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Provincia</label>
+                <span>{{ dato(provincia) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Municipio</label>
+                <span>{{ dato(municipio) }}</span>
+              </div>
+              <div class="info-block">
+                <label>Rol</label>
+                <span class="badge badge-primary">{{ rolTexto }}</span>
+              </div>
+            </div>
+            <div class="perfil-meta">
+              <span>Usuario: <strong>@{{ dato(cuentaUsuario) }}</strong></span>
+              <span>Identificador: <strong>{{ dato(idUsuario) }}</strong></span>
+              <span>Estado: <strong>{{ activo ? 'Activo' : 'Inactivo' }}</strong></span>
+              <span>Alcance de lectura: <strong>{{ textoAlcance }}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══ Edición ═══ -->
+        <div class="card" v-else>
+          <div class="card-header">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <h3>Editar perfil</h3>
+          </div>
+          <div class="card-body">
+            <div class="edit-form">
+              <div class="section-divider"><span>Datos personales</span></div>
+              <div class="form-grid">
+                <div class="input-group">
+                  <label>Nombre completo</label>
+                  <input v-model="editForm.nombre" type="text" class="input" placeholder="Ej. María Elena Quispe Mamani" />
+                </div>
+                <div class="input-group">
+                  <label>Carnet de identidad</label>
+                  <input v-model="editForm.carnet" type="text" class="input" placeholder="Ej. 6543210 LP" />
+                </div>
+                <div class="input-group">
+                  <label>Correo electrónico</label>
+                  <input v-model="editForm.correo" type="email" class="input" placeholder="Ej. maria.quispe@correo.gob.bo" />
+                </div>
+                <div class="input-group">
+                  <label>Celular</label>
+                  <input v-model="editForm.celular" type="tel" class="input" placeholder="Ej. 71234567" />
+                </div>
+                <div class="input-group">
+                  <label>Cargo</label>
+                  <input v-model="editForm.cargo" type="text" class="input" placeholder="Ej. Observador comunitario" />
+                </div>
+                <div class="input-group">
+                  <label>Comunidad</label>
+                  <input v-model="editForm.comunidad" type="text" class="input" placeholder="Ej. Sapecho" />
+                </div>
+              </div>
+
+              <div class="section-divider"><span>Ubicación geográfica</span></div>
+              <div class="form-grid">
+                <div class="input-group">
+                  <label>Departamento</label>
+                  <select class="input" v-model="editForm.id_departamento" @change="onDepartamentoChange">
+                    <option :value="null">— Sin departamento —</option>
+                    <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label>Provincia</label>
+                  <select class="input" v-model="editForm.id_provincia" :disabled="!editForm.id_departamento" @change="onProvinciaChange">
+                    <option :value="null">— Sin provincia —</option>
+                    <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+                  </select>
+                </div>
+                <div class="input-group">
+                  <label>Municipio</label>
+                  <select class="input" v-model="editForm.id_municipio" :disabled="!editForm.id_provincia || !editForm.id_departamento">
+                    <option :value="null">— Sin municipio —</option>
+                    <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="edit-actions">
+                <button class="btn btn-secondary" @click="cancelEdit">Cancelar</button>
+                <button class="btn btn-primary" @click="saveProfile" :disabled="guardando || faltantes.length > 0">
+                  <span v-if="guardando" class="loading-spinner"></span>
+                  <span v-else>Guardar Cambios</span>
+                </button>
+              </div>
+
+              <p class="hint" v-if="faltantes.length">Para guardar le falta: <strong>{{ faltantes.join(' · ') }}</strong></p>
+              <div v-if="saveSuccess" class="alert alert-success">Perfil actualizado correctamente</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="perfil-carta">
-        <p class="perfil-carta-titulo">Contacto</p>
-        <div class="perfil-filas">
-          <div><p class="sinb-field-label">Correo electrónico</p><p class="sinb-field-value">{{ dato(correo) }}</p></div>
-          <div><p class="sinb-field-label">Celular</p><p class="sinb-field-value">{{ dato(celular) }}</p></div>
-          <div><p class="sinb-field-label">Comunidad</p><p class="sinb-field-value">{{ dato(comunidad) }}</p></div>
-          <div><p class="sinb-field-label">Usuario</p><p class="sinb-field-value">{{ dato(cuentaUsuario) }}</p></div>
+      <div class="perfil-sidebar">
+        <div class="card">
+          <div class="card-body">
+            <h3 class="perfil-acc-titulo">Acciones</h3>
+            <div class="perfil-acc-lista">
+              <button class="btn btn-ghost" style="width:100%" :disabled="cargando || guardando" @click="cargar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+                Actualizar ficha
+              </button>
+              <button class="btn btn-danger" style="width:100%" @click="handleLogout">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Cerrar sesión
+              </button>
+            </div>
+            <p class="perfil-acc-nota">Se limpiarán <code>sinb_token</code> y <code>sinb_user</code> de este dispositivo.</p>
+          </div>
         </div>
       </div>
-
-      <div class="perfil-carta">
-        <p class="perfil-carta-titulo">Alcance geográfico</p>
-        <div class="perfil-filas">
-          <div><p class="sinb-field-label">Departamento</p><p class="sinb-field-value">{{ dato(departamento) }}</p></div>
-          <div><p class="sinb-field-label">Provincia</p><p class="sinb-field-value">{{ dato(provincia) }}</p></div>
-          <div><p class="sinb-field-label">Municipio</p><p class="sinb-field-value">{{ dato(municipio) }}</p></div>
-          <div><p class="sinb-field-label">Comunidad</p><p class="sinb-field-value">{{ dato(comunidad) }}</p></div>
-        </div>
-        <p class="perfil-alcance">Alcance de lectura: <strong>{{ textoAlcance }}</strong></p>
-      </div>
-    </div>
-
-    <div v-if="ok" class="wiz-ok" style="margin:16px 0">{{ ok }}</div>
-
-    <!-- ═══ Formulario editable (mismo patrón vertical que TemporalesFormView) ═══ -->
-    <div class="wiz-card">
-      <p class="sinb-kicker">Editar mis datos</p>
-      <p class="perfil-form-sub">Solo datos personales y geografía — la contraseña, el rol y el estado los administra el equipo de sistemas.</p>
-
-      <div class="wiz-fields">
-        <div class="wiz-field">
-          <label>1. Nombre completo <span class="req">*</span></label>
-          <input type="text" class="input" v-model="form.nombre" placeholder="Ej. María Elena Quispe Mamani" />
-          <p class="hint">Como aparece en su carnet de identidad. Ej. “Juan Carlos Rojas Pérez”.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>2. Correo electrónico</label>
-          <input type="email" class="input" v-model="form.correo" placeholder="Ej. maria.quispe@correo.gob.bo" />
-          <p class="hint">Donde recibirá las notificaciones de SIN-B. Ej. nombre@dominio.gob.bo.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>3. Celular</label>
-          <input type="text" class="input" v-model="form.celular" placeholder="Ej. 71234567" />
-          <p class="hint">Nueve dígitos con lada sin espacios. Ej. 71234567.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>4. Carnet de identidad</label>
-          <input type="text" class="input" v-model="form.carnet" placeholder="Ej. 6543210 LP" />
-          <p class="hint">Número y extensión del CI. Ej. 6543210 LP.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>5. Cargo</label>
-          <input type="text" class="input" v-model="form.cargo" placeholder="Ej. Técnico meteorólogo" />
-          <p class="hint">Función que desempeña en la institución. Ej. “Observador comunitario”.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>6. Comunidad</label>
-          <input type="text" class="input" v-model="form.comunidad" placeholder="Ej. San Juan de Corocoro" />
-          <p class="hint">Nombre de la comunidad con la que se identifica. Ej. “Sapecho”.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>7. Departamento</label>
-          <select class="input" v-model="form.id_departamento" @change="onDepartamentoChange">
-            <option :value="null">— Sin departamento —</option>
-            <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
-          </select>
-          <p class="hint">Departamento donde trabaja. Ej. La Paz.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>8. Provincia</label>
-          <select class="input" v-model="form.id_provincia" :disabled="!form.id_departamento" @change="onProvinciaChange">
-            <option :value="null">— Sin provincia —</option>
-            <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
-          </select>
-          <p class="hint">Se carga al elegir el departamento. Ej. Aroma.</p>
-        </div>
-
-        <div class="wiz-field">
-          <label>9. Municipio</label>
-          <select class="input" v-model="form.id_municipio" :disabled="!form.id_provincia || !form.id_departamento">
-            <option :value="null">— Sin municipio —</option>
-            <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
-          </select>
-          <p class="hint">Se carga al elegir la provincia. Ej. Sajama.</p>
-        </div>
-      </div>
-
-      <div class="wizard-nav">
-        <button type="button" class="btn btn-ghost" :disabled="guardando" @click="restaurar">Descartar cambios</button>
-        <div class="wiz-nav-right">
-          <p class="wiz-falta" v-if="faltantes.length">Para guardar le falta: <strong>{{ faltantes.join(' · ') }}</strong></p>
-          <p class="wiz-falta wiz-falta-ok" v-else>✓ Listo para guardar</p>
-          <button type="button" class="btn btn-primary" :disabled="guardando || faltantes.length > 0" @click="guardar">
-            {{ guardando ? 'Guardando…' : 'Guardar cambios' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ═══ Cerrar sesión ═══ -->
-    <div class="perfil-salir">
-      <div>
-        <p class="perfil-salir-titulo">Cerrar sesión</p>
-        <p class="perfil-salir-texto">
-          Se limpiarán los datos locales de la sesión (<code>sinb_token</code> / <code>sinb_user</code>) de este
-          dispositivo y volverá a la pantalla de acceso de SIN-B.
-        </p>
-      </div>
-      <button type="button" class="btn btn-ghost" @click="cerrarSesion">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
-        </svg>
-        Cerrar sesión
-      </button>
     </div>
   </div>
 </template>
@@ -176,11 +197,16 @@ import { SINB_STORAGE_TOKEN, SINB_STORAGE_USER } from '../api/client'
 import { mensajeError } from '../api/env'
 import { getAlcanceGeo } from '../utils/roles'
 
-/* ═══ C12 — Mi perfil (funcional).
-   GET  /usuarios/{id}  → UsuarioResponse (datos + departamento/provincia/municipio/rol anidados).
-   PUT  /usuarios/{id}  → PerfilUpdate: nombre, celular, carnet, comunidad, correo,
-                          cargo, id_departamento, id_provincia, id_municipio.
-   Cerrar sesión: replicar la lógica de SinbLayout (limpiar sinb_token/sinb_user). ═══ */
+/* ═══ C12 — Mi perfil con el DISEÑO de SINAGERSAT (src/views/PerfilView.vue)
+   trasladado a SIN-B: cabecera con fondo en degradado + avatar, tarjeta de
+   «Información personal» con botón Editar, formulario por secciones
+   (Datos personales · Ubicación geográfica) y sidebar «Acciones».
+
+   Lógica SIN-B intacta:
+   GET  /usuarios/{id}  → UsuarioResponse (datos + territorio + rol anidados)
+   PUT  /usuarios/{id}  → PerfilUpdate: nombre, celular, carnet, comunidad,
+                          correo, cargo, id_departamento, id_provincia, id_municipio
+   (la contraseña, el rol y el estado los administra Sistemas). ═══ */
 
 const router = useRouter()
 const auth = useSinbAuthStore()
@@ -189,10 +215,11 @@ const catalogos = useCatalogosStore()
 const cargando = ref(false)
 const guardando = ref(false)
 const error = ref('')
-const ok = ref('')
+const editing = ref(false)
+const saveSuccess = ref(false)
 const usuario = ref<any>(null)
 
-const form = reactive({
+const editForm = reactive({
   nombre: '',
   correo: '',
   celular: '',
@@ -206,7 +233,7 @@ const form = reactive({
 
 const idUsuario = computed(() => usuario.value?.id_usuario ?? auth.user.userId ?? null)
 
-/* ─── Datos en tarjetas (defensivos: servidor → store → —) ─── */
+/* ─── Datos (defensivos: servidor → store → —) ─── */
 function dato(v: any, alt = '—') { return v != null && v !== '' ? String(v) : alt }
 
 const nombreUsuario = computed(() => usuario.value?.nombre ?? auth.nombre)
@@ -251,23 +278,23 @@ function nombreTerritorio(o: any): string {
 
 const faltantes = computed(() => {
   const f: string[] = []
-  if (!String(form.nombre ?? '').trim()) f.push('Nombre completo')
-  if (form.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim())) f.push('Correo inválido')
+  if (!String(editForm.nombre ?? '').trim()) f.push('Nombre completo')
+  if (editForm.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.correo.trim())) f.push('Correo inválido')
   return f
 })
 
 /* ─── Carga ─── */
 function volcarForm() {
   const u = usuario.value ?? {}
-  form.nombre = u.nombre ?? auth.nombre ?? ''
-  form.correo = u.correo ?? ''
-  form.celular = u.celular ?? ''
-  form.carnet = u.carnet ?? ''
-  form.cargo = u.cargo ?? ''
-  form.comunidad = u.comunidad ?? auth.comunidad ?? ''
-  form.id_departamento = numero(u.id_departamento ?? auth.idDepartamento)
-  form.id_provincia = numero(u.id_provincia ?? auth.idProvincia)
-  form.id_municipio = numero(u.id_municipio ?? auth.idMunicipio)
+  editForm.nombre = u.nombre ?? auth.nombre ?? ''
+  editForm.correo = u.correo ?? ''
+  editForm.celular = u.celular ?? ''
+  editForm.carnet = u.carnet ?? ''
+  editForm.cargo = u.cargo ?? ''
+  editForm.comunidad = u.comunidad ?? auth.comunidad ?? ''
+  editForm.id_departamento = numero(u.id_departamento ?? auth.idDepartamento)
+  editForm.id_provincia = numero(u.id_provincia ?? auth.idProvincia)
+  editForm.id_municipio = numero(u.id_municipio ?? auth.idMunicipio)
 }
 
 function numero(v: any): number | null {
@@ -280,7 +307,6 @@ async function cargar() {
   const id = idUsuario.value
   cargando.value = true
   error.value = ''
-  ok.value = ''
   try {
     if (id == null) {
       error.value = 'No se pudo identificar la cuenta en este dispositivo. Cierre sesión y vuelva a ingresar.'
@@ -292,7 +318,13 @@ async function cargar() {
     usuario.value = Array.isArray(data) ? (data[0] ?? null) : data
     if (!usuario.value) error.value = 'El servidor devolvió una ficha de usuario vacía.'
     volcarForm()
-    await cargarTerritorio()
+    await catalogos.fetchDepartamentos()
+    const d = editForm.id_departamento
+    const p = editForm.id_provincia
+    if (d) {
+      await catalogos.fetchProvincias(d)
+      if (p) await catalogos.fetchMunicipios(p, d)
+    }
   } catch (e) {
     error.value = mensajeError(e)
     volcarForm()
@@ -301,42 +333,39 @@ async function cargar() {
   }
 }
 
-/** Precarga de la cascada Departamento → Provincia → Municipio. */
-async function cargarTerritorio() {
-  await catalogos.fetchDepartamentos()
-  const d = form.id_departamento
-  const p = form.id_provincia
-  if (d) {
-    await catalogos.fetchProvincias(d)
-    if (p) await catalogos.fetchMunicipios(p, d)
-  }
+/* ─── Edición ─── */
+function startEdit() {
+  volcarForm()
+  editing.value = true
+  saveSuccess.value = false
+  error.value = ''
+}
+
+function cancelEdit() {
+  editing.value = false
+  saveSuccess.value = false
+  error.value = ''
+  volcarForm()
 }
 
 async function onDepartamentoChange() {
-  form.id_provincia = null
-  form.id_municipio = null
+  editForm.id_provincia = null
+  editForm.id_municipio = null
   catalogos.provincias = []
   catalogos.municipios = []
-  const d = form.id_departamento
+  const d = editForm.id_departamento
   if (d) await catalogos.fetchProvincias(d)
 }
 
 async function onProvinciaChange() {
-  form.id_municipio = null
+  editForm.id_municipio = null
   catalogos.municipios = []
-  const p = form.id_provincia
-  const d = form.id_departamento
+  const p = editForm.id_provincia
+  const d = editForm.id_departamento
   if (p && d) await catalogos.fetchMunicipios(p, d)
 }
 
-function restaurar() {
-  volcarForm()
-  ok.value = ''
-  error.value = ''
-}
-
-/* ─── Guardar (PUT /usuarios/{id}) ─── */
-async function guardar() {
+async function saveProfile() {
   if (faltantes.value.length) return
   const id = idUsuario.value
   if (id == null) {
@@ -345,32 +374,28 @@ async function guardar() {
   }
   guardando.value = true
   error.value = ''
-  ok.value = ''
+  saveSuccess.value = false
   const body: PerfilUpdate = {
-    nombre: form.nombre.trim() || null,
-    correo: form.correo.trim() || null,
-    celular: form.celular.trim() || null,
-    carnet: form.carnet.trim() || null,
-    cargo: form.cargo.trim() || null,
-    comunidad: form.comunidad.trim() || null,
-    id_departamento: form.id_departamento,
-    id_provincia: form.id_provincia,
-    id_municipio: form.id_municipio
+    nombre: editForm.nombre.trim() || null,
+    correo: editForm.correo.trim() || null,
+    celular: editForm.celular.trim() || null,
+    carnet: editForm.carnet.trim() || null,
+    cargo: editForm.cargo.trim() || null,
+    comunidad: editForm.comunidad.trim() || null,
+    id_departamento: editForm.id_departamento,
+    id_provincia: editForm.id_provincia,
+    id_municipio: editForm.id_municipio
   }
   try {
     const data: any = await actualizarPerfil(id, body)
     const resp = Array.isArray(data) ? (data[0] ?? null) : data
     if (resp && typeof resp === 'object') usuario.value = resp
     else usuario.value = { ...(usuario.value ?? {}), ...body }
-    ok.value = 'Perfil actualizado ✓'
     refrescarSesion()
-    const d = form.id_departamento
-    const p = form.id_provincia
-    await catalogos.fetchDepartamentos(true)
-    if (d) {
-      await catalogos.fetchProvincias(d)
-      if (p) await catalogos.fetchMunicipios(p, d)
-    }
+    editing.value = false
+    saveSuccess.value = true
+    setTimeout(() => { saveSuccess.value = false }, 3000)
+    await cargar()
   } catch (e) {
     error.value = mensajeError(e)
   } finally {
@@ -381,11 +406,11 @@ async function guardar() {
 /** Sincroniza el store y localStorage con los datos recién guardados. */
 function refrescarSesion() {
   const u = usuario.value ?? {}
-  auth.user.nombre = u.nombre ?? form.nombre
-  auth.user.comunidad = u.comunidad ?? form.comunidad
-  auth.user.idDepartamento = numero(u.id_departamento ?? form.id_departamento)
-  auth.user.idProvincia = numero(u.id_provincia ?? form.id_provincia)
-  auth.user.idMunicipio = numero(u.id_municipio ?? form.id_municipio)
+  auth.user.nombre = u.nombre ?? editForm.nombre
+  auth.user.comunidad = u.comunidad ?? editForm.comunidad
+  auth.user.idDepartamento = numero(u.id_departamento ?? editForm.id_departamento)
+  auth.user.idProvincia = numero(u.id_provincia ?? editForm.id_provincia)
+  auth.user.idMunicipio = numero(u.id_municipio ?? editForm.id_municipio)
   try {
     localStorage.setItem(SINB_STORAGE_USER, JSON.stringify(auth.user))
   } catch {
@@ -393,9 +418,9 @@ function refrescarSesion() {
   }
 }
 
-/* ─── Cerrar sesión (misma lógica que SinbLayout) ─── */
-function cerrarSesion() {
-  const confirmar = window.confirm('¿Cerrar sesión en SIN-B? Se limpiarán los datos locales de la sesión.')
+/* ─── Cerrar sesión ─── */
+function handleLogout() {
+  const confirmar = window.confirm('¿Está seguro que desea cerrar sesión? Se limpiarán los datos locales de la sesión.')
   if (!confirmar) return
   auth.logout()
   localStorage.removeItem(SINB_STORAGE_TOKEN)
@@ -405,55 +430,196 @@ function cerrarSesion() {
 
 onMounted(() => {
   auth.asegurarCargado()
-  cargar()
+  void cargar()
 })
 </script>
 
 <style scoped>
-.sinb-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sinb-accent, #15803d); margin: 0 0 4px; }
+.perfil-page { max-width: 1400px; margin: 0 auto; }
 
-/* Tarjetas de datos */
-.perfil-cartas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.perfil-carta {
-  background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb);
-  border-radius: var(--radius-lg, 16px); padding: 18px 20px;
-  display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 3px rgba(9, 13, 20, 0.04);
+.perfil-layout {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 24px;
+  align-items: start;
 }
-.perfil-carta-titulo { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-400, #9ca3af); margin: 0; }
-.perfil-carta-head { display: flex; align-items: center; gap: 12px; }
-.perfil-avatar {
-  width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0;
+
+.profile-card {
+  background: var(--white, #fff);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--shadow, 0 1px 3px rgba(0,0,0,.06));
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.profile-header-bg {
+  height: 80px;
+  background: linear-gradient(135deg, var(--sinb-700, #15803d), var(--sinb, #2ecc71));
+}
+
+.profile-avatar-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 24px 24px;
+  margin-top: -36px;
+}
+
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
   background: linear-gradient(135deg, var(--sinb, #2ecc71), var(--sinb-700, #15803d));
-  color: var(--white, #fff); display: flex; align-items: center; justify-content: center;
-  font-size: 15px; font-weight: 800;
+  color: var(--white, #fff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 800;
+  border: 4px solid var(--white, #fff);
+  box-shadow: var(--shadow, 0 1px 3px rgba(0,0,0,.06));
+  flex-shrink: 0;
 }
-.perfil-nombre { font-size: 15.5px; font-weight: 800; color: var(--gray-900, #111827); margin: 0; line-height: 1.2; }
-.perfil-sub { font-size: 12.5px; color: var(--gray-500, #6b7280); margin: 2px 0 0; }
-.perfil-filas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.perfil-alcance { font-size: 12.5px; color: var(--gray-500, #6b7280); margin: 0; border-top: 1px dashed var(--gray-200, #e5e7eb); padding-top: 10px; }
-.perfil-alcance strong { color: var(--sinb-accent, #15803d); }
 
-/* Formulario vertical (CSS de TemporalesFormView) */
-.perfil-form-sub { font-size: 13px; color: var(--gray-500, #6b7280); margin: 0 0 18px; }
-.wiz-card { background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb); border-radius: var(--radius-lg, 16px); padding: 26px 28px; box-shadow: 0 1px 3px rgba(9, 13, 20, 0.04); margin-top: 16px; }
-.wiz-fields { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
-.wiz-field label { display: block; font-size: 13.5px; font-weight: 700; color: var(--gray-700, #374151); margin-bottom: 6px; }
-.wiz-field .input { width: 100%; padding: 10px 12px; font-size: 14px; border-radius: 10px; }
-.req { color: #dc2626; font-weight: 800; }
-.hint { font-size: 12px; color: var(--gray-400, #9ca3af); margin: 6px 0 0; line-height: 1.5; }
-.wizard-nav { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-100, #f3f4f6); flex-wrap: wrap; }
-.wiz-nav-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.wiz-falta { font-size: 12.5px; color: #b45309; margin: 0; }
-.wiz-falta-ok { color: var(--sinb-accent, #15803d); font-weight: 600; }
-.wiz-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
-
-/* Cerrar sesión */
-.perfil-salir {
-  margin-top: 16px; background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb);
-  border-left: 4px solid #dc2626; border-radius: 12px; padding: 16px 20px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+.profile-identity h2 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--gray-900, #111827);
+  margin-top: 36px;
 }
-.perfil-salir-titulo { font-size: 14px; font-weight: 800; color: var(--gray-900, #111827); margin: 0 0 4px; }
-.perfil-salir-texto { font-size: 12.5px; color: var(--gray-500, #6b7280); margin: 0; line-height: 1.55; }
-.perfil-salir-texto code { background: var(--gray-100, #f3f4f6); border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }
+
+.profile-identity p {
+  font-size: 13px;
+  color: var(--gray-500, #6b7280);
+  margin-top: 2px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--gray-100, #f3f4f6);
+}
+
+.card-header h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gray-800, #1f2937);
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.info-block label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-400, #9ca3af);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.info-block span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gray-800, #1f2937);
+}
+
+.perfil-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--gray-200, #e5e7eb);
+  font-size: 12.5px;
+  color: var(--gray-500, #6b7280);
+}
+.perfil-meta strong { color: var(--gray-800, #1f2937); }
+
+.section-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 16px;
+}
+
+.section-divider::before,
+.section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--gray-200, #e5e7eb);
+}
+
+.section-divider:first-child { margin-top: 0; }
+
+.section-divider span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gray-400, #9ca3af);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.alert {
+  padding: 12px 14px;
+  border-radius: var(--radius, 8px);
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 16px;
+}
+
+.alert-success {
+  background: var(--success-light, #d1fae5);
+  color: var(--success, #059669);
+  border: 1px solid var(--success, #059669);
+}
+
+.hint { font-size: 12.5px; color: #b45309; margin: 12px 0 0; }
+
+.perfil-acc-titulo {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--gray-800, #1f2937);
+}
+.perfil-acc-lista { display: flex; flex-direction: column; gap: 8px; }
+.perfil-acc-nota {
+  font-size: 12px;
+  color: var(--gray-500, #6b7280);
+  line-height: 1.5;
+  margin: 14px 0 0;
+}
+.perfil-acc-nota code {
+  background: var(--gray-100, #f3f4f6);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 1024px) {
+  .perfil-layout { grid-template-columns: 1fr; }
+  .info-grid { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+}
 </style>

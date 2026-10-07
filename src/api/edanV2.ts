@@ -29,7 +29,7 @@ apiV2.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
-      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr') {
+      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr' && !currentPath.startsWith('/sinb')) {
         localStorage.removeItem('rea_token')
         localStorage.removeItem('rea_user')
         window.location.href = '/login'

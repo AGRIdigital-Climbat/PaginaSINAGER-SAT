@@ -5,7 +5,7 @@ import { crearCrudSinb, type CrudSinb, type ParamsConsulta } from './crud'
 /* ═══ Pronósticos SIN-B ═══
    Estacional  GET/POST/PUT/DELETE /sinb/pronostico-largo[/{id}]
    + escenarios ANIDADOS POR BLOQUE (spec 1.4.0):
-       POST   /{id}/item/{id_item}/escenario?id_escenario=&probabilidad=
+        POST   /{id}/item/{id_item}/escenario?id_escenario=&confianza=
        DELETE /{id}/item/{id_item}/escenario/{id_escenario}
    + observadores POST /sinb/pronostico/{id}/observadores, DELETE /{id}/observador/{id_usuario}
    Temporal    GET/POST/PUT/DELETE /sinb/pronostico-corto[/{id}]
@@ -80,7 +80,33 @@ export async function listarTodosEstacionales(
   return { items, total: items.length }
 }
 
-/** GET /sinb/pronostico-corto → { items, total }. */
+/* ─── Barrido completo CON CACHÉ EN SESIÓN ───
+   Las fichas de indicadores y el listado de fichas necesitan saber cuántos
+   reportes mencionan cada indicador (cadena_biocultural.id_indicador_natural).
+   Se consulta una vez y se reutiliza 5 min para no repetir las 3 páginas. */
+
+const TTL_ESTACIONALES_MS = 5 * 60_000
+let cacheEstacionales: { items: any[]; ts: number } | null = null
+let pendienteEstacionales: Promise<any[]> | null = null
+
+export function listarTodosEstacionalesCacheado(): Promise<any[]> {
+  if (cacheEstacionales && Date.now() - cacheEstacionales.ts < TTL_ESTACIONALES_MS) {
+    return Promise.resolve(cacheEstacionales.items)
+  }
+  if (pendienteEstacionales) return pendienteEstacionales
+  pendienteEstacionales = listarTodosEstacionales()
+    .then((r) => {
+      cacheEstacionales = { items: r.items, ts: Date.now() }
+      return r.items
+    })
+    .finally(() => { pendienteEstacionales = null })
+  return pendienteEstacionales
+}
+
+/** Invalida la caché (p. ej. tras crear/editar un reporte). */
+export function limpiarCacheEstacionales() {
+  cacheEstacionales = null
+}
 export async function listarTemporales(params: FiltrosTemporal = {}) {
   const res = await client.get('/sinb/pronostico-corto', { params: limpiar(params) })
   const items = extraerLista(res.data)
@@ -114,17 +140,18 @@ export async function listarTodosTemporales(
 
 /**
  * POST /sinb/pronostico-largo/{id}/item/{id_item}/escenario — agrega un
- * escenario a UN BLOQUE (`pronosticos[]`) del pronóstico. El spec declara
- * `id_escenario` (requerido) y `probabilidad` como **query params** (sin body).
+ * escenario a UN BLOQUE (`pronosticos[]`) del pronóstico. El spec 1.4.0 declara
+ * `id_escenario` (requerido) y `confianza` (ALTA|MEDIA|BAJA, opcional) como
+ * **query params** (sin body); `probabilidad` quedó obsoleto.
  */
 export async function crearEscenario(
   idPronostico: number | string,
   idItem: number | string,
   idEscenario: string,
-  probabilidad?: number | null
+  confianza?: string | null
 ) {
   const params: ParamsConsulta = { id_escenario: idEscenario }
-  if (probabilidad != null) params.probabilidad = probabilidad
+  if (confianza) params.confianza = confianza
   const res = await client.post(
     `/sinb/pronostico-largo/${idPronostico}/item/${idItem}/escenario`,
     null,

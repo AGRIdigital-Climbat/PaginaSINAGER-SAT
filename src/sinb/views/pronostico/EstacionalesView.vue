@@ -28,10 +28,10 @@
         <div class="sinb-chart-head">
           <span class="sinb-chart-title">Mapa nacional — pronósticos estacionales por municipio y comunidad</span>
         </div>
-        <SinbMapaEstacionales :estacionales="items" :cargando="cargando" :error="error"
+        <SinbMapaEstacionales :estacionales="itemsMapa" :cargando="cargando" :error="error"
           :estado-label="estadoLabel" @reintentar="recargar">
           <!-- Selectores SOBRE el mapa, en la fila del buscador (glass):
-               Categoría · Estado — mismos valores que la Tabla -->
+               Categoría · Estado · Indicador natural — mismos valores que la Tabla -->
           <template #controles>
             <select class="mapa-sel" v-model="categoria" @change="cambiarFiltroServer"
               title="Filtrar por categoría de pronóstico">
@@ -42,6 +42,15 @@
               title="Filtrar por estado del pronóstico">
               <option value="">Estado: todos</option>
               <option v-for="e in ESTADOS" :key="e.k" :value="e.k">{{ e.label }}</option>
+            </select>
+            <select class="mapa-sel" v-model="indicadorSel" :disabled="!opcionesIndicador.length"
+              title="Filtrar el mapa por indicador natural (cadena biocultural)">
+              <option value="">Indicador: todos</option>
+              <option v-for="o in opcionesIndicador" :key="o.id" :value="o.id">{{ o.nombre }}</option>
+            </select>
+            <select class="mapa-sel" v-model="tiempo" @change="pagina = 0"
+              title="Mostrar pronósticos según su fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">Tiempo: {{ o.t.toLowerCase() }}</option>
             </select>
           </template>
         </SinbMapaEstacionales>
@@ -75,6 +84,12 @@
           <div class="filtro-group">
             <label>Emisión hasta</label>
             <input type="date" class="input" v-model="hasta" @change="cambiarFiltroServer" />
+          </div>
+          <div class="filtro-group">
+            <label>Tiempo</label>
+            <select class="input" v-model="tiempo" @change="pagina = 0" title="Mostrar según la fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">{{ o.t }}</option>
+            </select>
           </div>
         </template>
       </SinbFiltrosGeo>
@@ -235,6 +250,7 @@ import { getComunidades } from '../../api/shared'
 import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
+import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
 
 /* ═══ Pronóstico de largo plazo (estacionales) con pestañas Mapa | Tabla de
     datos — mismo diseño que Temporales.
@@ -246,6 +262,9 @@ import { getAlcanceGeo } from '../../utils/roles'
       comunidad, siempre vista nacional); el popup muestra TODOS los campos
       de la API (cadena biocultural, contexto, bloques con escenarios,
       recomendaciones y observadores — ya vienen en el listado).
+      Controles del mapa: Categoría · Estado · Indicador natural (filtro en
+      cliente sobre cadena_biocultural.id_indicador_natural — el endpoint no
+      lo acepta) · Tiempo.
     · Tabla: TODOS los campos con scroll horizontal + filtros geo en cliente
       + búsqueda + paginación en cliente. Nombre de comunidad e INE municipal
       resueltos con GET /shared/comunidades (cacheado por municipio); el
@@ -289,6 +308,9 @@ const comPromesas = new Map<number, Promise<void>>()
 const categoria = ref('')
 const desde = ref('')
 const hasta = ref('')
+const tiempo = ref('')
+/** Indicador natural de la cadena biocultural — filtra SÓLO el mapa. */
+const indicadorSel = ref('')
 
 /** Resuelve en paralelo los nombres de comunidad y el INE municipal de los
  *  municipios presentes en el dataset (1 llamada por municipio, cacheada;
@@ -345,7 +367,16 @@ function juntar(e: any, fn: (b: any) => any, sep = ', '): string {
 
 /* Combinaciones por columna (helpers nombrados para usarlos en el template) */
 function catsTxt(e: any) { return juntar(e, (b: any) => b?.categoria_nombre) }
-function confTxt(e: any) { return juntar(e, (b: any) => b?.confianza) }
+/** Confianza ALTA|MEDIA|BAJA: vive en b.escenarios[] (spec 1.4.0), no en el bloque. */
+function confTxt(e: any): string {
+  const vals: string[] = []
+  for (const b of bloques(e)) {
+    if (b?.confianza != null && b.confianza !== '') vals.push(String(b.confianza))
+    const escs = Array.isArray(b?.escenarios) ? b.escenarios : []
+    for (const s of escs) if (s?.confianza != null && s.confianza !== '') vals.push(String(s.confianza))
+  }
+  return vals.length ? [...new Set(vals)].join(', ') : '—'
+}
 function metTxt(e: any) { return juntar(e, (b: any) => b?.metodo_validacion) }
 function reglaTxt(e: any) { return juntar(e, (b: any) => b?.id_regla_pronostica) }
 function ejecTxt(e: any) { return juntar(e, (b: any) => b?.ejecutar_en) }
@@ -359,19 +390,49 @@ function escenariosTxt(e: any): string {
   for (const b of bloques(e)) {
     const escs = Array.isArray(b?.escenarios) ? b.escenarios : []
     for (const s of escs) {
-      out.push(`${s?.nombre ?? '—'}${s?.probabilidad != null ? ' ' + s.probabilidad + '%' : ''}`)
+      out.push(`${s?.nombre ?? '—'}${s?.confianza ? ' ' + s.confianza : s?.probabilidad != null ? ' ' + s.probabilidad + '%' : ''}`)
     }
   }
   return out.length ? out.join(' · ') : '—'
 }
 
-/** Nombres de recomendaciones: "Epoca de siembra, …". */
+/** Recomendaciones en TEXTO LIBRE: "Sembrar despues de las lluvias, …".
+    Spec 1.4.0: { id, id_recomendacion_off, nombre } (antes recomendacion_nombre). */
 function recomTxt(e: any): string {
   const rs = Array.isArray(e?.recomendaciones) ? e.recomendaciones : []
-  return rs.length
-    ? rs.map((r: any) => r?.recomendacion_nombre ?? '—').join(', ')
-    : '—'
+  const noms = rs.map((r: any) => r?.nombre ?? r?.recomendacion_nombre ?? '').filter(Boolean)
+  return noms.length ? noms.join(', ') : '—'
 }
+
+/** Ítems dentro del periodo elegido (el Mapa y la Tabla comparten la base). */
+const itemsFiltradas = computed(() => {
+  const corte = corteISO(tiempo.value)
+  return corte ? items.value.filter((e) => enVentana(e?.fecha_emision, corte)) : items.value
+})
+
+/* ─── Filtro de indicador natural (SÓLO el mapa) ───
+   El endpoint /sinb/pronostico-largo NO acepta id_indicador_natural (filtros:
+   id_categoria, fechas, estado, id_usuario_subio, id_municipio, codigo_comunidad),
+   así que se deriva en CLIENTE de cadena_biocultural.id_indicador_natural. */
+const opcionesIndicador = computed(() => {
+  const m = new Map<string, string>()
+  for (const e of items.value) {
+    const id = String(e?.cadena_biocultural?.id_indicador_natural ?? '')
+    if (!id || m.has(id)) continue
+    m.set(id, String(e?.cadena_biocultural?.indicador ?? 'Sin indicador'))
+  }
+  return [...m.entries()]
+    .map(([id, nombre]) => ({ id, nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+})
+
+const itemsMapa = computed(() => {
+  const id = indicadorSel.value
+  if (!id) return itemsFiltradas.value
+  return itemsFiltradas.value.filter(
+    (e) => String(e?.cadena_biocultural?.id_indicador_natural ?? '') === id
+  )
+})
 
 /* ─── Tabla: filtros geo + búsqueda en CLIENTE sobre el dataset completo ─── */
 const filasTabla = computed(() => {
@@ -381,7 +442,7 @@ const filasTabla = computed(() => {
   const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
   const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
   const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
-  return items.value.filter((e) => {
+  return itemsFiltradas.value.filter((e) => {
     const m = Number(e?.id_municipio)
     if (idMun != null && m !== idMun) return false
     if (cod && String(e?.codigo_comunidad ?? '') !== cod) return false
@@ -505,6 +566,8 @@ function onLimpiar() {
   categoria.value = ''
   desde.value = ''
   hasta.value = ''
+  tiempo.value = ''
+  indicadorSel.value = ''
   busqueda.value = ''
   pagina.value = 0
   void recargar()

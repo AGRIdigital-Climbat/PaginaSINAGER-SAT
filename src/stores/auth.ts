@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { TokenResponse } from '../types'
 import { authService } from '../api/auth'
-import { getAlcance } from '../utils/roles'
+import { getAlcance, esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import type { Alcance } from '../utils/roles'
 
 const STORAGE_KEY_TOKEN = 'rea_token'
@@ -42,6 +42,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (storedToken && storedUser) {
       try {
         const userData = JSON.parse(storedUser)
+        if (esRolBloqueado(userData.idRol) || esRolNombreBloqueado(userData.rol)) {
+          logout()
+          return
+        }
         token.value = storedToken
         userId.value = userData.userId
         usuario.value = userData.usuario
@@ -119,13 +123,25 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(usuarioStr: string, contrasena: string) {
     isLoading.value = true
     error.value = null
+    /* Token SIEMPRE nuevo: se descarta lo que haya en cache (storage + memoria)
+       antes de pedir credenciales, y se cierra la sesión SIN-B (exclusivas). */
+    logout()
+    localStorage.removeItem('sinb_token')
+    localStorage.removeItem('sinb_user')
     try {
       const data = await authService.login(usuarioStr, contrasena)
+      if (esRolBloqueado(data.id_rol) || esRolNombreBloqueado(data.rol)) {
+        error.value = 'Su rol no tiene acceso a esta aplicación. Inicie sesión en SIN-B.'
+        return false
+      }
       applyTokenResponse(data)
       return true
     } catch (e: any) {
-      if (e.message === 'No se recibio token de autenticacion del servidor') {
-        error.value = 'El servidor no devolvio un token valido. Verifique sus credenciales.'
+      if (e.message?.includes('No se recibio token')) {
+        error.value = 'El servidor no devolvio un token valido. Se reintent automaticamente: verifique su conexion e intente de nuevo.'
+      } else if (e.message && !e.response) {
+        /* Mensaje propio del servicio (p. ej. success:false del backend). */
+        error.value = e.message
       } else if (e.response?.status === 401 || e.response?.status === 403) {
         error.value = 'Credenciales incorrectas. Verifique su carnet y contrasena.'
       } else if (e.response?.status === 404) {
@@ -156,9 +172,17 @@ export const useAuthStore = defineStore('auth', () => {
   }) {
     isLoading.value = true
     error.value = null
+    /* Registro + ingreso: también con token fresco (sin cache previa). */
+    logout()
+    localStorage.removeItem('sinb_token')
+    localStorage.removeItem('sinb_user')
     try {
       await authService.register(payload)
       const loginData = await authService.login(payload.usuario, payload.contrasena)
+      if (esRolBloqueado(loginData.id_rol) || esRolNombreBloqueado(loginData.rol)) {
+        error.value = 'Su rol no tiene acceso a esta aplicación.'
+        return false
+      }
       applyTokenResponse(loginData)
       return true
     } catch (e: any) {

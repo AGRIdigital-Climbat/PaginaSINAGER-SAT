@@ -53,7 +53,7 @@
         <em class="em-aviso">Aviso</em> = en horas, <strong>máximo 3 días (72 h)</strong>;
         <em class="em-corto">Pron. de corto plazo</em> = de días a <strong>semanas</strong>;
         <em class="em-largo">Pron. de largo plazo</em> = <strong>meses o temporadas</strong>
-        (con escenarios y probabilidad).
+        (con escenarios y confianza).
       </p>
     </div>
 
@@ -75,8 +75,7 @@ import SinbEstacionalModal from '../components/modales/SinbEstacionalModal.vue'
 
 /* ═══ Selector de tipo de registro (spec v2 1.4.0, 03/10/2026): las 3 salidas
    de pronóstico. El registro de campo se hace con la EVIDENCIA FOTOGRÁFICA de los
-   bioindicadores (sección Bioindicadores) y las recomendaciones se crean desde
-   su propia sección, no desde aquí. ═══ */
+   bioindicadores (sección Bioindicadores). ═══ */
 
 const OPCIONES = [
   {
@@ -107,7 +106,7 @@ const OPCIONES = [
   },
   {
     titulo: 'Pron. de largo plazo',
-    desc: 'Pronóstico de meses o temporadas (estacional) con escenarios y su probabilidad.',
+    desc: 'Pronóstico de meses o temporadas (estacional) con escenarios y su confianza (ALTA · MEDIA · BAJA).',
     campos: ['Cadena biocultural (4 niveles)', 'Periodo inicio / fin', 'Categorías con escenarios y %', 'Observadores (mínimo 1, §1.2)'],
     to: '/sinb/pronostico/estacionales',
     chip: 'Meses · temporada',
@@ -139,7 +138,7 @@ function cerrarModal() { modal.value = '' }
 
 onMounted(() => {
   auth.asegurarCargado()
-  if (!puedeEscribir(auth.idRol)) router.replace('/sinb/panel')
+  if (!puedeEscribir(auth.idRol)) router.replace('/sinb/pronostico/digitales')
 })
 </script>
 

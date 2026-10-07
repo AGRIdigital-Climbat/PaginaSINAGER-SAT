@@ -252,6 +252,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { CATALOGOS, type CatalogoDef, type CampoCatalogo, type ColumnaCatalogo } from '../admin/catalogConfigs'
+import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import { catalogosAdminService } from '../api/catalogosAdmin'
 import { useAuthStore } from '../stores/auth'
 
@@ -445,9 +446,13 @@ async function cargarCatalogo() {
   cargando.value = true
   try {
     const data = await catalogosAdminService[cfg.value.key].listar()
-    items.value = CATALOGOS_GEOGRAFIA.includes(cfg.value.key)
-      ? filtrarPorAlcanceGeo(cfg.value.key, data)
-      : data
+    if (cfg.value.key === 'roles') {
+      items.value = data.filter((i: any) => !esRolBloqueado(i.id_rol) && !esRolNombreBloqueado(i.nombre))
+    } else {
+      items.value = CATALOGOS_GEOGRAFIA.includes(cfg.value.key)
+        ? filtrarPorAlcanceGeo(cfg.value.key, data)
+        : data
+    }
   } catch (e: any) {
     items.value = []
     toastShow(extraerError(e) || 'Error al cargar el catálogo', true)

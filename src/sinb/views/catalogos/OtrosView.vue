@@ -2,15 +2,18 @@
   <div class="sinb-otros">
     <div class="sinb-page-header">
       <div>
-        <p class="sinb-kicker">Catálogos · SIN-B</p>
         <h1 class="sinb-page-title">Otros catálogos</h1>
         <p class="sinb-page-sub">
-          Catálogos auxiliares: <strong>Zona geográfica → Categoría de pronóstico → Escenario → Categoría de recomendación</strong>
+          Catálogos auxiliares: <strong>Zona geográfica · Categoría de pronóstico · Escenario</strong>
         </p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
-        <router-link to="/sinb/catalogos" class="btn btn-ghost btn-sm">← Cadena biocultural</router-link>
+        <span v-else-if="!escritura" class="sinb-badge sinb-badge-sindato">Solo lectura</span>
+        <!-- Siempre en la MISMA posición (a la derecha) aunque cambie el catálogo -->
+        <button type="button" class="btn btn-primary btn-sm cat-nuevo" :disabled="cargando || !escritura" @click="nuevo">
+          + Nuevo {{ recurso.etiqueta.toLowerCase() }}
+        </button>
       </div>
     </div>
 
@@ -26,7 +29,6 @@
       >
         <span class="cat-pil-num">{{ i + 1 }}</span>
         <span class="cat-pil-txt">{{ r.etiqueta }}</span>
-        <span class="cat-pil-n">{{ (datos[r.id] || []).length }}</span>
       </button>
     </div>
 
@@ -39,10 +41,6 @@
         <input type="text" class="search-input" v-model="busqueda" :placeholder="recurso.placeholder" />
       </div>
       <span class="result-count">{{ filtradas.length }} de {{ filas.length }} registro{{ filas.length === 1 ? '' : 's' }}</span>
-      <button v-if="escritura" type="button" class="btn btn-primary btn-sm" :disabled="cargando" @click="nuevo">
-        + Nuevo {{ recurso.etiqueta.toLowerCase() }}
-      </button>
-      <span v-else class="sinb-badge sinb-badge-sindato">Solo lectura</span>
     </div>
 
     <div v-if="error" class="empty-state" style="margin-bottom:16px">
@@ -67,7 +65,7 @@
             </td>
             <td class="cat-acciones">
               <button type="button" class="btn btn-ghost btn-sm" :disabled="!escritura || cargando" @click="editar(f)">Editar</button>
-              <button type="button" class="btn btn-ghost btn-sm" :disabled="!escritura || cargando" @click="eliminar(f)">Eliminar</button>
+              <button type="button" class="btn btn-ghost btn-sm cat-btn-del" :disabled="!escritura || cargando" @click="eliminar(f)">Eliminar</button>
             </td>
           </tr>
           <tr v-if="!visibles.length && !cargando && !error">
@@ -87,13 +85,19 @@
       </div>
     </div>
 
-    <!-- Panel de formulario (nuevo / editar) -->
-    <div v-if="panel" class="wiz-card cat-form">
-      <p class="sinb-kicker">{{ editando ? 'Editar' : 'Nuevo' }} · {{ recurso.etiqueta }}</p>
-      <p class="cat-form-sub">{{ recurso.ayuda }}</p>
-
-      <div v-if="errorForm" class="wiz-error">{{ errorForm }}</div>
-
+    <!-- Modal de formulario (nuevo / editar): mismo shell de los modales de registro -->
+    <SinbModalBase
+      :visible="panel"
+      :titulo="(editando ? 'Editar ' : 'Nuevo ') + recurso.etiqueta.toLowerCase()"
+      :subtitulo="recurso.ayuda"
+      color="#15803D" colorOsc="#14532D"
+      :faltantes="faltantes"
+      :guardando="guardando || cargando"
+      :error="errorForm"
+      :submit-label="editando ? 'Guardar cambios' : 'Crear ' + recurso.etiqueta.toLowerCase()"
+      @close="cerrarPanel"
+      @submit="guardar"
+    >
       <div class="wiz-fields">
         <div class="wiz-field" v-for="(c, i) in recurso.campos" :key="c.key">
           <template v-if="c.tipo === 'select'">
@@ -133,23 +137,17 @@
           </template>
         </div>
       </div>
+    </SinbModalBase>
 
-      <div class="wizard-nav">
-        <button type="button" class="btn btn-ghost" :disabled="guardando" @click="cerrarPanel">Cancelar</button>
-        <div class="wiz-nav-right">
-          <p class="wiz-falta" v-if="faltantes.length">Para guardar le falta: <strong>{{ faltantes.join(' · ') }}</strong></p>
-          <p class="wiz-falta wiz-falta-ok" v-else>✓ Listo para guardar</p>
-          <button
-            type="button"
-            class="btn btn-primary"
-            :disabled="guardando || cargando || faltantes.length > 0"
-            @click="guardar"
-          >
-            {{ guardando ? 'Guardando…' : cargando ? 'Cargando…' : editando ? 'Guardar cambios' : 'Crear ' + recurso.etiqueta.toLowerCase() }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <!-- Confirmación de eliminación (lógica: estado → ELIMINADO) -->
+    <SinbConfirmModal
+      :visible="elimVisible"
+      :etiqueta="recurso.etiqueta"
+      :nombre="elimNombre"
+      :cargando="eliminando"
+      @cancelar="elimVisible = false"
+      @confirmar="confirmarEliminar"
+    />
   </div>
 </template>
 
@@ -161,19 +159,18 @@ import {
   zonasGeograficas,
   categoriasPronostico,
   escenariosCat,
-  CategoriasRecomendacion,
   listarTodoCatalogo
 } from '../../api/catalogos'
 import type { CrudSinb } from '../../api/crud'
 import { mensajeError } from '../../api/env'
 import { puedeEscribir } from '../../utils/roles'
+import SinbModalBase from '../../components/modales/SinbModalBase.vue'
+import SinbConfirmModal from '../../components/modales/SinbConfirmModal.vue'
 
-/* ═══ C6 — Otros catálogos SIN-B: Zona geográfica, Categoría de pronóstico,
-   Escenario y Categoría de recomendación (1.4.0 eliminó
-   /sinb/dimension-recomendacion y /sinb/categoria-comportamiento).
+/* ═══ C6 — Otros catálogos SIN-B: Zona geográfica, Categoría de pronóstico
+   y Escenario.
    Mismos mecanismos CRUD que CadenaView: listas completas + búsqueda y
-   paginación locales. La última ficha es sólo lectura sin `puedeEscribir`
-   porque su `GET /{id}` no existe en el spec (se precarga desde la fila). ═══ */
+   paginación locales. ═══ */
 
 interface Opcion { v: any; t: string }
 
@@ -209,6 +206,8 @@ interface Recurso {
   campos: Campo[]
   /** El spec NO expone GET /{recurso}/{id} → no se refresca al editar. */
   sinDetalle?: boolean
+  /** Columna usada para nombrar al registro en el cuadro de confirmación de borrado. */
+  colNombre?: number
 }
 
 /* ── Utilidades de presentación (defensivas: siempre devuelven texto) ── */
@@ -278,6 +277,8 @@ const recursos: Recurso[] = [
     ruta: '/sinb/zona-geografica',
     api: zonasGeograficas,
     envoltorios: ['zona_geografica', 'zona'],
+    sinDetalle: true,
+    colNombre: 1,
     ayuda: 'Zona de trabajo del sistema, ej. Valle, Altiplano, Yungas — usada para agrupar comunidades y municipios.',
     placeholder: 'Buscar por código, nombre o descripción…',
     columnas: [
@@ -308,6 +309,8 @@ const recursos: Recurso[] = [
     ruta: '/sinb/categoria-pronostico',
     api: categoriasPronostico,
     envoltorios: ['categoria_pronostico', 'categoria'],
+    sinDetalle: true,
+    colNombre: 0,
     ayuda: 'Variable o familia de pronóstico que se avisa o se pronostica (lluvia, temperatura, humedad…) — sustituye al antiguo «campo de pronóstico».',
     placeholder: 'Buscar por nombre o descripción…',
     columnas: [
@@ -333,6 +336,8 @@ const recursos: Recurso[] = [
     ruta: '/sinb/escenario',
     api: escenariosCat,
     envoltorios: ['escenario'],
+    sinDetalle: true,
+    colNombre: 0,
     ayuda: 'Rango de valores de una categoría de pronóstico, ej. “Seco”, “Normal”, “Húmedo” — se usa en los pronósticos de largo plazo.',
     placeholder: 'Buscar por nombre, categoría o descripción…',
     columnas: [
@@ -363,32 +368,6 @@ const recursos: Recurso[] = [
       {
         key: 'valor_max', etiqueta: 'Valor máximo', tipo: 'numero', req: false, ej: 'Ej. 90',
         hint: 'Valor máximo del rango, en la unidad del campo. Ej. 90. Puede dejarse vacío.'
-      }
-    ]
-  },
-  {
-    id: 'categoria',
-    etiqueta: 'Categoría de recomendación',
-    ruta: '/sinb/categoria-recomendacion',
-    api: CategoriasRecomendacion,
-    envoltorios: ['categoria_recomendacion', 'categoria'],
-    sinDetalle: true,
-    ayuda: 'Clasificación de una recomendación (siembra, riego, sanidad, manejo…) — es la categoría que exige POST /sinb/recomendacion-local.',
-    placeholder: 'Buscar por nombre o descripción…',
-    columnas: [
-      { etiqueta: 'Nombre', valor: (f) => texto(f.nombre) },
-      { etiqueta: 'Descripción', valor: (f) => texto(f.descripcion) },
-      { etiqueta: 'Estado', valor: (f) => etiquetaEstado(f.estado), badge: true, clase: (f) => claseEstado(f.estado) }
-    ],
-    campos: [
-      {
-        key: 'nombre', etiqueta: 'Nombre', tipo: 'texto', req: true, max: 100, ej: 'Ej. Siembra',
-        hint: 'Nombre de la categoría, máximo 100 caracteres. Ej. Siembra, Riego, Sanidad vegetal, Manejo del agua.'
-      },
-      {
-        key: 'descripcion', etiqueta: 'Descripción', tipo: 'textarea', req: false,
-        ej: 'Ej. Recomendaciones sobre épocas y densidades de siembra',
-        hint: 'Qué agrupa esta categoría. Ej. “Recomendaciones sobre épocas y densidades de siembra”. Puede dejarse vacío.'
       }
     ]
   }
@@ -625,30 +604,50 @@ async function guardar() {
   }
 }
 
-async function eliminar(f: any) {
-  if (!escritura.value) return
+/* ── Eliminación con cuadro de confirmación ──
+   DELETE /sinb/{recurso}/{id} existe en el spec v2 y es ELIMINACIÓN LÓGICA
+   (estado → ELIMINADO): no borra físicamente los datos, pero como el PUT no
+   expone `estado`, no puede revertirse desde la pantalla. ═══ */
+const elimVisible = ref(false)
+const elimId = ref('')
+const elimNombre = ref('')
+const eliminando = ref(false)
+
+function nombreParaEliminar(f: any): string {
   const r = recurso.value
+  if (!r.columnas.length) return idDe(f)
+  const idx = r.colNombre != null ? r.colNombre : 0
+  return r.columnas[idx].valor(f)
+}
+
+function eliminar(f: any) {
+  if (!escritura.value) return
   const id = idDe(f)
   if (!id) {
     avisarError('No se pudo identificar el registro para eliminar.')
     return
   }
-  const nombre = r.columnas.length ? r.columnas[0].valor(f) : id
-  const seguro = window.confirm(
-    `¿Eliminar "${nombre}" de ${r.etiqueta.toLowerCase()}?\nEsta acción no se puede deshacer.`
-  )
-  if (!seguro) return
-  cargando.value = true
-  error.value = ''
+  elimId.value = id
+  elimNombre.value = nombreParaEliminar(f)
+  elimVisible.value = true
+}
+
+async function confirmarEliminar() {
+  if (eliminando.value) return
+  const r = recurso.value
+  const id = elimId.value
+  if (!id) return
+  eliminando.value = true
   try {
     await r.api.eliminar(id)
-    avisar(`Se eliminó: ${nombre} ✓`)
+    elimVisible.value = false
+    avisar(`Se eliminó: ${elimNombre.value} ✓`)
     if (editando.value === id) cerrarPanel()
     await recargar()
   } catch (e) {
     avisarError(mensajeError(e))
   } finally {
-    cargando.value = false
+    eliminando.value = false
   }
 }
 
@@ -664,24 +663,22 @@ onMounted(async () => {
 
 <style scoped>
 .sinb-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sinb-accent, #15803d); margin: 0 0 4px; }
-.wiz-card { background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb); border-radius: var(--radius-lg, 16px); padding: 26px 28px; box-shadow: 0 1px 3px rgba(9, 13, 20, 0.04); }
 .wiz-fields { display: flex; flex-direction: column; gap: 18px; max-width: 560px; }
 .wiz-field label { display: block; font-size: 13.5px; font-weight: 700; color: var(--gray-700, #374151); margin-bottom: 6px; }
 .wiz-field .input { width: 100%; padding: 10px 12px; font-size: 14px; border-radius: 10px; }
 .req { color: #dc2626; font-weight: 800; }
 .hint { font-size: 12px; color: var(--gray-400, #9ca3af); margin: 6px 0 0; line-height: 1.5; }
-.wizard-nav { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--gray-100, #f3f4f6); flex-wrap: wrap; }
-.wiz-nav-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.wiz-falta { font-size: 12.5px; color: #b45309; margin: 0; }
-.wiz-falta-ok { color: var(--sinb-accent, #15803d); font-weight: 600; }
 .wiz-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 10px; padding: 12px 16px; font-size: 14px; }
 .wiz-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 12px 16px; font-size: 14px; margin: 0 0 16px; }
 
 .cat-pils { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+/* Botón «Nuevo» anclado a la derecha: no se mueve con el badge de carga
+   ni al cambiar de catálogo. */
+.cat-nuevo { margin-left: auto; }
 .cat-pil {
   display: inline-flex; align-items: center; gap: 8px;
   background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb);
-  border-radius: 999px; padding: 8px 14px 8px 8px;
+  border-radius: 999px; padding: 8px 14px;
   font-size: 13px; font-weight: 700; color: var(--gray-600, #4b5563);
   cursor: pointer; transition: border-color .15s, box-shadow .15s, color .15s;
 }
@@ -693,19 +690,13 @@ onMounted(async () => {
   font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
 }
 .cat-pil.active .cat-pil-num { background: var(--sinb-accent, #15803d); color: #fff; }
-.cat-pil-n {
-  background: var(--gray-100, #f3f4f6); border-radius: 999px;
-  padding: 1px 8px; font-size: 11px; font-weight: 800; color: var(--gray-500, #6b7280);
-}
-.cat-pil.active .cat-pil-n { background: var(--sinb-100, #dcfce7); color: var(--sinb-accent, #15803d); }
 
-.cat-form { margin-top: 20px; }
-.cat-form-sub { font-size: 13px; color: var(--gray-500, #6b7280); margin: 0 0 20px; line-height: 1.5; max-width: 720px; }
-.cat-form .wiz-error { margin-bottom: 18px; }
 .cat-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--gray-700, #374151); cursor: pointer; }
 .cat-check input { width: 16px; height: 16px; accent-color: var(--sinb-accent, #15803d); }
 .cat-acciones { white-space: nowrap; }
 .cat-acciones .btn { margin-right: 6px; }
+.cat-acciones .cat-btn-del { color: #dc2626; }
+.cat-acciones .cat-btn-del:hover:not(:disabled) { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 
 @media (max-width: 768px) {
   .wiz-fields { max-width: 100%; }

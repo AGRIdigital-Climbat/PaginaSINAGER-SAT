@@ -37,6 +37,10 @@
           @click="cambiarEstado(e.k)"
         >{{ e.label }}</button>
       </div>
+      <select class="input avisos-tsel" v-model="tiempo" @change="pagina = 0"
+        title="Mostrar avisos según su fecha de emisión">
+        <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">Tiempo: {{ o.t.toLowerCase() }}</option>
+      </select>
       <span class="result-count avisos-estado-total">{{ resumenEstado }}</span>
     </div>
 
@@ -48,7 +52,7 @@
         <div class="sinb-chart-head">
           <span class="sinb-chart-title">Mapa nacional — avisos por municipio y comunidad</span>
         </div>
-        <SinbMapaAvisos :avisos="items" :cargando="cargando" :error="error"
+        <SinbMapaAvisos :avisos="itemsFiltradas" :cargando="cargando" :error="error"
           :estado-label="estadoLabel" @reintentar="recargar">
           <!-- Chips de Estado SOBRE el mapa, en la fila del buscador -->
           <template #controles>
@@ -62,6 +66,10 @@
                 @click="cambiarEstado(e.k)"
               >{{ e.label }}</button>
             </div>
+            <select class="mapa-sel" v-model="tiempo" @change="pagina = 0"
+              title="Mostrar avisos según su fecha de emisión">
+              <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">Tiempo: {{ o.t.toLowerCase() }}</option>
+            </select>
           </template>
         </SinbMapaAvisos>
       </div>
@@ -162,6 +170,7 @@ import { getComunidades } from '../../api/shared'
 import { getMunicipiosGeoJson } from '../../../utils/geojsonCache'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
+import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
 
 /* ═══ Avisos (horas, máx. 3 días) con pestañas Mapa | Tabla de datos.
    · Estado (Activos · Vencidos · Todas) → GET /sinb/avisos?vigente=… — COMÚN
@@ -201,6 +210,7 @@ const tab = ref<Tab>('Mapa')
 const estadoSel = ref<EstadoSel>('activos')
 const pagina = ref(0)
 const busqueda = ref('')
+const tiempo = ref('')
 const geoParams = ref<Record<string, any>>({})
 /** id_municipio → { dep, prov, ine } desde el GeoJSON compartido (filtros en cliente). */
 const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null }>>(new Map())
@@ -244,8 +254,14 @@ const estadoLabel = computed(() =>
   estadoSel.value === 'activos' ? 'vigentes' : estadoSel.value === 'vencidos' ? 'vencidos' : 'registrados'
 )
 
+/** Ítems dentro del periodo elegido (el Mapa y la Tabla comparten la base). */
+const itemsFiltradas = computed(() => {
+  const corte = corteISO(tiempo.value)
+  return corte ? items.value.filter((a) => enVentana(emision(a), corte)) : items.value
+})
+
 const resumenEstado = computed(() => {
-  const n = items.value.length
+  const n = itemsFiltradas.value.length
   const s = n === 1 ? 'aviso' : 'avisos'
   if (estadoSel.value === 'activos') return `${n} ${s} vigente${n === 1 ? '' : 's'}`
   if (estadoSel.value === 'vencidos') return `${n} ${s} vencido${n === 1 ? '' : 's'}`
@@ -260,7 +276,7 @@ const filasTabla = computed(() => {
   const idProv = g.id_provincia != null && g.id_provincia !== '' ? Number(g.id_provincia) : null
   const idMun = g.id_municipio != null && g.id_municipio !== '' ? Number(g.id_municipio) : null
   const cod = g.codigo_comunidad ? String(g.codigo_comunidad) : ''
-  return items.value.filter((a) => {
+  return itemsFiltradas.value.filter((a) => {
     const m = Number(a?.id_municipio)
     if (idMun != null && m !== idMun) return false
     if (cod && String(a?.codigo_comunidad ?? '') !== cod) return false
@@ -477,6 +493,9 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Selector de periodo "Tiempo:" en la fila de estado (pestaña Tabla) */
+.avisos-estado .avisos-tsel { width: auto; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
 
 /* Chips de estado comunes a ambas pestañas */
 .avisos-estado {

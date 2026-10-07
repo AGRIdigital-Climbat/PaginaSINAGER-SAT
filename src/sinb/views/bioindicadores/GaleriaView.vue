@@ -2,141 +2,76 @@
   <div class="sinb-galeria">
     <div class="sinb-page-header">
       <div>
-        <p class="sinb-kicker">Bioindicadores · SIN-B</p>
-        <h1 class="sinb-page-title">Galería de bioindicadores</h1>
-        <p class="sinb-page-sub">Registros fotográficos de bioindicadores en la cadena biocultural — alcance {{ textoAlcance }}</p>
+        <h1 class="sinb-page-title">Galería de fotos</h1>
+        <p class="sinb-page-sub">
+          Fotografías documentadas de los indicadores naturales — alcance {{ textoAlcance }}.
+        </p>
       </div>
       <div class="sinb-page-actions">
-        <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
-        <router-link to="/sinb/bioindicadores/mapa" class="btn btn-ghost btn-sm">Ver en mapa</router-link>
+        <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando… {{ progreso }}</span>
+        <span v-else class="sinb-badge sinb-badge-outline">{{ filtradas.length }} foto{{ filtradas.length === 1 ? '' : 's' }}</span>
       </div>
     </div>
 
-    <!-- Indicadores destacados (top de la galería): al hacer clic filtran la lista -->
-    <div v-if="destacados.length" class="destacados">
-      <span class="destacados-label">Indicadores destacados</span>
-      <div class="destacados-lista">
-        <button
-          v-for="d in destacados"
-          :key="claveIndicador(d) || d.nombre"
-          type="button"
-          class="pildora"
-          :class="{ activa: indicadorSel && claveIndicador(d) === indicadorSel }"
-          @click="alternarDestacado(d)"
-        >
-          {{ nombreIndicador(d) }}
-          <span class="pildora-count">{{ conteo(d) }}</span>
-        </button>
-        <button
-          v-if="indicadorSel"
-          type="button"
-          class="pildora pildora-limpiar"
-          @click="quitarIndicador"
-        >Quitar filtro ×</button>
-      </div>
-    </div>
-
-    <!-- Filtros: el endpoint acepta geo (id_municipio / codigo_comunidad) + grupo/indicador/fechas -->
-    <SinbFiltrosGeo @cambio="onGeoChange">
-      <template #extra>
-        <div class="filtro-group">
-          <label>Grupo biocultural</label>
-          <select class="input" v-model="grupoSel" @change="pagina = 0; recargar()">
-            <option value="">Todos</option>
-            <option v-for="g in grupos" :key="g.id ?? g.nombre" :value="g.id">{{ g.nombre }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Bioindicador</label>
-          <select class="input" v-model="indicadorSel" @change="pagina = 0; recargar()">
-            <option value="">Todos</option>
-            <option v-for="i in indicadores" :key="i.id ?? i.codigo" :value="i.id">{{ nombreIndicador(i) }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Formato</label>
-          <select class="input" v-model="formato" @change="pagina = 0; recargar()">
-            <option value="">Todos</option>
-            <option v-for="f in FORMATOS" :key="f" :value="f">{{ f }}</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Coordenadas</label>
-          <select class="input" v-model="conGps" @change="pagina = 0; recargar()">
-            <option value="">Todas</option>
-            <option value="si">Sólo con GPS</option>
-          </select>
-        </div>
-        <div class="filtro-group">
-          <label>Carga desde</label>
-          <input type="date" class="input" v-model="desde" @change="pagina = 0; recargar()" />
-        </div>
-        <div class="filtro-group">
-          <label>Carga hasta</label>
-          <input type="date" class="input" v-model="hasta" @change="pagina = 0; recargar()" />
-        </div>
-      </template>
-    </SinbFiltrosGeo>
-
-    <div class="toolbar">
+    <!-- Filtros: buscador, grupo e indicador natural -->
+    <div class="toolbar gal-filtros">
       <div class="search-box">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por indicador, comunidad, municipio o grupo…" />
+        <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por indicador, descripción, persona o grupo…" />
         <button v-if="busqueda" type="button" class="search-clear" @click="busqueda = ''">×</button>
       </div>
-      <span class="result-count">{{ total }} evidencia{{ total === 1 ? '' : 's' }}</span>
-    </div>
-
-    <div v-if="filtrosActivos" class="gal-filtros-activos">
-      <span class="gal-filtros-label">Filtros aplicados</span>
-      <span class="sinb-chips">
-        <span v-for="c in chipsFiltro" :key="c" class="sinb-chip">{{ c }}</span>
-        <button type="button" class="btn btn-ghost btn-sm" style="margin-left:6px" @click="limpiarTodo">Limpiar ×</button>
-      </span>
+      <select class="input gal-sel" v-model="grupoSel" title="Grupo biocultural">
+        <option value="">Grupo: todos</option>
+        <option v-for="g in grupos" :key="String(g.id)" :value="String(g.id)">{{ texto(g.nombre) }}</option>
+      </select>
+      <select class="input gal-sel" v-model="indicadorSel" title="Indicador natural">
+        <option value="">Indicador: todos</option>
+        <option v-for="i in indicadoresOrdenados" :key="String(i.id)" :value="String(i.id)">{{ nombreIndicador(i) }}</option>
+      </select>
+      <span v-if="hayFiltros" class="gal-limpiar" role="button" tabindex="0" @click="limpiarTodo" @keyup.enter="limpiarTodo">Limpiar ×</span>
     </div>
 
     <div v-if="error" class="empty-state" style="margin-bottom:16px">
-      <p class="empty-state-title">No se pudieron cargar las evidencias</p>
+      <p class="empty-state-title">No se pudieron cargar las fotos</p>
       <p class="empty-state-text">{{ error }}</p>
-      <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="recargar">Reintentar</button>
+      <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="cargar">Reintentar</button>
     </div>
 
-    <div v-if="cargando && !items.length && !error" class="empty-state" style="margin-bottom:16px">
-      <p class="empty-state-text">Cargando evidencias…</p>
+    <div v-else-if="cargando && !fotos.length" class="empty-state" style="margin-bottom:16px">
+      <p class="empty-state-text">Consultando las fotos de {{ totalIndicadores }} indicadores… {{ progreso }}</p>
     </div>
 
-    <!-- Grid de tarjetas -->
-    <div v-if="filtradas.length" class="reg-grid">
+    <!-- Grilla masonry autoacomodable (verticales, horizontales y distintos tamaños) -->
+    <div v-else-if="filtradas.length" class="gal-masonry">
       <article
-        v-for="e in filtradas"
-        :key="clave(e)"
-        class="reg-card gal-card"
-        role="link"
+        v-for="(f, i) in filtradas"
+        :key="String(f.id)"
+        class="gal-item"
+        role="button"
         tabindex="0"
-        @click="abrir(e)"
-        @keyup.enter="abrir(e)"
+        :title="tituloDe(f)"
+        @click="abrirFs(i)"
+        @keyup.enter="abrirFs(i)"
       >
-        <div class="gal-media">
+        <div class="gal-foto">
           <img
-            v-if="srcImagen(e)"
-            :src="srcImagen(e)"
-            :alt="indicadorTitulo(e)"
+            v-if="srcFoto(f) && !f._sinImagen"
+            :src="srcFoto(f)"
+            :alt="tituloDe(f)"
             loading="lazy"
-            @error="marcarSinImagen(e)"
+            @error="f._sinImagen = true"
           />
           <div v-else class="gal-fallback">
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <span class="gal-iniciales">{{ iniciales(e) }}</span>
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
           </div>
-          <span class="gal-badge sinb-badge sinb-badge-verde">{{ grupo(e) }}</span>
-        </div>
-        <div class="gal-cuerpo">
-          <h2 class="gal-titulo">{{ indicadorTitulo(e) }}</h2>
-          <p class="gal-lugar">{{ comunidad(e) }}<template v-if="municipio(e) !== '—'"> · {{ municipio(e) }}</template></p>
-          <div class="gal-pie">
-            <span class="gal-fecha">{{ fecha(e) }} · {{ formatoEvidencia(e) }}<template v-if="tieneGps(e)"> · GPS</template></span>
-            <span v-if="idIndicador(e)" class="gal-cta">Ver ficha →</span>
-            <span v-else class="gal-cta gal-cta-sin">Sin ficha</span>
+          <span class="gal-badge sinb-badge sinb-badge-verde">{{ grupoDe(f) }}</span>
+
+          <div class="gal-hover">
+            <h2 class="gal-hover-titulo">{{ tituloDe(f) }}</h2>
+            <p class="gal-hover-desc">{{ texto(f.descripcion, 'Sin descripción') }}</p>
+            <p class="gal-hover-meta">
+              {{ fechaCorta(f) }} · {{ formatoFoto(f) }} · Subida por {{ nombreDe(f.usuario) || '—' }}
+            </p>
           </div>
         </div>
       </article>
@@ -144,43 +79,87 @@
 
     <div v-else-if="!cargando && !error" class="empty-state">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--gray-300)" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-      <p class="empty-state-title">Sin evidencias para los filtros</p>
-      <p class="empty-state-text">No hay registros fotográficos de bioindicadores que coincidan con la búsqueda, el grupo, el formato, el rango de fechas o el territorio seleccionado.</p>
+      <p class="empty-state-title">Sin fotos para los filtros</p>
+      <p class="empty-state-text">Todavía no hay fotografías que coincidan con la búsqueda, el grupo o el indicador seleccionado.</p>
       <button type="button" class="btn btn-ghost btn-sm" style="margin-top:10px" @click="limpiarTodo">Limpiar filtros</button>
     </div>
 
-    <!-- Paginación -->
-    <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
-      <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
-      <div style="display:flex;gap:6px">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--; recargar()">← Anterior</button>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++; recargar()">Siguiente →</button>
-      </div>
-    </div>
+    <!-- Visor a pantalla completa (zoom + siguiente/anterior) -->
+    <Teleport to="body">
+      <Transition name="fs-fade">
+        <div
+          v-if="fs && fsFoto"
+          class="fs-overlay"
+          @click.self="cerrarFs"
+          @wheel.prevent="onRueda"
+          @mousedown="empezarArrastre"
+        >
+          <button type="button" class="fs-cerrar" aria-label="Cerrar visor" @click="cerrarFs">✕</button>
+          <span class="fs-contador">{{ fsIdx + 1 }}/{{ filtradas.length }}</span>
+
+          <button
+            v-if="fsFoto && idIndicador(fsFoto)"
+            type="button"
+            class="btn btn-primary btn-sm fs-ficha"
+            @click="irAFicha(fsFoto)"
+          >
+            Ver ficha →
+          </button>
+
+          <button type="button" class="fs-nav fs-ant" aria-label="Foto anterior" :disabled="filtradas.length < 2" @click.stop="irFs(-1)">‹</button>
+
+          <div class="fs-media" :class="{ 'fs-zoomed': fsZoom > 1 }" @dblclick.stop="zoomDoble">
+            <img
+              v-if="srcFoto(fsFoto) && !fsFoto._sinImagen"
+              :src="srcFoto(fsFoto)"
+              :alt="tituloDe(fsFoto)"
+              :style="{ transform: `translate(${fsX}px, ${fsY}px) scale(${fsZoom})` }"
+              draggable="false"
+              @error="fsFoto._sinImagen = true"
+            />
+            <div v-else class="fs-fallback">Sin vista previa disponible</div>
+          </div>
+
+          <button type="button" class="fs-nav fs-sig" aria-label="Foto siguiente" :disabled="filtradas.length < 2" @click.stop="irFs(1)">›</button>
+
+          <div class="fs-zoom-ctrls">
+            <button type="button" aria-label="Alejar" title="Alejar (−)" @click.stop="zoomFs(1 / 1.25)">−</button>
+            <span class="fs-zoom-nivel">{{ Math.round(fsZoom * 100) }}%</span>
+            <button type="button" aria-label="Acercar" title="Acercar (+)" @click.stop="zoomFs(1.25)">＋</button>
+            <button type="button" aria-label="Restablecer zoom" title="Restablecer (0)" @click.stop="resetZoom">⟳</button>
+          </div>
+
+          <div class="fs-info">
+            <div class="fs-info-txt">
+              <p class="fs-desc">{{ texto(fsFoto.descripcion, tituloDe(fsFoto)) }}</p>
+              <p class="fs-meta">
+                {{ tituloDe(fsFoto) }} · Subida por {{ nombreDe(fsFoto.usuario) || '—' }} · {{ fechaCorta(fsFoto) }} · {{ formatoFoto(fsFoto) }}
+                <span class="fs-pista">← → navegar · rueda/+ − zoom · Esc cerrar</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
-import { listarEvidencias, indicadoresDestacados } from '../../api/galeria'
-import { listarCatalogo } from '../../api/catalogos'
+import { todasLasFotos, formatoFoto, type FotoIndicador } from '../../api/galeria'
+import { listarTodoCatalogo } from '../../api/catalogos'
 import { sinbDownloadUrl } from '../../api/client'
 import { mensajeError } from '../../api/env'
 import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
 
-/* ═══ C11 — Galería de evidencias de bioindicadores (funcional).
-   GET /sinb/galeria/evidencias → id_indicador_natural, id_grupo, id_municipio,
-   codigo_comunidad, id_usuario_subio, formato, fecha_desde, fecha_hasta, con_gps,
-   skip/limit (máx 500).
-   GET /sinb/galeria/indicadores-destacados → píldoras de filtro.
-   GET /sinb/{grupo, indicador-natural} → selects del bloque #extra.
-    El spec declara schema vacío para la fila: todo el acceso es defensivo. ═══ */
+/* ═══ Galería global de fotos — fan-out GET /sinb/indicador-natural/{id}/fotos
+   sobre todos los indicadores (concurrencia limitada + caché compartida).
+   Diseño: grilla masonry autoacomodable + visor a pantalla completa con zoom
+   y siguiente/anterior; filtros en cliente (buscador, grupo, indicador). ═══ */
 
-const TAM = 18
-const FORMATOS = ['JPG', 'PNG', 'MP3', 'WAV']
+type FotoGaleria = FotoIndicador & { _sinImagen?: boolean; indicador?: any }
 
 const route = useRoute()
 const router = useRouter()
@@ -188,319 +167,372 @@ const auth = useSinbAuthStore()
 
 const cargando = ref(false)
 const error = ref('')
-const items = ref<any[]>([])
-const total = ref(0)
-const pagina = ref(0)
-
-const grupoSel = ref('')
-const indicadorSel = ref('')
-const formato = ref('')
-const conGps = ref('')
-const desde = ref('')
-const hasta = ref('')
-const busqueda = ref('')
+const progreso = ref('')
+const fotos = ref<FotoGaleria[]>([])
+const totalIndicadores = ref(0)
 
 const grupos = ref<any[]>([])
 const indicadores = ref<any[]>([])
-const destacados = ref<any[]>([])
-const geoParams = ref<Record<string, any>>({})
+
+const grupoSel = ref('')
+const indicadorSel = ref('')
+const busqueda = ref('')
 
 const textoAlcance = computed(() => {
   const a = getAlcanceGeo(auth.idRol)
   return a === 'nacional' ? 'nacional (Bolivia)' : a
 })
-const paginas = computed(() => Math.max(1, Math.ceil(total.value / TAM)))
 
-const filtradas = computed<any[]>(() => {
+/* ── Filtrado en cliente ── */
+const filtradas = computed<FotoGaleria[]>(() => {
   const q = busqueda.value.trim().toLowerCase()
-  if (!q) return items.value
-  return items.value.filter((e) =>
-    [indicadorTitulo(e), comunidad(e), municipio(e), grupo(e)]
-      .some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
-  )
+  return fotos.value.filter((f) => {
+    if (indicadorSel.value && String(f.id_indicador_natural ?? '') !== indicadorSel.value) return false
+    if (grupoSel.value && String(f.indicador?.id_grupo ?? '') !== grupoSel.value) return false
+    if (q) {
+      const hit = [
+        tituloDe(f), f.descripcion, nombreDe(f.usuario), grupoDe(f)
+      ].some((v) => v != null && v !== '' && String(v).toLowerCase().includes(q))
+      if (!hit) return false
+    }
+    return true
+  })
 })
 
-/* ─── Accesos defensivos a la fila ─── */
-function t(v: any, alt = '—') { return v != null && v !== '' ? String(v) : alt }
+const indicadoresOrdenados = computed(() =>
+  [...indicadores.value].sort((a: any, b: any) => nombreIndicador(a).localeCompare(nombreIndicador(b), 'es'))
+)
+
+const hayFiltros = computed(() => Boolean(grupoSel.value || indicadorSel.value || busqueda.value.trim()))
+
+/* ── Accesos defensivos ── */
+function texto(v: any, alt = '—'): string {
+  if (v == null || v === '' || typeof v === 'object') return alt
+  return String(v)
+}
 
 function nombreDe(obj: any): string {
   if (obj == null || obj === '') return ''
   if (typeof obj === 'string') return obj
   if (typeof obj !== 'object') return String(obj)
-  for (const k of ['nombre', 'nombre_comun', 'nombre_cientifico', 'name', 'codigo', 'descripcion']) {
+  for (const k of ['nombre', 'nombre_comun', 'usuario', 'name', 'codigo']) {
     const v = obj[k]
     if (v != null && v !== '') return String(v)
   }
   return ''
 }
 
-function nombreIndicador(d: any): string { return nombreDe(d) || 'Sin indicador' }
+function nombreIndicador(i: any): string {
+  return texto(i?.nombre_comun, texto(i?.nombre_cientifico, texto(i?.codigo, 'Indicador')))
+}
 
-function claveIndicador(d: any): string {
-  const id = d?.id ?? d?.id_indicador_natural ?? d?.id_indicador
+function tituloDe(f: any): string {
+  const ind = f?.indicador
+  if (ind) return texto(ind.nombre_comun, texto(ind.nombre_cientifico, texto(ind.codigo, 'Indicador')))
+  return texto(f?.nombre_indicador, 'Indicador')
+}
+
+function grupoDe(f: any): string {
+  return texto(f?.indicador?.grupo_nombre ?? f?.indicador?.grupo?.nombre, 'Sin grupo')
+}
+
+function idIndicador(f: any): string {
+  const id = f?.id_indicador_natural ?? f?.indicador?.id
   return id != null && id !== '' ? String(id) : ''
 }
 
-function conteo(d: any): number {
-  const v = d?.total_evidencias ?? d?.cantidad_evidencias ?? d?.n_evidencias ?? d?.evidencias ?? d?.fotos ?? d?.total ?? d?.cantidad
-  if (Array.isArray(v)) return v.length
-  const n = Number(v)
-  return Number.isFinite(n) ? n : 0
+function srcFoto(f: any): string {
+  if (!f) return ''
+  const r = f?.path_foto ?? f?.url_descarga ?? ''
+  return r ? sinbDownloadUrl(r) : ''
 }
 
-function clave(e: any) { return e?.id_evidencia ?? e?.id ?? e?.id_evidencia_archivo ?? Math.random() }
-
-function indicadorTitulo(e: any): string {
-  const n = e?.indicador_natural ?? e?.indicador
-  return nombreDe(n) || t(e?.nombre_indicador ?? e?.indicador_nombre, 'Sin indicador')
-}
-
-function idIndicador(e: any): string {
-  const n = e?.indicador_natural
-  const id = e?.id_indicador_natural
-    ?? (n && typeof n === 'object' ? (n.id ?? n.id_indicador_natural ?? n.id_indicador) : null)
-    ?? (e?.indicador && typeof e.indicador === 'object' ? e.indicador.id : null)
-    ?? (typeof e?.indicador === 'string' ? e.indicador : null)
-  return id != null && id !== '' ? String(id) : ''
-}
-
-function grupo(e: any): string {
-  const n = e?.indicador_natural
-  const g = (n && typeof n === 'object' ? (n.grupo ?? n.grupo_biocultural) : null)
-    ?? e?.grupo ?? e?.grupo_biocultural
-  return nombreDe(g) || t(e?.nombre_grupo, 'Sin grupo')
-}
-
-function comunidad(e: any): string {
-  const registro = e?.observacion_registro ?? e?.registro ?? e?.observacion
-  return nombreDe(registro && typeof registro === 'object' ? (registro.comunidad ?? registro.nombre_comunidad) : null)
-    || t(e?.nombre_comunidad ?? e?.comunidad ?? e?.codigo_comunidad)
-}
-
-function municipio(e: any): string {
-  const registro = e?.observacion_registro ?? e?.registro ?? e?.observacion
-  return nombreDe(registro && typeof registro === 'object' ? (registro.municipio ?? registro.nombre_municipio) : null)
-    || t(e?.nombre_municipio ?? e?.municipio)
-}
-
-function fecha(e: any): string {
-  const registro = e?.observacion_registro ?? e?.registro ?? e?.observacion
-  const v = e?.fecha_subida ?? e?.fecha_carga ?? e?.fecha ?? e?.created_at ?? e?.fecha_registro
-    ?? (registro && typeof registro === 'object' ? (registro.fecha_inicio ?? registro.fecha_registro) : null)
+function fechaCorta(f: any): string {
+  const v = f?.creado_en ?? f?.fecha ?? null
   if (!v) return '—'
   try { return new Date(String(v)).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' }) } catch { return String(v) }
 }
 
-function formatoEvidencia(e: any): string {
-  const f = e?.formato ?? e?.mime_type ?? e?.extension
-  if (f) return String(f).toUpperCase()
-  const r = rutaImagen(e)
-  if (r && r.includes('.')) return (r.split('.').pop() || '').toUpperCase() || '—'
-  return '—'
+/* ── Visor a pantalla completa (zoom + siguiente/anterior) ── */
+const fs = ref(false)
+const fsIdx = ref(0)
+const fsZoom = ref(1)
+const fsX = ref(0)
+const fsY = ref(0)
+const fsFoto = computed<FotoGaleria | null>(() => filtradas.value[fsIdx.value] ?? null)
+
+function resetZoom() {
+  fsZoom.value = 1
+  fsX.value = 0
+  fsY.value = 0
 }
 
-function tieneGps(e: any): boolean {
-  for (const src of [e, e?.metadata, e?.datos_gps, e?.gps, e?.ubicacion]) {
-    if (src && typeof src === 'object') {
-      for (const par of [['lat', 'lon'], ['lat', 'lng'], ['latitud', 'longitud'], ['latitude', 'longitude']]) {
-        const a = Number(src[par[0]])
-        const b = Number(src[par[1]])
-        if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180) return true
-      }
-    }
-  }
-  return false
+function abrirFs(i: number) {
+  if (!filtradas.value.length) return
+  fsIdx.value = Math.min(Math.max(0, i), filtradas.value.length - 1)
+  resetZoom()
+  fs.value = true
+  document.body.style.overflow = 'hidden'
 }
 
-function rutaImagen(e: any): string {
-  if (e?._sinImagen) return ''
-  const r = e?.ruta_archivo ?? e?.ruta ?? e?.url ?? e?.archivo ?? e?.imagen ?? e?.foto ?? e?.path ?? e?.url_archivo
-    ?? e?.metadata?.ruta ?? e?.metadata?.url
-  if (!r) return ''
-  if (typeof r === 'object') return String(r.ruta ?? r.url ?? '')
-  return String(r)
+function cerrarFs() {
+  fs.value = false
+  resetZoom()
+  document.body.style.overflow = ''
 }
 
-function srcImagen(e: any): string {
-  const r = rutaImagen(e)
-  return r ? sinbDownloadUrl(r) : ''
+function irFs(d: number) {
+  const n = filtradas.value.length
+  if (n < 2) return
+  fsIdx.value = (fsIdx.value + d + n) % n
+  resetZoom()
 }
 
-/** Si la imagen no carga, la tarjeta queda en el bloque verde con iniciales. */
-function marcarSinImagen(e: any) {
-  if (e) e._sinImagen = true
+function zoomFs(factor: number) {
+  const z = Math.round(Math.min(5, Math.max(1, fsZoom.value * factor)) * 100) / 100
+  fsZoom.value = z
+  if (z <= 1) { fsX.value = 0; fsY.value = 0 }
 }
 
-function iniciales(e: any): string {
-  const partes = indicadorTitulo(e).split(' ').filter(Boolean)
-  return ((partes[0]?.[0] || '') + (partes[1]?.[0] || '')).toUpperCase() || 'SB'
+function onRueda(e: WheelEvent) {
+  if (!fs.value) return
+  zoomFs(e.deltaY < 0 ? 1.15 : 1 / 1.15)
 }
 
-function abrir(e: any) {
-  const id = idIndicador(e)
+function zoomDoble() {
+  if (fsZoom.value > 1) resetZoom()
+  else { fsZoom.value = 2; fsX.value = 0; fsY.value = 0 }
+}
+
+let arrastrando = false
+let arrX = 0
+let arrY = 0
+let arrOX = 0
+let arrOY = 0
+
+function empezarArrastre(e: MouseEvent) {
+  if (!fs.value || fsZoom.value <= 1 || e.button !== 0) return
+  arrastrando = true
+  arrX = e.clientX
+  arrY = e.clientY
+  arrOX = fsX.value
+  arrOY = fsY.value
+  document.addEventListener('mousemove', moverArrastre)
+  document.addEventListener('mouseup', terminarArrastre)
+}
+
+function moverArrastre(e: MouseEvent) {
+  if (!arrastrando) return
+  fsX.value = arrOX + (e.clientX - arrX)
+  fsY.value = arrOY + (e.clientY - arrY)
+}
+
+function terminarArrastre() {
+  arrastrando = false
+  document.removeEventListener('mousemove', moverArrastre)
+  document.removeEventListener('mouseup', terminarArrastre)
+}
+
+function onTeclaFs(e: KeyboardEvent) {
+  if (!fs.value) return
+  const enInput = ['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)
+  if (enInput && e.key !== 'Escape') return
+  if (e.key === 'Escape') { cerrarFs(); e.preventDefault() }
+  else if (e.key === 'ArrowRight') { irFs(1); e.preventDefault() }
+  else if (e.key === 'ArrowLeft') { irFs(-1); e.preventDefault() }
+  else if (e.key === '+' || e.key === '=') { zoomFs(1.25); e.preventDefault() }
+  else if (e.key === '-' || e.key === '_') { zoomFs(1 / 1.25); e.preventDefault() }
+  else if (e.key === '0') { resetZoom(); e.preventDefault() }
+}
+
+/* ── Acciones ── */
+function irAFicha(f: FotoGaleria) {
+  const id = idIndicador(f)
   if (!id) return
+  cerrarFs()
   router.push(`/sinb/bioindicadores/indicador/${encodeURIComponent(id)}`)
-}
-
-function alternarDestacado(d: any) {
-  const id = claveIndicador(d)
-  if (!id) return
-  indicadorSel.value = indicadorSel.value === id ? '' : id
-  pagina.value = 0
-  recargar()
-}
-
-function quitarIndicador() {
-  indicadorSel.value = ''
-  pagina.value = 0
-  recargar()
 }
 
 function limpiarTodo() {
   grupoSel.value = ''
   indicadorSel.value = ''
-  formato.value = ''
-  conGps.value = ''
-  desde.value = ''
-  hasta.value = ''
   busqueda.value = ''
-  pagina.value = 0
-  recargar()
 }
 
-/* ─── Chips de filtros aplicados ─── */
-const filtrosActivos = computed(() => chipsFiltro.value.length > 0)
-
-const chipsFiltro = computed(() => {
-  const c: string[] = []
-  if (grupoSel.value) {
-    const g = grupos.value.find((x: any) => String(x?.id) === String(grupoSel.value))
-    c.push(`Grupo: ${nombreDe(g) || grupoSel.value}`)
-  }
-  if (indicadorSel.value) {
-    const i = indicadores.value.find((x: any) => String(x?.id) === String(indicadorSel.value))
-    c.push(`Indicador: ${nombreDe(i) || indicadorSel.value}`)
-  }
-  if (formato.value) c.push(`Formato: ${formato.value}`)
-  if (conGps.value === 'si') c.push('Sólo con GPS')
-  if (desde.value) c.push(`Desde: ${desde.value}`)
-  if (hasta.value) c.push(`Hasta: ${hasta.value}`)
-  if (geoParams.value.id_municipio) c.push(`Municipio: ${geoParams.value.id_municipio}`)
-  if (geoParams.value.codigo_comunidad) c.push(`Comunidad: ${geoParams.value.codigo_comunidad}`)
-  if (busqueda.value.trim()) c.push(`Búsqueda: ${busqueda.value.trim()}`)
-  return c
-})
-
-/* ─── Datos ─── */
-async function recargar() {
+/* ── Carga: indicadores → fan-out de fotos ── */
+async function cargar() {
   cargando.value = true
   error.value = ''
-  const params: Record<string, any> = {
-    ...geoParams.value,
-    skip: pagina.value * TAM,
-    limit: TAM
-  }
-  if (grupoSel.value) params.id_grupo = grupoSel.value
-  if (indicadorSel.value) params.id_indicador_natural = indicadorSel.value
-  if (formato.value) params.formato = formato.value
-  if (conGps.value === 'si') params.con_gps = true
-  if (desde.value) params.fecha_desde = desde.value
-  if (hasta.value) params.fecha_hasta = hasta.value
+  progreso.value = ''
   try {
-    const res = await listarEvidencias(params)
-    items.value = res.items
-    total.value = res.total
+    const rs = await Promise.allSettled([
+      listarTodoCatalogo('/sinb/grupo'),
+      listarTodoCatalogo('/sinb/indicador-natural')
+    ])
+    grupos.value = rs[0].status === 'fulfilled' ? rs[0].value : []
+    if (rs[1].status === 'fulfilled') indicadores.value = rs[1].value
+    else throw new Error(mensajeError(rs[1].reason))
+
+    const porId = new Map<string, any>(
+      indicadores.value.map((i: any) => [String(i?.id ?? ''), i])
+    )
+    const ids = [...porId.keys()].filter(Boolean)
+    totalIndicadores.value = ids.length
+
+    const lista = await todasLasFotos(ids, 8, (k, n) => { progreso.value = `(${k}/${n})` })
+    fotos.value = lista
+      .map((f) => ({
+        ...f,
+        _sinImagen: false,
+        indicador: porId.get(String(f?.id_indicador_natural ?? '')) ?? null
+      }))
+      .sort((a, b) => String(b?.creado_en ?? '').localeCompare(String(a?.creado_en ?? '')))
   } catch (e) {
     error.value = mensajeError(e)
-    items.value = []
-    total.value = 0
+    fotos.value = []
   } finally {
     cargando.value = false
+    progreso.value = ''
   }
 }
 
-async function cargarDestacados() {
-  try {
-    destacados.value = await indicadoresDestacados({ limit: 12 })
-  } catch {
-    destacados.value = []
-  }
-}
-
-function onGeoChange(p: Record<string, any>) {
-  const g: Record<string, any> = {}
-  if (p?.id_municipio != null) g.id_municipio = p.id_municipio
-  if (p?.codigo_comunidad != null && p.codigo_comunidad !== '') g.codigo_comunidad = p.codigo_comunidad
-  geoParams.value = g
-  pagina.value = 0
-  recargar()
-}
-
-onMounted(async () => {
+onMounted(() => {
+  window.addEventListener('keydown', onTeclaFs)
   auth.asegurarCargado()
-
-  // Enlace desde la ficha del indicador (?indicador=<id>)
   const q = route.query.indicador
   if (q != null && q !== '') indicadorSel.value = String(q)
+  void cargar()
+})
 
-  recargar()
-  cargarDestacados()
-  const rs = await Promise.allSettled([
-    listarCatalogo('/sinb/grupo'),
-    listarCatalogo('/sinb/indicador-natural')
-  ])
-  grupos.value = rs[0].status === 'fulfilled' ? rs[0].value : []
-  indicadores.value = rs[1].status === 'fulfilled' ? rs[1].value : []
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onTeclaFs)
+  terminarArrastre()
+  document.body.style.overflow = ''
 })
 </script>
 
 <style scoped>
-.sinb-kicker { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--sinb-accent, #15803d); margin: 0 0 4px; }
+.sinb-galeria { display: flex; flex-direction: column; gap: 16px; }
 
-.destacados { background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb); border-radius: var(--radius-lg, 16px); padding: 12px 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(9, 13, 20, 0.04); }
-.destacados-label { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-400, #9ca3af); margin-bottom: 8px; }
-.destacados-lista { display: flex; flex-wrap: wrap; gap: 8px; }
-.pildora {
-  display: inline-flex; align-items: center; gap: 7px;
-  border: 1px solid var(--gray-200, #e5e7eb); background: var(--gray-50, #f9fafb);
-  color: var(--gray-700, #374151); font-family: inherit; font-size: 12.5px; font-weight: 700;
-  padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: border-color .15s, color .15s, background .15s;
+/* ── Filtros ── */
+.gal-filtros { flex-wrap: wrap; align-items: center; }
+.gal-sel { width: auto; min-width: 150px; font-size: 13px; padding: 8px 10px; border-radius: 10px; }
+.gal-limpiar {
+  font-size: 12px; font-weight: 800; color: var(--gray-500, #6b7280);
+  border: 1px dashed var(--gray-300, #d1d5db); border-radius: 999px;
+  padding: 6px 12px; cursor: pointer;
 }
-.pildora:hover { border-color: var(--sinb, #2ecc71); color: var(--sinb-accent, #15803d); }
-.pildora.activa { background: var(--sinb-50, #f0fdf4); border-color: var(--sinb, #2ecc71); color: var(--sinb-accent, #15803d); }
-.pildora-count { font-size: 10.5px; font-weight: 800; background: var(--gray-200, #e5e7eb); color: var(--gray-600, #4b5563); border-radius: 999px; padding: 1px 7px; }
-.pildora.activa .pildora-count { background: var(--sinb, #2ecc71); color: #fff; }
-.pildora-limpiar { background: transparent; border-style: dashed; }
+.gal-limpiar:hover { color: var(--sinb-accent, #15803d); border-color: var(--sinb-accent, #15803d); }
 
-.gal-filtros-activos { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.gal-filtros-label { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-400, #9ca3af); }
+/* ── Grilla masonry autoacomodable: mosaico continuo, sin recortar fotos ── */
+.gal-masonry { column-count: 4; column-gap: 12px; column-fill: balance; }
+@media (max-width: 1280px) { .gal-masonry { column-count: 3; } }
+@media (max-width: 900px) { .gal-masonry { column-count: 3; column-gap: 10px; } }
+@media (max-width: 700px) { .gal-masonry { column-count: 2; column-gap: 10px; } }
+@media (max-width: 420px) { .gal-masonry { column-count: 2; column-gap: 8px; } }
 
-/* Grid de tarjetas (mismo esqueleto que .reg-grid/.reg-card de RegistroView) */
-.reg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 4px; }
-.reg-card {
-  position: relative; display: flex; flex-direction: column; gap: 8px;
+.gal-item {
+  break-inside: avoid; margin-bottom: 12px;
   background: var(--white, #fff); border: 1px solid var(--gray-200, #e5e7eb);
-  border-radius: var(--radius-lg, 16px); padding: 14px;
-  text-decoration: none; color: inherit; cursor: pointer;
+  border-radius: 14px; overflow: hidden; cursor: pointer;
   transition: border-color .15s, box-shadow .15s, transform .15s;
 }
-.reg-card:hover { border-color: var(--sinb, #2ecc71); box-shadow: 0 6px 18px rgba(9, 13, 20, .07); transform: translateY(-2px); }
-.reg-card:focus-visible { outline: 2px solid var(--sinb-accent, #15803d); outline-offset: 2px; }
-
-.gal-media { position: relative; height: 150px; border-radius: 12px; overflow: hidden; background: var(--gray-50, #f9fafb); display: flex; align-items: center; justify-content: center; }
-.gal-media img { width: 100%; height: 100%; object-fit: cover; }
+.gal-item:hover, .gal-item:focus-visible {
+  border-color: var(--sinb, #2ecc71); box-shadow: 0 10px 24px rgba(9, 13, 20, .1); transform: translateY(-2px);
+  outline: none;
+}
+.gal-foto { position: relative; background: var(--gray-50, #f9fafb); }
+.gal-foto img { display: block; width: 100%; height: auto; max-height: none; object-fit: contain; }
 .gal-fallback {
-  width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  height: 150px; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, var(--sinb-50, #f0fdf4), var(--sinb-100, #dcfce7));
   color: var(--sinb-accent, #15803d);
 }
-.gal-iniciales { font-size: 20px; font-weight: 800; letter-spacing: .04em; color: var(--sinb-accent, #15803d); }
 .gal-badge { position: absolute; top: 8px; right: 8px; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gal-cuerpo { display: flex; flex-direction: column; gap: 4px; flex: 1; padding: 2px 4px 0; }
-.gal-titulo { font-size: 15px; font-weight: 800; color: var(--gray-900, #111827); margin: 0; line-height: 1.25; }
-.gal-lugar { font-size: 12.5px; color: var(--gray-500, #6b7280); margin: 0; line-height: 1.45; }
-.gal-pie { margin-top: auto; padding-top: 10px; border-top: 1px dashed var(--gray-200, #e5e7eb); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.gal-fecha { font-size: 12px; color: var(--gray-400, #9ca3af); font-weight: 600; }
-.gal-cta { font-size: 12.5px; font-weight: 800; color: var(--sinb-accent, #15803d); }
-.gal-cta-sin { color: var(--gray-400, #9ca3af); font-weight: 600; }
+
+/* Info al pasar el cursor */
+.gal-hover {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 26px 12px 10px;
+  background: linear-gradient(to top, rgba(2, 6, 23, .92), rgba(2, 6, 23, .55) 55%, rgba(2, 6, 23, 0));
+  color: #f1f5f9; opacity: 0; transform: translateY(6px);
+  transition: opacity .18s ease, transform .18s ease;
+  pointer-events: none;
+}
+.gal-item:hover .gal-hover, .gal-item:focus-visible .gal-hover { opacity: 1; transform: translateY(0); }
+.gal-hover-titulo { margin: 0; font-size: 13.5px; font-weight: 800; line-height: 1.3; }
+.gal-hover-desc {
+  margin: 3px 0 0; font-size: 12px; line-height: 1.4; color: #cbd5e1;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.gal-hover-meta { margin: 5px 0 0; font-size: 11px; font-weight: 700; color: #94a3b8; }
+
+/* ── Visor a pantalla completa (zoom + siguiente/anterior) ── */
+.fs-overlay {
+  position: fixed; inset: 0; z-index: 1500;
+  background: rgba(14, 14, 14, .94);
+  display: flex; align-items: center; justify-content: center;
+}
+.fs-media {
+  max-width: 94vw; max-height: 74vh;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .12s ease; will-change: transform;
+  user-select: none;
+}
+.fs-media img { max-width: 94vw; max-height: 74vh; object-fit: contain; display: block; border-radius: 4px; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); pointer-events: none; }
+.fs-media.fs-zoomed { cursor: grab; }
+.fs-media.fs-zoomed:active { cursor: grabbing; }
+.fs-fallback { color: #94a3b8; font-size: 14px; padding: 48px; }
+.fs-cerrar {
+  position: absolute; top: 14px; right: 16px; z-index: 3;
+  width: 40px; height: 40px; border-radius: 999px; border: 0;
+  background: rgba(148, 163, 184, .16); color: #e2e8f0;
+  font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.fs-cerrar:hover { background: #DC2626; color: #fff; }
+.fs-contador {
+  position: absolute; top: 20px; left: 20px; z-index: 3;
+  background: rgba(148, 163, 184, .16); color: #e2e8f0;
+  font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 999px;
+}
+.fs-ficha {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 3;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);
+}
+.fs-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 3;
+  width: 48px; height: 48px; border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, .3); background: rgba(15, 23, 42, .72);
+  color: #e2e8f0; font-size: 30px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s ease;
+}
+.fs-nav:hover { background: rgba(15, 23, 42, .95); border-color: rgba(226, 232, 240, .5); }
+.fs-nav:disabled { opacity: .38; cursor: default; }
+.fs-nav:disabled:hover { background: rgba(15, 23, 42, .72); border-color: rgba(148, 163, 184, .3); }
+.fs-ant { left: 16px; }
+.fs-sig { right: 16px; }
+.fs-zoom-ctrls {
+  position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%); z-index: 3;
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(15, 23, 42, .78); border: 1px solid rgba(148, 163, 184, .28);
+  padding: 6px 10px; border-radius: 999px;
+}
+.fs-zoom-ctrls button {
+  width: 32px; height: 32px; border-radius: 999px; border: 0;
+  background: transparent; color: #e2e8f0; font-size: 17px; font-weight: 800; cursor: pointer;
+}
+.fs-zoom-ctrls button:hover { background: rgba(148, 163, 184, .25); }
+.fs-zoom-nivel { color: #cbd5e1; font-size: 12.5px; font-weight: 800; min-width: 44px; text-align: center; }
+.fs-info {
+  position: absolute; bottom: 0; left: 0; right: 0; z-index: 3;
+  padding: 16px 20px 16px;
+  background: linear-gradient(to top, rgba(14, 14, 14, .96), rgba(14, 14, 14, 0));
+  color: #cbd5e1;
+}
+.fs-desc { margin: 0; font-size: 14.5px; font-weight: 700; color: #f1f5f9; }
+.fs-meta { margin: 6px 0 0; font-size: 12.5px; color: #94a3b8; font-weight: 600; }
+.fs-pista { opacity: .7; margin-left: 14px; }
+.fs-fade-enter-active, .fs-fade-leave-active { transition: opacity .18s ease; }
+.fs-fade-enter-from, .fs-fade-leave-to { opacity: 0; }
 </style>

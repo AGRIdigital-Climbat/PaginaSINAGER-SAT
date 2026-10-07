@@ -2,7 +2,7 @@
   <Teleport to="body">
     <Transition name="dm-fade">
       <div v-if="visible && item" class="dm-overlay" @click.self="cerrar">
-        <div class="dm-modal" role="dialog" :aria-label="titulo">
+        <div class="dm-modal" role="dialog" :aria-label="titulo" :style="varsGrupo">
           <div class="dm-head">
             <div class="dm-head-text">
               <h2 class="dm-title">{{ titulo }}</h2>
@@ -86,11 +86,19 @@ const props = defineProps<{
   visible: boolean
   tipo: 'aviso' | 'temporal' | 'estacional'
   item: any | null
+  /** Colores del grupo (opcional): heredan el acento del modal. */
+  b1?: string
+  b2?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 
 const d = ref<any>(null)
 const cargando = ref(false)
+
+const varsGrupo = computed(() => {
+  if (!props.b1) return {}
+  return { '--dm-b1': props.b1, '--dm-b2': props.b2 || props.b1 }
+})
 
 watch(
   () => props.visible,
@@ -259,7 +267,12 @@ const filas = computed<Array<[string, string]>>(() => {
     p('Inicio', fechaCorta(x.periodo_inicio))
     p('Fin', fechaCorta(x.periodo_fin))
     const bs = Array.isArray(x.pronosticos) ? x.pronosticos : []
-    const conf = bs.map((b: any) => b?.confianza).find((v: any) => v != null && v !== '')
+    /* Confianza en estacionales: vive en b.escenarios[] (spec 1.4.0). */
+    const conf = bs
+      .flatMap((b: any) => (Array.isArray(b?.escenarios) ? b.escenarios : []))
+      .map((s: any) => s?.confianza)
+      .find((v: any) => v != null && v !== '')
+      ?? bs.map((b: any) => b?.confianza).find((v: any) => v != null && v !== '')
     p('Confianza', etiquetaConfianza(conf))
     p('Estado', etiquetaEstado(x.estado))
     p('Tipo', x.tipo_registro)
@@ -316,13 +329,10 @@ const listas = computed<Array<{ t: string; items: Li[] }>>(() => {
     if (recs.length) {
       out.push({
         t: 'Recomendaciones',
-        items: recs.map((r: any) => {
-          const n = Array.isArray(r?.comportamientos) ? r.comportamientos.length : 0
-          return {
-            a: String(r?.recomendacion_nombre ?? '—'),
-            b: n ? `${n} comportamiento${n === 1 ? '' : 's'}` : ''
-          }
-        })
+        items: recs.map((r: any) => ({
+          /* Spec 1.4.0: texto libre { id, id_recomendacion_off, nombre }. */
+          a: String(r?.nombre ?? r?.recomendacion_nombre ?? '—')
+        }))
       })
     }
   }
@@ -336,10 +346,9 @@ const bloques = computed<Array<{ cat: string; esc: string; extra: string }>>(() 
   return bs.map((b: any) => {
     const escs = Array.isArray(b?.escenarios) ? b.escenarios : []
     const esc = escs.length
-      ? escs.map((s: any) => `${s?.nombre ?? '—'}${s?.probabilidad != null ? ' · ' + s.probabilidad + '%' : ''}`).join('  |  ')
+      ? escs.map((s: any) => `${s?.nombre ?? '—'}${s?.confianza ? ' · ' + etiquetaConfianza(s.confianza) : s?.probabilidad != null ? ' · ' + s.probabilidad + '%' : ''}`).join('  |  ')
       : 'Sin escenarios'
     const extra = [
-      b?.confianza ? `Confianza ${etiquetaConfianza(b.confianza)}` : '',
       b?.fuente ?? '',
       b?.metodo_validacion ?? '',
       b?.ejecutar_en ? `Ejecutar ${fechaCorta(b.ejecutar_en)}` : ''
@@ -396,7 +405,7 @@ const ids = computed<Array<[string, string]>>(() => {
   gap: 16px;
   padding: 16px 20px;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, var(--dm-b1, #4f46e5) 0%, var(--dm-b2, #7c3aed) 100%);
   color: #fff;
 }
 .dm-head-text { min-width: 0; }
@@ -436,7 +445,7 @@ const ids = computed<Array<[string, string]>>(() => {
   height: 18px;
   border-radius: 50%;
   border: 3px solid #e0e7ff;
-  border-top-color: #4f46e5;
+  border-top-color: var(--dm-b1, #4f46e5);
   animation: dmSpin 0.8s linear infinite;
 }
 @keyframes dmSpin { to { transform: rotate(360deg); } }
@@ -474,7 +483,7 @@ const ids = computed<Array<[string, string]>>(() => {
 .dm-msg {
   margin: 12px 0 0;
   background: #f8fafc;
-  border-left: 3px solid #4f46e5;
+  border-left: 3px solid var(--dm-b1, #4f46e5);
   border-radius: 0 8px 8px 0;
   padding: 9px 11px;
   font-size: 13.5px;
@@ -544,7 +553,7 @@ const ids = computed<Array<[string, string]>>(() => {
 .dm-ids .dm-grid { margin-top: 8px; }
 .dm-campo-id code {
   font: 600 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: #4f46e5;
+  color: var(--dm-b1, #4f46e5);
   overflow-wrap: anywhere;
   text-align: right;
 }
@@ -567,11 +576,11 @@ const ids = computed<Array<[string, string]>>(() => {
   font-weight: 800;
   cursor: pointer;
   border: 1.5px solid transparent;
-  background: #4f46e5;
+  background: var(--dm-b1, #4f46e5);
   color: #fff;
-  transition: background 0.15s;
+  transition: filter .15s;
 }
-.dm-btn:hover { background: #4338ca; }
+.dm-btn:hover { filter: brightness(.88); }
 
 .dm-fade-enter-active, .dm-fade-leave-active { transition: opacity 0.18s ease; }
 .dm-fade-enter-from, .dm-fade-leave-to { opacity: 0; }

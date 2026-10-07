@@ -99,7 +99,6 @@
 import { reactive, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { getHomeRoute } from '../utils/roles'
 import logoSinager from '/images/logo_sinager.png'
 
 const auth = useAuthStore()
@@ -119,7 +118,8 @@ onMounted(() => {
 function getRedirectTarget(): string {
   const q = route.query.redirect
   if (typeof q === 'string' && q.startsWith('/') && !q.startsWith('//')) return q
-  return getHomeRoute(auth.idRol)
+  /* Inicio de sesión SINAGER-SAT → módulo EDAN-RIDA. */
+  return '/sinagersat'
 }
 
 function validate(): boolean {

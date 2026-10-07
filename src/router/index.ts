@@ -1,11 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useSinbAuthStore } from '../sinb/stores/auth'
 import sinbRouteList from '../sinb/router'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      /* Página principal: landing con los dos accesos (SINAGER-SAT / SIN-B). */
       path: '/',
       name: 'landing',
       component: () => import('../views/LandingView.vue')
@@ -238,6 +240,19 @@ sinbRouteList.forEach((r) => router.addRoute(r))
 
 router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()
+
+  /* Auto-limpieza: sesión huérfana (storage borrada) o vencida. */
+  if (auth.isAuthenticated && (auth.cacheEliminado() || auth.estaExpirada())) {
+    auth.logout()
+  }
+
+  /* EXCLUSIVIDAD: entrar a EDAN-RIDA cierra la sesión SIN-B (sinb_*). */
+  if (to.meta.requiresAuth && auth.isAuthenticated) {
+    const sinb = useSinbAuthStore()
+    sinb.asegurarCargado()
+    if (sinb.isAuthenticated) sinb.logout()
+  }
+
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     next({ name: 'login', query: { redirect: to.fullPath } })
   } else if (Array.isArray(to.meta.excluirRoles) && to.meta.excluirRoles.includes(auth.idRol)) {
@@ -251,7 +266,7 @@ router.beforeEach((to, _from, next) => {
   } else if (to.path === '/sinagersat/motor-ia/uso' && auth.idRol !== 1) {
     next('/sinagersat/motor-ia/biblioteca')
   } else if (to.meta.requiresGuest && auth.isAuthenticated) {
-    next({ name: 'edanlocal-graficos' })
+    next('/')
   } else {
     next()
   }

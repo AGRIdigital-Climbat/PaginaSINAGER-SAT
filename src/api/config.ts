@@ -29,6 +29,8 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
+  /* Login siempre fresco: la petición de /auth/login NUNCA lleva un JWT viejo. */
+  if ((config.url || '').includes('/auth/login')) return config
   const token = localStorage.getItem('rea_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -46,7 +48,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
-      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr') {
+      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr' && !currentPath.startsWith('/sinb')) {
         localStorage.removeItem('rea_token')
         localStorage.removeItem('rea_user')
         window.location.href = '/login'
@@ -69,6 +71,8 @@ const apiV2 = axios.create({
 })
 
 apiV2.interceptors.request.use((config) => {
+  /* Login siempre fresco: la petición de /auth/login NUNCA lleva un JWT viejo. */
+  if ((config.url || '').includes('/auth/login')) return config
   const token = localStorage.getItem('rea_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -86,7 +90,7 @@ apiV2.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname
-      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr') {
+      if (currentPath !== '/login' && currentPath !== '/registro' && currentPath !== '/registro-ugr' && !currentPath.startsWith('/sinb')) {
         localStorage.removeItem('rea_token')
         localStorage.removeItem('rea_user')
         window.location.href = '/login'

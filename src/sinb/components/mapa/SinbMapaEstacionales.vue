@@ -8,8 +8,8 @@
           <span class="mapa-avi-carga-chip busca" />
           <span class="mapa-avi-carga-chip grupo" />
           <span class="mapa-avi-carga-chip grupo" />
-          <span class="mapa-avi-carga-chip">Ajustar a mi municipio</span>
-          <span class="mapa-avi-carga-chip">Ver todo</span>
+          <span class="mapa-avi-carga-chip ico" />
+          <span class="mapa-avi-carga-chip ico" />
         </div>
         <span class="mapa-avi-carga-fs" />
         <div class="mapa-avi-carga-center">
@@ -73,10 +73,21 @@
           <!-- Controles compartidos del padre (chips de Estado) en la MISMA fila -->
           <slot name="controles" />
 
-          <button type="button" class="mapa-avi-chip" :disabled="!tieneAlcance"
-            :title="tituloAjustar" @click="ajustarMio">Ajustar a mi municipio</button>
-          <button type="button" class="mapa-avi-chip" title="Volver a la vista nacional"
-            @click="verTodo">Ver todo</button>
+          <button type="button" class="mapa-avi-ibtn" :disabled="!tieneAlcance"
+            :title="tituloAjustar" aria-label="Ajustar a mi municipio" @click="ajustarMio">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </button>
+          <button type="button" class="mapa-avi-ibtn" title="Volver a la vista nacional"
+            aria-label="Ver todo" @click="verTodo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              <line x1="8" y1="11" x2="14" y2="11"/>
+            </svg>
+          </button>
         </div>
 
         <!-- Coropleta municipal + marcadores por comunidad -->
@@ -95,6 +106,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { comunidadesGeoJson } from '../../api/mapas'
 import { mensajeError } from '../../api/env'
 import { getMunicipiosGeoJson, disolverPor } from '../../../utils/geojsonCache'
+import { colorConteo, COLORES_CONTEO, RANGOS_CONTEO } from '../../utils/escalaConteos'
 import { useSinbAuthStore } from '../../stores/auth'
 import SinbDetalleModal from '../modales/SinbDetalleModal.vue'
 
@@ -169,11 +181,11 @@ const conteos = computed(() => {
   return m
 })
 
+/* Coropleta: 6 tramos compartidos, bloques de 10 hasta 50 — utils/escalaConteos.ts.
+   Paleta cálida sin azules/morados para no competir con el índigo del
+   marcador circular. */
 function colorMun(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return SIN_DATOS
-  if (n === 1) return '#FDE047'
-  if (n <= 4) return '#FB923C'
-  return '#EF4444'
+  return colorConteo(n)
 }
 
 /* ─── Buscador de municipios + botones de encuadre (mismo diseño que Digitales) ─── */
@@ -357,7 +369,11 @@ function popupHtml(items: any[], nomCom = ''): string {
       .map((v: any) => String(v))
     const col = colorCat(nombreCat(a))
     const est = claseEstado(a?.estado)
-    const conf = bloques.map((b: any) => b?.confianza).find((v: any) => v != null && v !== '')
+    /* Confianza (estacional): vive en b.escenarios[] (spec 1.4.0). */
+    const conf = bloques
+      .flatMap((b: any) => (Array.isArray(b?.escenarios) ? b.escenarios : []))
+      .map((s: any) => s?.confianza)
+      .find((v: any) => v != null && v !== '')
 
     const chipsHtml = (catsArr.length ? catsArr : ['Sin categoría'])
       .map((n) => `<span class="avi-pop-chip"><i style="background:${esc(colorCat(n))}"></i><span>${esc(n)}</span></span>`)
@@ -648,9 +664,7 @@ function actualizarLeyenda() {
   if (!leyendaEl) return
   const escala: Array<[string, string]> = [
     [SIN_DATOS, 'Sin pronósticos'],
-    ['#FDE047', '1 pronóstico'],
-    ['#FB923C', '2 – 4 pronósticos'],
-    ['#EF4444', '5 o más']
+    ...COLORES_CONTEO.map((c, i): [string, string] => [c, RANGOS_CONTEO[i]])
   ]
   const catsHtml = `<li><i class="punto" style="background:${COLOR_MARCADOR}"></i><span>Comunidad con pronóstico</span></li>`
   leyendaEl.innerHTML =
@@ -854,6 +868,7 @@ onBeforeUnmount(() => {
 }
 .mapa-avi-carga-chip.busca { width: 210px; height: 34px; padding: 0; border-radius: 10px; }
 .mapa-avi-carga-chip.grupo { width: 165px; height: 30px; padding: 0; }
+.mapa-avi-carga-chip.ico { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
 .mapa-avi-carga-center {
   position: absolute;
   inset: 0;
@@ -941,27 +956,6 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 .mapa-avi-top > * { pointer-events: auto; }
-
-.mapa-avi-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
-  color: #0F172A;
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.mapa-avi-chip:hover:not(:disabled) { background: rgba(255, 255, 255, 0.92); }
-.mapa-avi-chip:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Buscador de municipios (glass) */
 .mapa-avi-busca { position: relative; width: 210px; }
@@ -1074,6 +1068,27 @@ onBeforeUnmount(() => {
 }
 .mapa-avi-fs:hover { background: #fff; transform: scale(1.05); }
 
+/* Botones solo-icono de encuadre (Ajustar a mi municipio · Ver todo):
+   mismo acabado glass que el botón de pantalla completa. */
+.mapa-avi-ibtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--gray-200, #E5E7EB);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  color: var(--gray-700, #374151);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, opacity 0.2s;
+}
+.mapa-avi-ibtn:hover:not(:disabled) { background: #fff; transform: scale(1.05); }
+.mapa-avi-ibtn:disabled { opacity: 0.55; cursor: not-allowed; }
+
 @media (max-width: 720px) {
   .mapa-avi-mapa { height: 440px; }
 }
@@ -1097,6 +1112,8 @@ onBeforeUnmount(() => {
   font: 12px/1.4 system-ui, -apple-system, sans-serif;
   color: #0F172A;
   max-width: 220px;
+  max-height: 45vh;
+  overflow-y: auto;
 }
 .mapa-avi-leyenda strong { display: block; font-size: 12.5px; margin-bottom: 6px; }
 .mapa-avi-leyenda strong.seg { margin-top: 8px; padding-top: 7px; border-top: 1px dashed #E5E7EB; }

@@ -87,6 +87,12 @@ export const useSinbAuthStore = defineStore('sinb-auth', () => {
   async function login(usuario: string, contrasena: string) {
     isLoading.value = true
     error.value = null
+    /* Token SIEMPRE nuevo: se descarta lo que haya en cache (storage + memoria)
+       antes de pedir credenciales, y se cierra la sesión EDAN (exclusivas). */
+    limpiar()
+    permisos.value = null
+    localStorage.removeItem('rea_token')
+    localStorage.removeItem('rea_user')
     try {
       const data = await authService.login(usuario, contrasena)
       token.value = data.access_token
@@ -134,11 +140,17 @@ export const useSinbAuthStore = defineStore('sinb-auth', () => {
     cargado = true
   }
 
+  /** true si hay token en memoria pero la storage fue borrada
+      (la cerró la otra sesión o limpieza del navegador). */
+  function sesionHuerfana(): boolean {
+    return !!token.value && !localStorage.getItem(SINB_STORAGE_TOKEN)
+  }
+
   return {
     token, user, isLoading, error, permisos,
     isAuthenticated, idRol, nombre, rol, userInitials,
     idDepartamento, departamentoNombre, idProvincia, provinciaNombre,
     idMunicipio, municipioNombre, comunidad,
-    asegurarCargado, login, logout, cargarPermisos
+    asegurarCargado, login, logout, cargarPermisos, sesionHuerfana
   }
 })
