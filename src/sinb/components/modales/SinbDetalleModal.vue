@@ -4,10 +4,11 @@
       <div v-if="visible && item" class="dm-overlay" @click.self="cerrar">
         <div class="dm-modal" role="dialog" :aria-label="titulo" :style="varsGrupo">
           <div class="dm-head">
-            <div class="dm-head-text">
-              <h2 class="dm-title">{{ titulo }}</h2>
-              <p class="dm-sub" v-if="subtitulo">{{ subtitulo }}</p>
-            </div>
+             <div class="dm-head-text">
+               <h2 class="dm-title">{{ titulo }}</h2>
+               <p class="dm-com" v-if="nombreComGeo">para la comunidad: {{ nombreComGeo }}</p>
+               <p class="dm-sub" v-if="subtitulo">{{ subtitulo }}</p>
+             </div>
             <button type="button" class="dm-close" aria-label="Cerrar" @click="cerrar">✕</button>
           </div>
 
@@ -39,11 +40,14 @@
                   <span v-if="x.b">{{ x.b }}</span>
                   <em v-if="x.c">{{ x.c }}</em>
                 </div>
-              </div>
-
-              <!-- Fotos del indicador natural mencionado en la cadena -->
-              <div class="dm-lista" v-if="idIndicador">
-                <SinbFotosIndicador :id="idIndicador" modo="tira" :max="8" :alto="54" />
+                <!-- Fotos del indicador: pegadas a su propia sección -->
+                <SinbFotosIndicador
+                  v-if="s.t.startsWith('Indicador natural') && idIndicador"
+                  :id="idIndicador"
+                  modo="tira"
+                  :max="8"
+                  :alto="54"
+                />
               </div>
 
               <div class="dm-lista" v-if="bloques.length">
@@ -80,6 +84,7 @@
 import { computed, ref, watch } from 'vue'
 import { avisos } from '../../api/avisos'
 import { estacionales, temporales } from '../../api/pronosticos'
+import { comunidadesGeoJsonCacheado } from '../../api/mapas'
 import SinbFotosIndicador from '../fotos/SinbFotosIndicador.vue'
 
 /* ═══ Modal de SOLO LECTURA con TODA la información de una salida SIN-B
@@ -101,6 +106,60 @@ const emit = defineEmits<{ close: [] }>()
 const d = ref<any>(null)
 const cargando = ref(false)
 
+/* Nombres de comunidad/municipio por código INE — GeoJSON de comunidades con
+   caché de sesión (21k features se descarga UNA vez para todos los modales). */
+let geoComPromise: Promise<Map<string, { nombre: string; municipio: string }>> | null = null
+function geoComunidades(): Promise<Map<string, { nombre: string; municipio: string }>> {
+  if (!geoComPromise) {
+    geoComPromise = comunidadesGeoJsonCacheado()
+      .then((gj: any) => {
+        const m = new Map<string, { nombre: string; municipio: string }>()
+        for (const f of gj?.features ?? []) {
+          const p = f?.properties ?? {}
+          const nombre = String(p.nombre ?? '')
+          if (!nombre) continue
+          const municipio = String(p.municipio ?? '')
+          for (const k of [f?.id, p.codigo_ine, p.codigo, p.codigo_comunidad]) {
+            const s = k != null && k !== '' ? String(k) : ''
+            if (s && !m.has(s)) m.set(s, { nombre, municipio })
+          }
+        }
+        return m
+      })
+      .catch((e: any) => {
+        geoComPromise = null
+        throw e
+      })
+  }
+  return geoComPromise
+}
+
+const geoNombres = ref<{ comunidad: string; municipio: string }>({ comunidad: '', municipio: '' })
+
+async function resolverGeo(x: any) {
+  const cod = String(x?.codigo_comunidad ?? '')
+  if (!cod) {
+    geoNombres.value = { comunidad: '', municipio: '' }
+    return
+  }
+  try {
+    const hit = (await geoComunidades()).get(cod)
+    geoNombres.value = hit ? { comunidad: hit.nombre, municipio: hit.municipio } : { comunidad: '', municipio: '' }
+  } catch {
+    /* sin base geo: se muestran sólo los códigos */
+  }
+}
+
+/** Nombre de comunidad: geo → campo de la API → nada (fallback: código INE). */
+function nombreComunidad(x: any): string {
+  return geoNombres.value.comunidad || String(x?.comunidad_nombre ?? x?.nombre_comunidad ?? '')
+}
+
+/** Nombre de municipio: campo de la API → geo (vía comunidad) → nada. */
+function nombreMunicipio(x: any): string {
+  return String(x?.municipio_nombre ?? '') || geoNombres.value.municipio
+}
+
 const varsGrupo = computed(() => {
   if (!props.b1) return {}
   return { '--dm-b1': props.b1, '--dm-b2': props.b2 || props.b1 }
@@ -111,15 +170,20 @@ watch(
   async (vis) => {
     if (!vis || !props.item) {
       d.value = null
+      geoNombres.value = { comunidad: '', municipio: '' }
       return
     }
     const fila = props.item
     d.value = fila
+    void resolverGeo(fila)
     cargando.value = true
     try {
       const api = props.tipo === 'aviso' ? avisos : props.tipo === 'temporal' ? temporales : estacionales
       const full = await api.obtener(fila.id)
-      if (full) d.value = { ...fila, ...full }
+      if (full) {
+        d.value = { ...fila, ...full }
+        if (String(full?.codigo_comunidad ?? '') !== String(fila?.codigo_comunidad ?? '')) void resolverGeo(d.value)
+      }
     } catch {
       /* sin detalle extra: la fila de la lista ya trae lo esencial */
     } finally {
@@ -202,9 +266,12 @@ function colorCat(nombre: string): string {
 }
 
 /* ── Secciones calculadas ── */
+const nombreComGeo = computed(() => (d.value ? nombreComunidad(d.value) : ''))
+const nombreMunGeo = computed(() => (d.value ? nombreMunicipio(d.value) : ''))
+
 const titulo = computed(() =>
   props.tipo === 'aviso'
-    ? 'Detalle del aviso'
+    ? nombreComGeo.value ? 'Aviso' : 'Detalle del aviso'
     : props.tipo === 'temporal'
       ? 'Pronóstico de corto plazo'
       : 'Pronóstico de largo plazo'
@@ -215,8 +282,9 @@ const subtitulo = computed(() => {
   if (!x) return ''
   const parts: string[] = []
   if (x.codigo) parts.push(String(x.codigo))
-  if (x.municipio_nombre) parts.push(String(x.municipio_nombre))
-  if (x.codigo_comunidad) parts.push(`Com. INE ${x.codigo_comunidad}`)
+  const mun = nombreMunGeo.value
+  if (mun) parts.push(mun)
+  if (!nombreComGeo.value && x.codigo_comunidad) parts.push(`Com. INE ${x.codigo_comunidad}`)
   return parts.join(' · ')
 })
 
@@ -252,7 +320,8 @@ const filas = computed<Array<[string, string]>>(() => {
     if (v != null && v !== '' && v !== '—') out.push([l, String(v)])
   }
   p('Código', x.codigo)
-  p('Municipio', x.municipio_nombre)
+  p('Municipio', nombreMunicipio(x))
+  p('Comunidad', nombreComunidad(x))
   p('Código comunidad', x.codigo_comunidad)
   if (props.tipo === 'aviso') {
     p('Emitido', fechaHora(x.fecha_emision))
@@ -309,11 +378,12 @@ const listas = computed<Array<{ t: string; items: Li[] }>>(() => {
     const c = x.cadena_biocultural
     if (c && [c.grupo, c.indicador, c.caracteristica, c.comportamiento].some((v: any) => v != null && v !== '')) {
       out.push({
-        t: 'Cadena biocultural',
+        t: 'Indicador natural (cadena biocultural)',
         items: [
           {
-            a: [c.grupo, c.indicador].filter(Boolean).join(' · ') || '—',
-            b: [c.caracteristica, c.comportamiento].filter(Boolean).join(' → ')
+            a: String(c.indicador ?? '') || '—',
+            b: [c.caracteristica, c.comportamiento].filter(Boolean).join(' → '),
+            c: c.grupo ? `Grupo: ${c.grupo}` : ''
           }
         ]
       })
@@ -423,6 +493,14 @@ const ids = computed<Array<[string, string]>>(() => {
 }
 .dm-head-text { min-width: 0; }
 .dm-title { margin: 0; font-size: 17px; font-weight: 800; }
+.dm-com {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.96);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .dm-sub {
   margin: 3px 0 0;
   font-size: 13px;

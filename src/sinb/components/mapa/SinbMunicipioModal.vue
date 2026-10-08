@@ -6,9 +6,8 @@
           <!-- Header -->
           <header class="mm-header">
             <div class="mm-header-txt">
-              <h2 class="mm-title">
-                <span class="mm-geo-lab">Municipio: </span>{{ municipio?.nombre || '—' }}
-              </h2>
+              <h2 class="mm-title">Pronóstico digital</h2>
+              <p class="mm-com" v-if="municipio?.nombre">para el municipio: {{ municipio.nombre }}</p>
               <p class="mm-sub">
                 <span class="mm-geo-lab">Departamento: </span>{{ municipio?.departamento?.nombre || municipio?.departamento || '—' }}
                 <template v-if="municipio?.provincia?.nombre || municipio?.provincia">
@@ -190,7 +189,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: []; 'seleccionar-fecha': [string] }>()
 
-const titulo = computed(() => props.municipio?.nombre || 'Detalle del municipio')
+const titulo = computed(() =>
+  props.municipio?.nombre ? `Pronóstico digital para el municipio: ${props.municipio.nombre}` : 'Pronóstico digital'
+)
 
 const DIAS_SEMANA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const DIAS_SEMANA_FULL = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -840,6 +841,14 @@ onBeforeUnmount(() => {
 
 .mm-header-txt { min-width: 0; flex: 1; }
 .mm-title { margin: 0; font-size: 19px; font-weight: 800; color: #fff; letter-spacing: -0.01em; line-height: 1.3; }
+.mm-com {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.96);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .mm-geo-lab { font-size: 19px; font-weight: 800; color: rgba(255, 255, 255, .75); }
 .mm-sub { margin: 3px 0 0; font-size: 13px; color: rgba(255, 255, 255, .85); line-height: 1.35; }
 .mm-sub .mm-geo-lab { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .7); }

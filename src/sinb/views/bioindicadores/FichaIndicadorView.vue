@@ -1077,8 +1077,10 @@ async function iniciarMapa() {
   }
 }
 
-/** Capa de distribución del indicador: UN marcador por comunidad con reportes
-    (índigo), popup con paginación 1/N y enlace al detalle del reporte. */
+/** Capa de distribución del indicador: UN marcador por comunidad con reportes.
+    El marcador es un círculo del color del grupo con el CONTADOR de reportes,
+    y el popup lista TODOS los reportes del punto (badge de estado, fecha
+    legible, periodo y mención); cada fila abre el detalle del reporte. */
 function pintarCapaIndicador() {
   if (!capaIndicador || !map || !Llib) return
   const L = Llib
@@ -1107,37 +1109,26 @@ function pintarCapaIndicador() {
     puntos.push(coords)
 
     const titulo = tituloComunidad(cc)
-    let idx = 0
-    const m = L.circleMarker(coords, {
-      radius: 7, color: pal.value.b1, weight: 2, fillColor: pal.value.b2, fillOpacity: 0.9
+    const m = L.marker(coords, {
+      icon: L.divIcon({
+        className: 'punto-indicador-caja',
+        html: `<div class="punto-indicador" style="--b1:${escHtml(pal.value.b1)};--b2:${escHtml(pal.value.b2)}"><b>${lista.length}</b></div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -13]
+      })
     })
-    m.bindPopup(() => htmlPopupReportes(lista, idx, titulo))
+    m.bindPopup(() => htmlPopupComunidad(lista, titulo), { minWidth: 250, maxWidth: 330 })
     m.on('popupopen', (e: any) => {
       const el = e.popup?.getElement?.()
       if (!el) return
-      const cuerpo = el.querySelector('.pup-cuerpo')
-      const contador = el.querySelector('.pup-idx')
-      const ver = el.querySelector('.pup-ver')
-      const pintar = () => {
-        const r = lista[idx]
-        if (cuerpo) cuerpo.innerHTML = htmlReporte(r)
-        if (contador) contador.textContent = `${idx + 1}/${lista.length}`
-        if (ver instanceof HTMLAnchorElement) ver.href = `/sinb/pronostico/estacionales/${String(r?.id ?? '')}`
-      }
-      el.querySelectorAll('[data-nav]').forEach((b: HTMLButtonElement) => {
-        b.addEventListener('click', () => {
-          idx = (idx + Number(b.dataset.nav ?? 0) + lista.length) % lista.length
-          pintar()
-        })
-      })
-      if (ver instanceof HTMLAnchorElement) {
-        ver.addEventListener('click', (ev) => {
+      el.querySelectorAll('.pup-item').forEach((a: Element, i: number) => {
+        a.addEventListener('click', (ev) => {
           ev.preventDefault()
-          detalle.value = lista[idx] ?? null
+          detalle.value = lista[i] ?? null
           m.closePopup()
         })
-      }
-      pintar()
+      })
     })
     capaIndicador.addLayer(m)
   }
@@ -1160,37 +1151,74 @@ function escHtml(s: any): string {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-function htmlReporte(r: any): string {
-  const cb = r?.cadena_biocultural ?? {}
-  const fila = [
-    `<b>${escHtml(r?.codigo ?? 'Reporte')}</b>`,
-    escHtml(r?.fecha_emision ?? '—'),
-    escHtml(r?.estado ?? '—')
-  ].join(' · ')
-  const periodo = r?.periodo_inicio || r?.periodo_fin
-    ? `<div class="pup-sub">Periodo: ${escHtml(r?.periodo_inicio ?? '—')} → ${escHtml(r?.periodo_fin ?? '—')}</div>`
-    : ''
-  const mencion = cb.caracteristica || cb.comportamiento
-    ? `<div class="pup-sub">Mención: ${escHtml(cb.caracteristica ?? '')} · ${escHtml(cb.comportamiento ?? '')}</div>`
-    : ''
-  return `<div style="font-size:12.5px;color:#111827">${fila}</div>${periodo}${mencion}`
+/* Estado del reporte → [etiqueta, clase de badge] (colores del design system). */
+const ESTADOS_REP: Record<string, [string, string]> = {
+  EMITIDO: ['Emitido', 'emi'],
+  EN_REVISION: ['En revisión', 'rev'],
+  ACEPTADO: ['Aceptado', 'ace'],
+  RECHAZADO: ['Rechazado', 'rec']
 }
 
-function htmlPopupReportes(lista: any[], idx: number, titulo: string): string {
-  const esUno = lista.length <= 1
+function htmlBadgeEstado(e: any): string {
+  const k = String(e ?? '').toUpperCase()
+  const par = ESTADOS_REP[k]
+  const txt = par ? par[0] : (k ? k.replace(/_/g, ' ') : 'Sin estado')
+  const cls = par ? par[1] : 'sin'
+  return `<span class="pup-est pup-est--${cls}">${escHtml(txt)}</span>`
+}
+
+function fechaEmisionCorta(r: any): string {
+  const v = r?.fecha_emision ?? r?.creado_en
+  if (!v) return '—'
+  try {
+    const dt = new Date(String(v))
+    if (Number.isNaN(dt.getTime())) return String(v).slice(0, 10)
+    return dt.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  } catch {
+    return String(v)
+  }
+}
+
+/** 'nov 2026 → mar 2027' (mes-año; vacío si no trae periodo). */
+function periodoCorto(r: any): string {
+  if (!r?.periodo_inicio && !r?.periodo_fin) return ''
+  const f = (v: any) => {
+    if (!v) return '—'
+    try {
+      const dt = new Date(String(v))
+      if (Number.isNaN(dt.getTime())) return String(v).slice(0, 7)
+      return dt.toLocaleDateString('es-BO', { month: 'short', year: 'numeric' })
+    } catch {
+      return String(v)
+    }
+  }
+  return `${f(r?.periodo_inicio)} → ${f(r?.periodo_fin)}`
+}
+
+function htmlItemReporte(r: any): string {
+  const cb = r?.cadena_biocultural ?? {}
+  const mencion = [cb?.caracteristica, cb?.comportamiento].filter(Boolean).join(' · ')
+  const per = periodoCorto(r)
   return (
-    `<div style="min-width:210px;max-width:270px">` +
-    `<div style="font-size:12.5px;font-weight:800;color:#111827;margin-bottom:6px">${escHtml(titulo)}</div>` +
-    `<div class="pup-cuerpo">${htmlReporte(lista[idx])}</div>` +
-    `<div style="display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:7px;border-top:1px dashed #e5e7eb">` +
-    (esUno
-      ? ''
-      : `<button type="button" data-nav="-1" aria-label="Anterior" style="width:22px;height:22px;border:1px solid #e5e7eb;background:#f9fafb;border-radius:6px;cursor:pointer;font-size:13px;line-height:1;color:#4b5563">‹</button>` +
-        `<span class="pup-idx" style="font-size:11px;font-weight:800;color:#4b5563">${idx + 1}/${lista.length}</span>` +
-        `<button type="button" data-nav="1" aria-label="Siguiente" style="width:22px;height:22px;border:1px solid #e5e7eb;background:#f9fafb;border-radius:6px;cursor:pointer;font-size:13px;line-height:1;color:#4b5563">›</button>`) +
-    `<a class="pup-ver" href="/sinb/pronostico/estacionales/${String(lista[idx]?.id ?? '')}"` +
-    ` style="margin-left:auto;font-size:11.5px;font-weight:800;color:${pal.value.b1};text-decoration:none">Ver reporte →</a>` +
-    `</div></div>`
+    `<a class="pup-item" href="/sinb/pronostico/estacionales/${escHtml(String(r?.id ?? ''))}">` +
+    `<div class="pup-item-top"><b>${escHtml(r?.codigo ?? 'Reporte')}</b>${htmlBadgeEstado(r?.estado)}</div>` +
+    `<div class="pup-item-meta">Emitido ${escHtml(fechaEmisionCorta(r))}${per ? ` · ${escHtml(per)}` : ''}</div>` +
+    (mencion ? `<div class="pup-item-mencion">${escHtml(mencion)}</div>` : '') +
+    `<span class="pup-item-ver">Ver reporte →</span>` +
+    `</a>`
+  )
+}
+
+function htmlPopupComunidad(lista: any[], titulo: string): string {
+  const n = lista.length
+  return (
+    `<div class="pup" style="--b1:${escHtml(pal.value.b1)};--b2:${escHtml(pal.value.b2)}">` +
+    `<div class="pup-head">` +
+    `<div class="pup-titulo">${escHtml(titulo)}</div>` +
+    `<span class="pup-n">${n} reporte${n === 1 ? '' : 's'}</span>` +
+    `</div>` +
+    `<div class="pup-lista">${lista.map(htmlItemReporte).join('')}</div>` +
+    `</div>`
   )
 }
 
@@ -1338,6 +1366,70 @@ onBeforeUnmount(() => {
   font-size: 13px; font-weight: 700; text-align: center; padding: 16px; pointer-events: none;
 }
 .ficha-mapa-error { color: #b45309; }
+
+/* ── Marcardor-contador y popup del mapa (los inyecta Leaflet sin atributos
+      de scope → todo vía :deep sobre .ficha-mapa) ── */
+.ficha-mapa :deep(.punto-indicador-caja) { background: transparent; border: 0; }
+.ficha-mapa :deep(.punto-indicador) {
+  width: 30px; height: 30px; border-radius: 999px;
+  background: radial-gradient(circle at 32% 30%, var(--b1), var(--b2));
+  border: 2px solid #fff;
+  box-shadow: 0 3px 10px rgba(9, 13, 20, .35);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .12s ease;
+}
+.ficha-mapa :deep(.punto-indicador-caja:hover .punto-indicador) { transform: scale(1.12); }
+.ficha-mapa :deep(.punto-indicador b) {
+  color: #fff; font-size: 12.5px; font-weight: 900; line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+
+.ficha-mapa :deep(.leaflet-popup-content-wrapper) {
+  border-radius: 14px; padding: 0; overflow: hidden;
+  box-shadow: 0 18px 44px rgba(2, 6, 23, .28);
+}
+.ficha-mapa :deep(.leaflet-popup-content) { margin: 0; }
+
+.ficha-mapa :deep(.pup-head) {
+  padding: 10px 12px;
+  background: linear-gradient(135deg, var(--b1), var(--b2));
+  color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.ficha-mapa :deep(.pup-titulo) { font-size: 12.5px; font-weight: 800; line-height: 1.3; }
+.ficha-mapa :deep(.pup-n) {
+  flex: 0 0 auto; font-size: 10.5px; font-weight: 800;
+  background: rgba(255, 255, 255, .22); border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+}
+.ficha-mapa :deep(.pup-lista) { max-height: 250px; overflow-y: auto; padding: 5px; }
+.ficha-mapa :deep(.pup-lista::-webkit-scrollbar) { width: 6px; }
+.ficha-mapa :deep(.pup-lista::-webkit-scrollbar-thumb) { background: #d1d5db; border-radius: 999px; }
+.ficha-mapa :deep(.pup-item) {
+  display: block; padding: 8px 9px; border-radius: 10px;
+  text-decoration: none; color: inherit; cursor: pointer;
+}
+.ficha-mapa :deep(.pup-item + .pup-item) { margin-top: 2px; border-top: 1px solid #eef2f7; }
+.ficha-mapa :deep(.pup-item:hover) { background: #f1f5f9; }
+.ficha-mapa :deep(.pup-item-top) {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.ficha-mapa :deep(.pup-item-top b) { font-size: 12.5px; color: #0f172a; }
+.ficha-mapa :deep(.pup-item-meta) { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #64748b; }
+.ficha-mapa :deep(.pup-item-mencion) { margin-top: 3px; font-size: 11.5px; color: #334155; }
+.ficha-mapa :deep(.pup-item-ver) {
+  display: inline-block; margin-top: 4px;
+  font-size: 11px; font-weight: 800; color: var(--b2);
+}
+.ficha-mapa :deep(.pup-est) {
+  flex: 0 0 auto; font-size: 10px; font-weight: 800;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+.ficha-mapa :deep(.pup-est--emi) { background: #dbeafe; color: #1d4ed8; }
+.ficha-mapa :deep(.pup-est--rev) { background: #fef3c7; color: #b45309; }
+.ficha-mapa :deep(.pup-est--ace) { background: #dcfce7; color: #15803d; }
+.ficha-mapa :deep(.pup-est--rec) { background: #fee2e2; color: #b91c1c; }
+.ficha-mapa :deep(.pup-est--sin) { background: #e5e7eb; color: #4b5563; }
 .ficha-leyenda { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; font-size: 11.5px; color: var(--gray-500, #6b7280); }
 .ley-item { display: inline-flex; align-items: center; gap: 6px; }
 .ley-cuadro { width: 11px; height: 11px; border: 1.5px solid; display: inline-block; }
