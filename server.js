@@ -34,6 +34,9 @@ const HOST = process.env.HOST || '0.0.0.0'
 // Servicio local de Jacobitus Escritorio (ADSIB).
 const JACOBITUS_URL = process.env.JACOBITUS_URL || 'https://localhost:9000'
 
+// Backend real de SINAGER-SAT: /api/v1 y /api/v2 del build servido aquí.
+const BACKEND_URL = process.env.BACKEND_URL || 'https://api.climbat.net'
+
 // Candidatos de ejecutable de Jacobitus (se usan para el auto-lanzamiento).
 const EXE_CANDIDATES = [
   process.env.JACOBITUS_EXE,
@@ -108,9 +111,9 @@ function cleanHeaders(headers) {
   return out
 }
 
-// Proxy /api/* → Jacobitus Escritorio local (https://localhost:9000)
-function proxyApi(req, res) {
-  const target = new URL(JACOBITUS_URL)
+// Proxy genérico: reenvía la petición a `targetUrl` (Jacobitus o backend).
+function proxyRequest(req, res, targetUrl, { insecure = false, etiqueta = 'jacobitus_offline' } = {}) {
+  const target = new URL(targetUrl)
   const headers = { ...req.headers, host: target.host }
   const isHttps = target.protocol === 'https:'
 
@@ -120,7 +123,7 @@ function proxyApi(req, res) {
     path: req.url,
     method: req.method,
     headers,
-    ...(isHttps ? { rejectUnauthorized: false } : {}),
+    ...(isHttps && insecure ? { rejectUnauthorized: false } : {}),
   }
 
   const transport = isHttps ? https : http
@@ -131,13 +134,13 @@ function proxyApi(req, res) {
   })
 
   forward.on('error', (err) => {
-    // Jacobitus no instalado / no corriendo en esta PC.
+    // Jacobitus no instalado / no corriendo, o backend inaccesible.
     if (!res.headersSent) {
       res.writeHead(502, { 'Content-Type': 'application/json' })
       res.end(
         JSON.stringify({
           finalizado: false,
-          error: 'jacobitus_offline',
+          error: etiqueta,
           detail: err.message,
         }),
       )
@@ -147,6 +150,16 @@ function proxyApi(req, res) {
   })
 
   req.pipe(forward)
+}
+
+// Proxy /api/* (firma) → Jacobitus Escritorio local (https://localhost:9000)
+function proxyApi(req, res) {
+  proxyRequest(req, res, JACOBITUS_URL, { insecure: true, etiqueta: 'jacobitus_offline' })
+}
+
+// Proxy /api/v1|/api/v2 → backend SINAGER-SAT (https://api.climbat.net)
+function proxyBackend(req, res) {
+  proxyRequest(req, res, BACKEND_URL, { etiqueta: 'backend_offline' })
 }
 
 // GET /__jacobitus-launch → lanza Jacobitus Escritorio en esta PC.
@@ -233,7 +246,14 @@ const server = createServer((req, res) => {
   }
 
   if (url === '/api' || url.startsWith('/api/')) {
-    proxyApi(req, res)
+    // /api/v1 y /api/v2 son del backend SINAGER-SAT (el build de producción
+    // llama a /api/v2/auth/login, etc.). El resto (/api/status, /api/token/*,
+    // /api/validar*) va a Jacobitus Escritorio.
+    if (url.startsWith('/api/v1') || url.startsWith('/api/v2')) {
+      proxyBackend(req, res)
+    } else {
+      proxyApi(req, res)
+    }
     return
   }
 
@@ -279,7 +299,8 @@ server.listen(PORT, HOST, () => {
   for (const addr of lanAddresses()) {
     console.log(`  Red LAN:      http://${addr.address}:${PORT}  (${addr.name})`)
   }
-  console.log(`  Proxy /api →  ${JACOBITUS_URL}`)
+  console.log(`  Proxy /api/v1|/api/v2 → ${BACKEND_URL}`)
+  console.log(`  Proxy /api (firma) →  ${JACOBITUS_URL}`)
   console.log(
     `  Jacobitus exe:  ${jacobitusExe ? 'encontrado (' + jacobitusExe + ')' : 'NO encontrado — instale Jacobitus o defina JACOBITUS_EXE'}`,
   )

@@ -159,6 +159,16 @@
       {{ error }}
     </div>
 
+    <!-- Carga inicial: resumen aún vacío — se muestra el spinner con mensaje
+         para que la pantalla nunca quede en blanco mientras la API responde. -->
+    <div v-else-if="loading && !resumen" class="loading-area loading-initial">
+      <div class="loading-spinner" style="width:36px;height:36px"></div>
+      <div class="loading-initial-text">
+        <strong>Cargando información del censo…</strong>
+        <span>Descargando población y viviendas del Censo 2024, puede tardar unos segundos.</span>
+      </div>
+    </div>
+
     <template v-else-if="resumen">
       <div v-if="loading" class="loading-area">
         <div class="loading-spinner" style="width:36px;height:36px"></div>
@@ -1767,6 +1777,10 @@ onBeforeUnmount(() => {
 .sync-banner.error { background: var(--danger-light); color: var(--danger); }
 
 .loading-area { display: flex; justify-content: center; padding: 60px 0; }
+.loading-initial { flex-direction: column; align-items: center; gap: 14px; padding: 80px 20px; }
+.loading-initial-text { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.4; text-align: center; }
+.loading-initial-text strong { font-size: 15px; font-weight: 700; color: var(--gray-800); }
+.loading-initial-text span { font-size: 13px; color: var(--gray-500); }
 
 /* KPIs */
 .kpi-grid {

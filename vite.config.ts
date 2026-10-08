@@ -54,6 +54,17 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (p) => p.replace(/^[/]api-climbat/, '')
       },
+      // Build de producción servido localmente: el bundle llama a /api/v1 y
+      // /api/v2 pelados (API_PREFIX ''). Deben ir al backend ANTES que la
+      // regla '/api' de Jacobitus, si no caen en el fallback SPA (index.html).
+      '/api/v1': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
+      },
+      '/api/v2': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
+      },
       // Firma Digital: reenvÃ­a /api/* a Jacobitus Escritorio (ADSIB)
       '/api': {
         target: 'https://localhost:9000',
@@ -68,6 +79,14 @@ export default defineConfig({
         target: 'https://api.climbat.net',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^[/]api-climbat/, '')
+      },
+      '/api/v1': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
+      },
+      '/api/v2': {
+        target: 'https://api.climbat.net',
+        changeOrigin: true,
       },
       // Mismo proxy para servir el build en la estaciÃ³n de firma (npm run preview).
       '/api': {

@@ -12,9 +12,11 @@ export const API_HOST = 'https://api.climbat.net'
  * En desarrollo el tráfico va contra el proxy de Vite (`/api-climbat`), de modo
  * que la petición es same-origin: CORS deja de ocultar el status real cuando
  * openresty responde 502/504 y el interceptor de 401 sigue funcionando.
- * Se declara más arriba porque se usa en las constantes de abajo.
+ * En producción se llama DIRECTO a api.climbat.net (URL absoluta, igual que el
+ * cliente SIN-B): el backend refleja el Origin y permite Authorization, así que
+ * no se necesita proxy en el servidor del dominio para /api/v1 y /api/v2.
  */
-const API_PREFIX = import.meta.env.DEV ? '/api-climbat' : ''
+const API_PREFIX = import.meta.env.DEV ? '/api-climbat' : API_HOST
 
 export const API_BASE_URL = `${API_PREFIX}/api/v1`
 export const API_V2_BASE_URL = `${API_PREFIX}/api/v2`
