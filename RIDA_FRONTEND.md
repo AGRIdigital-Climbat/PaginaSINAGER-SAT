@@ -133,14 +133,17 @@ Es el corazón del empadronamiento. Un formulario pertenece a una localidad de u
 - Indicadores: familias, integrantes, jefes de hogar, personas con discapacidad, gestantes o lactantes, y necesidades.
 - Lista de tarjetas de familia.
 - Necesidades agrupadas por familia.
-- Solicitudes creadas desde ese formulario.
+
+> Las solicitudes de ayuda **ya no se listan ni se crean desde aquí** (decisión
+> de negocio): se gestionan desde la bandeja `/sinagersat/solicitudes` y desde
+> el RIDA/evento.
 
 **Qué puedes hacer:**
 - **Registrar familia**: abre `RidaFamiliaModal`, un formulario de 3 pasos.
 - **Buscar persona**: autocompletado que sugiere personas ya empadronadas.
 - **Editar o eliminar** una familia o sus integrantes.
 - **Registrar necesidad**: indicar qué necesita una familia concreta.
-- **Nueva solicitud**: crear una solicitud de ayuda desde este formulario.
+- **Reporte PDF / Excel** del formulario completo, desde el encabezado (§14).
 
 **Los tres pasos del formulario de familia:**
 
@@ -518,7 +521,7 @@ Estas limitaciones están documentadas en el propio código, no son errores del 
 | **Formulario** | El empadronamiento de una localidad dentro de un evento. |
 | **Familia** | Un grupo de personas empadronado en un formulario. |
 | **Integrante** | Una persona dentro de una familia. |
-| **Necesidad** | Un artículo que una familia necesita, con cantidad y unidad. |
+| **Necesidad** | La categoría de ayuda que una familia requiere (artículo, cantidad, prioridad y estado se quitaron del alta). |
 | **Modalidad** | El tipo de ayuda que se está solicitando. |
 | **Etapa** | En qué punto del proceso está la solicitud. |
 | **Nivel de aprobación** | Quién tiene que autorizar antes de continuar. |
@@ -526,6 +529,41 @@ Estas limitaciones están documentadas en el propio código, no son errores del 
 | **Alcance** | La zona geográfica que le corresponde ver a un usuario según su rol. |
 | **Punto municipal / provincial** | Los roles que empadronan en campo (6, 7 y 8). |
 | **VIDECI** | La oficina que coordina la ayuda. Departamental (3) y Nacional (9). |
+
+---
+
+## 14. Reporte de necesidades e integrantes por familia (PDF + Excel)
+
+Generado **100% en el cliente** con el mismo motor vectorial del EDAN
+(`DOCUMENTACION_PDF_EDAN_VECTORIAL.md`), con tema RIDA «Azul Humanitario».
+Hay **tres niveles** de reporte:
+
+| Nivel | Entrada | Archivo generado | Contenido |
+|---|---|---|---|
+| **Formulario (comunidad)** | `RidaFormularioDetailView` → hero "Reporte PDF" / "Excel" (única entrada del nivel; sin botones por familia) | `RIDA_Formulario_{id}_necesidades_familias.pdf/.xlsx` | ① datos ② resumen ③ necesidades por categoría ④ detalle por familia. |
+| **RIDA (nivel comunidad)** | `RidaEventoDetailView` → "Reporte PDF a nivel comunidad"; botón "PDF" por fila de comunidad | `RIDA_Evento_{id}_comunidades.pdf` | ① datos del RIDA ② resumen ③ resumen por comunidad ④ necesidades por categoría ⑤ bloque por comunidad con todas sus familias. |
+| **Municipio (por tipo de evento)** | `RidaEventosView` (`/sinagersat/rida/eventos`) → "Reporte municipal PDF" (usa el municipio del filtro o pide elegir si hay varios); también `RidaEventoDetailView` → "Resumen municipal" → `RidaMunicipioResumenView` (`/sinagersat/rida/municipio/{id}`) → "Reporte PDF" | `RIDA_Municipio_{nombre}.pdf` | ① datos del municipio ② resumen municipal ③ resumen por tipo de evento ④ por tipo: sus RIDAs (tabla) + necesidades por categoría. |
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Motor PDF | `src/services/ridaPdfMake.ts` | pdfmake 0.3.11; LETTER con bandas de header (logos + título, parametrizable por reporte) y footer (etiqueta + código + `N de M` + sello); fuentes Roboto vía `addFontContainer` (no `pdfMake.vfs`). |
+| Datos de reportes | `src/services/ridaReporteDatos.ts` | Carga compartida: `cargarComunidad(idFormulario)` (familias embebidas + necesidades `todos: true`), `comunidadesDeEvento(evento)`, `gruposPorTipo(...)`. Tolerante: una comunidad que falla se omite. |
+| Vista previa | `src/components/rida/RidaReporteModal.vue` | pdfjs-dist → canvas por página (worker `new URL(...)`), botón "Descargar PDF". |
+| Excel | `src/utils/exportExcelRida.ts` | xlsx (`aoa_to_sheet`): hojas *Resumen*, *Familias*, *Integrantes*, *Necesidades*. |
+| Resumen municipal | `src/views/RidaMunicipioResumenView.vue` | La misma información de todo el municipio: KPIs + por tipo de evento (tabla de RIDAs + chips de categorías), con su propio PDF. Ruta `rida/municipio/:id` (llegada desde el detalle de un RIDA). |
+
+- **Datos**: `ridaService.obtenerFormulario(id)` (familias embebidas; el
+  endpoint `/familias` da 500, §11.4) + necesidades completas por
+  `listarPorFormularioPaginado(id, { todos: true })`. A nivel RIDA/municipio se
+  cargan las comunidades de todas las localidades en paralelo, con fallos
+  silenciosos por comunidad.
+- **Necesidades = sólo categorías** (modelo actual); todos los reportes
+  agregan por categoría (`resumenPorCategoria`).
+- **API del módulo**: `generar/descargar PdfReporte{Formulario,Familia,Evento,Municipio}`;
+  helpers exportados (`edadAnos`, `condicionIntegrante`, `categoriasPorFamilia`,
+  `resumenPorCategoria`) reutilizados por el Excel y la vista municipal.
+- Nota: pdfmake + pdfjs + xlsx viven en el chunk compartido `ridaPdfMake`
+  (carga perezosa, sólo en las vistas RIDA).
 
 ---
 

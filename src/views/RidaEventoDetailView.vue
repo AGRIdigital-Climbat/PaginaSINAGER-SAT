@@ -75,6 +75,33 @@
       <span class="rida-acciones-sub">La solicitud se crea sobre una localidad de este RIDA</span>
     </div>
 
+    <!-- ═══════ REPORTES ═══════ -->
+    <div v-if="evento" class="rida-acciones">
+      <button
+        type="button"
+        class="btn btn-solicitudes"
+        :disabled="reporteCargando || !localidades.length"
+        title="Un solo PDF con todas las comunidades relacionadas al RIDA: integrantes y necesidades por familia"
+        @click="abrirReportePdf"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        {{ reporteCargando ? 'Generando…' : 'Reporte PDF consolidado (todas las comunidades)' }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-ghost"
+        :disabled="!evento.municipio?.id"
+        title="La misma información de todo el municipio, agrupada por tipo de evento"
+        @click="verResumenMunicipal"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
+        Resumen municipal por tipo de evento
+      </button>
+      <span class="rida-acciones-sub">
+        Un solo PDF con todas las comunidades del RIDA, o el consolidado del municipio.
+      </span>
+    </div>
+
     <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
     <div class="rida-seccion" v-if="evento && localidades.length">
       <div class="rida-seccion-texto">
@@ -171,6 +198,17 @@
           {{ etiquetaAccion(l) }}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
+        <button
+          v-if="l.idFormulario"
+          type="button"
+          class="btn btn-sm btn-ghost rida-row-btn-pdf"
+          title="Reporte PDF de esta comunidad"
+          :disabled="reporteCargando"
+          @click="abrirReporteComunidad(l)"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          PDF
+        </button>
       </article>
     </div>
 
@@ -183,6 +221,16 @@
       @close="nuevaSolicitudAbierta = false"
       @created="irASolicitud"
     />
+
+    <RidaReporteModal
+      :visible="reporteModalAbierto"
+      :pdf="reportePdf?.pdf"
+      :nombre-archivo="reportePdf?.nombreArchivo || ''"
+      :cargando="reporteCargando"
+      :error="reporteError"
+      @close="cerrarReporteModal"
+      @descargar="descargarReporte"
+    />
   </div>
 </template>
 
@@ -193,6 +241,7 @@ import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
+import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
 import NuevaSolicitudModal from '../components/solicitudes/NuevaSolicitudModal.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import { useConfirm } from '../composables/useConfirm'
@@ -200,7 +249,14 @@ import { claveEstadoEvento, claveEstadoFormulario } from '../utils/rida'
 import type { ClaveEstadoFormulario } from '../utils/rida'
 import { puedeGestionarSolicitudes } from '../utils/solicitudes'
 import { useAuthStore } from '../stores/auth'
-import type { LocalidadEvento } from '../types/rida'
+import {
+  generarPdfReporteEvento,
+  generarPdfReporteFormulario,
+  type DatosComunidad,
+  type DatosReporteRida
+} from '../services/ridaPdfMake'
+import { cargarComunidad } from '../services/ridaReporteDatos'
+import type { EventoRida, LocalidadEvento } from '../types/rida'
 
 const ICON_LOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
 const ICON_FAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
@@ -287,6 +343,84 @@ function fecha(f: string | null | undefined): string {
 function abrirFormulario(l: LocalidadEvento) {
   if (!l.idFormulario) return
   router.push({ name: 'rida-formulario-detalle', params: { id: String(l.idFormulario) } })
+}
+
+/* ═══════ Reportes: PDF a nivel comunidad y resumen municipal ═══════ */
+const reporteCargando = ref(false)
+const reporteError = ref('')
+const reporteModalAbierto = ref(false)
+const reportePdf = ref<{ pdf: any; nombreArchivo: string } | null>(null)
+
+/** Comunidades del RIDA: un formulario por localidad (fallos silenciosos). */
+async function cargarComunidades(): Promise<DatosComunidad[]> {
+  const ids = Array.from(
+    new Set(localidades.value.map((l) => l.idFormulario).filter((x): x is number => x != null))
+  )
+  const res = await Promise.all(ids.map((id) => cargarComunidad(id)))
+  return res.filter((c): c is DatosComunidad => c != null)
+}
+
+/** PDF de todo el RIDA, agrupado por comunidad. */
+async function abrirReportePdf() {
+  const e: EventoRida | null = evento.value
+  if (!e || reporteCargando.value) return
+  reporteCargando.value = true
+  reporteError.value = ''
+  try {
+    const comunidades = await cargarComunidades()
+    reportePdf.value = await generarPdfReporteEvento({ evento: e, comunidades })
+    reporteModalAbierto.value = true
+  } catch (e2: any) {
+    reporteError.value = e2?.message || 'No se pudo generar el reporte.'
+  } finally {
+    reporteCargando.value = false
+  }
+}
+
+/** PDF de una sola comunidad (vista previa en el modal). */
+async function abrirReporteComunidad(l: LocalidadEvento) {
+  if (!l.idFormulario || reporteCargando.value) return
+  reporteCargando.value = true
+  reporteError.value = ''
+  try {
+    const comunidad = await cargarComunidad(Number(l.idFormulario))
+    if (!comunidad) {
+      reporteError.value = 'No se pudo cargar la comunidad para el reporte.'
+      return
+    }
+    const datos: DatosReporteRida = {
+      formulario: comunidad.formulario,
+      familias: comunidad.familias,
+      necesidades: comunidad.necesidades
+    }
+    reportePdf.value = await generarPdfReporteFormulario(datos)
+    reporteModalAbierto.value = true
+  } catch (e2: any) {
+    reporteError.value = e2?.message || 'No se pudo generar el reporte de la comunidad.'
+  } finally {
+    reporteCargando.value = false
+  }
+}
+
+function cerrarReporteModal() {
+  reporteModalAbierto.value = false
+}
+
+function descargarReporte() {
+  const r = reportePdf.value
+  if (r?.pdf) r.pdf.download(r.nombreArchivo)
+}
+
+/** La misma información del municipio completo, agrupada por tipo de evento. */
+function verResumenMunicipal() {
+  const e = evento.value
+  const idMunicipio = e?.municipio?.id
+  if (!idMunicipio) return
+  router.push({
+    name: 'rida-municipio-resumen',
+    params: { id: String(idMunicipio) },
+    query: { nombre: String(e.municipio?.nombre || '') }
+  })
 }
 
 async function confirmarCierre() {
@@ -702,6 +836,9 @@ onMounted(async () => {
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
+}
+.rida-row-btn-pdf {
+  flex-shrink: 0;
 }
 
 /* ═══════ Vacíos ═══════ */

@@ -357,6 +357,7 @@ async function handleLogin() {
   border-radius: var(--radius);
   font-size: 13px;
   font-weight: 500;
+  word-break: break-word;
 }
 
 .alert-error {

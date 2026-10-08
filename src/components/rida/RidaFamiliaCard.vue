@@ -49,7 +49,6 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.42 4.58a5.4 5.4 0 00-7.65 0L12 5.35l-.77-.77a5.4 5.4 0 10-7.65 7.65l.77.77L12 21l7.65-7.65.77-.77a5.4 5.4 0 000-7.65z"/></svg>
         Necesidad
       </button>
-
     </footer>
   </article>
 </template>

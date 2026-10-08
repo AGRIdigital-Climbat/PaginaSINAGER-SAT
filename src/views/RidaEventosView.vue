@@ -9,6 +9,16 @@
         </p>
       </div>
       <div class="page-head-actions">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="reporteCargando || !municipiosConRida.length"
+          title="PDF municipal: RIDAs, comunidades, familias, integrantes y necesidades por tipo de evento"
+          @click="abrirReporteMunicipal"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          {{ reporteCargando ? 'Generando…' : 'Reporte municipal PDF' }}
+        </button>
         <button type="button" class="btn btn-ghost" @click="store.cargarEdanAprobados()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
           Actualizar
@@ -18,6 +28,7 @@
 
     <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
     <div v-if="store.error" class="rida-alert">{{ store.error }}</div>
+    <div v-if="reporteError" class="rida-alert">{{ reporteError }}</div>
 
     <!-- ═══════ SECCIÓN: EDAN APROBADOS PARA RIDA ═══════ -->
     <section class="rida-section">
@@ -120,6 +131,24 @@
                   </button>
                   <button
                     type="button"
+                    class="btn btn-sm rida-btn-pdf"
+                    :disabled="reporteCargando"
+                    :title="`Reporte PDF del RIDA #${e.idEventoRida}: comunidades, familias, integrantes y necesidades`"
+                    @click="reporteRida(e)"
+                  >
+                    <svg
+                      v-if="reporteCargando && reporteRidaId === e.idEventoRida"
+                      class="rida-spin"
+                      width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                    ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+                    <svg
+                      v-else
+                      width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    ><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                    PDF
+                  </button>
+                  <button
+                    type="button"
                     class="btn btn-sm btn-danger-outline"
                     :disabled="deshabilitandoId === e.idEventoRida"
                     :title="`Deshabilitar RIDA #${e.idEventoRida}`"
@@ -194,10 +223,10 @@
           </div>
 
           <div class="mi-modal-foot">
-            <button class="btn btn-ghost" :disabled="store.guardando" @click="cerrarMotivo">
+            <button type="button" class="btn btn-ghost" :disabled="store.guardando" @click="cerrarMotivo">
               Cancelar
             </button>
-            <button class="btn btn-danger" :disabled="!motivoValido || store.guardando || !puedeAnular" @click="confirmar">
+            <button type="button" class="btn btn-danger" :disabled="!motivoValido || store.guardando || !puedeAnular" @click="confirmar">
               <span v-if="store.guardando" class="mi-spin mi-spin--white"></span>
               Deshabilitar
             </button>
@@ -205,6 +234,48 @@
         </div>
       </div>
     </Transition>
+
+    <!-- ═══════ MODAL ELEGIR MUNICIPIO DEL REPORTE ═══════ -->
+    <Transition name="rida-fade">
+      <div v-if="pickerAbierto" class="mi-modal-overlay" @click.self="pickerAbierto = false">
+        <div class="mi-modal mi-modal--sm">
+          <div class="mi-modal-head">
+            <h3>Reporte municipal</h3>
+            <button class="mi-modal-close" title="Cerrar" @click="pickerAbierto = false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="mi-modal-body">
+            <p class="rida-modal-note">
+              Elige el municipio del reporte: RIDAs, comunidades, familias, integrantes y
+              necesidades, agrupados por tipo de evento.
+            </p>
+            <div class="rida-picker">
+              <button
+                v-for="m in municipiosConRida"
+                :key="m"
+                type="button"
+                class="btn btn-ghost"
+                @click="generarReporteMunicipal(m)"
+              >
+                {{ m }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ═══════ VISTA PREVIA DEL REPORTE MUNICIPAL ═══════ -->
+    <RidaReporteModal
+      :visible="reporteModalAbierto"
+      :pdf="reportePdf?.pdf"
+      :nombre-archivo="reportePdf?.nombreArchivo || ''"
+      :cargando="reporteCargando"
+      :error="reporteError"
+      @close="reporteModalAbierto = false"
+      @descargar="descargarReporte"
+    />
   </div>
 </template>
 
@@ -212,7 +283,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
-import type { BloqueoAnulacion, RidaEdanAprobado } from '../types/rida'
+import { ridaEventosService } from '../api/ridaEventos'
+import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
+import {
+  generarPdfReporteEvento,
+  generarPdfReporteMunicipio,
+  type DatosReporteMunicipio
+} from '../services/ridaPdfMake'
+import { comunidadesDeEvento, gruposPorTipo } from '../services/ridaReporteDatos'
+import type { BloqueoAnulacion, EventoRida, RidaEdanAprobado } from '../types/rida'
 
 const router = useRouter()
 const store = useRidaEventosStore()
@@ -340,6 +419,138 @@ async function confirmar() {
   }
 }
 
+/* ═══════ Reporte municipal (PDF por tipo de evento) ═══════ */
+const reporteCargando = ref(false)
+const reporteError = ref('')
+const reporteModalAbierto = ref(false)
+const reportePdf = ref<{ pdf: any; nombreArchivo: string } | null>(null)
+const pickerAbierto = ref(false)
+/** RIDA de la fila cuyo PDF se está generando (para su spinner). */
+const reporteRidaId = ref<number | null>(null)
+
+/**
+ * Reporte PDF de **un RIDA** (la fila = un EDAN = un tipo de evento):
+ * todas sus comunidades con familias, integrantes y necesidades.
+ * Con varios RIDAs habilitados, cada fila genera el suyo.
+ */
+async function reporteRida(e: RidaEdanAprobado) {
+  if (reporteCargando.value || !e.idEventoRida) return
+  reporteCargando.value = true
+  reporteRidaId.value = e.idEventoRida
+  reporteError.value = ''
+  try {
+    const evento = await ridaEventosService.obtener(Number(e.idEventoRida))
+    const comunidades = await comunidadesDeEvento(evento)
+    reportePdf.value = await generarPdfReporteEvento({ evento, comunidades })
+    reporteModalAbierto.value = true
+  } catch (err: any) {
+    reporteError.value = msgError(err, 'No se pudo generar el reporte del RIDA.')
+  } finally {
+    reporteCargando.value = false
+    reporteRidaId.value = null
+  }
+}
+
+/** Municipios del alcance con RIDA habilitado (candidatos al reporte). */
+const municipiosConRida = computed(() =>
+  Array.from(
+    new Set(
+      edanes.value
+        .filter((e) => e.idEventoRida)
+        .map((e) => (e.municipioNombre || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
+)
+
+/** Municipio del reporte: el del filtro, o el único con RIDA en el alcance. */
+function municipioObjetivo(): string | null {
+  if (filtroMunicipio.value && municipiosConRida.value.includes(filtroMunicipio.value)) {
+    return filtroMunicipio.value
+  }
+  if (municipiosConRida.value.length === 1) return municipiosConRida.value[0]
+  return null
+}
+
+function abrirReporteMunicipal() {
+  if (reporteCargando.value || !municipiosConRida.value.length) return
+  const mun = municipioObjetivo()
+  if (mun) {
+    generarReporteMunicipal(mun)
+    return
+  }
+  pickerAbierto.value = true
+}
+
+/** Mensaje legible: el `detail` de FastAPI (texto o lista) antes que el de axios. */
+function msgError(e: any, alternativo: string): string {
+  const d = e?.response?.data
+  if (typeof d?.detail === 'string' && d.detail) return d.detail
+  if (Array.isArray(d?.detail)) {
+    const texto = d.detail.map((x: any) => x?.msg || String(x)).join(' ')
+    if (texto) return texto
+  }
+  return e?.message || alternativo
+}
+
+/**
+ * Genera el PDF municipal (por tipo de evento) y lo abre en vista previa.
+ *
+ * Los RIDAs del municipio ya están en la bandeja (`edanes`, restringida al
+ * alcance del rol por `cargarEdanAprobados`): no se lista `/rida/eventos` en
+ * seco (responde 400 sin parámetros de alcance); cada evento se trae con
+ * `GET /rida/evento/{id}`, el mismo del detalle.
+ */
+async function generarReporteMunicipal(municipio: string) {
+  if (reporteCargando.value) return
+  pickerAbierto.value = false
+  reporteCargando.value = true
+  reporteError.value = ''
+  try {
+    const ridas = edanes.value.filter(
+      (e) => e.idEventoRida && (e.municipioNombre || '').trim() === municipio
+    )
+    if (!ridas.length) {
+      reporteError.value = `No hay RIDAs habilitados en ${municipio}.`
+      return
+    }
+    const eventos = await Promise.all(
+      ridas.map(async (e) => {
+        try {
+          return await ridaEventosService.obtener(Number(e.idEventoRida))
+        } catch {
+          return null
+        }
+      })
+    )
+    const validos = eventos.filter((e): e is EventoRida => e != null && !e.anulado)
+    if (!validos.length) {
+      reporteError.value = `No se pudieron cargar los RIDAs de ${municipio}.`
+      return
+    }
+    const conComunidades = await Promise.all(
+      validos.map(async (e) => ({ evento: e, comunidades: await comunidadesDeEvento(e) }))
+    )
+    const datos: DatosReporteMunicipio = {
+      idMunicipio: Number(validos[0].municipio?.id) || null,
+      municipioNombre: municipio,
+      departamentoNombre: String(validos[0].departamento?.nombre || '') || null,
+      grupos: gruposPorTipo(conComunidades)
+    }
+    reportePdf.value = await generarPdfReporteMunicipio(datos)
+    reporteModalAbierto.value = true
+  } catch (e: any) {
+    reporteError.value = msgError(e, 'No se pudo generar el reporte municipal.')
+  } finally {
+    reporteCargando.value = false
+  }
+}
+
+function descargarReporte() {
+  const r = reportePdf.value
+  if (r?.pdf) r.pdf.download(r.nombreArchivo)
+}
+
 onMounted(() => store.cargarEdanAprobados())
 </script>
 
@@ -356,6 +567,15 @@ onMounted(() => store.cargarEdanAprobados())
   margin-bottom: 20px;
 }
 .page-head-actions { display: flex; gap: 8px; align-items: center; }
+.rida-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.rida-picker .btn {
+  justify-content: flex-start;
+}
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
 .page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
 
@@ -536,6 +756,14 @@ onMounted(() => store.cargarEdanAprobados())
   box-shadow: 0 4px 12px rgba(41, 128, 185, 0.3);
 }
 .btn-success:hover:not(:disabled) { transform: translateY(-1px); }
+.rida-btn-pdf { background: var(--rida-light); border: 1.5px solid var(--rida); color: var(--rida-dark); }
+.rida-btn-pdf:hover:not(:disabled) {
+  background: var(--rida);
+  border-color: var(--rida);
+  color: var(--white);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(41, 128, 185, 0.3);
+}
 .btn-danger-outline { color: #B91C1C; background: var(--white); border: 1px solid #FECACA; }
 .btn-danger-outline:hover:not(:disabled) { background: #FEF2F2; border-color: #F87171; color: #991B1B; }
 .btn-danger-outline:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -183,6 +183,14 @@ const router = createRouter({
           component: () => import('../views/RidaFormularioDetailView.vue'),
           props: true
         },
+        {
+          // Resumen municipal: la misma información del RIDA a nivel municipio,
+          // agrupada por tipo de evento (se llega desde el detalle de un RIDA).
+          path: 'rida/municipio/:id',
+          name: 'rida-municipio-resumen',
+          component: () => import('../views/RidaMunicipioResumenView.vue'),
+          props: true
+        },
 
         /* ── Solicitudes de ayuda (RIDA) ── */
         {

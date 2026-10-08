@@ -137,10 +137,10 @@ export const useAuthStore = defineStore('auth', () => {
       applyTokenResponse(data)
       return true
     } catch (e: any) {
-      if (e.message?.includes('No se recibio token')) {
-        error.value = 'El servidor no devolvio un token valido. Se reintent automaticamente: verifique su conexion e intente de nuevo.'
-      } else if (e.message && !e.response) {
-        /* Mensaje propio del servicio (p. ej. success:false del backend). */
+      if (e.message && !e.response) {
+        /* Mensaje propio del servicio: login sin token (trae el diagnostico
+           de que llego del servidor y la pista del proxy), success:false del
+           backend, etc. */
         error.value = e.message
       } else if (e.response?.status === 401 || e.response?.status === 403) {
         error.value = 'Credenciales incorrectas. Verifique su carnet y contrasena.'
@@ -186,7 +186,7 @@ export const useAuthStore = defineStore('auth', () => {
       applyTokenResponse(loginData)
       return true
     } catch (e: any) {
-      error.value = e.response?.data?.detail || e.response?.data?.message || 'Error al registrar'
+      error.value = e.response?.data?.detail || e.response?.data?.message || e.message || 'Error al registrar'
       return false
     } finally {
       isLoading.value = false
