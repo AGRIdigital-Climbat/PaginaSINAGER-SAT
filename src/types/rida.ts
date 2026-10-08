@@ -355,3 +355,137 @@ export interface NecesidadUpdate {
   estado?: boolean | null
   idFamilia?: number | null
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   Reporte consolidado del evento RIDA — `GET /rida/evento/reporte`
+   (también `GET /rida/evento/{identificador}/reporte`).
+   Espejo camelCase de los schemas `EventoReporteResponse` y amigos del
+   OpenAPI v2. ═══════════════════════════════════════════════════════ */
+
+export interface ReporteUsuario {
+  idUsuario: number
+  nombre: string | null
+  usuario: string | null
+}
+
+export interface ReportePoblacionDeclarada {
+  poblacionAfectada: number | null
+  familiasAfectadas: number | null
+  familiasDamnificadas: number | null
+}
+
+export interface ReportePromMinMax {
+  promedio: number
+  minimo: number
+  maximo: number
+}
+
+export interface ReporteGrupoEtario {
+  grupo: string
+  nombre: string
+  orden: number
+  total: number
+  m: number
+  f: number
+}
+
+export interface ReporteCapacidadDetalle {
+  total: number
+  porTipo: { nombre?: string | null; total?: number }[]
+}
+
+export interface ReporteCapacidadesGrupo {
+  grupo: string
+  nombre: string
+  orden: number
+  gestantes: number
+  lactantes: number
+  discapacidad: ReporteCapacidadDetalle
+  enfermedad: ReporteCapacidadDetalle
+}
+
+export interface ReporteNecesidadCategoria {
+  categoria?: string | null
+  categoriaNombre?: string | null
+  familias?: number
+  total?: number
+  [k: string]: any
+}
+
+export interface ReporteNecesidadFamilia {
+  idFamilia: number
+  idFormulario: number | null
+  integrantes: number
+  nNecesidades: number
+  porCategoria: ReporteNecesidadCategoria[]
+}
+
+export interface ReporteNecesidadesTotales {
+  total: number
+  completadas: number
+  pendientes: number
+}
+
+/** Las 3 secciones del reporte: idénticas para `resumen` y cada `formulario`. */
+export interface ReporteSeccion {
+  familias: number
+  integrantes: number
+  integrantesPorFamilia: ReportePromMinMax
+  poblacionPorGrupoEtario: ReporteGrupoEtario[]
+  capacidadesEspecialesPorGrupoEtario: ReporteCapacidadesGrupo[]
+  necesidadesPorFamilia: ReporteNecesidadFamilia[]
+  necesidades: ReporteNecesidadesTotales
+}
+
+export interface ReporteLocalidad {
+  idEdanLocalidad: number | null
+  idTipoLocalidad: number | null
+  localidad: string | null
+  tipoLocalidad: string | null
+  estadoLocalidad: string | null
+}
+
+export interface ReporteEvento {
+  idEventoRida: number
+  codigo: string | null
+  estado: { idEstadoEvento?: number; codigo?: string; nombre?: string } | null
+  fechaHabilitacion: string | null
+  fechaCierre: string | null
+  fechaCreacion: string | null
+}
+
+export interface ReporteEdan {
+  idEdan: number
+  codigoEdan: string | null
+  procedencia: string | null
+  fechaEvento: string | null
+  horaEvento: string | null
+  fechaLlenado: string | null
+  tipoEvento: { id?: number; nombre?: string } | null
+  departamento: { id?: number; nombre?: string } | null
+  provincia: { id?: number; nombre?: string } | null
+  municipio: { id?: number; nombre?: string } | null
+  levantaron: ReporteUsuario[]
+  ugr: ReporteUsuario | null
+  alcalde: ReporteUsuario | null
+  poblacionDeclarada: ReportePoblacionDeclarada
+  nLocalidades: number
+}
+
+export interface ReporteFormulario extends ReporteSeccion {
+  idEdanLocalidad: number | null
+  idTipoLocalidad: number | null
+  localidad: ReporteLocalidad | null
+  idFormulario: number | null
+  estadoFormulario: { idEstado?: number; codigo?: string; nombre?: string } | null
+  fechaCreacion: string | null
+  levantadoPor: ReporteUsuario | null
+}
+
+/** `data` de GET /rida/evento/reporte. */
+export interface EventoReporte {
+  evento: ReporteEvento
+  edan: ReporteEdan
+  resumen: ReporteSeccion
+  formularios: ReporteFormulario[]
+}

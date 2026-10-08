@@ -118,7 +118,7 @@
             <span class="ranking-count">{{ r.count }}</span>
           </div>
         </div>
-        <p class="panel-note">Colores por cuantiles sobre municipios con registros. Gris = sin registros en el año.</p>
+        <p class="panel-note">Escala fija: 1–5, 6–10, 11–15, 16–20, 21–25, 26–30 y 31 o más. Gris = sin registros.</p>
       </aside>
     </div>
   </div>
@@ -201,7 +201,7 @@ const ranking = computed(() => {
   return [...conteos.value.values()]
     .sort((a, b) => b.count - a.count)
     .slice(0, 10)
-    .map(r => ({ ...r, color: calor.colorPara(r.count, cortes.value) }))
+    .map(r => ({ ...r, nombre: nombresGeo.value.get(r.id) || r.nombre, color: calor.colorPara(r.count, cortes.value) }))
 })
 
 function pctBarra(count: number): string {
@@ -267,13 +267,15 @@ const mapReady = ref(false)
 let leafletLib: any = null
 let capaMunicipios: any = null
 let geoCache: any = null
+/** id municipio → nombre real (del GeoJSON de los 343 municipios). */
+const nombresGeo = ref<Map<number, string>>(new Map())
 
 function countDe(idMun: number): number {
   return conteos.value.get(idMun)?.count ?? 0
 }
 
 function nombreDe(feature: any, idMun: number): string {
-  return conteos.value.get(idMun)?.nombre || feature?.properties?.nombre || `Municipio ${idMun}`
+  return nombresGeo.value.get(idMun) || conteos.value.get(idMun)?.nombre || feature?.properties?.nombre || `Municipio ${idMun}`
 }
 
 function estiloFeature(feature: any) {
@@ -281,9 +283,9 @@ function estiloFeature(feature: any) {
   const count = countDe(id)
   const sel = seleccionadoId.value === id
   return {
-    color: sel ? '#1d4ed8' : '#ffffff',
-    weight: sel ? 3 : 1,
-    opacity: 0.9,
+    color: sel ? '#1d4ed8' : '#475569',
+    weight: sel ? 3 : 0.6,
+    opacity: sel ? 0.9 : 0.55,
     fillColor: calor.colorPara(count, cortes.value),
     fillOpacity: count > 0 ? 0.75 : 0.35
   }
@@ -360,13 +362,29 @@ async function refrescarCapa() {
   try {
     // El GeoJSON viene de caché (memoria + IndexedDB): sin red en refrescos.
     if (!geoCache) geoCache = await getMunicipiosGeoJson()
+    // Pobla el mapa id → nombre desde el GeoJSON (el consolidado no trae nombre).
+    const nom = new Map<number, string>()
+    for (const f of geoCache?.features ?? []) {
+      const id = Number(f?.properties?.id)
+      if (id && f?.properties?.nombre) nom.set(id, String(f.properties.nombre))
+    }
+    nombresGeo.value = nom
     capaMunicipios.clearLayers()
     const recorte = filtrarGeoJson(geoCache, scopeGeo.value)
     capaMunicipios.addData(recorte)
     actualizarEstilos()
     try {
       const bounds = capaMunicipios.getBounds()
-      if (bounds && bounds.isValid()) mapInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 10 })
+      // Encuadre nacional: si es Bolivia completa, padding mayor y zoom de país;
+      // si es un recorte (depto/prov/mun), enmarca ese recorte con detalle.
+      const esNacional = scopeGeo.value.idDepartamento == null && scopeGeo.value.idProvincia == null && scopeGeo.value.idMunicipio == null
+      if (bounds && bounds.isValid()) {
+        mapInstance.fitBounds(bounds, {
+          padding: esNacional ? [24, 24] : [50, 50],
+          maxZoom: esNacional ? 7 : 11,
+          animate: true
+        })
+      }
     } catch { /* noop */ }
   } catch (e) {
     console.error('[MapaCalor] refrescarCapa:', e)

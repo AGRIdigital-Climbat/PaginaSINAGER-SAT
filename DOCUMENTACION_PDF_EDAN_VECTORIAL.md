@@ -87,7 +87,7 @@ Flujo actual del modal:
 const workerUrl = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 ```
-Patrón tomado de `src/services/jacobitus/pdfPreview.ts`.
+Patrón de worker autocontenido de Vite (`new URL(..., import.meta.url)`).
 
 ### 2.3 Versiones en `package.json`
 - `pdfmake`: ^0.3.11

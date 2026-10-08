@@ -4,31 +4,53 @@
     <section class="rida-hero">
       <div class="hero-top">
         <div class="hero-texto">
-          <span class="hero-eyebrow">RIDA habilitados</span>
           <h1 class="hero-title">RIDA #{{ id }}</h1>
           <p class="hero-sub" v-if="evento">
             <span v-if="codigoRida" class="hero-chip">RIDA {{ codigoRida }}</span>
             <span v-if="evento.codigoEdan" class="hero-chip hero-chip-edan">EDAN {{ evento.codigoEdan }}</span>
-            <span v-if="evento.tipoEvento?.nombre">{{ evento.tipoEvento.nombre }}</span>
           </p>
         </div>
 
-        <div class="hero-derecha" v-if="evento">
-          <dl class="hero-meta">
-            <div class="hero-meta-item">
-              <dt>Ubicación</dt>
-              <dd>{{ ubicacion || '—' }}</dd>
-            </div>
-            <div class="hero-meta-item">
-              <dt>Habilitado</dt>
-              <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
-            </div>
-          </dl>
-        </div>
+        <button
+          v-if="evento"
+          type="button"
+          class="btn btn-solicitudes hero-exportar"
+          :disabled="exportarCargando"
+          title="Reporte consolidado del evento desde la API: datos del RIDA, resumen, grupos etarios, capacidades y necesidades"
+          @click="abrirExportarRida"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          {{ exportarCargando ? 'Generando…' : 'Exportar RIDA' }}
+        </button>
       </div>
+
+      <!-- ═══════ METADATOS DEL EVENTO ═══════ -->
+      <dl class="hero-meta" v-if="evento">
+        <div class="hero-meta-item">
+          <dt>Tipo de evento</dt>
+          <dd>{{ evento.tipoEvento?.nombre || '—' }}</dd>
+        </div>
+        <div class="hero-meta-item">
+          <dt>Fecha del evento</dt>
+          <dd>{{ fecha(evento.fechaEvento) }}</dd>
+        </div>
+        <div class="hero-meta-item">
+          <dt>Hora</dt>
+          <dd>{{ horaCorta(evento.horaEvento) }}</dd>
+        </div>
+        <div class="hero-meta-item">
+          <dt>Ubicación</dt>
+          <dd>{{ ubicacion || '—' }}</dd>
+        </div>
+        <div class="hero-meta-item">
+          <dt>Habilitado</dt>
+          <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
+        </div>
+      </dl>
 
       <!-- ═══════ FASES DE ATENCIÓN ═══════ -->
       <nav class="rida-fases" aria-label="Fases de atención del RIDA">
+        <span class="rida-fases-label">Crear solicitud a:</span>
         <button
           v-for="f in fases"
           :key="f.id"
@@ -55,102 +77,83 @@
       </div>
     </div>
 
-    <!-- ═══════ DOCUMENTOS DEL EDAN (EDAN + RIDA) ═══════ -->
-    <div class="rida-seccion" v-if="evento">
-      <div class="rida-seccion-texto">
-        <h2>Documentacion del EDAN Y RIDA para verificacion y respaldo</h2>
+    <!-- ═══════ FRANJA DE DOCUMENTOS (EDAN + RIDA) ═══════ -->
+    <section v-if="evento" class="rida-docs-franja">
+      <div class="rida-docs-franja-head">
+        <div class="rida-docs-franja-titulos">
+          <h2>Documentación del EDAN y RIDA para verificación y respaldo</h2>
+        </div>
+        <span class="rida-count-badge">{{ documentos.length }}</span>
       </div>
-      <span class="rida-count-badge">{{ documentos.length }}</span>
-    </div>
 
-    <div v-if="docsCargando" class="rida-empty card">Cargando documentos…</div>
-    <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
-    <div v-else-if="evento && !documentos.length" class="rida-empty card">
-      <p>Este EDAN todavía no tiene documentos en el repositorio.</p>
-    </div>
-    <div v-else class="rida-docs-scroll">
-      <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
-        <div class="rida-doc-top">
-          <span class="rida-doc-icono">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-          </span>
-          <span
-            class="rida-doc-origen"
-            :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'"
-            :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'"
-          >
-            {{ docOrigen(d) === 'rida' ? 'RIDA' : 'EDAN' }}
-          </span>
-        </div>
-        <span class="rida-doc-nombre" :title="docNombre(d)">{{ docNombre(d) }}</span>
-        <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
-        <div class="rida-doc-acciones">
-          <button
-            type="button"
-            class="btn btn-sm btn-primary"
-            :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
-            title="Abrir vista previa del PDF"
-            @click="abrirDocumento(d)"
-          >
-            <svg
-              v-if="docsAbriendo === docId(d)"
-              class="rida-spin"
-              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
-            ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-            <svg
-              v-else
-              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            ><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            Abrir
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm btn-ghost"
-            :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
-            title="Descargar PDF"
-            @click="descargarDocumento(d)"
-          >
-            <svg
-              v-if="docsDescargando === docId(d)"
-              class="rida-spin"
-              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
-            ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-            <svg
-              v-else
-              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-            ><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Descargar
-          </button>
-        </div>
-      </article>
-    </div>
-
-    <!-- ═══════ REPORTES ═══════ -->
-    <div v-if="evento" class="rida-acciones">
-      <button
-        type="button"
-        class="btn btn-solicitudes"
-        :disabled="reporteCargando || !localidades.length"
-        title="Un solo PDF con todas las comunidades relacionadas al RIDA: integrantes y necesidades por familia"
-        @click="abrirReportePdf"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        {{ reporteCargando ? 'Generando…' : 'Reporte PDF consolidado (todas las comunidades)' }}
-      </button>
-      <button
-        type="button"
-        class="btn btn-ghost"
-        :disabled="!evento.municipio?.id"
-        title="La misma información de todo el municipio, agrupada por tipo de evento"
-        @click="verResumenMunicipal"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>
-        Resumen municipal por tipo de evento
-      </button>
-      <span class="rida-acciones-sub">
-        Un solo PDF con todas las comunidades del RIDA, o el consolidado del municipio.
-      </span>
-    </div>
+      <div v-if="docsCargando" class="rida-docs-cargando">
+        <div class="loading-spinner" style="width:24px;height:24px"></div>
+        <span>Cargando documentos…</span>
+      </div>
+      <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
+      <div v-else-if="!documentos.length" class="rida-docs-vacia">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <p>Este EDAN todavía no tiene documentos en el repositorio.</p>
+        <p class="rida-docs-vacia-sub">Aquí aparecerán en un carrusel horizontal.</p>
+      </div>
+      <div v-else class="rida-docs-scroll">
+        <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
+          <div class="rida-doc-top">
+            <span class="rida-doc-tipo" :title="docTipoNombre(d)">{{ docTipoNombre(d) }}</span>
+            <span
+              class="rida-doc-origen"
+              :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'"
+              :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'"
+            >
+              {{ docOrigen(d) === 'rida' ? 'RIDA' : 'EDAN' }}
+            </span>
+          </div>
+          <span class="rida-doc-nombre" :title="docNombre(d)">{{ docNombre(d) }}</span>
+          <div class="rida-doc-row">
+            <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
+            <span
+              class="rida-doc-firma"
+              :class="docFirmaBadge(d).clase"
+              :title="docFirmaBadge(d).tooltip"
+            >
+              <svg v-if="docFirmaBadge(d).clase === 'sig-ok'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </span>
+          </div>
+          <div class="rida-doc-acciones">
+            <button
+              type="button"
+              class="btn btn-sm btn-primary rida-doc-btn"
+              :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
+              title="Abrir vista previa del PDF"
+              @click="abrirDocumento(d)"
+            >
+              <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost rida-doc-btn"
+              :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
+              title="Descargar PDF"
+              @click="descargarDocumento(d)"
+            >
+              <svg v-if="docsDescargando === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </button>
+            <button
+              v-if="docFirmaBadge(d).clase === 'sig-ok'"
+              type="button"
+              class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma"
+              title="Ver todas las firmas digitales del documento"
+              @click="verFirma(d)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
 
     <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
     <div class="rida-seccion" v-if="evento && localidades.length">
@@ -271,6 +274,64 @@
       @close="cerrarReporteModal"
       @descargar="descargarReporte"
     />
+
+    <RidaReporteModal
+      :visible="exportarModalAbierto"
+      :pdf="exportarPdf?.pdf"
+      :nombre-archivo="exportarPdf?.nombreArchivo || ''"
+      :cargando="exportarCargando"
+      :error="exportarError"
+      @close="exportarModalAbierto = false"
+      @descargar="descargarExportar"
+    />
+
+    <!-- ═══════ Modal información de la firma digital ═══════ -->
+    <div v-if="firmaInfo" class="firma-overlay" @click.self="firmaInfo = null">
+      <div class="firma-modal">
+        <div class="firma-modal-head">
+          <h3>Información de la firma digital</h3>
+          <button class="firma-modal-close" @click="firmaInfo = null" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="firma-modal-body">
+          <p class="firma-doc-name">{{ nombreFirmaDoc }}</p>
+          <div class="firma-resumen">
+            <span class="firma-chip" :class="firmaOk ? 'ok' : 'bad'">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path v-if="firmaOk" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path v-if="firmaOk" d="m9 12 2 2 4-4"/><template v-else><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></template></svg>
+              {{ firmaOk ? 'Firma válida' : 'Revisar firma' }}
+            </span>
+            <span class="firma-meta">Firmas detectadas: {{ firmaCantidad }}</span>
+            <span v-if="firmaFechaValidacion" class="firma-meta">Validado: {{ firmaFechaValidacion }}</span>
+          </div>
+          <p v-if="firmaMensaje" class="firma-mensaje">{{ firmaMensaje }}</p>
+          <div v-if="firmaHash" class="firma-hash">
+            <span class="firma-fl">Hash del documento</span>
+            <code>{{ firmaHash }}</code>
+          </div>
+
+          <div v-if="!firmasDetalle.length" class="firma-vacio">No hay información detallada de firmas registrada.</div>
+          <div v-for="(f, i) in firmasDetalle" :key="i" class="firma-card">
+            <div class="firma-card-head">
+              <span class="firma-idx">Firma {{ i + 1 }}</span>
+              <span class="firma-estado" :class="firmaValida(f) ? 'ok' : 'bad'">{{ firmaValida(f) ? 'Válida' : 'Rechazada' }}</span>
+            </div>
+            <div class="firma-grid">
+              <div class="firma-item"><span class="firma-fl">Firmante</span><span class="firma-fv">{{ f.certificado?.nombreSignatario || f.certificado?.nombre || '—' }}</span></div>
+              <div class="firma-item"><span class="firma-fl">CI / NIT</span><span class="firma-fv">{{ f.certificado?.ciSignatario || f.certificado?.ci || f.certificado?.nitSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="firma-fl">Cargo</span><span class="firma-fv">{{ f.certificado?.cargoSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="firma-fl">Organización</span><span class="firma-fv">{{ f.certificado?.organizacionSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="firma-fl">Correo electrónico</span><span class="firma-fv">{{ f.certificado?.correoElectronicoSignatario || f.certificado?.emailSignatario || '—' }}</span></div>
+              <div class="firma-item"><span class="firma-fl">Fecha de firma</span><span class="firma-fv">{{ f.fechaFirma ? formatearFechaFirma(f.fechaFirma) : '—' }}</span></div>
+            </div>
+            <div class="firma-checks">
+              <span :class="checkClase(f.noModificado)">No modificado</span>
+              <span :class="checkClase(f.cadenaConfianza)">Cadena de confianza</span>
+              <span :class="checkClase(f.firmadoDuranteVigencia)">Firmado en vigencia</span>
+              <span :class="checkClase(f.timeStamp)">Sello de tiempo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -282,16 +343,17 @@ import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
 import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
 import { claveEstadoFormulario } from '../utils/rida'
-import { repositorioService, type RepositorioDoc } from '../api/repositorio'
+import { repositorioService, parseResultadoFirma, type RepositorioDoc } from '../api/repositorio'
+import { formatearFechaFirma } from '../api/firmaDigital'
 import type { ClaveEstadoFormulario } from '../utils/rida'
+import { ridaEventosService } from '../api/ridaEventos'
+import { generarPdfExportarRida } from '../services/ridaExportarPdf'
 import {
-  generarPdfReporteEvento,
   generarPdfReporteFormulario,
-  type DatosComunidad,
   type DatosReporteRida
 } from '../services/ridaPdfMake'
 import { cargarComunidad } from '../services/ridaReporteDatos'
-import type { EventoRida, LocalidadEvento } from '../types/rida'
+import type { LocalidadEvento } from '../types/rida'
 
 const route = useRoute()
 const router = useRouter()
@@ -372,6 +434,15 @@ function fecha(f: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-BO')
 }
 
+/** Hora del evento en formato corto (HH:MM). Acepta ISO completo u hora simple. */
+function horaCorta(h: string | null | undefined): string {
+  if (!h) return '—'
+  // Si viene como ISO completo, extrae solo la parte de hora.
+  const s = String(h)
+  const m = s.match(/(\d{2}):(\d{2})/)
+  return m ? `${m[1]}:${m[2]}` : s
+}
+
 function abrirFormulario(l: LocalidadEvento) {
   if (!l.idFormulario) return
   router.push({ name: 'rida-formulario-detalle', params: { id: String(l.idFormulario) } })
@@ -383,30 +454,36 @@ const reporteError = ref('')
 const reporteModalAbierto = ref(false)
 const reportePdf = ref<{ pdf: any; nombreArchivo: string } | null>(null)
 
-/** Comunidades del RIDA: un formulario por localidad (fallos silenciosos). */
-async function cargarComunidades(): Promise<DatosComunidad[]> {
-  const ids = Array.from(
-    new Set(localidades.value.map((l) => l.idFormulario).filter((x): x is number => x != null))
-  )
-  const res = await Promise.all(ids.map((id) => cargarComunidad(id)))
-  return res.filter((c): c is DatosComunidad => c != null)
+/* ═══════ Exportar RIDA (consolidado oficial desde la API) ═══════ */
+const exportarCargando = ref(false)
+const exportarError = ref('')
+const exportarModalAbierto = ref(false)
+const exportarPdf = ref<{ pdf: any; nombreArchivo: string } | null>(null)
+
+/**
+ * Reporte consolidado del evento desde `GET /rida/evento/reporte` (el mismo
+ * consolidado oficial, no el armado local por comunidades). Diseño propio.
+ */
+async function abrirExportarRida() {
+  const e = evento.value
+  if (!e || exportarCargando.value) return
+  exportarCargando.value = true
+  exportarError.value = ''
+  exportarPdf.value = null
+  exportarModalAbierto.value = true
+  try {
+    const reporte = await ridaEventosService.reporteEvento(id.value)
+    exportarPdf.value = await generarPdfExportarRida(reporte)
+  } catch (e2: any) {
+    exportarError.value = e2?.response?.data?.detail || e2?.message || 'No se pudo generar el reporte consolidado.'
+  } finally {
+    exportarCargando.value = false
+  }
 }
 
-/** PDF de todo el RIDA, agrupado por comunidad. */
-async function abrirReportePdf() {
-  const e: EventoRida | null = evento.value
-  if (!e || reporteCargando.value) return
-  reporteCargando.value = true
-  reporteError.value = ''
-  try {
-    const comunidades = await cargarComunidades()
-    reportePdf.value = await generarPdfReporteEvento({ evento: e, comunidades })
-    reporteModalAbierto.value = true
-  } catch (e2: any) {
-    reporteError.value = e2?.message || 'No se pudo generar el reporte.'
-  } finally {
-    reporteCargando.value = false
-  }
+function descargarExportar() {
+  const r = exportarPdf.value
+  if (r?.pdf) r.pdf.download(r.nombreArchivo)
 }
 
 /** PDF de una sola comunidad (vista previa en el modal). */
@@ -441,18 +518,6 @@ function cerrarReporteModal() {
 function descargarReporte() {
   const r = reportePdf.value
   if (r?.pdf) r.pdf.download(r.nombreArchivo)
-}
-
-/** La misma información del municipio completo, agrupada por tipo de evento. */
-function verResumenMunicipal() {
-  const e = evento.value
-  const idMunicipio = e?.municipio?.id
-  if (!idMunicipio) return
-  router.push({
-    name: 'rida-municipio-resumen',
-    params: { id: String(idMunicipio) },
-    query: { nombre: String(e.municipio?.nombre || '') }
-  })
 }
 
 /* ═══════ Documentos del repositorio (EDAN + RIDA) ═══════ */
@@ -492,10 +557,89 @@ function docNombre(d: RepositorioDoc): string {
 }
 
 function docMeta(d: RepositorioDoc): string {
-  const tipoRaw = d.tipo_documento ?? d.tipoDocumento ?? (d as any).tipo
-  const tipo = tipoRaw && typeof tipoRaw === 'object' ? String(tipoRaw.nombre ?? '') : String(tipoRaw ?? '')
-  const fecha = String(d.fecha_documento ?? d.fechaDocumento ?? '')
-  return [tipo, fecha].filter(Boolean).join(' · ')
+  return String(d.fecha_documento ?? d.fechaDocumento ?? '')
+}
+
+/** Nombre del tipo de documento (badge). Espejo de DocumentosView. */
+function docTipoNombre(d: RepositorioDoc): string {
+  if (d.tipo_nombre) return String(d.tipo_nombre)
+  const td = d.tipo_documento ?? d.tipoDocumento
+  if (td && typeof td === 'object') return td.nombre || 'Documento'
+  if (typeof td === 'string' && td) return td
+  return 'Documento'
+}
+
+interface BadgeFirma { clase: 'sig-ok' | 'sig-none'; label: string; tooltip: string }
+
+/** Badge de estado de firma digital del documento. */
+function docFirmaBadge(d: RepositorioDoc): BadgeFirma {
+  const rf = parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? rf?.cantidad_firmas ?? 0)
+  const tiene = d.tiene_firma_digital === true || d.tieneFirmaDigital === true || n > 0
+  const fecha = d.fecha_validacion_firma || d.fechaValidacionFirma
+  const fechaTxt = fecha
+    ? ' · Validado ' + new Date(fecha).toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : ''
+  if (tiene) {
+    const total = Math.max(n, 1)
+    return {
+      clase: 'sig-ok',
+      label: `Firmado · ${total} ${total === 1 ? 'firma' : 'firmas'}`,
+      tooltip: (rf?.mensaje || `Documento con firma digital (${total} ${total === 1 ? 'firma' : 'firmas'})`) + fechaTxt
+    }
+  }
+  return { clase: 'sig-none', label: 'Sin firma', tooltip: (rf?.mensaje || 'Sin registro de validación de firma') + fechaTxt }
+}
+
+/* ═══════ Modal de firmas digitales ═══════ */
+const firmaInfo = ref<RepositorioDoc | null>(null)
+
+function verFirma(d: RepositorioDoc) { firmaInfo.value = d }
+
+const firmaResumen = computed(() => {
+  const d = firmaInfo.value
+  if (!d) return null
+  return parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
+})
+const firmaOk = computed(() => {
+  const rf = firmaResumen.value
+  if (!rf) return false
+  return rf.finalizado !== false && rf.tipoRespuesta === 'Exito'
+})
+const firmaCantidad = computed(() => {
+  const d = firmaInfo.value
+  if (!d) return 0
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? firmaResumen.value?.cantidad_firmas)
+  if (Number.isFinite(n) && n > 0) return n
+  return Array.isArray(firmaResumen.value?.firmas) ? firmaResumen.value!.firmas.length : 0
+})
+const firmaMensaje = computed(() => firmaResumen.value?.mensaje || '')
+const firmaHash = computed(() => firmaResumen.value?.codigoHash || '')
+const firmaFechaValidacion = computed(() => {
+  const d = firmaInfo.value
+  const f = d?.fecha_validacion_firma ?? d?.fechaValidacionFirma
+  if (!f) return ''
+  const dt = new Date(String(f))
+  if (Number.isNaN(dt.getTime())) return String(f)
+  return dt.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+    ' ' + dt.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })
+})
+const nombreFirmaDoc = computed(() => {
+  const d = firmaInfo.value
+  return d ? String(d.nombre_documento ?? d.nombreDocumento ?? 'Documento') : ''
+})
+const firmasDetalle = computed<any[]>(() => {
+  const rf = firmaResumen.value
+  return Array.isArray(rf?.firmas) ? rf!.firmas : []
+})
+
+function firmaValida(f: any): boolean {
+  return Boolean(f?.noModificado && f?.cadenaConfianza)
+}
+
+function checkClase(valor: boolean | undefined): string {
+  if (valor === undefined) return 'na'
+  return valor ? 'ok' : 'bad'
 }
 
 /** Origen del documento: `origen` del backend o, en su defecto, id_formulario_rida. */
@@ -570,18 +714,13 @@ onMounted(async () => {
 .hero-top {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px 28px;
   flex-wrap: wrap;
 }
-.hero-derecha {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 14px 32px;
-  flex-wrap: wrap;
-  flex: 1;
-  min-width: 260px;
+.hero-exportar {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .hero-eyebrow {
   display: block;
@@ -625,14 +764,16 @@ onMounted(async () => {
   color: var(--gray-600);
   border-color: var(--gray-200);
 }
+/* Fila de metadatos del evento, separada del título por una regla. */
 .hero-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 32px;
-  margin: 0;
-  padding: 0;
+  align-items: stretch;
+  gap: 10px 28px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
   border: none;
+  border-top: 1px solid var(--gray-100);
 }
 .hero-meta-item {
   padding-left: 14px;
@@ -653,23 +794,30 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-/* ═══════ Fases de atención: 4 botones dentro del contenedor de la cabecera ═══════ */
+/* ═══════ Fases de atención: etiqueta + 4 botones rectangulares ═══════ */
 .rida-fases {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px dashed var(--gray-200);
 }
+.rida-fases-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray-700);
+  margin-right: 2px;
+}
 .rida-fase {
-  padding: 5px 10px;
-  border: 1px solid var(--gray-200);
-  border-radius: 999px;
+  padding: 6px 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: 6px;
   background: var(--white);
-  color: var(--gray-600);
-  font-size: 11.5px;
+  color: var(--gray-700);
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
@@ -677,8 +825,8 @@ onMounted(async () => {
   transition: all 0.15s ease;
 }
 .rida-fase:hover {
-  border-color: var(--gray-400);
-  color: var(--gray-800);
+  border-color: var(--gray-500);
+  color: var(--gray-900);
   background: var(--gray-50);
 }
 .rida-fase.active {
@@ -687,13 +835,60 @@ onMounted(async () => {
   color: #fff;
 }
 
-/* ═══════ Documentos del repositorio (EDAN / RIDA): cards en scroll horizontal ═══════ */
+/* ═══════ Franja de documentos (EDAN / RIDA): carrusel horizontal ═══════ */
+.rida-docs-franja {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 14px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rida-docs-franja-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.rida-docs-franja-titulos h2 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gray-800);
+  margin: 0;
+}
+.rida-docs-cargando {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 8px;
+  font-size: 13px;
+  color: var(--gray-500);
+}
+.rida-docs-vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 16px;
+  border: 2px dashed var(--gray-200);
+  border-radius: var(--radius-md);
+  background: var(--gray-50);
+  color: var(--gray-400);
+  text-align: center;
+  font-size: 13px;
+}
+.rida-docs-vacia p { margin: 0; }
+.rida-docs-vacia-sub { font-size: 11.5px; color: var(--gray-400); }
 .rida-docs-scroll {
   display: flex;
   gap: 10px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2px 2px 10px;
+  padding: 6px 2px 12px;
   scrollbar-width: thin;
 }
 .rida-docs-scroll::-webkit-scrollbar { height: 8px; }
@@ -703,11 +898,11 @@ onMounted(async () => {
 }
 .rida-doc-card {
   flex: 0 0 auto;
-  width: 235px;
+  width: 178px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  gap: 4px;
+  padding: 9px 10px;
   background: var(--white);
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-md);
@@ -716,35 +911,27 @@ onMounted(async () => {
 .rida-doc-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.rida-doc-icono {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  background: var(--gray-100);
-  color: var(--gray-500);
-  flex-shrink: 0;
+  gap: 6px;
+  min-width: 0;
 }
 .rida-doc-nombre {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--gray-800);
-  line-height: 1.35;
-  min-height: 2.7em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
+  line-height: 1.3;
+  white-space: nowrap;
   overflow: hidden;
-  word-break: break-word;
+  text-overflow: ellipsis;
+}
+.rida-doc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
 }
 .rida-doc-meta {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--gray-500);
   white-space: nowrap;
   overflow: hidden;
@@ -754,10 +941,10 @@ onMounted(async () => {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  padding: 2px 6px;
   border-radius: 999px;
   border: 1px solid;
-  font-size: 10.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.4px;
 }
@@ -771,18 +958,114 @@ onMounted(async () => {
   color: #15803D;
   border-color: #BBF7D0;
 }
+.rida-doc-tipo {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rida-doc-firma {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.rida-doc-firma.sig-ok { background: var(--success-light); color: var(--success-dark, #15803D); }
+.rida-doc-firma.sig-none { background: var(--gray-100); color: var(--gray-500); }
 .rida-doc-acciones {
   display: flex;
-  gap: 6px;
-  margin-top: 2px;
+  gap: 5px;
+  margin-top: 3px;
 }
-.rida-doc-acciones .btn {
+.rida-doc-btn {
   flex: 1;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  height: 30px;
-  padding: 0 8px;
-  font-size: 12px;
 }
+.rida-doc-btn-firma {
+  flex: 0 0 26px;
+  border-color: var(--success, #16a34a);
+  color: var(--success, #16a34a);
+}
+.rida-doc-btn-firma:hover { background: var(--success-light); }
+
+/* ═══════ Modal de firmas digitales ═══════ */
+.firma-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.firma-modal {
+  background: #fff;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+.firma-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray-200);
+}
+.firma-modal-head h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); margin: 0; }
+.firma-modal-close { border: none; background: none; font-size: 22px; line-height: 1; color: var(--gray-400); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.firma-modal-close:hover { background: var(--gray-100); color: var(--gray-700); }
+.firma-modal-body { padding: 18px 20px; overflow: auto; }
+.firma-doc-name { font-size: 13px; font-weight: 700; color: var(--gray-800); margin: 0 0 10px; word-break: break-word; }
+.firma-resumen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.firma-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.firma-chip.ok { background: var(--success-light); color: var(--success); }
+.firma-chip.bad { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
+.firma-meta { font-size: 11px; color: var(--gray-500); }
+.firma-mensaje { font-size: 12px; color: var(--gray-600); background: var(--gray-50); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.firma-hash { display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px; }
+.firma-hash code { font-size: 11px; color: var(--gray-600); background: var(--gray-100); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.firma-vacio { font-size: 12px; color: var(--gray-500); }
+.firma-card { border: 1px solid var(--gray-200); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.firma-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.firma-idx { font-size: 12px; font-weight: 700; color: var(--gray-700); }
+.firma-estado { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.firma-estado.ok { background: var(--success-light); color: var(--success); }
+.firma-estado.bad { background: rgba(220, 38, 38, 0.1); color: var(--danger); }
+.firma-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.firma-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.firma-fl { font-size: 10.5px; color: var(--gray-400); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.firma-fv { font-size: 12.5px; color: var(--gray-800); font-weight: 600; overflow-wrap: anywhere; }
+.firma-checks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--gray-200); }
+.firma-checks span { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.firma-checks span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--gray-300); }
+.firma-checks span.ok { background: var(--success-light); color: var(--success); }
+.firma-checks span.ok::before { background: var(--success); }
+.firma-checks span.bad { background: rgba(220, 38, 38, 0.08); color: var(--danger); }
+.firma-checks span.bad::before { background: var(--danger); }
+.firma-checks span.na { background: var(--gray-100); color: var(--gray-500); }
 .rida-spin { animation: rida-spin 0.7s linear infinite; }
 @keyframes rida-spin { to { transform: rotate(360deg); } }
 

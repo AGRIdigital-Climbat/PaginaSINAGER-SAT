@@ -36,8 +36,8 @@
 <script setup lang="ts">
 /**
  * Vista previa del reporte RIDA: renderiza el PDF de pdfmake con pdfjs-dist
- * como páginas canvas (patrón de `EdanPdfPreview.vue.stable` /
- * `jacobitus/pdfPreview.ts`). En pdfmake 0.3.11 `getBuffer()` devuelve una
+ * como páginas canvas (patrón de `EdanPdfPreview.vue.stable`).
+ * En pdfmake 0.3.11 `getBuffer()` devuelve una
  * promesa (no usa callbacks); se mantiene un respaldo por callback por si
  * cambia la firma.
  */
@@ -213,8 +213,8 @@ onBeforeUnmount(limpiar)
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
-  background: var(--gray-100);
+  padding: 20px 16px;
+  background: #1E293B; /* slate-800: la hoja blanca del PDF resalta sobre el fondo */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -228,7 +228,7 @@ onBeforeUnmount(limpiar)
 }
 .rrep-pagina {
   background: var(--white);
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   border-radius: 4px;
   max-width: 100%;
 }

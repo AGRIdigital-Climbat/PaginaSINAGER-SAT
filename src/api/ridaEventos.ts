@@ -2,6 +2,7 @@ import { apiV2 } from './config'
 import { toCamelCase, toSnakeCase } from '../utils/camelCase'
 import type {
   CatEstadoEvento,
+  EventoReporte,
   EventoRida,
   LocalidadEvento,
   RidaEdanAprobado,
@@ -148,5 +149,19 @@ export const ridaEventosService = {
       params: limpiar({ ...toSnakeCase(filtros), todos: filtros.todos ?? true })
     })
     return unwrapList<LocalidadEvento>(data)
+  },
+
+  /* ═══════ Reporte consolidado del evento (PDF Exportar RIDA) ═══════ */
+  /**
+   * `GET /rida/evento/reporte?id={id}` — consolidado del evento: `evento`,
+   * `edan`, `resumen` (total del evento con las 3 secciones) y `formularios`
+   * (cada localidad con las mismas 3 secciones). Acepta también `?codigo=`
+   * (el código RIDA contiene `/`), pero aquí se usa el id numérico.
+   */
+  async reporteEvento(idEventoRida: number): Promise<EventoReporte> {
+    const { data } = await apiV2.get(`${BASE}/evento/reporte`, {
+      params: { id: idEventoRida }
+    })
+    return toCamelCase(unwrap<any>(data)) as EventoReporte
   }
 }

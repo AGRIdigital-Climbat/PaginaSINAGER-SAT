@@ -19,23 +19,23 @@ import type { EventoRida, Familia, FormularioRida, Integrante, Necesidad } from 
 /* Tema RIDA (espejo hex de las CSS vars: pdfmake no interpreta CSS)          */
 /* ========================================================================== */
 
-const RIDA = '#2980B9' // --rida (banda de título de sección)
-const RIDA_DARK = '#0C4A6E' // --rida-dark (títulos, totales)
-const RIDA_LIGHT = '#F0F9FF' // --rida-light (fondos suaves, th)
-const ENUNCIADO_COLOR = '#475569'
-const RESPUESTA_COLOR = '#1E293B'
-const BORDER_COLOR = '#94A3b8'
-const SLATE_100_BG = '#F1F5F9' // fila TOTAL
-const SLATE_400 = '#94a3b8' // sello
-const SLATE_500 = '#64748b' // footer
-const SLATE_300 = '#cbd5e1' // border footer
+export const RIDA = '#2980B9' // --rida (banda de título de sección)
+export const RIDA_DARK = '#0C4A6E' // --rida-dark (títulos, totales)
+export const RIDA_LIGHT = '#F0F9FF' // --rida-light (fondos suaves, th)
+export const ENUNCIADO_COLOR = '#475569'
+export const RESPUESTA_COLOR = '#1E293B'
+export const BORDER_COLOR = '#94A3b8'
+export const SLATE_100_BG = '#F1F5F9' // fila TOTAL
+export const SLATE_400 = '#94a3b8' // sello
+export const SLATE_500 = '#64748b' // footer
+export const SLATE_300 = '#cbd5e1' // border footer
 
-const PAGE_W = 612 // LETTER ancho (pt)
-const PAGE_H = 792 // LETTER alto (pt)
-const M_LEFT = 10 * 2.8346 // 28.35
-const M_RIGHT = 10 * 2.8346 // 28.35
-const M_TOP = 80 // banda del encabezado (logos + título), como en edanPdfMake
-const M_BOTTOM = 42 // banda del pie (código, contador y sello)
+export const PAGE_W = 612 // LETTER ancho (pt)
+export const PAGE_H = 792 // LETTER alto (pt)
+export const M_LEFT = 10 * 2.8346 // 28.35
+export const M_RIGHT = 10 * 2.8346 // 28.35
+export const M_TOP = 80 // banda del encabezado (logos + título), como en edanPdfMake
+export const M_BOTTOM = 42 // banda del pie (código, contador y sello)
 const LINE_W = 0.25
 const CELL_Y = 1.8
 const CELL_X = 3
@@ -49,7 +49,7 @@ function wPerc(...percs: number[]): string[] {
 /* Utilidades de texto/celda (mismas convenciones que edanPdfMake)           */
 /* ========================================================================== */
 
-interface CeldaOpts {
+export interface CeldaOpts {
   fill?: string
   color?: string
   size?: number
@@ -60,7 +60,7 @@ interface CeldaOpts {
 }
 
 /** Celda de tabla estilo `td`. */
-function cell(text: string | number, opts: CeldaOpts = {}): any {
+export function cell(text: string | number, opts: CeldaOpts = {}): any {
   const c: any = { text: String(text ?? '') }
   if (opts.fill) c.fillColor = opts.fill
   if (opts.color) c.color = opts.color
@@ -73,7 +73,7 @@ function cell(text: string | number, opts: CeldaOpts = {}): any {
 }
 
 /** Celda rótulo: fondo suave, negrita, alineada a la derecha. */
-function label(text: string): any {
+export function label(text: string): any {
   return cell(text, {
     fill: RIDA_LIGHT,
     color: RIDA_DARK,
@@ -85,7 +85,7 @@ function label(text: string): any {
 }
 
 /** Celda de encabezado de tabla (th): fondo --rida-light, texto --rida-dark. */
-function th(text: string, opts: { colSpan?: number } = {}): any {
+export function th(text: string, opts: { colSpan?: number } = {}): any {
   return {
     text,
     fillColor: RIDA_LIGHT,
@@ -97,7 +97,7 @@ function th(text: string, opts: { colSpan?: number } = {}): any {
   }
 }
 
-type TLayout = {
+export type TLayout = {
   hLineWidth: (i: number) => number
   vLineWidth: () => number
   hLineColor: (i: number) => string
@@ -108,7 +108,7 @@ type TLayout = {
   paddingBottom: () => number
 }
 
-function layoutBase(opts: { px?: number; py?: number } = {}): TLayout {
+export function layoutBase(opts: { px?: number; py?: number } = {}): TLayout {
   const px = opts.px ?? CELL_X
   const py = opts.py ?? CELL_Y
   return {
@@ -136,7 +136,7 @@ const PARENT_LAYOUT: TLayout = {
 }
 
 /** Banda de título de sección: texto blanco sobre --rida. */
-function seccionTitulo(txt: string): any {
+export function seccionTitulo(txt: string): any {
   return {
     table: {
       widths: ['*'],
@@ -172,7 +172,7 @@ function subTitulo(txt: string): any {
 }
 
 /** Sección completa: banda de título + contenido dentro de un bloque. */
-function bloqueSection(titulo: string, contenido: any[]): any {
+export function bloqueSection(titulo: string, contenido: any[]): any {
   return {
     table: {
       widths: ['*'],
@@ -189,7 +189,7 @@ function bloqueSection(titulo: string, contenido: any[]): any {
 
 const BASE_URL = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')
 
-interface LogoInfo {
+export interface LogoInfo {
   dataUrl: string
   natW: number
   natH: number
@@ -245,8 +245,20 @@ async function cargarActivos() {
   ])
 
   const fonts = {
-    Roboto: { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Bold.ttf' },
-    RobotoCondensed: { normal: 'RobotoCondensed-Regular.ttf', bold: 'RobotoCondensed-Bold.ttf' }
+    // No hay archivo itálico real: se mapea a Regular/Bold para que un
+    // `italics: true` en un doc nunca rompa con "font ... not defined".
+    Roboto: {
+      normal: 'Roboto-Regular.ttf',
+      bold: 'Roboto-Bold.ttf',
+      italics: 'Roboto-Regular.ttf',
+      bolditalics: 'Roboto-Bold.ttf'
+    },
+    RobotoCondensed: {
+      normal: 'RobotoCondensed-Regular.ttf',
+      bold: 'RobotoCondensed-Bold.ttf',
+      italics: 'RobotoCondensed-Regular.ttf',
+      bolditalics: 'RobotoCondensed-Bold.ttf'
+    }
   }
   const vfs = {
     'Roboto-Regular.ttf': robotoR,
@@ -267,7 +279,7 @@ async function cargarActivos() {
   }
 }
 
-function activosGarantizados() {
+export function activosGarantizados() {
   if (!assetsPromise) assetsPromise = cargarActivos()
   return assetsPromise
 }
@@ -375,14 +387,14 @@ export function resumenPorCategoria(necesidades: Necesidad[], familias: number):
 /* Encabezado / pie (por página)                                              */
 /* ========================================================================== */
 
-interface IdentidadReporte {
+export interface IdentidadReporte {
   titulo: string
   etiqueta: string
   codigo: string
   subtitulo?: string | null
 }
 
-function headerTop(
+export function headerTop(
   logos: { l1: LogoInfo; l2: LogoInfo; l3: LogoInfo },
   currentPage: number,
   identidad: IdentidadReporte
@@ -449,7 +461,7 @@ function headerTop(
   return { stack: [logosRow] }
 }
 
-function footerBottom(currentPage: number, pageCount: number, codigo: string, etiqueta = 'Formulario RIDA'): any {
+export function footerBottom(currentPage: number, pageCount: number, codigo: string, etiqueta = 'Formulario RIDA'): any {
   const sello = {
     table: {
       widths: ['*'],
