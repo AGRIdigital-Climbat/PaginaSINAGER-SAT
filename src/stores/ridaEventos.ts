@@ -4,7 +4,7 @@ import { ridaEventosService } from '../api/ridaEventos'
 import { mergeScopeParams } from '../utils/scope'
 import { etiquetaEstadoEvento, claveEstadoEdanAprobado } from '../utils/rida'
 import type {
-  BloqueoAnulacion,
+  BloqueoDeshabilitar,
   CatEstadoEvento,
   EventoRida,
   LocalidadEvento,
@@ -164,6 +164,26 @@ cargandoEdanes.value = true
     }
   }
 
+  /**
+   * Marca el RIDA como atendido: `POST /rida/evento/{id_evento_rida}/atender`.
+   * Si el backend devuelve el evento actualizado se refleja al instante; si no,
+   * la vista recarga la lista de EDAN aprobados para ver el estado real.
+   */
+  async function atender(idEventoRida: number): Promise<boolean> {
+    guardando.value = true
+    try {
+      const evento = await ridaEventosService.atender(idEventoRida)
+      if (evento) aplicarEvento(evento)
+      notificar('RIDA atendido correctamente')
+      return true
+    } catch (e: any) {
+      notificar(errMsg(e), 'error')
+      return false
+    } finally {
+      guardando.value = false
+    }
+  }
+
   async function cerrar(idEventoRida: number): Promise<boolean> {
     guardando.value = true
     try {
@@ -179,23 +199,24 @@ cargandoEdanes.value = true
   }
 
   /**
-   * Indica si el evento se puede anular según el OpenAPI v2:
-   * `POST /api/v2/rida/evento/{id_evento_rida}/anular` documenta una sola
-   * condición: "Solo se pueden anular eventos en estado HABILITADO".
+   * Indica si el evento se puede deshabilitar según el OpenAPI v2:
+   * `POST /api/v2/rida/evento/{id_evento_rida}/deshabilitar` falla con 400 si
+   * el evento está CERRADO (o ya fue anulado); si algún formulario ya tiene
+   * datos lo rechaza el backend y el error se muestra como toast.
    *
    * No hace peticiones: `/rida/edan-aprobados` ya trae `evento_estado_codigo`,
    * de modo que el botón responde al instante.
    */
-  function bloqueosAnulacion(edan: RidaEdanAprobado): BloqueoAnulacion[] {
+  function bloqueosDeshabilitar(edan: RidaEdanAprobado): BloqueoDeshabilitar[] {
     const clave = claveEstadoEdanAprobado(edan)
     if (clave === 'anulado') {
-      return [{ codigo: 'anulado', texto: 'El evento ya está anulado', detalle: null }]
+      return [{ codigo: 'anulado', texto: 'El evento ya fue anulado', detalle: null }]
     }
     if (clave === 'cerrado') {
       return [
         {
           codigo: 'estado',
-          texto: 'Solo se pueden anular eventos en estado HABILITADO',
+          texto: 'No se puede deshabilitar un evento en estado CERRADO',
           detalle: edan.eventoEstadoNombre || edan.eventoEstadoCodigo || null
         }
       ]
@@ -203,17 +224,31 @@ cargandoEdanes.value = true
     return []
   }
 
-
-  async function anular(idEventoRida: number, motivo: string): Promise<boolean> {
+  /**
+   * Deshabilita el evento (borrado físico) y devuelve el EDAN al estado
+   * "sin habilitar" para que se pueda volver a habilitar.
+   */
+  async function deshabilitar(idEventoRida: number): Promise<boolean> {
     guardando.value = true
     try {
-      aplicarEvento(await ridaEventosService.anular(idEventoRida, motivo))
-      notificar('Evento RIDA anulado')
+      await ridaEventosService.deshabilitar(idEventoRida)
+      eventos.value = eventos.value.filter((e) => e.idEventoRida !== idEventoRida)
+      if (eventoActivo.value?.idEventoRida === idEventoRida) cerrarEvento()
       edanAprobados.value = edanAprobados.value.map((e) =>
         e.idEventoRida === idEventoRida
-          ? { ...e, ridaHabilitado: false, puedeHabilitar: true, idEventoRida: null, eventoEstadoCodigo: 'ANULADO', eventoEstadoNombre: 'Anulado' }
+          ? {
+              ...e,
+              ridaHabilitado: false,
+              puedeHabilitar: true,
+              idEventoRida: null,
+              eventoEstadoCodigo: null,
+              eventoEstadoNombre: null,
+              fechaHabilitacion: null,
+              fechaCierre: null
+            }
           : e
       )
+      notificar('RIDA deshabilitado: el EDAN vuelve a estar disponible')
       return true
     } catch (e: any) {
       notificar(errMsg(e), 'error')
@@ -251,9 +286,10 @@ cargandoEdanes.value = true
     abrirEvento,
     cargarLocalidades,
     habilitarDesdeEdan,
+    atender,
     cerrar,
-    bloqueosAnulacion,
-    anular,
+    bloqueosDeshabilitar,
+    deshabilitar,
     cerrarEvento
   }
 })

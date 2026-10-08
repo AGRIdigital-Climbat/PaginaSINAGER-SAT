@@ -110,17 +110,33 @@ export const ridaEventosService = {
       : null
   },
 
+  /**
+   * Marca el evento RIDA como ATENDIDO: `POST /rida/evento/{id_evento_rida}/atender`.
+   * Sin body; el backend puede devolver el evento actualizado o una respuesta
+   * vacía, por eso se devuelve null cuando no trae `id_evento_rida`.
+   */
+  async atender(idEventoRida: number): Promise<EventoRida | null> {
+    const { data } = await apiV2.post(`${BASE}/evento/${idEventoRida}/atender`)
+    const body = data?.data ?? data
+    return body && typeof body === 'object' && body.idEventoRida
+      ? (toCamelCase(body) as EventoRida)
+      : null
+  },
+
   async cerrar(idEventoRida: number): Promise<EventoRida> {
     const { data } = await apiV2.post(`${BASE}/evento/${idEventoRida}/cerrar`)
     return toCamelCase(unwrap<any>(data)) as EventoRida
   },
 
-  /** `motivo` viaja como query param y el backend exige mínimo 10 caracteres. */
-  async anular(idEventoRida: number, motivo: string): Promise<EventoRida> {
-    const { data } = await apiV2.post(`${BASE}/evento/${idEventoRida}/anular`, null, {
-      params: { motivo }
-    })
-    return toCamelCase(unwrap<any>(data)) as EventoRida
+  /**
+   * Deshabilita el evento RIDA (habilitado por error): `POST /rida/evento/{id}/deshabilitar`.
+   * Borra físicamente el evento y sus formularios auto-creados, dejando el EDAN
+   * libre para volver a habilitarlo. Sin body; error 400 si el evento está
+   * CERRADO o si algún formulario ya tiene datos (familias, necesidades o
+   * solicitudes).
+   */
+  async deshabilitar(idEventoRida: number): Promise<void> {
+    await apiV2.post(`${BASE}/evento/${idEventoRida}/deshabilitar`)
   },
 
   /* ═══════ Hijos: localidades del evento ═══════ */

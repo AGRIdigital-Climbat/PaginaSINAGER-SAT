@@ -128,6 +128,8 @@ export interface EventoRida {
   motivoAnulacion: string | null
   fechaCreacion: string | null
   fechaModificacion: string | null
+  /** Código del RIDA padre: `<codigo_edan>-R` (v2.46.0). */
+  codigo?: string | null
   codigoEdan: string | null
   fechaEvento: string | null
   horaEvento: string | null
@@ -145,11 +147,11 @@ export interface EventoRida {
 }
 
 /**
- * Motivo por el que un evento RIDA no puede anularse.
- * El OpenAPI v2 (`POST /api/v2/rida/evento/{id_evento_rida}/anular`) documenta
- * una sola regla: "Solo se pueden anular eventos en estado HABILITADO".
+ * Motivo por el que un evento RIDA no puede deshabilitarse.
+ * `POST /api/v2/rida/evento/{id_evento_rida}/deshabilitar` documenta:
+ * error 400 si el evento está CERRADO o si algún formulario ya tiene datos.
  */
-export interface BloqueoAnulacion {
+export interface BloqueoDeshabilitar {
   codigo: 'anulado' | 'estado'
   texto: string
   detalle: string | null

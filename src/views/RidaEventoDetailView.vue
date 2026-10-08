@@ -7,7 +7,7 @@
           <span class="hero-eyebrow">RIDA habilitados</span>
           <h1 class="hero-title">RIDA #{{ id }}</h1>
           <p class="hero-sub" v-if="evento">
-            <span v-if="evento.codigoEdan" class="hero-chip">EDAN {{ evento.codigoEdan }}</span>
+            <span v-if="codigoRida" class="hero-chip">RIDA {{ codigoRida }}</span>
             <span v-if="evento.tipoEvento?.nombre">{{ evento.tipoEvento.nombre }}</span>
           </p>
         </div>
@@ -23,16 +23,6 @@
               <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
             </div>
           </dl>
-          <div class="hero-acciones" v-if="claveEstado === 'habilitado'">
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="store.guardando"
-              @click="confirmarCierre"
-            >
-              Cerrar RIDA
-            </button>
-          </div>
         </div>
       </div>
     </section>
@@ -47,14 +37,6 @@
         <p v-if="evento.motivoAnulacion">Motivo: {{ evento.motivoAnulacion }}</p>
         <p v-else>Este RIDA fue anulado y ya no admite registros.</p>
       </div>
-    </div>
-
-    <!-- ═══════ RESUMEN ═══════ -->
-    <div v-if="evento" class="rida-kpis">
-      <RidaKpiCard compact label="Localidades" :value="localidades.length" tone="rida" :icon="ICON_LOC" />
-      <RidaKpiCard compact label="Familias" :value="evento.nFamilias || 0" tone="success" :icon="ICON_FAM" />
-      <RidaKpiCard compact label="Integrantes" :value="evento.nIntegrantes || 0" tone="purple" :icon="ICON_PERS" />
-      <RidaKpiCard compact label="Necesidades" :value="evento.nNecesidades || 0" tone="info" :icon="ICON_NEC" />
     </div>
 
     <!-- ═══════ SOLICITUDES DE AYUDA ═══════ -->
@@ -212,8 +194,6 @@
       </article>
     </div>
 
-    <ConfirmDialog />
-
     <NuevaSolicitudModal
       :visible="nuevaSolicitudAbierta"
       :formularios="localidades"
@@ -238,14 +218,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
-import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
 import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
 import NuevaSolicitudModal from '../components/solicitudes/NuevaSolicitudModal.vue'
-import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
-import { useConfirm } from '../composables/useConfirm'
-import { claveEstadoEvento, claveEstadoFormulario } from '../utils/rida'
+import { claveEstadoFormulario } from '../utils/rida'
 import type { ClaveEstadoFormulario } from '../utils/rida'
 import { puedeGestionarSolicitudes } from '../utils/solicitudes'
 import { useAuthStore } from '../stores/auth'
@@ -258,16 +235,10 @@ import {
 import { cargarComunidad } from '../services/ridaReporteDatos'
 import type { EventoRida, LocalidadEvento } from '../types/rida'
 
-const ICON_LOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
-const ICON_FAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
-const ICON_PERS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>'
-const ICON_NEC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>'
-
 const route = useRoute()
 const router = useRouter()
 const store = useRidaEventosStore()
 const auth = useAuthStore()
-const { confirmar } = useConfirm()
 
 const id = computed(() => Number(route.params.id))
 const evento = computed(() => store.eventoActivo)
@@ -299,7 +270,16 @@ const ubicacion = computed(() =>
     : ''
 )
 
-const claveEstado = computed(() => (evento.value ? claveEstadoEvento(evento.value) : 'habilitado'))
+/**
+ * Código del RIDA padre: el `codigo` del evento (`<codigo_edan>-R`, v2.46.0)
+ * o, si el backend aún no lo trae, el mismo formato derivado del EDAN.
+ */
+const codigoRida = computed(() => {
+  const e = evento.value
+  if (!e) return null
+  if (e.codigo) return e.codigo
+  return e.codigoEdan ? `${e.codigoEdan}-R` : null
+})
 
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -423,18 +403,6 @@ function verResumenMunicipal() {
   })
 }
 
-async function confirmarCierre() {
-  const e = evento.value
-  if (!e) return
-  const ok = await confirmar({
-    titulo: 'Cerrar RIDA',
-    mensaje: `Se cerrará el RIDA #${e.idEventoRida} (EDAN ${e.codigoEdan || e.idEdan}). Ya no se podrán registrar familias en sus localidades.`,
-    confirmText: 'Cerrar RIDA',
-    danger: false
-  })
-  if (ok) await store.cerrar(e.idEventoRida)
-}
-
 onMounted(async () => {
   if (Number.isFinite(id.value) && id.value > 0) await store.abrirEvento(id.value)
 })
@@ -507,11 +475,6 @@ onMounted(async () => {
   font-weight: 700;
   font-family: monospace;
 }
-.hero-acciones {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .hero-meta {
   display: flex;
   flex-wrap: wrap;
@@ -570,13 +533,6 @@ onMounted(async () => {
 .rida-bloqueo svg { color: var(--danger); flex-shrink: 0; margin-top: 2px; }
 .rida-bloqueo strong { font-size: 14px; font-weight: 700; }
 .rida-bloqueo p { font-size: 13px; color: var(--gray-600); margin-top: 2px; }
-
-/* ═══════ KPIs ═══════ */
-.rida-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
 
 /* ═══════ Mis solicitudes ═══════ */
 .rida-acciones {
