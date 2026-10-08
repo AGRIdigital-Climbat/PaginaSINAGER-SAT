@@ -96,7 +96,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por valor esperado, comunidad, municipio o código…" />
         </div>
-        <span class="result-count">{{ filasTabla.length }} pronóstico{{ filasTabla.length === 1 ? '' : 's' }}</span>
+        <span class="result-count">{{ modoServidor ? `${filasPagina.length} pronóstico(s) en esta página` : `${filasTabla.length} pronóstico${filasTabla.length === 1 ? '' : 's'}` }}</span>
       </div>
 
       <div class="sinb-table-wrap">
@@ -125,7 +125,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="t in paginaFilas" :key="clave(t)">
+            <tr v-for="t in filasVisibles" :key="clave(t)">
               <td class="col-cod">{{ texto(t.codigo) }}</td>
               <td class="col-emision">{{ fecha(t.fecha_emision) }}</td>
               <td class="col-emision">{{ fecha(t.fecha_inicio) }}</td>
@@ -162,7 +162,7 @@
                 </div>
               </td>
             </tr>
-            <tr v-if="!paginaFilas.length && !cargando && !error">
+            <tr v-if="!filasVisibles.length && !cargando && !error">
               <td colspan="19" style="text-align:center;color:var(--gray-400);padding:28px">
                 No hay pronósticos temporales para los filtros seleccionados.
               </td>
@@ -243,14 +243,18 @@ import { PALETA, barOption, donutOption, lineaOption, cuentaPor, topN, serieTemp
 /* ═══ Pronóstico de corto plazo (temporales) con pestañas Mapa | Tabla de datos.
     · Estado (Todos · Emitido · En revisión · Aceptado · Rechazado) →
       GET /sinb/pronostico-corto?estado=… — COMÚN a ambas pestañas;
-      listarTodosTemporales pagina hasta agotar y el resto se filtra en cliente.
+      listarTodosTemporales usa `todos=true` (1 llamada) y sobre esa base
+      trabajan mapa y gráficos.
     · Mapa: SinbMapaTemporales (coropleta por cantidad + marcadores por
       comunidad, siempre vista nacional); el popup muestra TODOS los campos
       de la API (incl. observadores del GET /{id}).
-    · Tabla: filtros geo + búsqueda + paginación en CLIENTE (el endpoint no
-      acepta id_departamento/id_provincia). Nombre de comunidad e INE municipal
-      resueltos con GET /shared/comunidades (cacheado por municipio); el
-      nombre del municipio sale del GeoJSON compartido.
+    · Tabla: paginación EN EL SERVIDOR (skip/limit; filtros API: estado,
+      id_categoria, fecha_emision_desde, codigo_comunidad). Búsqueda, rango
+      de tiempo y geo depto/prov/mun son SOLO CLIENTE → ahí se pagina sobre
+      el dataset completo (el endpoint no acepta id_departamento/
+      id_provincia). Nombre de comunidad e INE municipal resueltos con
+      GET /shared/comunidades (cacheado por municipio); el nombre del
+      municipio sale del GeoJSON compartido.
     · Acciones: SÓLO Editar y SÓLO para el creador (id_usuario_subio).
       Sin Eliminar y sin "Nuevo temporal" (decisiones de usuario). ═══ */
 
@@ -281,6 +285,11 @@ const estadoSel = ref('')
 const pagina = ref(0)
 const busqueda = ref('')
 const geoParams = ref<Record<string, any>>({})
+/** Fila de la página que viene de la API (skip/limit) cuando la tabla pagina en servidor. */
+const filasPagina = ref<any[]>([])
+/** Total real del endpoint cuando lo trae; null = se infiere de página corta. */
+const totalServidor = ref<number | null>(null)
+const cargandoPagina = ref(false)
 /** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
 const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
 
@@ -321,17 +330,36 @@ async function resolverComunidades() {
 /** Enriquece cada fila con sus observadores vía GET /{id} (el detalle es el
  *  único que trae `observadores[]`). Lotes de 6, máx. 100 filas; si algo
  *  falla la fila queda con lista vacía ("—"). Al terminar se emite un nuevo
- *  array para que el mapa repinte los popups con la lista completa. */
+ *  array para que el mapa repinte los popups con la lista completa.
+ *  `objetivo` = página de la tabla servidor (contador propio para no
+ *  cancelar la carga del dataset completo). */
 let detGen = 0
-async function enriquecerDetalles() {
-  const gen = ++detGen
-  const pend = items.value
+let pagGen = 0
+async function enriquecerDetalles(objetivo?: any[]) {
+  const enPagina = Array.isArray(objetivo)
+  const gen = enPagina ? ++pagGen : ++detGen
+  const fuente: any[] = enPagina ? (objetivo as any[]) : items.value
+  /* Atajo: el dataset completo ya cargado suele tener las mismas filas
+     enriquecidas → se copian sin volver a pedir el detalle. */
+  if (enPagina) {
+    const cache = new Map<any, any[]>()
+    for (const t of items.value) if (Array.isArray(t?.observadores)) cache.set(clave(t), t.observadores)
+    let falta = false
+    for (const t of fuente) {
+      if (Array.isArray(t?.observadores)) continue
+      const obs = cache.get(clave(t))
+      if (obs) t.observadores = obs
+      else falta = true
+    }
+    if (!falta) { filasPagina.value = [...filasPagina.value]; return }
+  }
+  const pend = fuente
     .filter((t: any) => !Array.isArray(t?.observadores))
     .slice(0, 100) as any[]
   if (!pend.length) return
   const LOTE = 6
   for (let i = 0; i < pend.length; i += LOTE) {
-    if (gen !== detGen) return
+    if (gen !== (enPagina ? pagGen : detGen)) return
     await Promise.all(pend.slice(i, i + LOTE).map(async (t) => {
       try {
         const d: any = await temporales.obtener(t.id)
@@ -341,7 +369,10 @@ async function enriquecerDetalles() {
       } catch { t.observadores = [] }
     }))
   }
-  if (gen === detGen) items.value = [...items.value]
+  if (gen === (enPagina ? pagGen : detGen)) {
+    if (enPagina) filasPagina.value = [...filasPagina.value]
+    else items.value = [...items.value]
+  }
 }
 
 const textoAlcance = computed(() => {
@@ -396,11 +427,66 @@ const filasTabla = computed(() => {
   })
 })
 
-const paginas = computed(() => Math.max(1, Math.ceil(filasTabla.value.length / TAM)))
-const paginaFilas = computed(() => filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+/* ─── Tabla paginada EN EL SERVIDOR (skip/limit) ───
+   GET /sinb/pronostico-corto soporta skip/limit + estado, id_categoria,
+   fecha_emision_desde y codigo_comunidad → con esos filtros la página viene
+   de la API. Búsqueda, rango de tiempo y geo depto/prov/mun son SOLO
+   CLIENTE, así que en esos casos se pagina sobre el dataset completo. */
+const modoServidor = computed(() => {
+  const g = geoParams.value
+  const geoNoSoportado = (g.id_departamento != null && g.id_departamento !== '') ||
+    (g.id_provincia != null && g.id_provincia !== '') ||
+    (g.id_municipio != null && g.id_municipio !== '')
+  return !busqueda.value.trim() && !corteISO(tiempo.value) && !geoNoSoportado
+})
+
+const paginas = computed(() => {
+  if (modoServidor.value) {
+    if (totalServidor.value != null) return Math.max(1, Math.ceil(totalServidor.value / TAM))
+    return Math.max(1, pagina.value + (filasPagina.value.length >= TAM ? 2 : 1))
+  }
+  return Math.max(1, Math.ceil(filasTabla.value.length / TAM))
+})
+const filasVisibles = computed(() =>
+  modoServidor.value
+    ? filasPagina.value
+    : filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM)
+)
 
 watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
 watch(busqueda, () => { pagina.value = 0 })
+
+function paramsTablaServidor(paginaN: number): Record<string, any> {
+  const g = geoParams.value
+  const p: Record<string, any> = { skip: paginaN * TAM, limit: TAM }
+  if (estadoSel.value) p.estado = estadoSel.value
+  if (categoria.value) p.id_categoria = categoria.value
+  if (desde.value) p.fecha_emision_desde = desde.value
+  if (g.codigo_comunidad) p.codigo_comunidad = String(g.codigo_comunidad)
+  return p
+}
+
+async function cargarPaginaServidor() {
+  if (!modoServidor.value) return
+  cargandoPagina.value = true
+  try {
+    const res = await temporales.listar(paramsTablaServidor(pagina.value))
+    filasPagina.value = res.items
+    const n = res.items.length
+    /* total fiable sólo si el endpoint lo informó real (> página) o si la
+       página vino corta (entonces ésa es la última). */
+    totalServidor.value = n < TAM
+      ? (pagina.value * TAM + n) || null
+      : (res.total > n ? res.total : null)
+    void enriquecerDetalles(filasPagina.value)
+  } catch {
+    filasPagina.value = []
+  } finally {
+    cargandoPagina.value = false
+  }
+}
+
+watch([pagina, modoServidor], () => { if (modoServidor.value) void cargarPaginaServidor() })
 
 /* ─── Helpers defensivos (toda fila/columna con fallback —) ─── */
 function clave(t: any) { return t.id ?? t.id_pronostico_temporal ?? Math.random() }
@@ -592,6 +678,7 @@ function onLimpiar() {
 function onGeoChange(params: Record<string, any>) {
   geoParams.value = params
   pagina.value = 0
+  void cargarPaginaServidor() /* geoParams ya cambió: re-pide la página aunque pagina siga en 0 */
 }
 
 /* ─── Carga: TODOS los pronósticos del estado/filtro elegido ─── */
@@ -605,6 +692,7 @@ async function recargar() {
   try {
     const res = await listarTodosTemporales(params)
     items.value = res.items
+    void cargarPaginaServidor() /* página visible cuando la tabla pagina en servidor */
     void resolverComunidades()
     void enriquecerDetalles()
   } catch (e) {

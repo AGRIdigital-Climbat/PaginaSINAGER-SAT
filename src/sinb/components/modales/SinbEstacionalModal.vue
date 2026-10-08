@@ -116,6 +116,17 @@
           </SinbSelectAlta>
         </div>
 
+        <!-- Fotos del indicador elegido (aparecen al seleccionarlo) -->
+        <SinbFotosIndicador
+          v-if="form.id_indicador_natural"
+          class="sm-fotos"
+          :id="form.id_indicador_natural"
+          modo="tira"
+          :max="8"
+          :alto="54"
+          titulo="Fotos del indicador seleccionado"
+        />
+
         <p class="sm-hint" v-if="cadenaTexto"><strong>Observado:</strong> {{ cadenaTexto }}</p>
         <p class="sm-hint" v-else-if="!cargado">Cargando catálogos de la cadena…</p>
         <p class="sm-hint" v-else-if="!grupos.length">No hay grupos registrados — créelos aquí con «＋ Agregar grupo…» o en Configuración › Cadena biocultural.</p>
@@ -305,6 +316,7 @@ import { generarIdOffline } from '../../../utils/offlineId'
 import SinbModalBase from './SinbModalBase.vue'
 import SinbCategoriaAlta from './SinbCategoriaAlta.vue'
 import SinbSelectAlta from './SinbSelectAlta.vue'
+import SinbFotosIndicador from '../fotos/SinbFotosIndicador.vue'
 
 /* ═══ Modal de registro de PRONÓSTICO DE LARGO PLAZO (la ruta
    /sinb/pronostico/estacionales/nuevo fue eliminada).
@@ -771,6 +783,7 @@ onMounted(() => { if (props.visible) cargar() })
 
 <style scoped>
 /* ════ Bloque de pronóstico (paso 5) ════ */
+.sm-fotos { margin-top: 10px; }
 .lar-bloque {
   border: 1px solid #E5E7EB;
   border-radius: 14px;

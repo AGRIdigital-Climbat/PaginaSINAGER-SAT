@@ -62,6 +62,11 @@
             <td v-for="col in recurso.columnas" :key="col.etiqueta">
               <span v-if="col.badge" class="sinb-badge" :class="col.clase ? col.clase(f) : 'sinb-badge-sindato'">{{ col.valor(f) }}</span>
               <template v-else>{{ col.valor(f) }}</template>
+              <SinbFotosIndicador
+                v-if="col.indId && col.indId(f)"
+                modo="boton"
+                :id="col.indId(f)"
+              />
             </td>
             <td class="cat-acciones">
               <button type="button" class="btn btn-ghost btn-sm" :disabled="!escritura || cargando" @click="editar(f)">Editar</button>
@@ -137,6 +142,17 @@
           </template>
         </div>
       </div>
+
+      <!-- Fotos del indicador natural correspondiente al formulario -->
+      <SinbFotosIndicador
+        v-if="idFormFotos"
+        class="wiz-fotos"
+        :id="idFormFotos"
+        modo="tira"
+        :max="8"
+        :alto="54"
+        titulo="Fotos del indicador"
+      />
     </SinbModalBase>
 
     <!-- Confirmación de eliminación (lógica: estado → ELIMINADO) -->
@@ -167,6 +183,7 @@ import type { CrudSinb } from '../../api/crud'
 import { mensajeError } from '../../api/env'
 import { puedeEscribir } from '../../utils/roles'
 import SinbModalBase from '../../components/modales/SinbModalBase.vue'
+import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
 import SinbConfirmModal from '../../components/modales/SinbConfirmModal.vue'
 
 /* ═══ C6 — Catálogos de la cadena biocultural (Grupo → Indicador natural →
@@ -195,6 +212,8 @@ interface Columna {
   valor: (f: any) => string
   badge?: boolean
   clase?: (f: any) => string
+  /** Si la columna menciona un indicador natural: devuelve su id (para la galería). */
+  indId?: (f: any) => string
 }
 
 interface Recurso {
@@ -336,7 +355,11 @@ const recursos: Recurso[] = [
     columnas: [
       { etiqueta: 'Código', valor: (f) => texto(f.codigo) },
       { etiqueta: 'Nombre científico', valor: (f) => texto(f.nombre_cientifico) },
-      { etiqueta: 'Nombre común', valor: (f) => texto(f.nombre_comun) },
+      {
+        etiqueta: 'Nombre común',
+        valor: (f) => texto(f.nombre_comun),
+        indId: (f) => (f?.id != null && f.id !== '' ? String(f.id) : '')
+      },
       { etiqueta: 'Grupo', valor: (f) => nombrePadre('grupos', f.id_grupo, f.grupo ?? f.nombre_grupo) },
       { etiqueta: 'Estado', valor: (f) => etiquetaEstado(f.estado), badge: true, clase: (f) => claseEstado(f.estado) }
     ],
@@ -381,7 +404,11 @@ const recursos: Recurso[] = [
     ayuda: 'Tercer nivel: el atributo observable del indicador (color, canto, tamaño…).',
     placeholder: 'Buscar por característica o indicador…',
     columnas: [
-      { etiqueta: 'Indicador', valor: (f) => nombrePadre('indicadores', f.id_indicador_natural, f.indicador ?? f.nombre_indicador) },
+      {
+        etiqueta: 'Indicador',
+        valor: (f) => nombrePadre('indicadores', f.id_indicador_natural, f.indicador ?? f.nombre_indicador),
+        indId: (f) => (f?.id_indicador_natural != null && f.id_indicador_natural !== '' ? String(f.id_indicador_natural) : '')
+      },
       { etiqueta: 'Característica', valor: (f) => texto(f.caracteristica) },
       { etiqueta: 'Estado', valor: (f) => etiquetaEstado(f.estado), badge: true, clase: (f) => claseEstado(f.estado) }
     ],
@@ -500,6 +527,29 @@ const guardando = ref(false)
 const form = reactive<Record<string, any>>({})
 
 const recurso = computed<Recurso>(() => recursos.find((r) => r.id === activo.value) ?? recursos[0])
+
+/** Indicador natural que corresponde al formulario abierto (para su galería):
+    al editar el propio indicador, o vía la FK elegida en los demás niveles. */
+const idFormFotos = computed(() => {
+  const r = recurso.value
+  if (r.id === 'indicador') return editando.value
+  if (r.id === 'caracteristica') {
+    const v = form.id_indicador_natural
+    return v != null && v !== '' ? String(v) : ''
+  }
+  if (r.id === 'comportamiento') {
+    const car = (padres.caracteristicas ?? []).find((c: any) => String(c?.id) === String(form.id_caracteristica ?? ''))
+    const id = car?.id_indicador_natural
+    return id != null && id !== '' ? String(id) : ''
+  }
+  if (r.id === 'significado') {
+    const com = (padres.comportamientos ?? []).find((c: any) => String(c?.id) === String(form.id_comportamiento ?? ''))
+    const car = com && (padres.caracteristicas ?? []).find((c: any) => String(c?.id) === String(com?.id_caracteristica ?? ''))
+    const id = car?.id_indicador_natural
+    return id != null && id !== '' ? String(id) : ''
+  }
+  return ''
+})
 const filas = computed<any[]>(() => datos[recurso.value.id] ?? [])
 
 const filtradas = computed<any[]>(() => {
@@ -803,6 +853,10 @@ onMounted(async () => {
 .cat-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--gray-700, #374151); cursor: pointer; }
 .cat-check input { width: 16px; height: 16px; accent-color: var(--sinb-accent, #15803d); }
 .cat-acciones { white-space: nowrap; }
+
+/* Fotos del indicador: botón en celdas de tabla y tira en el formulario */
+.sfotos--boton { margin-top: 4px; }
+.wiz-fotos { margin-top: 14px; }
 .cat-acciones .btn { margin-right: 6px; }
 .cat-acciones .cat-btn-del { color: #dc2626; }
 .cat-acciones .cat-btn-del:hover:not(:disabled) { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }

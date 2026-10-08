@@ -41,6 +41,11 @@
                 </div>
               </div>
 
+              <!-- Fotos del indicador natural mencionado en la cadena -->
+              <div class="dm-lista" v-if="idIndicador">
+                <SinbFotosIndicador :id="idIndicador" modo="tira" :max="8" :alto="54" />
+              </div>
+
               <div class="dm-lista" v-if="bloques.length">
                 <strong>Bloques de pronóstico</strong>
                 <div class="dm-li" v-for="(b, i) in bloques" :key="i">
@@ -75,6 +80,7 @@
 import { computed, ref, watch } from 'vue'
 import { avisos } from '../../api/avisos'
 import { estacionales, temporales } from '../../api/pronosticos'
+import SinbFotosIndicador from '../fotos/SinbFotosIndicador.vue'
 
 /* ═══ Modal de SOLO LECTURA con TODA la información de una salida SIN-B
    (aviso / pronóstico corto / pronóstico largo). Se abre desde el botón
@@ -337,6 +343,13 @@ const listas = computed<Array<{ t: string; items: Li[] }>>(() => {
     }
   }
   return out
+})
+
+/** Indicador natural mencionado en la cadena del estacional (para su galería). */
+const idIndicador = computed(() => {
+  if (props.tipo !== 'estacional') return ''
+  const id = d.value?.cadena_biocultural?.id_indicador_natural
+  return id != null && id !== '' ? String(id) : ''
 })
 
 const bloques = computed<Array<{ cat: string; esc: string; extra: string }>>(() => {

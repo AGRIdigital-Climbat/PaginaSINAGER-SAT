@@ -19,12 +19,12 @@
       <p>Su rol no permite validar — puede consultar el ranking, pero no participa en la verificación de pronósticos.</p>
     </div>
 
-    <!-- Filtros: el endpoint acepta rol, id_municipio, desde, hasta y limite -->
+    <!-- Filtros: el endpoint acepta rol, id_municipio, desde, hasta, limite y skip -->
     <SinbFiltrosGeo @cambio="onGeoChange">
       <template #extra>
         <div class="filtro-group">
           <label>Rol</label>
-          <select class="input" v-model="rol" @change="recargar">
+          <select class="input" v-model="rol" @change="refiltrar">
             <option value="">Todos</option>
             <option value="12">Recolector</option>
             <option value="13">Observador</option>
@@ -32,15 +32,15 @@
         </div>
         <div class="filtro-group">
           <label>Aportes desde</label>
-          <input type="date" class="input" v-model="desde" @change="recargar" />
+          <input type="date" class="input" v-model="desde" @change="refiltrar" />
         </div>
         <div class="filtro-group">
           <label>Aportes hasta</label>
-          <input type="date" class="input" v-model="hasta" @change="recargar" />
+          <input type="date" class="input" v-model="hasta" @change="refiltrar" />
         </div>
         <div class="filtro-group">
           <label>Cantidad</label>
-          <input type="number" class="input" min="1" max="100" step="1" v-model.number="limite" @change="recargar" />
+          <input type="number" class="input" min="1" max="100" step="1" v-model.number="limite" @change="refiltrar" />
         </div>
       </template>
     </SinbFiltrosGeo>
@@ -132,8 +132,8 @@
     <div class="toolbar" style="margin-top:14px;border:0;padding:0;background:transparent">
       <span class="result-count">Página {{ pagina + 1 }} de {{ paginas }}</span>
       <div style="display:flex;gap:6px">
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="pagina--">← Anterior</button>
-        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="pagina++">Siguiente →</button>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina === 0 || cargando" @click="irA(pagina - 1)">← Anterior</button>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="pagina + 1 >= paginas || cargando" @click="irA(pagina + 1)">Siguiente →</button>
       </div>
     </div>
   </div>
@@ -148,12 +148,13 @@ import { useSinbAuthStore } from '../../stores/auth'
 import { puedeValidar } from '../../utils/roles'
 
 /* ═══ Ranking de observadores por aportes — spec v2 (1.4.0).
-   GET /sinb/observadores/ranking (rol, id_municipio, desde, hasta, limite)
-   Devuelve posición, id_usuario, nombre, rol, conteos por tipo de aporte y total.
-   NO hay skip: el `limite` es un Top N y la paginación de la tabla es LOCAL.
-   El spec no declara schema → todo acceso a la fila es defensivo. ═══ */
+   GET /sinb/observadores/ranking (rol, id_municipio, desde, hasta, limite,
+   skip · todos). La tabla pagina EN EL SERVIDOR: `Cantidad` es el tamaño de
+   página (`limite`) y `skip = página × limite`; el endpoint devuelve
+   `total: null`, así que la última página se detecta porque vino corta.
+   La búsqueda por texto es local sobre la página cargada. El spec no declara
+   schema → todo acceso a la fila es defensivo. ═══ */
 
-const TAM = 15
 const FILAS_ESQUELETO = [1, 2, 3, 4, 5]
 const COLUMNAS_ESQUELETO = ['40px', '60%', '70px', '70px', '70px', '50px', '80px', '70px', '60px']
 
@@ -175,13 +176,18 @@ const cargando = ref(false)
 const error = ref('')
 const items = ref<any[]>([])
 const pagina = ref(0)
+/** Última página exacta conocida (el endpoint no informa `total`). */
+const ultimaConocida = ref(false)
 
 const rol = ref('')
 const desde = ref('')
 const hasta = ref('')
+/** Filas por página (`limite` del endpoint, 1..100). */
 const limite = ref(20)
 const busqueda = ref('')
 const geoParams = ref<Record<string, any>>({})
+
+const pageSize = computed(() => Math.min(Math.max(Number(limite.value) || 20, 1), 100))
 
 const puedeValidarRol = computed(() => puedeValidar(auth.idRol))
 
@@ -221,7 +227,7 @@ function etiquetaRol(o: any): string {
 
 function posicion(o: any, i: number): number {
   const v = entero(o?.posicion ?? o?.posicion_ranking ?? o?.puesto ?? o?.lugar)
-  return v ?? pagina.value * TAM + i + 1
+  return v ?? pagina.value * pageSize.value + i + 1
 }
 function clasePosicion(p: number) {
   if (p <= 3) return 'sinb-badge-verde'
@@ -255,7 +261,7 @@ const kpiPromedio = computed(() =>
     : 0
 )
 
-/* ─── Búsqueda local + paginación local (el endpoint no tiene skip) ─── */
+/* ─── Búsqueda local sobre la página cargada + paginación EN EL SERVIDOR ─── */
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
   if (!q) return items.value
@@ -263,10 +269,15 @@ const filtradas = computed(() => {
     [nombre(o), etiquetaRol(o)].some((v) => v != null && String(v).toLowerCase().includes(q))
   )
 })
-const paginas = computed(() => Math.max(1, Math.ceil(filtradas.value.length / TAM)))
-const visibles = computed(() => filtradas.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+/** Sin `total` de la API: la página corta es la última; si vino llena puede
+ *  haber más (se conoce la actual + la siguiente). */
+const paginas = computed(() => {
+  if (ultimaConocida.value) return Math.max(1, pagina.value + 1)
+  return Math.max(1, pagina.value + (items.value.length >= pageSize.value ? 2 : 1))
+})
+const visibles = computed(() => filtradas.value)
 
-/* ─── Carga ─── */
+/* ─── Carga: página vía skip/limit (la API pagina) ─── */
 async function recargar() {
   cargando.value = true
   error.value = ''
@@ -276,10 +287,12 @@ async function recargar() {
       id_municipio: geoParams.value.id_municipio ?? null,
       desde: desde.value || undefined,
       hasta: hasta.value || undefined,
-      limite: Math.min(Math.max(Number(limite.value) || 20, 1), 100)
+      limite: pageSize.value,
+      skip: pagina.value * pageSize.value
     })
     items.value = res.items
-    if (pagina.value > 0 && pagina.value >= paginas.value) pagina.value = Math.max(0, paginas.value - 1)
+    /* Página corta = última conocida; si vino llena puede haber más. */
+    ultimaConocida.value = res.items.length > 0 && res.items.length < pageSize.value
   } catch (e) {
     error.value = mensajeError(e)
     items.value = []
@@ -288,10 +301,22 @@ async function recargar() {
   }
 }
 
+/** Cambio de filtro: vuelve a la 1ª página y recarga. */
+function refiltrar() {
+  pagina.value = 0
+  void recargar()
+}
+
+/** Navegación de páginas (la página sale de la API con skip). */
+function irA(p: number) {
+  if (p < 0 || p === pagina.value) return
+  pagina.value = p
+  void recargar()
+}
+
 function onGeoChange(p: Record<string, any>) {
   geoParams.value = p?.id_municipio != null ? { id_municipio: p.id_municipio } : {}
-  pagina.value = 0
-  recargar()
+  refiltrar()
 }
 
 onMounted(() => {

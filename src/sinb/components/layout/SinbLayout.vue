@@ -271,10 +271,9 @@ const menuSections = computed(() => {
       title: 'Configuración',
       visible: ok('configuracion'),
       items: [
-        // Catálogos en dos entradas del menú (la cabecera ya no lleva botones
-        // de enlace: pétición del usuario).
+        // Catálogos en UNA entrada del menú (la cabecera ya no lleva botones
+        // de enlace y "Otros catálogos" se quitó — peticiones del usuario).
         { to: '/sinb/catalogos', label: 'Catálogos', visible: ok('catalogos'), icon: ico('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>') },
-        { to: '/sinb/catalogos/otros', label: 'Otros catálogos', visible: ok('catalogos'), icon: ico('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>') },
         { to: '/sinb/perfil', label: 'Mi perfil', icon: ico('<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>') }
       ]
     }

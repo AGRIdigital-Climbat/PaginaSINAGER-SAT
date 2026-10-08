@@ -50,15 +50,21 @@ export interface FiltrosRanking extends ParamsConsulta {
   id_municipio?: number | null
   desde?: string
   hasta?: string
-  /** Top N (1 a 100, def. 20 en el servidor). */
+  /** Tamaño de página (1 a 100, def. 20 en el servidor). */
   limite?: number
+  /** Desplazamiento de página (skip = página × limite). */
+  skip?: number
+  /** true → TODOS los observadores en 1 llamada (def. false). */
+  todos?: boolean
 }
 
 /**
  * GET /sinb/observadores/ranking → ranking de observadores por aportes.
  * Cada fila trae `posicion`, `id_usuario`, `nombre`, `rol`, los conteos por tipo
  * de aporte (pronósticos largo/corto plazo, avisos, recomendaciones, evidencias)
- * y `total`. El spec no declara schema: el acceso es defensivo en la vista.
+ * y `total`. Soporta paginación (skip/limite) y `todos=true`; informa
+ * `total: null` → la vista detecta el fin por página corta.
+ * El spec no declara schema: el acceso es defensivo en la vista.
  */
 export async function rankingObservadores(params: FiltrosRanking = {}) {
   const limpio: ParamsConsulta = {}

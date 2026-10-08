@@ -52,6 +52,10 @@
               title="Mostrar pronósticos según su fecha de emisión">
               <option v-for="o in OPCIONES_TIEMPO" :key="o.v" :value="o.v">Tiempo: {{ o.t.toLowerCase() }}</option>
             </select>
+            <!-- Fotos del indicador filtrado (bajo el selector, fila glass) -->
+            <div v-if="indicadorSel" class="mapa-fotos-glass">
+              <SinbFotosIndicador :id="indicadorSel" modo="tira" :max="6" :alto="46" titulo="Fotos del indicador" />
+            </div>
           </template>
         </SinbMapaEstacionales>
       </div>
@@ -105,7 +109,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por código, comunidad, municipio, cadena u observador…" />
         </div>
-        <span class="result-count">{{ filasTabla.length }} pronóstico{{ filasTabla.length === 1 ? '' : 's' }}</span>
+        <span class="result-count">{{ modoServidor ? `${filasPagina.length} pronóstico(s) en esta página` : `${filasTabla.length} pronóstico${filasTabla.length === 1 ? '' : 's'}` }}</span>
       </div>
 
       <!-- TODOS los campos de la respuesta (scroll horizontal en .sinb-table-wrap) -->
@@ -158,7 +162,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="e in paginaFilas" :key="clave(e)">
+            <tr v-for="e in filasVisibles" :key="clave(e)">
               <td class="col-cod">{{ texto(e.codigo) }}</td>
               <td class="col-emision">{{ fecha(e.fecha_emision) }}</td>
               <td class="col-emision">{{ fecha(e.periodo_inicio) }}</td>
@@ -170,7 +174,14 @@
               <td>{{ nombreMunicipio(e) }}</td>
               <td class="col-cod">{{ ineMunicipio(e) }}</td>
               <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.grupo)">{{ texto(e.cadena_biocultural?.grupo) }}</span></td>
-              <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.indicador)">{{ texto(e.cadena_biocultural?.indicador) }}</span></td>
+              <td>
+                <span class="celda-trunca" :title="texto(e.cadena_biocultural?.indicador)">{{ texto(e.cadena_biocultural?.indicador) }}</span>
+                <SinbFotosIndicador
+                  v-if="e.cadena_biocultural?.id_indicador_natural"
+                  modo="boton"
+                  :id="e.cadena_biocultural.id_indicador_natural"
+                />
+              </td>
               <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.caracteristica)">{{ texto(e.cadena_biocultural?.caracteristica) }}</span></td>
               <td><span class="celda-trunca" :title="texto(e.cadena_biocultural?.comportamiento)">{{ texto(e.cadena_biocultural?.comportamiento) }}</span></td>
               <td><span class="celda-trunca" :title="texto(e.texto_observador)">{{ texto(e.texto_observador) }}</span></td>
@@ -218,7 +229,7 @@
                 </div>
               </td>
             </tr>
-            <tr v-if="!paginaFilas.length && !cargando && !error">
+            <tr v-if="!filasVisibles.length && !cargando && !error">
               <td colspan="42" style="text-align:center;color:var(--gray-400);padding:28px">
                 No hay pronósticos estacionales para los filtros seleccionados.
               </td>
@@ -294,8 +305,9 @@ import { useRoute, useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
 import SinbGrafica from '../../components/common/SinbGrafica.vue'
 import SinbMapaEstacionales from '../../components/mapa/SinbMapaEstacionales.vue'
+import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
 import { useCatalogosStore } from '../../stores/catalogos'
-import { listarTodosEstacionales } from '../../api/pronosticos'
+import { listarTodosEstacionales, estacionales } from '../../api/pronosticos'
 import { listarCatalogo } from '../../api/catalogos'
 import { mensajeError } from '../../api/env'
 import { getComunidades } from '../../api/shared'
@@ -352,6 +364,11 @@ const estadoSel = ref('')
 const pagina = ref(0)
 const busqueda = ref('')
 const geoParams = ref<Record<string, any>>({})
+/** Fila de la página que viene de la API (skip/limit) cuando la tabla pagina en servidor. */
+const filasPagina = ref<any[]>([])
+/** Total real del endpoint cuando lo trae; null = se infiere de página corta. */
+const totalServidor = ref<number | null>(null)
+const cargandoPagina = ref(false)
 /** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
 const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
 
@@ -522,11 +539,67 @@ const filasTabla = computed(() => {
   })
 })
 
-const paginas = computed(() => Math.max(1, Math.ceil(filasTabla.value.length / TAM)))
-const paginaFilas = computed(() => filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+/* ─── Tabla paginada EN EL SERVIDOR (skip/limit) ───
+   GET /sinb/pronostico-largo soporta skip/limit + estado, id_categoria,
+   fecha_emision_desde/hasta, id_municipio y codigo_comunidad → con esos
+   filtros la página viene de la API (devuelve `total` real, p. ej. 223).
+   Búsqueda, rango de tiempo y geo depto/prov son SOLO CLIENTE → ahí se
+   pagina sobre el dataset completo. */
+const modoServidor = computed(() => {
+  const g = geoParams.value
+  const conDepProv = (g.id_departamento != null && g.id_departamento !== '') ||
+    (g.id_provincia != null && g.id_provincia !== '')
+  return !busqueda.value.trim() && !corteISO(tiempo.value) && !conDepProv
+})
+
+const paginas = computed(() => {
+  if (modoServidor.value) {
+    if (totalServidor.value != null) return Math.max(1, Math.ceil(totalServidor.value / TAM))
+    return Math.max(1, pagina.value + (filasPagina.value.length >= TAM ? 2 : 1))
+  }
+  return Math.max(1, Math.ceil(filasTabla.value.length / TAM))
+})
+const filasVisibles = computed(() =>
+  modoServidor.value
+    ? filasPagina.value
+    : filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM)
+)
 
 watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
 watch(busqueda, () => { pagina.value = 0 })
+
+function paramsTablaServidor(paginaN: number): Record<string, any> {
+  const g = geoParams.value
+  const p: Record<string, any> = { skip: paginaN * TAM, limit: TAM }
+  if (estadoSel.value) p.estado = estadoSel.value
+  if (categoria.value) p.id_categoria = categoria.value
+  if (desde.value) p.fecha_emision_desde = desde.value
+  if (hasta.value) p.fecha_emision_hasta = hasta.value
+  if (g.id_municipio != null && g.id_municipio !== '') p.id_municipio = Number(g.id_municipio)
+  if (g.codigo_comunidad) p.codigo_comunidad = String(g.codigo_comunidad)
+  return p
+}
+
+async function cargarPaginaServidor() {
+  if (!modoServidor.value) return
+  cargandoPagina.value = true
+  try {
+    const res = await estacionales.listar(paramsTablaServidor(pagina.value))
+    filasPagina.value = res.items
+    const n = res.items.length
+    /* total fiable sólo si el endpoint lo informó real (> página) o si la
+       página vino corta (entonces ésa es la última). */
+    totalServidor.value = n < TAM
+      ? (pagina.value * TAM + n) || null
+      : (res.total > n ? res.total : null)
+  } catch {
+    filasPagina.value = []
+  } finally {
+    cargandoPagina.value = false
+  }
+}
+
+watch([pagina, modoServidor], () => { if (modoServidor.value) void cargarPaginaServidor() })
 
 /* ─── Helpers defensivos (toda fila/columna con fallback —) ─── */
 function clave(e: any) { return e.id ?? e.id_pe ?? e.id_pronostico_estacional ?? Math.random() }
@@ -740,6 +813,7 @@ function onLimpiar() {
 function onGeoChange(params: Record<string, any>) {
   geoParams.value = params
   pagina.value = 0
+  void cargarPaginaServidor() /* geoParams ya cambió: re-pide la página aunque pagina siga en 0 */
 }
 
 /* ─── Carga: TODOS los pronósticos del estado/filtro elegido ─── */
@@ -754,6 +828,7 @@ async function recargar() {
   try {
     const res = await listarTodosEstacionales(params)
     items.value = res.items
+    void cargarPaginaServidor() /* página visible cuando la tabla pagina en servidor */
     void resolverComunidades()
   } catch (e) {
     error.value = mensajeError(e)
@@ -811,6 +886,22 @@ onMounted(async () => {
   text-overflow: ellipsis;
 }
 .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Botón de fotos del indicador en la celda de la tabla */
+.sfotos--boton { margin-top: 4px; }
+
+/* Tira de fotos bajo el selector de indicador (fila glass sobre el mapa) */
+.mapa-fotos-glass {
+  flex: 1 1 100%;
+  max-width: 560px;
+  background: rgba(255, 255, 255, .78);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  border: 1.5px solid rgba(255, 255, 255, .7);
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .18);
+  padding: 7px 10px;
+}
 
 .avisos-seccion { margin-top: 16px; }
 

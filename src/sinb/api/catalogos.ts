@@ -45,26 +45,29 @@ function huella(item: any): string {
 }
 
 /**
- * Catálogo COMPLETO página por página: la API v2 pagina con skip/limit
- * (def. 15, máx. 100) aunque el spec no lo declare para todos los GET.
- * Si el endpoint no pagina (devuelve todo de una), sale en la primera vuelta.
- * Si el endpoint ignora `skip`, se corta al detectar una página repetida.
+ * Catálogo COMPLETO sin paginar: 1ª llamada con `todos=true` (la API nueva
+ * devuelve TODO en una). Si la respuesta viene cortada en 100 (API vieja que
+ * ignora el parámetro), sigue paginando con skip/limit; si el endpoint no
+ * pagina (devuelve todo de una), sale en la primera vuelta; y si ignora
+ * `skip`, se corta al detectar una página repetida.
  */
 export async function listarTodoCatalogo(base: string): Promise<any[]> {
   const crud = crearCrudSinb(base)
-  const out: any[] = []
   const LIMITE = 100
   const MAX_PAGINAS = 50
-  let skip = 0
-  for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
-    const { items, total } = await crud.listar({ skip, limit: LIMITE })
-    if (!items.length) break
-    const primera = huella(items[0])
+  const { items: out } = await crud.listar({ todos: true })
+  if (out.length !== LIMITE) return out
+  /* Llegaron exactamente 100: o es el total o vino cortado → sigue paginando
+     (los guardas de página repetida/short-page cortan si era el total). */
+  let skip = out.length
+  for (let pagina = 1; pagina < MAX_PAGINAS; pagina++) {
+    const p = await crud.listar({ skip, limit: LIMITE })
+    if (!p.items.length) break
+    const primera = huella(p.items[0])
     if (primera && out.some((x) => huella(x) === primera)) break
-    out.push(...items)
-    if (typeof total === 'number' && out.length >= total) break
-    if (items.length < LIMITE && typeof total !== 'number') break
-    skip += items.length
+    out.push(...p.items)
+    if (p.items.length < LIMITE) break
+    skip += p.items.length
   }
   return out
 }

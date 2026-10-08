@@ -57,19 +57,22 @@ export async function listarEstacionales(params: FiltrosEstacional = {}) {
 }
 
 /**
- * GET /sinb/pronostico-largo paginado HASTA AGOTAR — la API limita
- * `limit ≤ 100`. Se usa para el mapa (coropleta por municipio + marcadores
- * por comunidad) y para la tabla de la vista, que filtra/pagina en cliente.
+ * Trae TODOS los registros de un listado SIN-B en UNA llamada con
+ * `todos=true` (la API nueva lo acepta y omite LIMIT/OFFSET). Si la
+ * respuesta viene cortada en 100 (API vieja que ignora el parámetro),
+ * cae al paginado skip/limit hasta agotar. Base de mapa y gráficos.
  */
-export async function listarTodosEstacionales(
-  params: FiltrosEstacional = {},
-  maxPaginas = 100
-): Promise<{ items: any[]; total: number }> {
+async function traerTodos(
+  endpoint: string,
+  limpio: Record<string, any>,
+  maxPaginas: number
+): Promise<any[]> {
   const TAM = 100
-  const limpio = limpiar(params)
-  const items: any[] = []
-  for (let p = 0; p < maxPaginas; p++) {
-    const res = await client.get('/sinb/pronostico-largo', {
+  const primera = await client.get(endpoint, { params: { ...limpio, todos: true }, timeout: 60000 })
+  const items = extraerLista(primera.data)
+  if (items.length !== TAM) return items
+  for (let p = 1; p < maxPaginas; p++) {
+    const res = await client.get(endpoint, {
       params: { ...limpio, skip: p * TAM, limit: TAM },
       timeout: 60000
     })
@@ -77,6 +80,18 @@ export async function listarTodosEstacionales(
     items.push(...lote)
     if (lote.length < TAM) break /* última página */
   }
+  return items
+}
+
+/**
+ * GET /sinb/pronostico-largo → TODOS los estacionales en 1 llamada
+ * (`todos=true`, con fallback paginado). Mapa, gráficos y fichas.
+ */
+export async function listarTodosEstacionales(
+  params: FiltrosEstacional = {},
+  maxPaginas = 100
+): Promise<{ items: any[]; total: number }> {
+  const items = await traerTodos('/sinb/pronostico-largo', limpiar(params), maxPaginas)
   return { items, total: items.length }
 }
 
@@ -115,26 +130,14 @@ export async function listarTemporales(params: FiltrosTemporal = {}) {
 }
 
 /**
- * GET /sinb/pronostico-corto paginado HASTA AGOTAR — la API limita
- * `limit ≤ 100`. Se usa para el mapa (coropleta por municipio + marcadores
- * por comunidad) y para la tabla de la vista, que filtra/pagina en cliente.
+ * GET /sinb/pronostico-corto → TODOS los temporales en 1 llamada
+ * (`todos=true`, con fallback paginado). Mapa y gráficos.
  */
 export async function listarTodosTemporales(
   params: FiltrosTemporal = {},
   maxPaginas = 100
 ): Promise<{ items: any[]; total: number }> {
-  const TAM = 100
-  const limpio = limpiar(params)
-  const items: any[] = []
-  for (let p = 0; p < maxPaginas; p++) {
-    const res = await client.get('/sinb/pronostico-corto', {
-      params: { ...limpio, skip: p * TAM, limit: TAM },
-      timeout: 60000
-    })
-    const lote = extraerLista(res.data)
-    items.push(...lote)
-    if (lote.length < TAM) break /* última página */
-  }
+  const items = await traerTodos('/sinb/pronostico-corto', limpiar(params), maxPaginas)
   return { items, total: items.length }
 }
 

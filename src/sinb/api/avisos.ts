@@ -29,10 +29,10 @@ export async function listarAvisos(params: FiltrosAvisos = {}) {
 }
 
 /**
- * GET /sinb/avisos paginado HASTA AGOTAR — la API limita `limit ≤ 100` y
- * devuelve `total: null`, así que el total real se cuenta en el cliente.
- * Se usa para el mapa (coropleta por municipio + marcadores por comunidad)
- * y para la tabla de la vista, que filtra/pagina en cliente.
+ * GET /sinb/avisos → TODOS los avisos en UNA llamada con `todos=true`
+ * (la API nueva lo acepta y omite LIMIT/OFFSET). Si la respuesta viene
+ * cortada en 100 (API vieja que ignora el parámetro), cae al paginado
+ * skip/limit hasta agotar. Se usa para el mapa y los gráficos.
  */
 export async function listarTodosAvisos(
   params: FiltrosAvisos = {},
@@ -43,8 +43,14 @@ export async function listarTodosAvisos(
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== '') limpio[k] = v as any
   }
-  const items: any[] = []
-  for (let p = 0; p < maxPaginas; p++) {
+  const primera = await client.get('/sinb/avisos', {
+    params: { ...limpio, todos: true },
+    timeout: 60000
+  })
+  const items = extraerLista(primera.data)
+  if (items.length !== TAM) return { items, total: items.length }
+  /* Fallback: la API cortó en el límite antiguo → sigue paginando. */
+  for (let p = 1; p < maxPaginas; p++) {
     const res = await client.get('/sinb/avisos', {
       params: { ...limpio, skip: p * TAM, limit: TAM },
       timeout: 60000

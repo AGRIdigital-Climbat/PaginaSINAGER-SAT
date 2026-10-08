@@ -93,6 +93,15 @@
             <span class="ind-badge"><b>{{ nEvid[clave(i)] ?? 0 }}</b> {{ palabra(nEvid[clave(i)] ?? 0, 'foto', 'fotos') }}</span>
             <span v-if="requiereConsentimiento(i)" class="ind-badge ind-badge-cand">🔒 Consentimiento</span>
           </div>
+          <SinbFotosIndicador
+            v-if="clave(i)"
+            class="ind-fotos"
+            :id="clave(i)"
+            modo="tira"
+            :max="5"
+            :alto="48"
+            titulo="Fotos"
+          />
         </div>
 
         <footer class="ind-pie">
@@ -135,6 +144,15 @@
               {{ repsElegir.length }} {{ palabra(repsElegir.length, 'reporte', 'reportes') }} ·
               seleccione uno para ver su detalle completo.
             </p>
+            <SinbFotosIndicador
+              v-if="repIndId"
+              class="rep-fotos"
+              :id="repIndId"
+              modo="tira"
+              :max="6"
+              :alto="48"
+              titulo="Fotos del indicador"
+            />
             <div class="rep-lista">
               <button
                 v-for="r in repsElegir"
@@ -188,6 +206,7 @@ import { comunidadesGeoJsonCacheado } from '../../api/mapas'
 import { mensajeError } from '../../api/env'
 import { useSinbAuthStore } from '../../stores/auth'
 import SinbDetalleModal from '../../components/modales/SinbDetalleModal.vue'
+import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
 
 /* ═══ Fichas técnicas de INDICADORES NATURALES (catálogo /sinb/indicador-natural).
 
@@ -372,6 +391,8 @@ function abrir(i: any) {
 const repsPorInd = ref<Record<string, any[]>>({})
 const listaRep = ref(false)
 const repsElegir = ref<any[]>([])
+/** Id del indicador del selector de reportes (para mostrar sus fotos). */
+const repIndId = ref('')
 const detalle = ref<any | null>(null)
 /** Paleta del grupo del indicador elegido (colorea el botón de reportes
     dentro de la ficha y el selector modal de reportes). */
@@ -415,6 +436,7 @@ function abrirReportes(i: any) {
     .sort((a: any, b: any) => fechaOrden(b) - fechaOrden(a))
   if (!rs.length) return
   palSel.value = palInd(i)
+  repIndId.value = clave(i)
   if (rs.length === 1) {
     detalle.value = rs[0]
     return
@@ -606,6 +628,7 @@ onMounted(() => {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .ind-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+.ind-fotos { margin-top: 10px; }
 .ind-badge {
   display: inline-flex; align-items: baseline; gap: 4px;
   font-size: 11.5px; font-weight: 600; color: var(--gray-600, #4b5563);
@@ -662,6 +685,7 @@ onMounted(() => {
 }
 .rep-titulo { margin: 0; padding: 16px 20px 0; font-size: 16px; font-weight: 800; color: var(--b1, #0f172a); }
 .rep-sub { margin: 4px 0 0; padding: 0 20px; font-size: 13px; color: #64748b; }
+.rep-fotos { margin: 10px 20px 0; }
 .rep-lista { padding: 14px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .rep-item {
   display: flex; flex-direction: column; gap: 3px; text-align: left;

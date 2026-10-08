@@ -91,7 +91,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" class="search-input" v-model="busqueda" placeholder="Buscar por mensaje, comunidad o municipio…" />
         </div>
-        <span class="result-count">{{ filasTabla.length }} aviso{{ filasTabla.length === 1 ? '' : 's' }}</span>
+        <span class="result-count">{{ modoServidor ? `${filasPagina.length} aviso(s) en esta página` : `${filasTabla.length} aviso${filasTabla.length === 1 ? '' : 's'}` }}</span>
       </div>
 
       <div class="sinb-table-wrap">
@@ -111,7 +111,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="a in paginaFilas" :key="clave(a)">
+            <tr v-for="a in filasVisibles" :key="clave(a)">
               <td class="col-emision">{{ fechaHora(emision(a)) }}</td>
               <td class="col-com-nom">{{ texto(nombreComunidad(a)) }}</td>
               <td class="col-cod">{{ texto(a.codigo_comunidad) }}</td>
@@ -138,7 +138,7 @@
                 </div>
               </td>
             </tr>
-            <tr v-if="!paginaFilas.length && !cargando && !error">
+            <tr v-if="!filasVisibles.length && !cargando && !error">
               <td colspan="10" style="text-align:center;color:var(--gray-400);padding:28px">
                 No hay avisos para los filtros seleccionados.
               </td>
@@ -236,14 +236,17 @@ import { useCatalogosStore } from '../../stores/catalogos'
 
 /* ═══ Avisos (horas, máx. 3 días) con pestañas Mapa | Tabla de datos.
    · Estado (Activos · Vencidos · Todas) → GET /sinb/avisos?vigente=… — COMÚN
-     a ambas pestañas; el endpoint limita limit≤100 y devuelve total:null, así
-     que listarTodosAvisos pagina hasta agotar y el resto se filtra en cliente.
+     a ambas pestañas; listarTodosAvisos usa `todos=true` (1 llamada) y sobre
+     esa base trabajan mapa y gráficos.
    · Mapa: SinbMapaAvisos (coropleta por cantidad + marcadores por comunidad,
      siempre vista nacional); el popup resalta el NOMBRE de la comunidad.
-   · Tabla: filtros geo + búsqueda + paginación en CLIENTE (id_departamento/
-     id_provincia NO filtran en el backend — se aplican con el GeoJSON de
-     municipios). Nombre de comunidad e INE municipal resueltos con
-     GET /shared/comunidades (cacheado por municipio). ═══ */
+   · Tabla: paginación EN EL SERVIDOR (skip/limit, filtros soportados por la
+      API: vigente, id_municipio, codigo_comunidad). Búsqueda por texto,
+      rango de tiempo y depto/prov son filtros SOLO CLIENTE, así que en esos
+      casos se pagina sobre el dataset completo que trae listarTodosAvisos
+      (id_departamento/id_provincia NO filtran en el backend — se aplican con
+      el GeoJSON de municipios). Nombre de comunidad e INE municipal
+      resueltos con GET /shared/comunidades (cacheado por municipio). ═══ */
 
 const TABS = ['Mapa', 'Tabla de datos', 'Gráficos'] as const
 type Tab = typeof TABS[number]
@@ -275,6 +278,11 @@ const pagina = ref(0)
 const busqueda = ref('')
 const tiempo = ref('')
 const geoParams = ref<Record<string, any>>({})
+/** Fila de la página que viene de la API (skip/limit) cuando la tabla pagina en servidor. */
+const filasPagina = ref<any[]>([])
+/** Total real del endpoint cuando lo trae; null = el endpoint no lo informa. */
+const totalServidor = ref<number | null>(null)
+const cargandoPagina = ref(false)
 /** id_municipio → { dep, prov, ine, nombre } desde el GeoJSON compartido (filtros en cliente). */
 const munGeo = ref<Map<number, { dep: number | null; prov: number | null; ine: string | null; nombre: string }>>(new Map())
 
@@ -359,11 +367,64 @@ const filasTabla = computed(() => {
   })
 })
 
-const paginas = computed(() => Math.max(1, Math.ceil(filasTabla.value.length / TAM)))
-const paginaFilas = computed(() => filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM))
+/* ─── Tabla paginada EN EL SERVIDOR (skip/limit) ───
+   Cuando TODOS los filtros activos son soportados por el endpoint
+   (vigente, id_municipio, codigo_comunidad), la página viene de la API.
+   La búsqueda por texto, el rango de tiempo y depto/prov sólo existen en
+   cliente, así que en esos casos la tabla pagina sobre el dataset completo. */
+const modoServidor = computed(() => {
+  const g = geoParams.value
+  const conDepProv = g.id_departamento != null && g.id_departamento !== '' || g.id_provincia != null && g.id_provincia !== ''
+  return !busqueda.value.trim() && !corteISO(tiempo.value) && !conDepProv
+})
+
+const paginas = computed(() => {
+  if (modoServidor.value) {
+    if (totalServidor.value != null) return Math.max(1, Math.ceil(totalServidor.value / TAM))
+    /* Sin total fiable: se conoce la página actual + la siguiente si vino llena. */
+    return Math.max(1, pagina.value + (filasPagina.value.length >= TAM ? 2 : 1))
+  }
+  return Math.max(1, Math.ceil(filasTabla.value.length / TAM))
+})
+const filasVisibles = computed(() =>
+  modoServidor.value
+    ? filasPagina.value
+    : filasTabla.value.slice(pagina.value * TAM, pagina.value * TAM + TAM)
+)
 
 watch(paginas, (p) => { if (pagina.value > p - 1) pagina.value = Math.max(0, p - 1) })
 watch(busqueda, () => { pagina.value = 0 })
+
+function paramsTablaServidor(paginaN: number): Record<string, any> {
+  const g = geoParams.value
+  const p: Record<string, any> = { skip: paginaN * TAM, limit: TAM }
+  if (estadoSel.value === 'activos') p.vigente = true
+  else if (estadoSel.value === 'vencidos') p.vigente = false
+  if (g.id_municipio != null && g.id_municipio !== '') p.id_municipio = Number(g.id_municipio)
+  if (g.codigo_comunidad) p.codigo_comunidad = String(g.codigo_comunidad)
+  return p
+}
+
+async function cargarPaginaServidor() {
+  if (!modoServidor.value) return
+  cargandoPagina.value = true
+  try {
+    const res = await avisos.listar(paramsTablaServidor(pagina.value))
+    filasPagina.value = res.items
+    const n = res.items.length
+    /* total fiable sólo si el endpoint lo informó real (> página) o si la
+       página vino corta (entonces ésa es la última); si no, se infiere. */
+    totalServidor.value = n < TAM
+      ? (pagina.value * TAM + n) || null
+      : (res.total > n ? res.total : null)
+  } catch {
+    filasPagina.value = []
+  } finally {
+    cargandoPagina.value = false
+  }
+}
+
+watch([pagina, modoServidor], () => { if (modoServidor.value) void cargarPaginaServidor() })
 
 /* ─── Helpers defensivos (toda fila/columna con fallback —) ─── */
 function clave(a: any) { return a.id ?? a.id_aviso ?? a.id_aviso_off ?? Math.random() }
@@ -596,6 +657,7 @@ function cambiarEstado(k: EstadoSel) {
 function onGeoChange(params: Record<string, any>) {
   geoParams.value = params
   pagina.value = 0
+  void cargarPaginaServidor() /* geoParams ya cambió: la página API se re-pide aunque pagina siga en 0 */
 }
 
 /* ─── Carga: TODOS los avisos del estado elegido (paginate hasta agotar) ─── */
@@ -608,6 +670,7 @@ async function recargar() {
   try {
     const res = await listarTodosAvisos(params)
     items.value = res.items
+    void cargarPaginaServidor() /* página visible cuando la tabla pagina en servidor */
     void resolverComunidades()
   } catch (e) {
     error.value = mensajeError(e)

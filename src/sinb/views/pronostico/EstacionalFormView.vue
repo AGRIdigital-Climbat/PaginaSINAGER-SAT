@@ -82,7 +82,16 @@
           <div class="cadena-nivel"><span class="cadena-k">Característica</span><span class="cadena-v">{{ cadena.caracteristica || '—' }}</span></div>
           <div class="cadena-nivel"><span class="cadena-k">Comportamiento</span><span class="cadena-v">{{ cadena.comportamiento || '—' }}</span></div>
         </div>
-        <p class="hint" v-else>Este registro no trae cadena biocultural (posible registro antiguo).</p>
+        <SinbFotosIndicador
+          v-if="cadena.idInd"
+          class="cadena-fotos"
+          :id="cadena.idInd"
+          modo="tira"
+          :max="8"
+          :alto="56"
+          titulo="Fotos del indicador"
+        />
+        <p class="hint" v-else-if="!cadena.principal">Este registro no trae cadena biocultural (posible registro antiguo).</p>
       </div>
 
       <!-- Bloques de pronóstico -->
@@ -215,6 +224,7 @@ import { mensajeError, extraerLista } from '../../api/env'
 import { puedeEscribir } from '../../utils/roles'
 import { generarIdOffline } from '../../../utils/offlineId'
 import client from '../../api/client'
+import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
 
 /* ═══ C3 — Detalle y edición del PRONÓSTICO DE LARGO PLAZO (spec 1.4.0).
 
@@ -292,7 +302,8 @@ const cadena = reactive({
   grupo: '',
   indicador: '',
   caracteristica: '',
-  comportamiento: ''
+  comportamiento: '',
+  idInd: ''
 })
 const contextoBase = reactive<{ latitud: any; longitud: any; altitud: any }>({ latitud: null, longitud: null, altitud: null })
 
@@ -414,6 +425,7 @@ async function cargarDetalle(id: string) {
   cadena.indicador = c.indicador ?? ''
   cadena.caracteristica = c.caracteristica ?? ''
   cadena.comportamiento = c.comportamiento ?? ''
+  cadena.idInd = c.id_indicador_natural ?? ''
   cadena.principal = [c.grupo, c.indicador].filter(Boolean).join(' · ')
 
   const items = Array.isArray(obj.pronosticos) ? obj.pronosticos : []
@@ -624,6 +636,7 @@ onMounted(async () => {
 
 /* ── Cadena biocultural (solo lectura) ── */
 .cadena-ro { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cadena-fotos { margin-top: 10px; }
 .cadena-nivel { border: 1px solid var(--gray-200, #e5e7eb); border-radius: 10px; background: var(--gray-50, #f9fafb); padding: 10px 12px; }
 .cadena-k { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--gray-400, #9ca3af); }
 .cadena-v { display: block; margin-top: 3px; font-size: 13.5px; font-weight: 700; color: var(--gray-800, #1f2937); line-height: 1.4; }
