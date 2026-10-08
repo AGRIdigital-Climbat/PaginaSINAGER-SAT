@@ -8,6 +8,7 @@
           <h1 class="hero-title">RIDA #{{ id }}</h1>
           <p class="hero-sub" v-if="evento">
             <span v-if="codigoRida" class="hero-chip">RIDA {{ codigoRida }}</span>
+            <span v-if="evento.codigoEdan" class="hero-chip hero-chip-edan">EDAN {{ evento.codigoEdan }}</span>
             <span v-if="evento.tipoEvento?.nombre">{{ evento.tipoEvento.nombre }}</span>
           </p>
         </div>
@@ -39,22 +40,74 @@
       </div>
     </div>
 
-    <!-- ═══════ SOLICITUDES DE AYUDA ═══════ -->
-    <div v-if="localidades.length" class="rida-acciones">
-      <button
-        v-if="puedeCrearSolicitud"
-        type="button"
-        class="btn btn-solicitudes"
-        @click="nuevaSolicitudAbierta = true"
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-        Nueva solicitud
-      </button>
-      <button type="button" class="btn btn-ghost" @click="verSolicitudes">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-        Ver solicitudes del municipio
-      </button>
-      <span class="rida-acciones-sub">La solicitud se crea sobre una localidad de este RIDA</span>
+    <!-- ═══════ DOCUMENTOS DEL EDAN (EDAN + RIDA) ═══════ -->
+    <div class="rida-seccion" v-if="evento">
+      <div class="rida-seccion-texto">
+        <h2>Documentacion del EDAN Y RIDA para verificacion y respaldo</h2>
+      </div>
+      <span class="rida-count-badge">{{ documentos.length }}</span>
+    </div>
+
+    <div v-if="docsCargando" class="rida-empty card">Cargando documentos…</div>
+    <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
+    <div v-else-if="evento && !documentos.length" class="rida-empty card">
+      <p>Este EDAN todavía no tiene documentos en el repositorio.</p>
+    </div>
+    <div v-else class="rida-docs-scroll">
+      <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
+        <div class="rida-doc-top">
+          <span class="rida-doc-icono">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </span>
+          <span
+            class="rida-doc-origen"
+            :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'"
+            :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'"
+          >
+            {{ docOrigen(d) === 'rida' ? 'RIDA' : 'EDAN' }}
+          </span>
+        </div>
+        <span class="rida-doc-nombre" :title="docNombre(d)">{{ docNombre(d) }}</span>
+        <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
+        <div class="rida-doc-acciones">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary"
+            :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
+            title="Abrir vista previa del PDF"
+            @click="abrirDocumento(d)"
+          >
+            <svg
+              v-if="docsAbriendo === docId(d)"
+              class="rida-spin"
+              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+            ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+            <svg
+              v-else
+              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            ><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Abrir
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost"
+            :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
+            title="Descargar PDF"
+            @click="descargarDocumento(d)"
+          >
+            <svg
+              v-if="docsDescargando === docId(d)"
+              class="rida-spin"
+              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+            ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+            <svg
+              v-else
+              width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            ><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Descargar
+          </button>
+        </div>
+      </article>
     </div>
 
     <!-- ═══════ REPORTES ═══════ -->
@@ -194,14 +247,6 @@
       </article>
     </div>
 
-    <NuevaSolicitudModal
-      :visible="nuevaSolicitudAbierta"
-      :formularios="localidades"
-      :subtitulo="`RIDA #${id}` + (ubicacion ? ` · ${ubicacion}` : '')"
-      @close="nuevaSolicitudAbierta = false"
-      @created="irASolicitud"
-    />
-
     <RidaReporteModal
       :visible="reporteModalAbierto"
       :pdf="reportePdf?.pdf"
@@ -221,11 +266,9 @@ import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
 import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
-import NuevaSolicitudModal from '../components/solicitudes/NuevaSolicitudModal.vue'
 import { claveEstadoFormulario } from '../utils/rida'
+import { repositorioService, type RepositorioDoc } from '../api/repositorio'
 import type { ClaveEstadoFormulario } from '../utils/rida'
-import { puedeGestionarSolicitudes } from '../utils/solicitudes'
-import { useAuthStore } from '../stores/auth'
 import {
   generarPdfReporteEvento,
   generarPdfReporteFormulario,
@@ -238,7 +281,6 @@ import type { EventoRida, LocalidadEvento } from '../types/rida'
 const route = useRoute()
 const router = useRouter()
 const store = useRidaEventosStore()
-const auth = useAuthStore()
 
 const id = computed(() => Number(route.params.id))
 const evento = computed(() => store.eventoActivo)
@@ -246,21 +288,6 @@ const localidades = computed<LocalidadEvento[]>(() => store.localidades)
 
 const busqueda = ref('')
 const filtroEstado = ref('todos')
-
-const nuevaSolicitudAbierta = ref(false)
-const puedeCrearSolicitud = computed(() => puedeGestionarSolicitudes(auth.idRol))
-
-/** El listado acepta `id_municipio`, que es el alcance real de un RIDA. */
-function verSolicitudes() {
-  router.push({
-    name: 'solicitudes',
-    query: evento.value?.municipio?.id ? { municipio: String(evento.value.municipio.id) } : {}
-  })
-}
-
-function irASolicitud(idSolicitud: number) {
-  router.push({ name: 'solicitud-detalle', params: { id: String(idSolicitud) } })
-}
 
 const ubicacion = computed(() =>
   evento.value
@@ -403,8 +430,100 @@ function verResumenMunicipal() {
   })
 }
 
+/* ═══════ Documentos del repositorio (EDAN + RIDA) ═══════ */
+const documentos = ref<RepositorioDoc[]>([])
+const docsCargando = ref(false)
+const docsError = ref('')
+const docsAbriendo = ref<string | null>(null)
+const docsDescargando = ref<string | null>(null)
+
+/**
+ * `GET /repositorio/edan/{id_edan}/documentos` devuelve todos los PDFs del
+ * EDAN **y** los de sus formularios RIDA (el doc RIDA hereda `id_edan`);
+ * el campo `origen` permite separarlos.
+ */
+async function cargarDocumentos() {
+  const idEdan = evento.value?.idEdan
+  documentos.value = []
+  if (!idEdan) return
+  docsCargando.value = true
+  docsError.value = ''
+  try {
+    documentos.value = await repositorioService.listarDocumentosEdan(Number(idEdan))
+  } catch (e: any) {
+    docsError.value =
+      'No se pudieron cargar los documentos del EDAN' + (e?.message ? `: ${e.message}` : '.')
+  } finally {
+    docsCargando.value = false
+  }
+}
+
+function docId(d: RepositorioDoc): string {
+  return String(d.id_documento ?? d.idDocumento ?? d.nombre_documento ?? '')
+}
+
+function docNombre(d: RepositorioDoc): string {
+  return String(d.nombre_documento ?? d.nombreDocumento ?? 'documento.pdf')
+}
+
+function docMeta(d: RepositorioDoc): string {
+  const tipoRaw = d.tipo_documento ?? d.tipoDocumento ?? (d as any).tipo
+  const tipo = tipoRaw && typeof tipoRaw === 'object' ? String(tipoRaw.nombre ?? '') : String(tipoRaw ?? '')
+  const fecha = String(d.fecha_documento ?? d.fechaDocumento ?? '')
+  return [tipo, fecha].filter(Boolean).join(' · ')
+}
+
+/** Origen del documento: `origen` del backend o, en su defecto, id_formulario_rida. */
+function docOrigen(d: RepositorioDoc): 'edan' | 'rida' {
+  const o = String(d.origen ?? '').toLowerCase()
+  if (o === 'rida' || o === 'edan') return o
+  return d.id_formulario_rida != null ? 'rida' : 'edan'
+}
+
+/** Vista previa: abre el PDF en una pestaña del navegador. */
+async function abrirDocumento(d: RepositorioDoc) {
+  const id = Number(d.id_documento ?? d.idDocumento)
+  if (!id) return
+  docsAbriendo.value = docId(d)
+  try {
+    const blob = await repositorioService.descargarDocumento(id)
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch {
+    docsError.value = 'No se pudo abrir el documento.'
+  } finally {
+    docsAbriendo.value = null
+  }
+}
+
+async function descargarDocumento(d: RepositorioDoc) {
+  const id = Number(d.id_documento ?? d.idDocumento)
+  if (!id) return
+  docsDescargando.value = docId(d)
+  try {
+    const blob = await repositorioService.descargarDocumento(id)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const nombre = docNombre(d)
+    a.download = nombre.toLowerCase().endsWith('.pdf') ? nombre : `${nombre}.pdf`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch {
+    docsError.value = 'No se pudo descargar el documento.'
+  } finally {
+    docsDescargando.value = null
+  }
+}
+
 onMounted(async () => {
-  if (Number.isFinite(id.value) && id.value > 0) await store.abrirEvento(id.value)
+  if (Number.isFinite(id.value) && id.value > 0) {
+    await store.abrirEvento(id.value)
+    await cargarDocumentos()
+  }
 })
 </script>
 
@@ -475,6 +594,12 @@ onMounted(async () => {
   font-weight: 700;
   font-family: monospace;
 }
+/* Chip del EDAN: mismo formato, tono neutro para distinguirlo del RIDA */
+.hero-chip-edan {
+  background: var(--gray-100);
+  color: var(--gray-600);
+  border-color: var(--gray-200);
+}
 .hero-meta {
   display: flex;
   flex-wrap: wrap;
@@ -502,6 +627,105 @@ onMounted(async () => {
   margin: 2px 0 0;
   white-space: nowrap;
 }
+
+/* ═══════ Documentos del repositorio (EDAN / RIDA): cards en scroll horizontal ═══════ */
+.rida-docs-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 10px;
+  scrollbar-width: thin;
+}
+.rida-docs-scroll::-webkit-scrollbar { height: 8px; }
+.rida-docs-scroll::-webkit-scrollbar-thumb {
+  background: var(--gray-300, #CBD5E1);
+  border-radius: 999px;
+}
+.rida-doc-card {
+  flex: 0 0 auto;
+  width: 235px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.rida-doc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rida-doc-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--gray-100);
+  color: var(--gray-500);
+  flex-shrink: 0;
+}
+.rida-doc-nombre {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gray-800);
+  line-height: 1.35;
+  min-height: 2.7em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.rida-doc-meta {
+  font-size: 11px;
+  color: var(--gray-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rida-doc-origen {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+.rida-doc-origen.es-edan {
+  background: var(--rida-light);
+  color: var(--rida-dark);
+  border-color: #BAE6FD;
+}
+.rida-doc-origen.es-rida {
+  background: #F0FDF4;
+  color: #15803D;
+  border-color: #BBF7D0;
+}
+.rida-doc-acciones {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.rida-doc-acciones .btn {
+  flex: 1;
+  justify-content: center;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.rida-spin { animation: rida-spin 0.7s linear infinite; }
+@keyframes rida-spin { to { transform: rotate(360deg); } }
 
 /* ═══════ Avisos ═══════ */
 .rida-toast {
@@ -804,22 +1028,52 @@ onMounted(async () => {
   padding: 40px 16px;
 }
 
+/* Cards de comunidades: en pantallas medianas/pequeñas se apilan para que
+   stats, badge de estado y botones nunca desborden la tarjeta. */
 @media (max-width: 900px) {
-  .rida-row { flex-wrap: wrap; gap: 12px; }
-  .rida-row-main { flex-basis: 100%; }
+  .rida-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .rida-row-main { min-width: 0; }
   .rida-row-sub { padding-left: 0; }
-  .rida-row-stats { flex-wrap: wrap; }
-  .rida-row-estado { width: auto; }
-  .rida-row-btn { flex: 1; width: auto; min-width: 180px; }
+  .rida-row-title {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .rida-row-stats {
+    flex-wrap: wrap;
+    width: 100%;
+    row-gap: 6px;
+  }
+  .rida-row-stat { padding: 4px 10px; font-size: 12px; }
+  .rida-row-estado {
+    width: auto;
+    justify-content: flex-start;
+  }
+  .rida-row-btn {
+    width: 100%;
+    min-width: 0;
+    flex: none;
+  }
+  .rida-row-btn-pdf {
+    width: 100%;
+    justify-content: center;
+  }
 }
 @media (max-width: 768px) {
   .hero-top { flex-direction: column; align-items: flex-start; }
   .hero-derecha { justify-content: flex-start; min-width: 0; }
   .hero-meta-item dd { white-space: normal; }
   .rida-seccion { flex-direction: column; align-items: flex-start; }
-  .rida-acciones { flex-direction: column; align-items: flex-start; }
+  .rida-acciones { flex-direction: column; align-items: stretch; }
   .btn-solicitudes { width: 100%; justify-content: center; }
   .toolbar { flex-wrap: wrap; }
   .search-box { max-width: none; flex-basis: 100%; }
+  .rida-segment { overflow-x: auto; scrollbar-width: thin; }
+  .rida-seg { flex: 0 0 auto; }
 }
 </style>
