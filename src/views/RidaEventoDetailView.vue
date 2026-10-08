@@ -26,6 +26,21 @@
           </dl>
         </div>
       </div>
+
+      <!-- ═══════ FASES DE ATENCIÓN ═══════ -->
+      <nav class="rida-fases" aria-label="Fases de atención del RIDA">
+        <button
+          v-for="f in fases"
+          :key="f.id"
+          type="button"
+          class="rida-fase"
+          :class="{ active: fase === f.id }"
+          :aria-pressed="fase === f.id"
+          @click="fase = f.id"
+        >
+          {{ f.label }}
+        </button>
+      </nav>
     </section>
 
     <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
@@ -307,6 +322,16 @@ const codigoRida = computed(() => {
   if (e.codigo) return e.codigo
   return e.codigoEdan ? `${e.codigoEdan}-R` : null
 })
+
+/** Fases de atención del RIDA (tabs bajo la cabecera). */
+const fases = [
+  { id: 'ayuda-humanitaria', label: 'Ayuda humanitaria' },
+  { id: 'respuesta-inmediata', label: 'Respuesta inmediata' },
+  { id: 'rehabilitacion-insumos', label: 'Rehabilitación e insumos' },
+  { id: 'rehabilitacion-reconstruccion', label: 'Rehabilitación y reconstrucción' }
+] as const
+
+const fase = ref<string>('ayuda-humanitaria')
 
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -626,6 +651,40 @@ onMounted(async () => {
   color: var(--gray-700);
   margin: 2px 0 0;
   white-space: nowrap;
+}
+
+/* ═══════ Fases de atención: 4 botones dentro del contenedor de la cabecera ═══════ */
+.rida-fases {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--gray-200);
+}
+.rida-fase {
+  padding: 5px 10px;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--gray-600);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.rida-fase:hover {
+  border-color: var(--gray-400);
+  color: var(--gray-800);
+  background: var(--gray-50);
+}
+.rida-fase.active {
+  border-color: var(--gray-900);
+  background: var(--gray-900);
+  color: #fff;
 }
 
 /* ═══════ Documentos del repositorio (EDAN / RIDA): cards en scroll horizontal ═══════ */
