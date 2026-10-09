@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exportar RIDA - PDF Oficial</title>
+    <script src="__BASE_URL__vendor-edan/js/tailwind.js"></script>
+    <script src="__BASE_URL__vendor-edan/js/vue.global.js"></script>
+    <link rel="stylesheet" href="__BASE_URL__vendor-edan/css/fontawesome.min.css">
+    <script src="__BASE_URL__vendor-edan/js/html2pdf.bundle.min.js"></script>
+    <style>
+        @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 400; font-display: swap; src: url('__BASE_URL__vendor-edan/fonts/Roboto-Regular.ttf') format('truetype'); }
+        @font-face { font-family: 'Roboto'; font-style: normal; font-weight: 700; font-display: swap; src: url('__BASE_URL__vendor-edan/fonts/Roboto-Bold.ttf') format('truetype'); }
+        @font-face { font-family: 'Roboto Condensed'; font-style: normal; font-weight: 400; font-display: swap; src: url('__BASE_URL__vendor-edan/fonts/RobotoCondensed-Regular.ttf') format('truetype'); }
+        @font-face { font-family: 'Roboto Condensed'; font-style: normal; font-weight: 700; font-display: swap; src: url('__BASE_URL__vendor-edan/fonts/RobotoCondensed-Bold.ttf') format('truetype'); }
+
+        :root {
+            --blue: #2980B9;
+            --blue-dark: #0C4A6E;
+            --blue-soft: #EAF3FB;
+            --teal: #0F766E;
+            --teal-soft: #E6F4F1;
+            --ink: #0F172A;
+            --muted: #64748B;
+            --faint: #94A3B8;
+            --line: #E2E8F0;
+            --bg: #F8FAFC;
+            --row-alt: #F9FBFD;
+            --green: #15803D;
+            --amber: #B45309;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #3a434f;
+            color: var(--ink);
+        }
+
+        .rida-doc { font-family: Arial, Helvetica, sans-serif; }
+
+        .rida-app { display: flex; flex-direction: column; min-height: 100vh; }
+
+        .doc-stage {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px;
+        }
+
+        /* ═══ Barra superior (no se exporta: va fuera de #pdf-container) ═══ */
+        .rida-toolbar {
+            background: #0f172a;
+            color: #fff;
+            border-bottom: 1px solid #334155;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            flex: none;
+        }
+        .rida-toolbar-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 10px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .rida-toolbar-brand { display: flex; align-items: center; gap: 10px; }
+        .rida-toolbar-icon {
+            width: 36px; height: 36px; border-radius: 8px; background: var(--blue);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+        .rida-toolbar-brand h1 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; }
+        .rida-toolbar-brand p { margin: 0; font-size: 11px; color: #94a3b8; }
+        .rida-zoom {
+            display: flex; align-items: center; background: #1e293b;
+            border: 1px solid #334155; border-radius: 4px; padding: 0 4px;
+        }
+        .rida-zoom button {
+            background: none; border: 0; color: #cbd5e1; padding: 5px 8px;
+            cursor: pointer; font-size: 12px; line-height: 1;
+        }
+        .rida-zoom button:hover { color: #fff; }
+        .rida-zoom span { font-size: 12px; padding: 0 8px; color: #cbd5e1; font-family: ui-monospace, monospace; }
+
+        @media print { .no-print { display: none !important; } }
+
+        #pdf-container { transform-origin: top center; }
+
+        .page-sheet {
+            width: 215.9mm;
+            height: 279.4mm;
+            padding: 8mm 10mm;
+            margin: 0 auto 24px auto;
+            background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+        }
+        #pdf-container.is-exporting .page-sheet { margin: 0 auto !important; }
+
+        /* ═══ Flujo controlado por JS: bloques que se empaquetan en hojas carta ═══ */
+        #rida-flow-host {
+            width: 215.9mm;
+            margin: 0 auto;
+            padding: 8mm 10mm;
+            background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+            box-sizing: border-box;
+            display: block;
+        }
+        #rida-flow-host > .flow-blk { page-break-inside: avoid; break-inside: avoid; }
+        .rida-dyn-page { height: 279.4mm; min-height: 0; }
+        .rida-dyn-page .page-content { flex: 1 1 auto; min-height: 0; }
+        #pdf-container.is-exporting .rida-dyn-page { height: 279.4mm !important; min-height: 279.4mm !important; }
+
+        .page-content { flex: 1 1 auto; min-height: 0; }
+        .page-foot {
+            margin-top: 6px;
+            padding-top: 4px;
+            border-top: 0.5px solid var(--line);
+            display: flex;
+            justify-content: space-between;
+            font-size: 6.5pt;
+            color: var(--faint);
+        }
+
+        /* ═══ Cabecera de hoja ═══ */
+        .sheet-head { border-bottom: 1.2px solid #9CA3AF; padding-bottom: 4px; margin-bottom: 8px; }
+        .sheet-logos { display: flex; align-items: center; justify-content: space-between; }
+        .sheet-logos img { width: 40px; height: 40px; object-fit: contain; }
+        .sheet-logos img.mid { width: 48px; height: 48px; }
+        .sheet-logos--cover img { width: 48px; height: 48px; }
+        .sheet-logos--cover img.mid { width: 56px; height: 56px; }
+
+        /* ═══ Portada ═══ */
+        .cover { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        .cover h1 { font-size: 17pt; font-weight: 800; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+        .cover p { font-size: 8pt; color: var(--muted); margin: 3px 0 0; }
+        .code-chip {
+            flex: none;
+            padding: 5px 12px;
+            background: var(--blue-soft);
+            color: var(--blue-dark);
+            font-size: 9pt;
+            font-weight: 700;
+            text-align: center;
+            border-radius: 4px;
+        }
+
+        /* ═══ Información general (tiles) ═══ */
+        .info-block { margin: 6px 0 4px; }
+        .info-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--blue-dark);
+            color: #ffffff;
+            font-size: 8pt;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            padding: 5px 9px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+        }
+        .info-head i { font-size: 8.5pt; }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            background: var(--blue-soft);
+            border: 0.6px solid var(--line);
+            border-radius: 6px;
+            padding: 6px;
+        }
+        .info-tile {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 0.6px solid var(--line);
+            border-radius: 6px;
+            padding: 6px 8px;
+        }
+        .info-tile--wide { grid-column: span 2; }
+        .info-tile--full { grid-column: 1 / -1; }
+        .info-tile--span2 { grid-column: span 2; }
+        .info-ico {
+            flex: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: var(--blue-soft);
+            color: var(--blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+        }
+        .info-ico--green { background: #E7F6EC; color: var(--green); }
+        .info-body { min-width: 0; }
+        .info-lbl {
+            font-size: 6.5pt;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: var(--blue-dark);
+            font-weight: 700;
+        }
+        .info-val { font-size: 8.5pt; font-weight: 700; color: var(--ink); line-height: 1.2; }
+        .ubi-line { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+        .ubi-item { font-size: 8.5pt; }
+        .ubi-k { color: var(--blue-dark); font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+        .info-tile--ok { border-color: #BBE6C8; }
+        .info-tile--ok .info-val { color: var(--green); }
+
+        /* ═══ Títulos de sección ═══ */
+        .sec {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 15px 0 4px;
+            font-size: 10.5pt;
+            font-weight: 700;
+            color: var(--ink);
+        }
+        .sec-num {
+            background: var(--blue-soft);
+            color: var(--blue-dark);
+            font-size: 9pt;
+            font-weight: 700;
+            padding: 2px 9px;
+            border: 0.4px solid #9CA3AF;
+            border-radius: 3px;
+        }
+        .sec-plain { display: block; margin: 14px 2px 8px; }
+
+        .sec-bar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--blue-dark);
+            color: #ffffff;
+            font-size: 8pt;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            padding: 5px 9px;
+            border-radius: 6px;
+            margin: 18px 0 6px;
+        }
+
+        .sub {
+            font-size: 7.6pt;
+            font-weight: 700;
+            color: var(--blue-dark);
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+            margin: 16px 0 5px;
+        }
+
+        /* ═══ Tablas de datos ═══ */
+        table.data { width: 100%; border-collapse: collapse; }
+        table.data th {
+            background: var(--blue-soft);
+            color: #111827;
+            font-size: 6.8pt;
+            font-weight: 700;
+            padding: 3.5px 4px;
+            text-align: left;
+            border: 0.4px solid #9CA3AF;
+        }
+        table.data th.c { text-align: center; }
+        table.data td {
+            font-size: 7pt;
+            color: #111827;
+            padding: 3px 4px;
+            border: 0.4px solid #9CA3AF;
+        }
+        table.data tbody tr:nth-child(even) { background: var(--row-alt); }
+        table.data td.c { text-align: center; }
+        table.data td.b { font-weight: 700; }
+        table.data tr.total td { background: var(--blue-soft); color: var(--blue-dark); font-weight: 700; }
+        table.data.pivo th, table.data.pivo td { padding: 2.5px 2px; font-size: 6.1pt; border-color: #9CA3AF; }
+        table.data.pivo td { color: #111827; }
+        table.data.pivo thead tr:first-child th {
+            background: var(--blue-soft); color: #111827;
+            text-align: center; font-size: 6.4pt;
+        }
+        table.data.pivo thead tr:nth-child(2) th {
+            background: #F4F9FD; color: #111827;
+            font-size: 5.7pt; font-weight: 700; line-height: 1.1;
+        }
+        table.data.padron th, table.data.padron td { padding: 2px 2px; font-size: 5.8pt; line-height: 1.15; }
+        table.data.padron td { word-break: break-word; }
+        table.data.padron th.c, table.data.padron td.c { white-space: nowrap; word-break: normal; }
+        table.data.padron th:first-child { width: 22px; }
+        .vacio { font-size: 8pt; color: var(--faint); margin: 3px 2px; }
+
+        /* ═══ Pills de estado ═══ */
+        .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 7pt; font-weight: 700; border: 0.6px solid transparent; }
+        .pill--ok { background: #E7F6EC; color: var(--green); border-color: #BBE6C8; }
+        .pill--pend { background: #FFF7ED; color: var(--amber); border-color: #FDE3C2; }
+        .pill--off { background: #F1F5F9; color: var(--muted); border-color: var(--line); }
+        table.data td.loc-name { font-weight: 600; }
+        table.data td.loc-name i { color: var(--blue); margin-right: 4px; font-size: 7.5pt; }
+
+        /* ═══ Indicadores (tiles) ═══ */
+        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 6px; }
+        .stat { display: flex; align-items: center; gap: 8px; border: 0.6px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #ffffff; }
+        .stat-ico { flex: none; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+        .stat--blue .stat-ico { background: var(--blue-soft); color: var(--blue); }
+        .stat--teal .stat-ico { background: var(--teal-soft); color: var(--teal); }
+        .stat--amber .stat-ico { background: #FFF7ED; color: var(--amber); }
+        .stat-n { font-size: 13pt; font-weight: 800; color: var(--blue-dark); line-height: 1; }
+        .stat-l { font-size: 6.5pt; font-weight: 700; color: var(--muted); letter-spacing: 0.25px; text-transform: uppercase; margin-top: 2px; }
+
+        /* ═══ Avance ═══ */
+        .avance-top { display: flex; align-items: center; gap: 12px; font-size: 7.5pt; font-weight: 700; margin-bottom: 3px; }
+        .avance-top .ok { color: var(--green); }
+        .avance-top .pend { color: var(--amber); }
+        .avance-top .ok i, .avance-top .pend i { margin-right: 3px; }
+        .avance-top .pct { margin-left: auto; color: var(--blue-dark); font-size: 8.5pt; font-weight: 800; }
+        .barra { width: 100%; height: 9px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 0; }
+        .barra .ok { background: var(--green); height: 100%; border-radius: 999px; }
+
+        /* ═══ Capítulo por localidad ═══ */
+        .chapter { display: flex; align-items: stretch; margin: 0 0 6px; }
+        .chapter-num { background: var(--blue-soft); color: var(--blue-dark); font-size: 9pt; font-weight: 700; padding: 5px 10px; border: 0.4px solid #9CA3AF; }
+        .chapter-name { flex: 1; background: #DCEBF7; color: var(--blue-dark); font-size: 10.5pt; font-weight: 700; padding: 5px 8px; }
+        .chapter-right { background: #EAF3FB; color: var(--muted); font-size: 7.5pt; padding: 6px 6px; }
+
+        table.loc-info { width: 100%; border-collapse: collapse; margin-bottom: 2px; }
+        table.loc-info td { padding: 3px 4px; font-size: 8.5pt; color: var(--ink); vertical-align: middle; }
+        table.loc-info td.lbl { width: 80px; font-size: 7pt; font-weight: 700; color: var(--muted); }
+
+        .disclaimer {
+            margin-top: 10px;
+            border: 0.4px solid #9CA3AF;
+            padding: 6px 8px;
+            text-align: center;
+            font-size: 7pt;
+            text-transform: uppercase;
+            color: var(--ink);
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="rida-app">
+
+        <!-- BARRA SUPERIOR (NO-PRINT) -->
+        <header class="rida-toolbar no-print">
+            <div class="rida-toolbar-inner">
+                <div class="rida-toolbar-brand">
+                    <div class="rida-toolbar-icon"><i class="fa-solid fa-file-pdf"></i></div>
+                    <div>
+                        <h1>Generador RIDA - Vista PDF</h1>
+                        <p>Registro e Informe de Daños y Análisis (Formulario Oficial)</p>
+                    </div>
+                </div>
+                <div class="rida-zoom">
+                    <button type="button" @click="zoomOut" title="Reducir"><i class="fa-solid fa-minus"></i></button>
+                    <span>{{ Math.round(zoomLevel * 100) }}%</span>
+                    <button type="button" @click="zoomIn" title="Aumentar"><i class="fa-solid fa-plus"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <div class="doc-stage">
+            <div id="pdf-container" class="rida-doc" :style="{ transform: `scale(${zoomLevel})` }">
+
+                <!-- ═══════ HOJA 1: PORTADA + INFORMACIÓN GENERAL ═══════ -->
+                <section class="page-sheet" id="rida-page1-sheet">
+                    <div class="page-content" id="rida-page1-body">
+                        <div class="sheet-head rida-sheet-header">
+                            <div class="sheet-logos sheet-logos--cover">
+                                <img src="__BASE_URL__images/logo1.png" alt="Logo 1">
+                                <img class="mid" src="__BASE_URL__images/logo2.png" alt="Logo 2">
+                                <img src="__BASE_URL__images/logo3.png" alt="Logo 3">
+                            </div>
+                        </div>
+
+                        <div class="cover">
+                            <div>
+                                <h1>Formulario RIDA</h1>
+                                <p>Empadronamiento de familias damnificadas y necesidades</p>
+                            </div>
+                            <div class="code-chip">{{ codigo }}</div>
+                        </div>
+
+                        <div class="info-block" style="margin-top: 12px;">
+                            <div class="info-head">
+                                <span>Información general del RIDA</span>
+                            </div>
+                            <div class="info-grid">
+                                <div class="info-tile info-tile--full">
+                                    <div class="info-ico"><i class="fa-solid fa-location-dot"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">Ubicación</div>
+                                        <div class="info-val ubi-line">
+                                            <span class="ubi-item"><span class="ubi-k">Departamento:</span> {{ departamento }}</span>
+                                            <span class="ubi-item"><span class="ubi-k">Provincia:</span> {{ provincia }}</span>
+                                            <span class="ubi-item"><span class="ubi-k">Municipio:</span> {{ municipio }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="info-tile">
+                                    <div class="info-ico"><i class="fa-solid fa-cloud-bolt"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">Tipo de evento</div>
+                                        <div class="info-val">{{ tipoEvento }}</div>
+                                    </div>
+                                </div>
+                                <div class="info-tile">
+                                    <div class="info-ico"><i class="fa-solid fa-calendar-days"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">Fecha y hora</div>
+                                        <div class="info-val">{{ fechaHora }}</div>
+                                    </div>
+                                </div>
+                                <div class="info-tile info-tile--ok">
+                                    <div class="info-ico info-ico--green"><i class="fa-solid fa-circle-check"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">Habilitado en fecha</div>
+                                        <div class="info-val">{{ fechaHabilitacion }}</div>
+                                    </div>
+                                </div>
+                                <div class="info-tile">
+                                    <div class="info-ico"><i class="fa-solid fa-user-tie"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">Alcalde</div>
+                                        <div class="info-val">{{ alcaldeNombre }}</div>
+                                    </div>
+                                </div>
+                                <div class="info-tile info-tile--span2">
+                                    <div class="info-ico"><i class="fa-solid fa-user-shield"></i></div>
+                                    <div class="info-body">
+                                        <div class="info-lbl">UGR</div>
+                                        <div class="info-val">{{ ugrNombre }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="page-foot rida-page-footer">
+                        <span>RIDA {{ codigo }}</span>
+                        <span class="rida-page-counter">Página 1 de 1</span>
+                    </div>
+                </section>
+
+                <!-- ═══════ FLUJO: SECCIONES EMPAQUETADAS EN HOJAS CARTA ═══════ -->
+                <div id="rida-flow-host">
+
+                <div class="flow-blk">
+                    <div class="sec-bar">Resumen general del RIDA</div>
+
+                    <div class="sub">Cifras consolidadas</div>
+                        <div class="stats">
+                            <div class="stat stat--blue">
+                                <div class="stat-ico"><i class="fa-solid fa-people-roof"></i></div>
+                                <div><div class="stat-n">{{ resumen.familias || 0 }}</div><div class="stat-l">Familia damnificada</div></div>
+                            </div>
+                            <div class="stat stat--blue">
+                                <div class="stat-ico"><i class="fa-solid fa-users"></i></div>
+                                <div><div class="stat-n">{{ resumen.integrantes || 0 }}</div><div class="stat-l">Población damnificada</div></div>
+                            </div>
+                            <div class="stat stat--teal">
+                                <div class="stat-ico"><i class="fa-solid fa-people-arrows"></i></div>
+                                <div><div class="stat-n">{{ promedioIntegrantes }}</div><div class="stat-l">Prom. integrantes / familia</div></div>
+                            </div>
+                            <div class="stat stat--amber">
+                                <div class="stat-ico"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                                <div><div class="stat-n">{{ resumen.necesidades?.total || 0 }}</div><div class="stat-l">Necesidades</div></div>
+                            </div>
+                        </div>
+                </div>
+
+                <div class="flow-blk">
+                        <div class="sub">Cuadro de localidades del RIDA</div>
+                        <table class="data">
+                            <thead>
+                                <tr>
+                                    <th class="c">#</th>
+                                    <th class="c">Tipo localidad</th>
+                                    <th>Nombre localidad</th>
+                                    <th class="c">Familias</th>
+                                    <th class="c">Integrantes</th>
+                                    <th class="c">Promedio<br>integrantes</th>
+                                    <th class="c">Máximo<br>integrantes</th>
+                                    <th class="c">Mínimo<br>integrantes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(f, i) in formularios" :key="'loc-' + i">
+                                    <td class="c b">{{ i + 1 }}</td>
+                                    <td class="c">{{ f.localidad?.tipoLocalidad || '—' }}</td>
+                                    <td>{{ nombreLocalidad(f) }}</td>
+                                    <td class="c b">{{ f.familias || 0 }}</td>
+                                    <td class="c b">{{ f.integrantes || 0 }}</td>
+                                    <td class="c">{{ fmtProm(f.integrantesPorFamilia?.promedio) }}</td>
+                                    <td class="c">{{ f.integrantesPorFamilia?.maximo || 0 }}</td>
+                                    <td class="c">{{ f.integrantesPorFamilia?.minimo || 0 }}</td>
+                                </tr>
+                                <tr v-if="!formularios.length">
+                                    <td colspan="8" class="c">El RIDA todavía no tiene localidades registradas.</td>
+                                </tr>
+                            </tbody>
+                            <tfoot v-if="formularios.length">
+                                <tr class="total">
+                                    <td colspan="3">Total</td>
+                                    <td class="c">{{ totalFamilias }}</td>
+                                    <td class="c">{{ totalIntegrantes }}</td>
+                                    <td class="c">{{ fmtProm(resumen.integrantesPorFamilia?.promedio) }}</td>
+                                    <td class="c">{{ maxGlobalIntegrantes }}</td>
+                                    <td class="c">{{ minGlobalIntegrantes }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                </div>
+
+                <div class="flow-blk">
+                        <div class="sub">Población damnificada por grupo etario</div>
+                        <table class="data pivo" v-if="formularios.length && gruposEtarios.length">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Localidad</th>
+                                    <th class="c" :colspan="gruposEtarios.length">Masculino</th>
+                                    <th class="c" :colspan="gruposEtarios.length">Femenino</th>
+                                    <th class="c" rowspan="2">Total</th>
+                                </tr>
+                                <tr>
+                                    <th v-for="g in gruposEtarios" :key="'pmh-' + g.key" class="c">{{ g.nombre }}</th>
+                                    <th v-for="g in gruposEtarios" :key="'pfh-' + g.key" class="c">{{ g.nombre }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(f, i) in formularios" :key="'pl-' + i">
+                                    <td>{{ nombreLocalidad(f) }}</td>
+                                    <td v-for="g in gruposEtarios" :key="'pvm-' + i + '-' + g.key" class="c">{{ pobVal(f, g.key, 'm') }}</td>
+                                    <td v-for="g in gruposEtarios" :key="'pvf-' + i + '-' + g.key" class="c">{{ pobVal(f, g.key, 'f') }}</td>
+                                    <td class="c b">{{ pobTotalLocalidad(f) }}</td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="total">
+                                    <td>Total general</td>
+                                    <td v-for="g in gruposEtarios" :key="'ptm-' + g.key" class="c">{{ pobTotalColumna(g.key, 'm') }}</td>
+                                    <td v-for="g in gruposEtarios" :key="'ptf-' + g.key" class="c">{{ pobTotalColumna(g.key, 'f') }}</td>
+                                    <td class="c">{{ pobGranTotal }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <div class="vacio" v-else>Sin datos de población por grupo etario.</div>
+                </div>
+
+                <div class="flow-blk">
+                        <div class="sub">Capacidades especiales de la población damnificada por grupo etario</div>
+                        <table class="data pivo" v-if="formularios.length">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2">Localidad</th>
+                                    <th class="c" colspan="2">Gestantes y lactantes</th>
+                                    <th class="c" colspan="2">Discapacidad y enfermedad</th>
+                                    <th class="c" rowspan="2">Total</th>
+                                </tr>
+                                <tr>
+                                    <th class="c">Gestantes</th>
+                                    <th class="c">Lactantes</th>
+                                    <th class="c">Discapacidad</th>
+                                    <th class="c">Enfermedad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(f, i) in formularios" :key="'cl-' + i">
+                                    <td>{{ nombreLocalidad(f) }}</td>
+                                    <td class="c">{{ capVal(f, 'gestantes') }}</td>
+                                    <td class="c">{{ capVal(f, 'lactantes') }}</td>
+                                    <td class="c">{{ capVal(f, 'discapacidad') }}</td>
+                                    <td class="c">{{ capVal(f, 'enfermedad') }}</td>
+                                    <td class="c b">{{ capTotalLocalidad(f) }}</td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="total">
+                                    <td>Total general</td>
+                                    <td class="c">{{ capTotalColumna('gestantes') }}</td>
+                                    <td class="c">{{ capTotalColumna('lactantes') }}</td>
+                                    <td class="c">{{ capTotalColumna('discapacidad') }}</td>
+                                    <td class="c">{{ capTotalColumna('enfermedad') }}</td>
+                                    <td class="c">{{ capGranTotal }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <div class="vacio" v-else>Sin capacidades especiales registradas.</div>
+                </div>
+
+                <div class="flow-blk">
+                        <div class="sub">Necesidades por categoría de ayuda</div>
+                        <table class="data pivo" v-if="formularios.length && catsResumen.length">
+                            <thead>
+                                <tr>
+                                    <th>Localidad</th>
+                                    <th v-for="c in catsResumen" :key="'nc-' + c.cat" class="c">{{ c.cat }}</th>
+                                    <th class="c">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(f, i) in formularios" :key="'nl-' + i">
+                                    <td>{{ nombreLocalidad(f) }}</td>
+                                    <td v-for="c in catsResumen" :key="'nvm-' + i + '-' + c.cat" class="c">{{ necVal(f, c.cat) }}</td>
+                                    <td class="c b">{{ necTotalLocalidad(f) }}</td>
+                                </tr>
+                            </tbody>
+                            <tfoot>
+                                <tr class="total">
+                                    <td>Total general</td>
+                                    <td v-for="c in catsResumen" :key="'ntm-' + c.cat" class="c">{{ necTotalColumna(c.cat) }}</td>
+                                    <td class="c">{{ totalNecesidadesReg }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <div class="vacio" v-else>Sin necesidades registradas por las familias.</div>
+                </div>
+
+                <div class="flow-blk blk-nueva-hoja">
+                    <div class="sec-bar">Padrón nominal de integrantes</div>
+                        <table class="data pivo padron" v-if="padronPersonas.length">
+                            <thead>
+                                <tr>
+                                    <th class="c">#</th>
+                                    <th>Localidad</th>
+                                    <th class="c">Documento</th>
+                                    <th>Parentesco</th>
+                                    <th class="c">Sexo</th>
+                                    <th class="c">Nac.</th>
+                                    <th class="c">Edad</th>
+                                    <th>Discapacidad</th>
+                                    <th>Enfermedad</th>
+                                    <th class="c">Gestantes<br>(semanas)</th>
+                                    <th class="c">Lactantes<br>(meses)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(r, i) in padronPersonas" :key="'pr-' + i">
+                                    <td class="c">{{ i + 1 }}</td>
+                                    <td>{{ r.loc }}</td>
+                                    <td class="c">{{ cell(r.p.numeroDocumento) }}</td>
+                                    <td>{{ cell(r.p.parentescoNombre) }}</td>
+                                    <td class="c">{{ cell(r.p.sexo) }}</td>
+                                    <td class="c">{{ fechaCorta(r.p.fechaNacimiento) }}</td>
+                                    <td class="c">{{ cell(r.p.edad) }}</td>
+                                    <td>{{ cell(r.p.discapacidadNombre) }}</td>
+                                    <td>{{ cell(r.p.enfermedadNombre) }}</td>
+                                    <td class="c">{{ cell(r.p.gestanteSemanas) }}</td>
+                                    <td class="c">{{ cell(r.p.lactanteMeses) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="vacio" v-else>Sin padrón de integrantes disponible.</div>
+                </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Datos RIDA inyectados por SINAGER-SAT
+        const initialJsonSample = __RIDA_DATA_JSON__;
+
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        createApp({
+            setup() {
+                const ridaData = ref(initialJsonSample);
+                const ridaIntegrantes = ref(__RIDA_INTEGRANTES_JSON__);
+                const zoomLevel = ref(0.95);
+                const isGeneratingPdf = ref(false);
+
+                const zoomIn = () => { if (zoomLevel.value < 1.4) zoomLevel.value += 0.05; };
+                const zoomOut = () => { if (zoomLevel.value > 0.5) zoomLevel.value -= 0.05; };
+
+                const data = computed(() => ridaData.value?.data || {});
+                const evento = computed(() => data.value.evento || {});
+                const edan = computed(() => data.value.edan || {});
+                const resumen = computed(() => data.value.resumen || {});
+                const formularios = computed(() => Array.isArray(data.value.formularios) ? data.value.formularios : []);
+
+                const codigo = computed(() => evento.value.codigo || ('#' + (evento.value.idEventoRida ?? '')));
+                const totalPaginas = computed(() => 1 + formularios.value.length);
+
+                const usuario = (o) => (o && (o.nombre || o.usuario)) ? (o.nombre || o.usuario) : '—';
+
+                const fechaCorta = (f) => {
+                    if (!f) return '—';
+                    const solo = String(f).split('T')[0];
+                    const p = solo.split('-');
+                    return p.length === 3 ? (p[2] + '/' + p[1] + '/' + p[0]) : solo;
+                };
+                const fechaHoraFmt = (f, h) => {
+                    const base = fechaCorta(f);
+                    if (!h) return base;
+                    const hm = String(h).slice(0, 5);
+                    return hm ? (base + '  ' + hm) : base;
+                };
+
+                const ubicacion = computed(() => {
+                    const e = edan.value;
+                    const partes = [e.municipio?.nombre, e.provincia?.nombre, e.departamento?.nombre].filter(Boolean);
+                    return partes.length ? partes.join(' · ') : '—';
+                });
+                const departamento = computed(() => edan.value.departamento?.nombre || '—');
+                const provincia = computed(() => edan.value.provincia?.nombre || '—');
+                const municipio = computed(() => edan.value.municipio?.nombre || '—');
+                const tipoEvento = computed(() => edan.value.tipoEvento?.nombre || '—');
+                const fechaHora = computed(() => fechaHoraFmt(edan.value.fechaEvento, edan.value.horaEvento));
+                const ugrNombre = computed(() => usuario(edan.value.ugr));
+                const alcaldeNombre = computed(() => usuario(edan.value.alcalde));
+                const fechaHabilitacion = computed(() => fechaCorta(evento.value.fechaHabilitacion));
+
+                const promedioIntegrantes = computed(() => {
+                    const p = resumen.value.integrantesPorFamilia?.promedio;
+                    return (p === null || p === undefined) ? 0 : Math.ceil(Number(p) || 0);
+                });
+                const fmtProm = (v) => String(Math.ceil(Number(v) || 0));
+                const maxGlobalIntegrantes = computed(() => formularios.value.reduce((a, f) => Math.max(a, Number(f.integrantesPorFamilia?.maximo) || 0), 0));
+                const minGlobalIntegrantes = computed(() => {
+                    const vals = formularios.value.map((f) => Number(f.integrantesPorFamilia?.minimo) || 0);
+                    return vals.length ? Math.min.apply(null, vals) : 0;
+                });
+                const pctAvance = computed(() => {
+                    const ne = resumen.value.necesidades || {};
+                    const c = ne.completadas || 0;
+                    const p = ne.pendientes || 0;
+                    const total = c + p;
+                    return total > 0 ? Math.round((c / total) * 100) : 0;
+                });
+
+                const sumaGrupos = (lista, clave) => (lista || []).reduce((a, g) => a + (Number(g[clave]) || 0), 0);
+                const sumaCapacidades = (lista, clave) => (lista || []).reduce((a, g) => {
+                    if (clave === 'gestantes' || clave === 'lactantes') return a + (Number(g[clave]) || 0);
+                    return a + (Number(g[clave]?.total) || 0);
+                }, 0);
+
+                const catNombre = (c) => String(
+                    (c && (c.nombre || c.categoriaNombre || c.categoria))
+                    || (c && c.idCategoria != null ? 'Categoría #' + c.idCategoria : 'Sin categoría')
+                );
+                const catsAgregadas = (familias) => {
+                    const mapa = new Map();
+                    for (const f of (familias || [])) {
+                        const catsHogar = new Set((f.porCategoria || []).map(catNombre));
+                        for (const nombre of catsHogar) {
+                            const reg = mapa.get(nombre) || { cat: nombre, familias: 0 };
+                            reg.familias += 1;
+                            mapa.set(nombre, reg);
+                        }
+                    }
+                    return Array.from(mapa.values()).sort((a, b) => b.familias - a.familias || a.cat.localeCompare(b.cat));
+                };
+                const catsResumen = computed(() => {
+                    const todos = [];
+                    for (const f of formularios.value) {
+                        for (const nf of (f.necesidadesPorFamilia || [])) todos.push(nf);
+                    }
+                    return catsAgregadas(todos);
+                });
+                const totalFamiliasCats = computed(() => catsResumen.value.reduce((a, c) => a + (Number(c.familias) || 0), 0));
+                const catsLocal = (f) => catsAgregadas(f.necesidadesPorFamilia || []);
+
+                const nombreLocalidad = (f) => f?.localidad?.localidad || ('Localidad #' + (f?.idEdanLocalidad ?? '—'));
+
+                const integrantesData = computed(() => ridaIntegrantes.value?.data || null);
+                const cell = (v) => (v === null || v === undefined || v === '') ? '—' : v;
+                const padronPersonas = computed(() => {
+                    const d = integrantesData.value;
+                    const locs = Array.isArray(d && d.localidades) ? d.localidades : [];
+                    const filas = [];
+                    for (const loc of locs) {
+                        const nombre = loc.localidad || 'Localidad sin nombre';
+                        for (const p of (Array.isArray(loc.personas) ? loc.personas : [])) {
+                            filas.push({ loc: nombre, p });
+                        }
+                    }
+                    return filas;
+                });
+
+                const gruposEtarios = computed(() => {
+                    const orden = [];
+                    const vistos = new Set();
+                    const agregar = (g) => {
+                        const key = g.grupo || g.nombre;
+                        if (!key || vistos.has(key)) return;
+                        vistos.add(key);
+                        orden.push({ key, nombre: g.nombre || g.grupo });
+                    };
+                    for (const g of (resumen.value.poblacionPorGrupoEtario || [])) agregar(g);
+                    for (const f of formularios.value) {
+                        for (const g of (f.poblacionPorGrupoEtario || [])) agregar(g);
+                    }
+                    return orden;
+                });
+                const pobVal = (f, key, sexo) => {
+                    const g = (f.poblacionPorGrupoEtario || []).find((x) => (x.grupo || x.nombre) === key);
+                    if (!g) return 0;
+                    return Number(g[sexo]) || 0;
+                };
+                const pobTotalLocalidad = (f) => gruposEtarios.value.reduce((a, g) => a + pobVal(f, g.key, 'm') + pobVal(f, g.key, 'f'), 0);
+                const pobTotalColumna = (key, sexo) => formularios.value.reduce((a, f) => a + pobVal(f, key, sexo), 0);
+                const pobGranTotal = computed(() => formularios.value.reduce((a, f) => a + pobTotalLocalidad(f), 0));
+
+                const capVal = (f, clave) => (f.capacidadesEspecialesPorGrupoEtario || []).reduce((a, g) => {
+                    if (clave === 'gestantes' || clave === 'lactantes') return a + (Number(g[clave]) || 0);
+                    return a + (Number(g[clave]?.total) || 0);
+                }, 0);
+                const capTotalLocalidad = (f) => ['gestantes', 'lactantes', 'discapacidad', 'enfermedad'].reduce((a, c) => a + capVal(f, c), 0);
+                const capTotalColumna = (clave) => formularios.value.reduce((a, f) => a + capVal(f, clave), 0);
+                const capGranTotal = computed(() => formularios.value.reduce((a, f) => a + capTotalLocalidad(f), 0));
+
+                const necCat = (nf) => (nf.porCategoria || []).map(catNombre);
+                const necVal = (f, cat) => (f.necesidadesPorFamilia || []).reduce((a, nf) => {
+                    let n = 0;
+                    for (const c of (nf.porCategoria || [])) {
+                        if (catNombre(c) === cat) n += (Number(c.nNecesidades) || 1);
+                    }
+                    return a + n;
+                }, 0);
+                const necTotalLocalidad = (f) => catsResumen.value.reduce((a, c) => a + necVal(f, c.cat), 0);
+                const necTotalColumna = (cat) => formularios.value.reduce((a, f) => a + necVal(f, cat), 0);
+                const totalNecesidadesReg = computed(() => formularios.value.reduce((a, f) => a + necTotalLocalidad(f), 0));
+
+                const estadoClase = (nombre) => {
+                    const n = String(nombre || '').toLowerCase();
+                    if (n.includes('complet') || n.includes('valid') || n.includes('aprob') || n.includes('habilit')) return 'pill--ok';
+                    if (n.includes('pend') || n.includes('proceso') || n.includes('borrador')) return 'pill--pend';
+                    return 'pill--off';
+                };
+
+                const totalFamilias = computed(() => formularios.value.reduce((a, f) => a + (Number(f.familias) || 0), 0));
+                const totalIntegrantes = computed(() => formularios.value.reduce((a, f) => a + (Number(f.integrantes) || 0), 0));
+                const totalNecesidades = computed(() => formularios.value.reduce((a, f) => a + (Number(f.necesidades?.total) || 0), 0));
+
+                window.__edanPdfReady = false;
+
+                const waitForAssets = async () => {
+                    const timeout = (ms) => new Promise((r) => setTimeout(r, ms));
+                    if (document.fonts?.ready) { try { await Promise.race([document.fonts.ready, timeout(4000)]); } catch (e) { } }
+                    const imgs = Array.from(document.images);
+                    await Promise.all(imgs.map((i) => {
+                        if (!i.decode) return Promise.resolve();
+                        try { return Promise.race([i.decode(), timeout(4000)]); } catch (e) { return Promise.resolve(); }
+                    }));
+                };
+
+                const MM_TO_PX = 96 / 25.4;
+                const PAGE_MM = 279.4;
+                const PAD_T_MM = 8;
+                const PAD_B_MM = 8;
+                const SAFE_PX = 6;
+                const OVERFLOW_TOL = 2;
+                const BOTTOM_SAFE_PX = 10;
+
+                const sheetHeaderHtml = `
+                    <div class="sheet-head rida-sheet-header">
+                        <div class="sheet-logos">
+                            <img src="__BASE_URL__images/logo1.png" alt="Logo 1">
+                            <img class="mid" src="__BASE_URL__images/logo2.png" alt="Logo 2">
+                            <img src="__BASE_URL__images/logo3.png" alt="Logo 3">
+                        </div>
+                    </div>`;
+                const sheetFooterHtml = (code) => `
+                    <div class="page-foot rida-page-footer">
+                        <span>RIDA ${code}</span>
+                        <span class="rida-page-counter">Página 1 de 1</span>
+                    </div>`;
+
+                let flowBlocksSnapshot = null;
+                let flowPaginated = false;
+                let paginateRunning = false;
+
+                const paginateFlow = () => {
+                    if (paginateRunning) return;
+                    paginateRunning = true;
+                    window.__edanPdfReady = false;
+                    try {
+                        const container = document.getElementById('pdf-container');
+                        const host = document.getElementById('rida-flow-host');
+                        const page1 = document.getElementById('rida-page1-sheet');
+                        const page1Body = document.getElementById('rida-page1-body');
+                        if (!container || !host || !page1 || !page1Body) return;
+
+                        container.querySelectorAll('.rida-dyn-page').forEach((p) => p.remove());
+                        host.style.display = 'block';
+                        if (flowBlocksSnapshot) {
+                            const hdr = page1Body.querySelector('.rida-sheet-header');
+                            Array.from(page1Body.children).filter((el) => el !== hdr).forEach((el) => el.remove());
+                            flowBlocksSnapshot.forEach((b) => {
+                                if (b.container === 'page1') page1Body.appendChild(b.el);
+                                else host.appendChild(b.el);
+                            });
+                        } else {
+                            flowBlocksSnapshot = Array.from(page1Body.children)
+                                .filter((el) => !el.classList.contains('rida-sheet-header'))
+                                .map((el) => ({ el, container: 'page1' }))
+                                .concat(Array.from(host.children).map((el) => ({ el, container: 'flow' })));
+                        }
+
+                        page1.style.height = '279.4mm';
+
+                        const code = codigo.value || 'S/C';
+
+                        const makeSheet = (secs) => {
+                            const sheet = document.createElement('div');
+                            sheet.className = 'page-sheet rida-dyn-page';
+                            sheet.style.pageBreakAfter = 'always';
+                            sheet.insertAdjacentHTML('beforeend', sheetHeaderHtml);
+                            const content = document.createElement('div');
+                            content.className = 'page-content';
+                            secs.forEach((sec) => content.appendChild(sec));
+                            sheet.appendChild(content);
+                            sheet.insertAdjacentHTML('beforeend', sheetFooterHtml(code));
+                            return { sheet, content };
+                        };
+
+                        const measure = (el) => {
+                            if (!el) return 0;
+                            const cs = getComputedStyle(el);
+                            return el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+                        };
+
+                        const probe = makeSheet([]);
+                        probe.sheet.style.cssText += ';position:absolute;visibility:hidden;left:-99999px;top:0;pointer-events:none;';
+                        document.body.appendChild(probe.sheet);
+                        let availPx = probe.content.clientHeight;
+                        if (!availPx || availPx < 200) {
+                            const full = Math.floor(PAGE_MM * MM_TO_PX);
+                            const pad = Math.floor((PAD_T_MM + PAD_B_MM) * MM_TO_PX);
+                            const headerH = probe.sheet.firstElementChild?.offsetHeight || 80;
+                            const footerH = probe.sheet.querySelector('.rida-page-footer')?.offsetHeight || 60;
+                            availPx = full - pad - headerH - footerH;
+                        }
+                        availPx = Math.max(200, availPx - SAFE_PX - BOTTOM_SAFE_PX);
+                        document.body.removeChild(probe.sheet);
+
+                        // Divide una tabla (o el elemento con tabla más larga) moviendo filas a una copia,
+                        // conservando los encabezados (thead) en cada parte y el pie (tfoot) solo en la última.
+                        const splitSection = (sec) => {
+                            if (measure(sec) <= availPx) return [sec];
+                            const tables = Array.from(sec.querySelectorAll('table'));
+                            if (sec.tagName === 'TABLE') tables.unshift(sec);
+                            let targetIdx = -1;
+                            let maxRows = 1;
+                            tables.forEach((t, i) => {
+                                const n = t.tBodies[0]?.rows.length || 0;
+                                if (n > maxRows) { maxRows = n; targetIdx = i; }
+                            });
+                            if (targetIdx === -1) {
+                                sec.style.pageBreakInside = 'auto';
+                                sec.style.breakInside = 'auto';
+                                return [sec];
+                            }
+                            const table = tables[targetIdx];
+                            const tbody = table.tBodies[0];
+                            const foot = table.tFoot;
+                            if (foot) foot.remove();
+                            const cont = sec.cloneNode(true);
+                            const cloneTable = cont.tagName === 'TABLE' ? cont : cont.querySelectorAll('table')[targetIdx];
+                            const targetBody = cloneTable.tBodies[0];
+                            if (cloneTable.tFoot) cloneTable.tFoot.remove();
+                            targetBody.innerHTML = '';
+                            while (tbody.rows.length > 1 && measure(sec) > availPx) {
+                                const lastRow = tbody.rows[tbody.rows.length - 1];
+                                tbody.removeChild(lastRow);
+                                targetBody.insertBefore(lastRow, targetBody.firstChild);
+                            }
+                            if (targetBody.rows.length === 0) {
+                                if (foot) table.appendChild(foot);
+                                sec.style.pageBreakInside = 'auto';
+                                sec.style.breakInside = 'auto';
+                                return [sec];
+                            }
+                            // La continuación conserva el título con el sufijo "- Continuación"
+                            if (cont !== cloneTable) {
+                                const titulos = cont.querySelectorAll('.sub, .sec, .sec-bar, .chapter-name');
+                                const titulo = titulos.length ? titulos[titulos.length - 1] : null;
+                                if (titulo) titulo.textContent = titulo.textContent.trim() + ' - Continuación';
+                            }
+                            const pieces = [sec, ...splitSection(cont)];
+                            if (foot) {
+                                const last = pieces[pieces.length - 1];
+                                const lastTable = last.tagName === 'TABLE' ? last : last.querySelector('table');
+                                if (lastTable) lastTable.appendChild(foot); else last.appendChild(foot);
+                            }
+                            return pieces;
+                        };
+
+                        const sections = flowBlocksSnapshot.filter((b) => (b.el.offsetHeight || 0) > 0);
+                        if (!sections.length) {
+                            page1.style.pageBreakAfter = 'auto';
+                            host.style.display = 'none';
+                            flowPaginated = false;
+                            return;
+                        }
+
+                        // Empaquetado avaro: cada elemento (tabla, título, etc.) se coloca tal cual;
+                        // si no cabe en el espacio restante pasa a la hoja siguiente.
+                        const used = new Set();
+                        const pages = [];
+                        let cur = [];
+                        let curH = 0;
+                        const flush = () => { if (cur.length) { pages.push(cur); cur = []; curH = 0; } };
+
+                        for (const entry of sections) {
+                            const el = entry.el;
+                            if (el.classList && el.classList.contains('blk-nueva-hoja')) flush();
+                            const h = measure(el);
+                            if (h <= availPx) {
+                                if (cur.length && curH + h > availPx) flush();
+                                cur.push(el);
+                                used.add(el);
+                                curH += h;
+                            } else {
+                                flush();
+                                const pieces = splitSection(el.cloneNode(true));
+                                for (const piece of pieces) {
+                                    const ph = measure(piece);
+                                    if (cur.length && curH + ph > availPx) flush();
+                                    cur.push(piece);
+                                    used.add(piece);
+                                    curH += ph;
+                                }
+                                curH = availPx;
+                            }
+                        }
+                        flush();
+
+                        const headerEl = page1Body.querySelector('.rida-sheet-header');
+                        Array.from(page1Body.children)
+                            .filter((el) => el !== headerEl)
+                            .forEach((el) => el.remove());
+
+                        const allSheets = [{ content: page1Body, sheet: page1 }];
+                        let lastInserted = page1;
+                        pages.forEach((group, idx) => {
+                            if (idx === 0) {
+                                group.forEach((sec) => page1Body.appendChild(sec));
+                            } else {
+                                const s = makeSheet(group);
+                                lastInserted.insertAdjacentElement('afterend', s.sheet);
+                                lastInserted = s.sheet;
+                                allSheets.push(s);
+                            }
+                        });
+
+                        [...page1Body.children].forEach((el) => { if (el !== headerEl && !used.has(el)) el.remove(); });
+                        [...host.children].forEach((el) => { if (!used.has(el)) el.remove(); });
+
+                        // Reparación: ninguna hoja puede desbordar. Si hay varios elementos, el último
+                        // pasa a la hoja siguiente; si hay uno solo (una tabla), se divide conservando encabezados.
+                        let repaired = true;
+                        let guard = 0;
+                        while (repaired && guard < 40) {
+                            repaired = false;
+                            guard++;
+                            for (let i = 0; i < allSheets.length; i++) {
+                                const content = allSheets[i].content;
+                                if (content.scrollHeight <= content.clientHeight + OVERFLOW_TOL) continue;
+                                if (content.children.length > 1) {
+                                    const moved = content.lastElementChild;
+                                    let target = allSheets[i + 1];
+                                    if (!target) {
+                                        target = makeSheet([]);
+                                        allSheets[i].sheet.insertAdjacentElement('afterend', target.sheet);
+                                        allSheets.splice(i + 1, 0, target);
+                                    }
+                                    target.content.insertBefore(moved, target.content.firstChild);
+                                    repaired = true;
+                                } else if (content.children.length === 1) {
+                                    const only = content.firstElementChild;
+                                    if (!only) continue;
+                                    const pieces = splitSection(only);
+                                    if (pieces.length > 1) {
+                                        content.innerHTML = '';
+                                        content.appendChild(pieces[0]);
+                                        let insertAfter = allSheets[i].sheet;
+                                        for (let k = 1; k < pieces.length; k++) {
+                                            const ns = makeSheet([]);
+                                            ns.content.appendChild(pieces[k]);
+                                            insertAfter.insertAdjacentElement('afterend', ns.sheet);
+                                            insertAfter = ns.sheet;
+                                            allSheets.splice(i + k, 0, ns);
+                                        }
+                                        repaired = true;
+                                    } else {
+                                        only.style.pageBreakInside = 'auto';
+                                        only.style.breakInside = 'auto';
+                                    }
+                                }
+                            }
+                        }
+
+                        if (allSheets.length > 1) {
+                            page1.style.pageBreakAfter = 'always';
+                            allSheets[allSheets.length - 1].sheet.style.pageBreakAfter = 'auto';
+                        } else {
+                            page1.style.pageBreakAfter = 'auto';
+                        }
+
+                        const totalPages = allSheets.length;
+                        allSheets.forEach((s, i) => {
+                            const counter = s.sheet.querySelector('.rida-page-counter');
+                            if (counter) counter.textContent = `Página ${i + 1} de ${totalPages}`;
+                        });
+
+                        host.style.display = 'none';
+                        flowPaginated = true;
+                        window.__edanPdfReady = true;
+                    } finally {
+                        paginateRunning = false;
+                    }
+                };
+
+                const descargarPdf = async () => {
+                    isGeneratingPdf.value = true;
+                    let originalTransform = '';
+                    try {
+                        await waitForAssets();
+                        await new Promise((r) => requestAnimationFrame(r));
+                        paginateFlow();
+                        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                        // html2canvas no compensa el scroll de contenedores anidados (.doc-stage):
+                        // si la vista está desplazada, el canvas arranca a mitad del documento
+                        // y el PDF "empieza en la hoja 3". Se lleva todo al inicio antes de capturar.
+                        const stage = document.querySelector('.doc-stage');
+                        if (stage) stage.scrollTop = 0;
+                        document.documentElement.scrollTop = 0;
+                        window.scrollTo(0, 0);
+                        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                        const element = document.getElementById('pdf-container');
+                        originalTransform = element.style.transform;
+                        element.style.transform = 'none';
+                        element.classList.add('is-exporting');
+                        const nombre = 'RIDA_' + String(codigo.value || 'evento').replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') + '.pdf';
+                        const opt = {
+                            margin: 0,
+                            filename: nombre,
+                            image: { type: 'jpeg', quality: 0.98 },
+                            html2canvas: { scale: 2, useCORS: true, logging: false },
+                            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
+                            pagebreak: { mode: [], avoid: ['tr'] }
+                        };
+                        await html2pdf().set(opt).from(element).save();
+                    } catch (err) {
+                        console.error('PDF Generation Error:', err);
+                    } finally {
+                        const el = document.getElementById('pdf-container');
+                        if (el) {
+                            el.classList.remove('is-exporting');
+                            el.style.transform = originalTransform;
+                        }
+                        isGeneratingPdf.value = false;
+                    }
+                };
+
+                window.__edanDownloadPDF = descargarPdf;
+                window.__edanIsGenerating = isGeneratingPdf;
+
+                onMounted(() => {
+                    nextTick(() => { paginateFlow(); });
+                    if (document.fonts?.ready) document.fonts.ready.then(() => paginateFlow());
+                    window.addEventListener('load', paginateFlow);
+                    window.addEventListener('resize', () => { if (flowPaginated && !isGeneratingPdf.value) paginateFlow(); });
+                });
+
+                return {
+                    ridaData,
+                    zoomLevel,
+                    zoomIn,
+                    zoomOut,
+                    isGeneratingPdf,
+                    evento,
+                    edan,
+                    resumen,
+                    formularios,
+                    codigo,
+                    totalPaginas,
+                    usuario,
+                    ubicacion,
+                    departamento,
+                    provincia,
+                    municipio,
+                    tipoEvento,
+                    fechaHora,
+                    ugrNombre,
+                    alcaldeNombre,
+                    fechaHabilitacion,
+                    promedioIntegrantes,
+                    fmtProm,
+                    maxGlobalIntegrantes,
+                    minGlobalIntegrantes,
+                    pctAvance,
+                    sumaGrupos,
+                    sumaCapacidades,
+                    catsResumen,
+                    totalFamiliasCats,
+                    catsLocal,
+                    nombreLocalidad,
+                    integrantesData,
+                    padronPersonas,
+                    cell,
+                    fechaCorta,
+                    gruposEtarios,
+                    pobVal,
+                    pobTotalLocalidad,
+                    pobTotalColumna,
+                    pobGranTotal,
+                    capVal,
+                    capTotalLocalidad,
+                    capTotalColumna,
+                    capGranTotal,
+                    necVal,
+                    necTotalLocalidad,
+                    necTotalColumna,
+                    totalNecesidadesReg,
+                    estadoClase,
+                    totalFamilias,
+                    totalIntegrantes,
+                    totalNecesidades,
+                    descargarPdf
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

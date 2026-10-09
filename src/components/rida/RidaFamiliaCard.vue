@@ -12,7 +12,8 @@
       <button
         type="button"
         class="rfcard-del"
-        title="Eliminar familia"
+        :disabled="integrantes.length > 0"
+        :title="integrantes.length > 0 ? 'Primero debe eliminar todos los integrantes de esta familia' : 'Eliminar familia'"
         @click="emit('eliminar', familia)"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
@@ -21,7 +22,6 @@
 
     <div class="rfcard-miembros">
       <template v-if="integrantes.length">
-        <RidaAvatarStack :integrantes="integrantes" />
         <span class="rfcard-count">
           {{ integrantes.length }} integrante{{ integrantes.length === 1 ? '' : 's' }}
         </span>
@@ -56,7 +56,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Familia } from '../../types/rida'
-import RidaAvatarStack from './RidaAvatarStack.vue'
 import RidaVulnerabilidadChips from './RidaVulnerabilidadChips.vue'
 
 const props = withDefaults(defineProps<{ familia: Familia; necesidades?: number }>(), {
@@ -231,6 +230,12 @@ function cortoUuid(uuid: string): string {
   box-shadow: 0 4px 10px rgba(220, 38, 38, 0.28);
 }
 .rfcard-del:active { transform: translateY(1px); }
+.rfcard-del:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
 
 .rfcard-miembros {
   display: flex;

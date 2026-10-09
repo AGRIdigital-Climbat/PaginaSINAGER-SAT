@@ -4,12 +4,12 @@
       <div class="pdf-modal">
         <div class="pdf-modal-header">
           <div class="pdf-modal-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
-            <span>Vista previa del EDAN</span>
+            <svg :style="{ color: colorIcono }" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span>{{ titulo }}</span>
             <span class="pdf-modal-sub">{{ nombreArchivo }}</span>
           </div>
           <div class="pdf-modal-actions">
-            <label class="modo-toggle" title="Desactivado (por defecto): muestra todas las secciones completas; las tablas sin datos se rellenan con filas en blanco. Activado: muestra solo las secciones con datos. Aplica a la vista previa y al PDF descargado.">
+            <label v-if="mostrarToggle" class="modo-toggle" title="Desactivado (por defecto): muestra todas las secciones completas; las tablas sin datos se rellenan con filas en blanco. Activado: muestra solo las secciones con datos. Aplica a la vista previa y al PDF descargado.">
               <input type="checkbox" :checked="modoPrueba" @change="toggleModo($event)" />
               <span class="modo-toggle-slider"></span>
               <span class="modo-toggle-label">Mostrar solo secciones con datos</span>
@@ -23,7 +23,11 @@
           </div>
         </div>
         <div class="pdf-modal-body">
-          <iframe ref="iframeRef" v-if="visible" :srcdoc="html" class="pdf-frame" title="Vista previa del EDAN"></iframe>
+          <iframe v-if="visible && !cargando && html" ref="iframeRef" :srcdoc="html" class="pdf-frame" :title="titulo"></iframe>
+          <div v-else-if="visible" class="pdf-loading" role="status">
+            <div class="spinner-loader"></div>
+            <p class="pdf-loading-text">{{ textoCarga }}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -33,12 +37,27 @@
 <script setup lang="ts">
 import { ref, onBeforeUnmount, watch } from 'vue'
 
-const props = defineProps<{
-  visible: boolean
-  html: string
-  nombreArchivo: string
-  modoPrueba: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    html: string
+    nombreArchivo: string
+    modoPrueba?: boolean
+    titulo?: string
+    mostrarToggle?: boolean
+    colorIcono?: string
+    cargando?: boolean
+    textoCarga?: string
+  }>(),
+  {
+    modoPrueba: false,
+    titulo: 'Vista previa del EDAN',
+    mostrarToggle: true,
+    colorIcono: '#F0552D',
+    cargando: false,
+    textoCarga: 'Preparando documento…'
+  }
+)
 
 const emit = defineEmits<{
   (e: 'cerrar'): void
@@ -172,6 +191,11 @@ onBeforeUnmount(() => {
 .pdf-modal-actions { display: flex; align-items: center; gap: 8px; }
 .pdf-modal-body { flex: 1; overflow: hidden; background: #3a434f; position: relative; }
 .pdf-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+.pdf-loading { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 14px;
+  align-items: center; justify-content: center; color: #e2e8f0; background: #3a434f; }
+.pdf-loading-text { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.2px; }
+.spinner-loader { width: 34px; height: 34px; border: 3px solid rgba(255,255,255,0.25);
+  border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
 
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 8px;
   font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; cursor: pointer; transition: 0.15s; }

@@ -5,9 +5,16 @@
         <div class="rn-head">
           <div>
             <h2 class="rn-title">Necesidades</h2>
-            <p class="rn-sub" v-if="familia">
-              Familia #{{ familia.idFamilia }}<span v-if="jefe"> · {{ jefe }}</span>
-            </p>
+            <div class="rn-ficha" v-if="familia">
+              <span class="rn-ficha-item"><b>Nº de familia:</b> #{{ familia.idFamilia }}</span>
+              <span
+                v-if="familia.idFamiliaOff"
+                class="rn-ficha-item"
+                :title="`Código de la familia: ${familia.idFamiliaOff}`"
+              ><b>Código:</b> {{ cortoUuid(familia.idFamiliaOff) }}</span>
+              <span class="rn-ficha-item"><b>Jefe de hogar:</b> {{ jefe || 'Sin jefe asignado' }}</span>
+              <span class="rn-ficha-item"><b>Localidad:</b> {{ familia.localidadNombre || '—' }}</span>
+            </div>
           </div>
           <button type="button" class="btn-close" @click="cerrar">✕</button>
         </div>
@@ -27,10 +34,10 @@
             <div v-if="!modoForm" class="rn-lista">
               <div class="rn-lista-head">
                 <div>
-                  <h3 class="rn-bloque-title">Necesidades registradas</h3>
+                  <h3 class="rn-bloque-title">Necesidades que la familia requiere</h3>
                   <p class="rn-bloque-sub">
-                    {{ store.necesidades.length }} necesidad{{ store.necesidades.length === 1 ? '' : 'es' }}
-                    registrada{{ store.necesidades.length === 1 ? '' : 's' }} · una por categoría de ayuda
+                    {{ store.necesidades.length }} registrad{{ store.necesidades.length === 1 ? 'a' : 'as' }} ·
+                    una por categoría de ayuda
                   </p>
                 </div>
               </div>
@@ -66,7 +73,7 @@
                     </td>
                   </tr>
                   <tr v-if="!store.necesidades.length">
-                    <td colspan="3" class="rn-empty">Sin necesidades registradas.</td>
+                    <td colspan="3" class="rn-empty">La familia aún no requiere ninguna necesidad registrada.</td>
                   </tr>
                 </tbody>
               </table>
@@ -90,23 +97,16 @@
                     <label class="required">Categoría</label>
                     <select v-model="form.idCategoriaAyuda" class="input">
                       <option :value="null">Seleccionar</option>
-                      <option v-for="c in store.categoriasActivas" :key="c.idCategoriaAyuda" :value="c.idCategoriaAyuda">{{ c.nombre }}</option>
+                      <option
+                        v-for="c in store.categoriasActivas"
+                        :key="c.idCategoriaAyuda"
+                        :value="c.idCategoriaAyuda"
+                        :disabled="categoriasUsadas.has(c.idCategoriaAyuda) && form.idCategoriaAyuda !== c.idCategoriaAyuda"
+                      >{{ c.nombre }}{{ categoriasUsadas.has(c.idCategoriaAyuda) ? ' (ya registrada)' : '' }}</option>
                     </select>
                   </div>
                 </div>
                 <p v-if="formError" class="rn-error">{{ formError }}</p>
-
-                <section v-if="carrito.length" class="rn-seccion">
-                  <h3 class="rn-seccion-title">Pendientes por guardar ({{ carrito.length }})</h3>
-                  <ul class="rn-carrito">
-                    <li v-for="item in carrito" :key="item.key">
-                      <div>
-                        <strong>{{ item.categoriaNombre }}</strong>
-                      </div>
-                      <button type="button" class="btn-remove" title="Quitar" @click="quitarItem(item.key)">✕</button>
-                    </li>
-                  </ul>
-                </section>
               </div>
             </div>
           </template>
@@ -128,17 +128,11 @@
 
           <!-- Modo: nueva / editar necesidad -->
           <template v-else>
-            <button v-if="carrito.length" type="button" class="btn btn-ghost" @click="carrito = []">
-              Vaciar lista
-            </button>
-            <span v-else class="rn-foot-hint">Sin ítems pendientes</span>
+            <span></span>
             <div class="rn-foot-actions">
               <button type="button" class="btn btn-ghost" @click="salirForm">Cancelar</button>
-              <button type="button" class="btn btn-primary" :disabled="!puedeAgregar" :title="!puedeAgregar ? 'Selecciona una categoría' : ''" @click="agregar">
-                {{ editandoId ? 'Guardar cambios' : '+ Agregar a la lista' }}
-              </button>
-              <button v-if="carrito.length" type="button" class="btn btn-success" :disabled="guardandoCarrito" @click="guardarCarrito">
-                {{ guardandoCarrito ? 'Guardando…' : `Guardar (${carrito.length})` }}
+              <button type="button" class="btn btn-primary" :disabled="!puedeAgregar || guardando" :title="!puedeAgregar ? 'Selecciona una categoría' : ''" @click="agregar">
+                {{ guardando ? 'Guardando…' : (editandoId ? 'Guardar cambios' : 'Guardar necesidad') }}
               </button>
             </div>
           </template>
@@ -167,19 +161,11 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const store = useRidaNecesidadesStore()
 const { confirmar } = useConfirm()
 
-interface CarritoItem {
-  key: number
-  idCategoriaAyuda: number
-  categoriaNombre: string
-}
-
-const carrito = ref<CarritoItem[]>([])
 const modoForm = ref(false)
 const editandoId = ref<number | null>(null)
-const guardandoCarrito = ref(false)
+const guardando = ref(false)
 const formError = ref('')
 const aviso = ref('')
-let itemKey = 0
 
 /** Una necesidad es la categoría de ayuda que la familia requiere. */
 const form = reactive<{ idCategoriaAyuda: number | null }>({
@@ -198,6 +184,15 @@ const sinCatalogos = computed(
 
 const puedeAgregar = computed(() => form.idCategoriaAyuda != null)
 
+/** Categorías ya registradas para esta familia (excluye la que se está editando). */
+const categoriasUsadas = computed(() =>
+  new Set(
+    store.necesidades
+      .filter((n) => n.idNecesidad !== editandoId.value)
+      .map((n) => n.idCategoriaAyuda)
+  )
+)
+
 function resetForm() {
   form.idCategoriaAyuda = null
   formError.value = ''
@@ -206,7 +201,6 @@ function resetForm() {
 
 async function inicializar() {
   resetForm()
-  carrito.value = []
   aviso.value = ''
   modoForm.value = false
   await store.cargarCatalogos()
@@ -226,7 +220,7 @@ function cerrar() {
   emit('close')
 }
 
-function agregar() {
+async function agregar() {
   formError.value = ''
   if (!puedeAgregar.value) {
     formError.value = 'Selecciona una categoría.'
@@ -238,16 +232,35 @@ function agregar() {
     return
   }
 
-  carrito.value.push({
-    key: ++itemKey,
-    idCategoriaAyuda: form.idCategoriaAyuda!,
-    categoriaNombre: store.nombreCategoria(form.idCategoriaAyuda)
+  if (!props.familia || guardando.value) return
+  const idCategoria = form.idCategoriaAyuda!
+  if (categoriasUsadas.value.has(idCategoria)) {
+    formError.value = `La familia ya tiene una necesidad de "${store.nombreCategoria(idCategoria)}". Elige otra categoría.`
+    return
+  }
+  guardando.value = true
+  const nombre = store.nombreCategoria(idCategoria)
+  const r = await store.crearNecesidad(props.familia.idFamilia, {
+    idCategoriaAyuda: idCategoria,
+    idFormulario: props.familia.idFormulario
   })
+  guardando.value = false
+  if (!r) {
+    formError.value = store.error || 'No se pudo guardar la necesidad.'
+    return
+  }
+  aviso.value = `Necesidad "${nombre}" guardada.`
   resetForm()
+  modoForm.value = false
+  emit('saved')
 }
 
 async function guardarEdicion() {
   if (!editandoId.value || form.idCategoriaAyuda == null) return
+  if (categoriasUsadas.value.has(form.idCategoriaAyuda)) {
+    formError.value = `La familia ya tiene una necesidad de "${store.nombreCategoria(form.idCategoriaAyuda)}". Elige otra categoría.`
+    return
+  }
   const nombre = store.nombreCategoria(form.idCategoriaAyuda)
   const ok = await store.actualizarNecesidad(editandoId.value, {
     idCategoriaAyuda: form.idCategoriaAyuda
@@ -258,29 +271,6 @@ async function guardarEdicion() {
     modoForm.value = false
     emit('saved')
   }
-}
-
-function quitarItem(key: number) {
-  carrito.value = carrito.value.filter((i) => i.key !== key)
-}
-
-async function guardarCarrito() {
-  if (!props.familia || !carrito.value.length) return
-  guardandoCarrito.value = true
-  formError.value = ''
-  let creadas = 0
-  for (const item of carrito.value) {
-    const r = await store.crearNecesidad(props.familia.idFamilia, {
-      idCategoriaAyuda: item.idCategoriaAyuda,
-      idFormulario: props.familia.idFormulario
-    })
-    if (r) creadas++
-  }
-  guardandoCarrito.value = false
-  carrito.value = []
-  aviso.value = `${creadas} necesidad(es) guardada(s).`
-  emit('saved')
-  modoForm.value = false
 }
 
 function nuevaNecesidad() {
@@ -373,6 +363,18 @@ async function confirmarEliminar(n: Necesidad) {
   color: var(--rida-light);
   margin-top: 2px;
   opacity: 0.9;
+}
+.rn-ficha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--rida-light);
+}
+.rn-ficha-item b {
+  color: var(--white);
+  font-weight: 700;
 }
 .rn-head .btn-close:hover {
   background: rgba(255, 255, 255, 0.3);

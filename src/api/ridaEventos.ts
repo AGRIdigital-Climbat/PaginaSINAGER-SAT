@@ -2,6 +2,7 @@ import { apiV2 } from './config'
 import { toCamelCase, toSnakeCase } from '../utils/camelCase'
 import type {
   CatEstadoEvento,
+  EventoIntegrantes,
   EventoReporte,
   EventoRida,
   LocalidadEvento,
@@ -163,5 +164,16 @@ export const ridaEventosService = {
       params: { id: idEventoRida }
     })
     return toCamelCase(unwrap<any>(data)) as EventoReporte
+  },
+
+  /**
+   * `GET /rida/evento/{identificador}/integrantes` — padrón nominal de
+   * integrantes por localidad (`personas[]` con datos individuales).
+   * El identificador acepta `id_evento_rida` o el código RIDA (contiene `/`).
+   * Endpoint no documentado aún en el OpenAPI v2 cacheado.
+   */
+  async integrantesEvento(identificador: number | string): Promise<EventoIntegrantes> {
+    const { data } = await apiV2.get(`${BASE}/evento/${encodeURIComponent(identificador)}/integrantes`)
+    return toCamelCase(unwrap<any>(data)) as EventoIntegrantes
   }
 }

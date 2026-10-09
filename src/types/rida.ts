@@ -489,3 +489,61 @@ export interface EventoReporte {
   resumen: ReporteSeccion
   formularios: ReporteFormulario[]
 }
+
+/** Una persona del padrón: `data.localidades[].personas[]` de GET /rida/evento/{id}/integrantes. */
+export interface IntegrantePersona {
+  numeroDocumento: string | null
+  tipoDocumento: string | null
+  nombre: string | null
+  apellido: string | null
+  nombreCompleto: string | null
+  sexo: string | null
+  sexoNombre: string | null
+  fechaNacimiento: string | null
+  edad: number | null
+  grupoEtario: string | null
+  grupoEtarioNombre: string | null
+  idParentesco: number | null
+  parentescoNombre: string | null
+  esJefe: boolean
+  idDiscapacidad: number | null
+  discapacidadNombre: string | null
+  idEnfermedad: number | null
+  enfermedadNombre: string | null
+  gestanteSemanas: number | null
+  lactanteMeses: number | null
+}
+
+export interface IntegrantesLocalidad {
+  idEdanLocalidad: number | null
+  idTipoLocalidad: number | null
+  tipoLocalidad: string | null
+  localidad: string | null
+  estadoLocalidad: string | null
+  idFormulario: number | null
+  familias: number
+  integrantes: number
+  personas: IntegrantePersona[]
+}
+
+export interface IntegrantesResumen {
+  nLocalidades: number
+  familias: number
+  integrantes: number
+  masculino: number
+  femenino: number
+  sinSexo: number
+  porGrupoEtario: ReporteGrupoEtario[]
+  conDiscapacidad: number
+  conEnfermedad: number
+  gestantes: number
+  lactantes: number
+}
+
+/** `data` de GET /rida/evento/{identificador}/integrantes (id o código). */
+export interface EventoIntegrantes {
+  evento: ReporteEvento
+  edan: ReporteEdan
+  resumen: IntegrantesResumen
+  localidades: IntegrantesLocalidad[]
+}
