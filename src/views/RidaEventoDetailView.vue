@@ -127,7 +127,7 @@
               type="button"
               class="btn btn-sm btn-primary rida-doc-btn"
               :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
-              :title="docOrigen(d) === 'edan' ? 'Ver documento del EDAN (solo lectura)' : 'Abrir vista previa del PDF'"
+              title="Abrir vista previa del PDF"
               @click="abrirDocumento(d)"
             >
               <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
@@ -135,7 +135,6 @@
               <span>Abrir</span>
             </button>
             <button
-              v-if="docOrigen(d) === 'rida'"
               type="button"
               class="btn btn-sm btn-ghost rida-doc-btn"
               :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
@@ -147,7 +146,7 @@
               <span>Descargar</span>
             </button>
             <button
-              v-if="docFirmaBadge(d).clase === 'sig-ok' && docOrigen(d) === 'rida'"
+              v-if="docFirmaBadge(d).clase === 'sig-ok'"
               type="button"
               class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma"
               title="Ver todas las firmas digitales del documento"
