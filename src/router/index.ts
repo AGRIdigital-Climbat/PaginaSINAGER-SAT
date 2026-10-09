@@ -178,6 +178,14 @@ const router = createRouter({
           props: true
         },
         {
+          // Detalle de "Ayuda humanitaria": mismo detalle del RIDA, pero sin botones
+          // de acción y con el cuerpo principal en blanco.
+          path: 'rida/evento/:id/ayuda-humanitaria',
+          name: 'rida-evento-ayuda-humanitaria',
+          component: () => import('../views/RidaEventoDetailView.vue'),
+          props: true
+        },
+        {
           path: 'rida/formulario/:id',
           name: 'rida-formulario-detalle',
           component: () => import('../views/RidaFormularioDetailView.vue'),

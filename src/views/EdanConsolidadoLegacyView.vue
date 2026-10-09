@@ -632,7 +632,7 @@ import { getEstadoBadgeClass } from '../utils/estados'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { usuariosService } from '../api/usuarios'
-import { repositorioService } from '../api/repositorio'
+import { repositorioService, soloEdan } from '../api/repositorio'
 import { downloadUrl } from '../api/config'
 
 interface PhotoEntry {
@@ -1012,7 +1012,7 @@ async function cargarDocumentos() {
   if (!edan.value?.idEdan) return
   cargandoDocumentos.value = true
   try {
-    documentos.value = await repositorioService.listarDocumentosEdan(edan.value.idEdan)
+    documentos.value = (await repositorioService.listarDocumentosEdan(edan.value.idEdan)).filter(soloEdan)
   } catch {
     documentos.value = []
   } finally {

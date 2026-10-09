@@ -4,7 +4,7 @@
     <section class="rida-hero">
       <div class="hero-top">
         <div class="hero-texto">
-          <h1 class="hero-title">RIDA #{{ id }}</h1>
+          <h1 class="hero-title">{{ modoAyuda ? 'Ayuda humanitaria detalle' : `RIDA #${id}` }}</h1>
           <p class="hero-sub" v-if="evento">
             <span v-if="codigoRida" class="hero-chip">RIDA {{ codigoRida }}</span>
             <span v-if="evento.codigoEdan" class="hero-chip hero-chip-edan">EDAN {{ evento.codigoEdan }}</span>
@@ -12,7 +12,7 @@
         </div>
 
         <button
-          v-if="evento"
+          v-if="!modoAyuda && evento"
           type="button"
           class="btn btn-solicitudes hero-exportar"
           :disabled="exportarCargando"
@@ -25,7 +25,7 @@
       </div>
 
       <!-- ═══════ METADATOS DEL EVENTO ═══════ -->
-      <dl class="hero-meta" v-if="evento">
+      <dl class="hero-meta" v-if="evento && !modoAyuda">
         <div class="hero-meta-item">
           <dt>Tipo de evento</dt>
           <dd>{{ evento.tipoEvento?.nombre || '—' }}</dd>
@@ -49,7 +49,7 @@
       </dl>
 
       <!-- ═══════ FASES DE ATENCIÓN ═══════ -->
-      <nav class="rida-fases" aria-label="Fases de atención del RIDA">
+      <nav v-if="!modoAyuda" class="rida-fases" aria-label="Fases de atención del RIDA">
         <span class="rida-fases-label">Crear solicitud a:</span>
         <button
           v-for="f in fases"
@@ -58,7 +58,7 @@
           class="rida-fase"
           :class="{ active: fase === f.id }"
           :aria-pressed="fase === f.id"
-          @click="fase = f.id"
+          @click="onClickFase(f.id)"
         >
           {{ f.label }}
         </button>
@@ -81,7 +81,7 @@
     <section v-if="evento" class="rida-docs-franja">
       <div class="rida-docs-franja-head">
         <div class="rida-docs-franja-titulos">
-          <h2>Documentación del EDAN y RIDA para verificación y respaldo</h2>
+          <h2>{{ modoAyuda ? 'Documentación de respaldo para la solicitud de ayuda humanitaria para el municipio' : 'Documentación del EDAN y RIDA para verificación y respaldo' }}</h2>
         </div>
         <span class="rida-count-badge">{{ documentos.length }}</span>
       </div>
@@ -125,13 +125,14 @@
               type="button"
               class="btn btn-sm btn-primary rida-doc-btn"
               :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
-              title="Abrir vista previa del PDF"
+              :title="docOrigen(d) === 'edan' ? 'Ver documento del EDAN (solo lectura)' : 'Abrir vista previa del PDF'"
               @click="abrirDocumento(d)"
             >
               <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
               <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             </button>
             <button
+              v-if="docOrigen(d) === 'rida'"
               type="button"
               class="btn btn-sm btn-ghost rida-doc-btn"
               :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
@@ -142,7 +143,7 @@
               <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             </button>
             <button
-              v-if="docFirmaBadge(d).clase === 'sig-ok'"
+              v-if="docFirmaBadge(d).clase === 'sig-ok' && docOrigen(d) === 'rida'"
               type="button"
               class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma"
               title="Ver todas las firmas digitales del documento"
@@ -155,6 +156,8 @@
       </div>
     </section>
 
+    <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
+    <template v-if="!modoAyuda">
     <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
     <div class="rida-seccion" v-if="evento && localidades.length">
       <div class="rida-seccion-texto">
@@ -284,6 +287,7 @@
       @close="exportarModalAbierto = false"
       @descargar="descargarExportar"
     />
+    </template>
 
     <!-- ═══════ Modal información de la firma digital ═══════ -->
     <div v-if="firmaInfo" class="firma-overlay" @click.self="firmaInfo = null">
@@ -332,6 +336,143 @@
         </div>
       </div>
     </div>
+
+    <!-- ═══════ Modal: enviar solicitud (Ayuda humanitaria) ═══════ -->
+    <div v-if="modalSubir" class="modal-overlay" @click.self="cerrarSubir">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h3>Enviar solicitud</h3>
+            <p class="modal-subtitulo">Crear solicitud</p>
+          </div>
+          <button class="btn-close" @click="cerrarSubir" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+          <!-- Mensaje de revisión -->
+          <div class="rida-carga-aviso">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>Revise correctamente los documentos antes de cargarlos: deben ser PDF firmados y sin modificaciones.</span>
+          </div>
+
+          <!-- 2 botones en columna: cada uno abre su propio modal de carga -->
+          <div class="rida-carga-botones">
+            <div v-for="d in docs" :key="d.id" class="rida-carga-fila">
+              <button
+                type="button"
+                class="btn rida-carga-btn"
+                :class="d.subido ? 'btn-success' : 'btn-primary'"
+                :disabled="subiendoGlobal"
+                @click="abrirModalDoc(d)"
+              >
+                <svg v-if="d.subido" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>
+                <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                <span v-if="!d.subido">Cargar {{ d.label }}</span>
+                <span v-else>{{ d.label }} · Subido</span>
+              </button>
+              <span v-if="d.subido" class="rida-doc-info ok" :title="d.nombreSubido || d.file?.name">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="elp">{{ d.nombreSubido || d.file?.name }}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>
+              </span>
+              <span v-else class="rida-doc-info vacio">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span>Sin documento cargado</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" @click="cerrarSubir">Cancelar</button>
+          <button
+            class="btn btn-success"
+            :disabled="!ambosSubidos || subiendoGlobal"
+            @click="enviarSolicitud"
+          >
+            Enviar solicitud
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ Modal: cargar un documento (Solicitud de asistencia / Informe de validación) ═══════ -->
+    <div v-if="modalDoc" class="modal-overlay" @click.self="cerrarModalDoc">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h3>{{ modalDoc.label }}</h3>
+            <p class="modal-subtitulo">Crear solicitud</p>
+          </div>
+          <button class="btn-close" @click="cerrarModalDoc" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="rida-doc-campos">
+            <div class="input-group">
+              <label class="required">Archivo (PDF)</label>
+              <input type="file" class="form-input" accept=".pdf,application/pdf" @change="onFileChange(modalDoc, $event)" />
+            </div>
+            <div class="input-group">
+              <label class="required">Nombre del documento</label>
+              <input v-model="modalDoc.form.nombre" type="text" class="form-input" placeholder="Ej. Solicitud de asistencia" />
+            </div>
+            <div class="input-group">
+              <label class="required">Tipo de documento</label>
+              <select v-model="modalDoc.form.idTipo" class="form-input">
+                <option value="">Seleccionar tipo</option>
+                <option v-for="t in tipos" :key="tVal(t)" :value="tVal(t)">{{ tLabel(t) }}</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label class="required">Fecha</label>
+              <input v-model="modalDoc.form.fecha" type="date" class="form-input" />
+            </div>
+            <div class="input-group">
+              <label class="required">Observaciones</label>
+              <textarea v-model="modalDoc.form.observaciones" class="form-input form-input-italic" rows="2" placeholder="Ej. Documento firmado por el responsable municipal..."></textarea>
+            </div>
+            <p v-if="modalDoc.error" class="upload-error">{{ modalDoc.error }}</p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" :disabled="subiendoGlobal" @click="cerrarModalDoc">Cancelar</button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            :disabled="!formDocValido(modalDoc) || modalDoc.validando || modalDoc.subiendo"
+            @click="validarAntesDeSubir(modalDoc)"
+          >
+            <span v-if="modalDoc.validando" class="loading-spinner" style="width:13px;height:13px;border-width:2px;margin-right:5px"></span>
+            {{ modalDoc.validando ? 'Validando firma…' : 'Subir' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ Modal: resultado de validación de firma antes de subir ═══════ -->
+    <div v-if="modalValidacion" class="modal-overlay" @click.self="cerrarValidacion">
+      <div class="confirm-modal">
+        <div class="confirm-icon" :class="validacionIconoClase">
+          <svg v-if="validacion?.tipo === 'con'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <svg v-else-if="validacion?.tipo === 'sin'" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <svg v-else width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+        </div>
+        <h3 class="confirm-title">{{ validacionTitulo() }}</h3>
+        <p class="confirm-text">{{ validacion?.detalle }}</p>
+        <p v-if="validacion?.mensaje" class="confirm-subtext">{{ validacion.mensaje }}</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn btn-secondary" :disabled="subiendoGlobal" @click="cerrarValidacion">Cancelar</button>
+          <button
+            type="button"
+            class="btn"
+            :class="validacion?.tipo === 'con' ? 'btn-success' : 'btn-primary'"
+            :disabled="subiendoGlobal"
+            @click="subirDocumento"
+          >
+            <span v-if="docValidando?.subiendo" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
+            {{ docValidando?.subiendo ? 'Subiendo...' : (validacion?.tipo === 'error' ? 'Subir de todos modos' : 'Subir') }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -343,8 +484,8 @@ import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaEstadoBadge from '../components/rida/RidaEstadoBadge.vue'
 import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
 import { claveEstadoFormulario } from '../utils/rida'
-import { repositorioService, parseResultadoFirma, type RepositorioDoc } from '../api/repositorio'
-import { formatearFechaFirma } from '../api/firmaDigital'
+import { repositorioService, parseResultadoFirma, soloEdan, type RepositorioDoc } from '../api/repositorio'
+import { formatearFechaFirma, firmaDigitalService } from '../api/firmaDigital'
 import type { ClaveEstadoFormulario } from '../utils/rida'
 import { ridaEventosService } from '../api/ridaEventos'
 import { generarPdfExportarRida } from '../services/ridaExportarPdf'
@@ -362,6 +503,10 @@ const store = useRidaEventosStore()
 const id = computed(() => Number(route.params.id))
 const evento = computed(() => store.eventoActivo)
 const localidades = computed<LocalidadEvento[]>(() => store.localidades)
+
+/** En la ruta "Ayuda humanitaria detalle" se muestra el encabezado + documentos,
+ *  sin los botones de acción y con el cuerpo principal en blanco. */
+const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
 
 const busqueda = ref('')
 const filtroEstado = ref('todos')
@@ -394,6 +539,280 @@ const fases = [
 ] as const
 
 const fase = ref<string>('ayuda-humanitaria')
+
+/** Click en una fase: "Ayuda humanitaria" abre el modal de subida de documento. */
+function onClickFase(idFase: string) {
+  fase.value = idFase
+  if (idFase === 'ayuda-humanitaria') abrirSubirDocumento()
+}
+
+/* ═══════ Enviar solicitud (Ayuda humanitaria): 2 documentos ═══════ */
+interface DocSlot {
+  id: 'solicitud' | 'informe'
+  label: string
+  file: File | null
+  form: { nombre: string; idTipo: '' | string | number; fecha: string; observaciones: string }
+  subiendo: boolean
+  validando: boolean
+  subido: boolean
+  error: string
+  nombreSubido: string
+}
+
+function nuevoSlot(id: DocSlot['id'], label: string): DocSlot {
+  return { id, label, file: null, form: { nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' }, subiendo: false, validando: false, subido: false, error: '', nombreSubido: '' }
+}
+
+const modalSubir = ref(false)
+const docs = ref<DocSlot[]>([nuevoSlot('solicitud', 'Solicitud de asistencia'), nuevoSlot('informe', 'Informe de validación')])
+/** Modal de carga de un documento: apunta al slot que se está llenando. */
+const modalDoc = ref<DocSlot | null>(null)
+const modalValidacion = ref(false)
+const validacion = ref<{ tipo: 'con' | 'sin' | 'error'; detalle: string; mensaje: string } | null>(null)
+const tipos = ref<any[]>([])
+/** Slot en proceso en el modal de validación de firma. */
+const docValidando = ref<DocSlot | null>(null)
+
+const ambosSubidos = computed(() => docs.value.every((d) => d.subido))
+const subiendoGlobal = computed(() => docs.value.some((d) => d.subiendo || d.validando))
+
+function formDocValido(d: DocSlot | null): boolean {
+  return (
+    !!d?.file &&
+    !!d.form.nombre.trim() &&
+    !!d.form.idTipo &&
+    !!d.form.fecha &&
+    !!d.form.observaciones.trim() &&
+    !!evento.value?.idEventoRida
+  )
+}
+
+/** Normaliza texto para comparar sin acentos ni mayúsculas. */
+function normalizarTexto(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+}
+
+/**
+ * Detecta los documentos ya subidos al evento RIDA y marca los slots del modal
+ * ("Solicitud de asistencia" / "Informe de validación") con su estado real.
+ */
+async function detectarSlotsYaCargados() {
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+  try {
+    const docsYa = await repositorioService.listarDocumentosEventoRida(Number(ev.idEventoRida))
+    for (const d of docsYa) {
+      const tipoNombre = normalizarTexto(docTipoNombre(d))
+      const slotId: DocSlot['id'] | null = /solicitud|asistencia/.test(tipoNombre)
+        ? 'solicitud'
+        : /informe|validaci/.test(tipoNombre)
+          ? 'informe'
+          : null
+      if (!slotId) continue
+      const slot = docs.value.find((x) => x.id === slotId)
+      if (!slot || slot.subido) continue
+      const idTipo = Number(d.id_tipo_documento ?? d.tipo_documento?.id ?? 0)
+      slot.subido = true
+      slot.nombreSubido = docNombre(d)
+      if (idTipo) slot.form.idTipo = idTipo
+      if (d.nombre_documento) slot.form.nombre = docNombre(d)
+      if (d.fecha_documento) slot.form.fecha = String(d.fecha_documento).slice(0, 10)
+      if (d.observaciones) slot.form.observaciones = String(d.observaciones)
+    }
+  } catch {
+    /* detección silenciosa */
+  }
+}
+
+async function abrirSubirDocumento() {
+  if (docs.value.length === 0) {
+    docs.value = [nuevoSlot('solicitud', 'Solicitud de asistencia'), nuevoSlot('informe', 'Informe de validación')]
+  }
+  validacion.value = null
+  try {
+    tipos.value = (await repositorioService.listarTipos()).sort((a: any, b: any) =>
+      String(a.nombre || '').localeCompare(String(b.nombre || ''))
+    )
+  } catch {
+    tipos.value = []
+  }
+  await detectarSlotsYaCargados()
+  modalSubir.value = true
+}
+
+function abrirModalDoc(d: DocSlot) {
+  if (d.subido) {
+    const reemplazo = nuevoSlot(d.id, d.label)
+    const i = docs.value.findIndex((x) => x.id === d.id)
+    if (i >= 0) docs.value[i] = reemplazo
+    modalDoc.value = reemplazo
+    return
+  }
+  modalDoc.value = d
+}
+
+function cerrarModalDoc() {
+  const d = modalDoc.value
+  if (!d || d.subiendo || d.validando) return
+  modalDoc.value = null
+}
+
+function cerrarSubir() {
+  if (subiendoGlobal.value) return
+  modalSubir.value = false
+}
+
+function onFileChange(d: DocSlot | null, e: Event) {
+  if (!d) return
+  const input = e.target as HTMLInputElement
+  d.file = input.files?.[0] || null
+  if (d.file && !d.form.nombre) {
+    d.form.nombre = d.file.name.replace(/\.[^.]+$/, '')
+  }
+}
+
+function esPdf(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf'
+}
+
+async function detectarFirma(d: DocSlot) {
+  const file = d.file
+  if (!file) return
+  d.error = ''
+  if (!esPdf(file)) {
+    docValidando.value = d
+    validacion.value = {
+      tipo: 'error',
+      detalle: 'Solo se permiten archivos PDF firmados.',
+      mensaje: 'Archivo: ' + file.name
+    }
+    modalValidacion.value = true
+    return
+  }
+  d.validando = true
+  try {
+    const resultado = await firmaDigitalService.validarPdf(await fileToBase64(file))
+    const n = Number(resultado?.cantidad_firmas ?? resultado?.firmas?.length ?? 0)
+    const tipo: 'con' | 'sin' = n > 0 ? 'con' : 'sin'
+    validacion.value = {
+      tipo,
+      detalle: tipo === 'con' ? `Firmas detectadas: ${n}` : 'Sin firmas digitales detectadas.',
+      mensaje: resultado?.mensaje || ''
+    }
+  } catch (e: any) {
+    validacion.value = {
+      tipo: 'error',
+      detalle: 'No se pudo validar la firma del documento.',
+      mensaje: e?.message || 'Servicio de validación no disponible.'
+    }
+  } finally {
+    d.validando = false
+    docValidando.value = d
+    modalValidacion.value = true
+  }
+}
+
+function tVal(t: any): string {
+  return String(t?.id ?? t?.id_tipo_documento ?? '')
+}
+function tLabel(t: any): string {
+  return String(t?.nombre ?? t?.tipo_documento ?? t?.descripcion ?? 'Tipo')
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const res = String(reader.result ?? '')
+      const idx = res.indexOf(',')
+      resolve(idx >= 0 ? res.slice(idx + 1) : res)
+    }
+    reader.onerror = () => reject(reader.error || new Error('No se pudo leer el archivo.'))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function validarAntesDeSubir(d: DocSlot | null) {
+  if (!d || !formDocValido(d) || !d.file) return
+  await detectarFirma(d)
+}
+
+function cerrarValidacion() {
+  if (subiendoGlobal.value) return
+  modalValidacion.value = false
+  validacion.value = null
+  docValidando.value = null
+}
+
+function validacionTitulo(): string {
+  if (validacion.value?.tipo === 'con') return 'El documento sí tiene firma digital'
+  if (validacion.value?.tipo === 'sin') return 'El documento no tiene firma digital'
+  return 'No se pudo validar la firma'
+}
+
+function validacionIconoClase(): string {
+  if (validacion.value?.tipo === 'con') return 'val-con'
+  if (validacion.value?.tipo === 'sin') return 'val-sin'
+  return 'val-err'
+}
+
+async function subirDocumento() {
+  const ev = evento.value
+  const d = docValidando.value
+  if (!d || !ev?.idEventoRida || !d.file || !formDocValido(d)) return
+  d.subiendo = true
+  d.error = ''
+  try {
+    await repositorioService.subirDocumentoEventoRida({
+      idEventoRida: Number(ev.idEventoRida),
+      file: d.file,
+      idTipoDocumento: Number(d.form.idTipo),
+      nombreDocumento: d.form.nombre.trim(),
+      fechaDocumento: d.form.fecha,
+      idDepartamento: numId(ev.departamento),
+      idProvincia: numId(ev.provincia),
+      idMunicipio: numId(ev.municipio),
+      observaciones: d.form.observaciones.trim()
+    })
+    d.subido = true
+    d.nombreSubido = d.form.nombre.trim()
+    modalValidacion.value = false
+    validacion.value = null
+    docValidando.value = null
+    modalDoc.value = null
+    store.notificar(`${d.label} subido correctamente.`, 'ok')
+    await cargarDocumentos()
+  } catch (e: any) {
+    d.error = e.response?.data?.detail || e.message || 'Error al subir el documento.'
+    modalValidacion.value = false
+    validacion.value = null
+    docValidando.value = null
+  } finally {
+    d.subiendo = false
+  }
+}
+
+function enviarSolicitud() {
+  if (!ambosSubidos.value) return
+  modalSubir.value = false
+  store.notificar('Solicitud enviada correctamente.', 'ok')
+  window.open(`/sinagersat/rida/evento/${id.value}/ayuda-humanitaria`, '_blank', 'noopener')
+}
+
+/** ID geográfico de un objeto `Record<string,any>` del evento (`id` o `id_*`). */
+function numId(obj: any): number | null {
+  const v = Number(obj?.id ?? obj?.id_departamento ?? obj?.id_provincia ?? obj?.id_municipio)
+  return Number.isFinite(v) && v > 0 ? v : null
+}
+
+function todayISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -528,21 +947,36 @@ const docsAbriendo = ref<string | null>(null)
 const docsDescargando = ref<string | null>(null)
 
 /**
- * `GET /repositorio/edan/{id_edan}/documentos` devuelve todos los PDFs del
- * EDAN **y** los de sus formularios RIDA (el doc RIDA hereda `id_edan`);
- * el campo `origen` permite separarlos.
+ * Carga la franja de documentos mezclando:
+ *  - PDFs del RIDA (`GET /repositorio/rida/eventos/{id_evento_rida}/documentos`)
+ *  - PDFs del EDAN (`GET /repositorio/edan/{id_edan}/documentos`) para su
+ *    visualización; estos quedan en modo solo lectura.
  */
 async function cargarDocumentos() {
-  const idEdan = evento.value?.idEdan
+  const eventoActual = evento.value
+  if (!eventoActual?.idEventoRida) return
   documentos.value = []
-  if (!idEdan) return
   docsCargando.value = true
   docsError.value = ''
   try {
-    documentos.value = await repositorioService.listarDocumentosEdan(Number(idEdan))
+    const [deRida, deEdan] = await Promise.all([
+      repositorioService.listarDocumentosEventoRida(Number(eventoActual.idEventoRida)),
+      eventoActual.idEdan
+        ? repositorioService.listarDocumentosEdan(Number(eventoActual.idEdan)).then((lista) => lista.filter(soloEdan))
+        : Promise.resolve<RepositorioDoc[]>([])
+    ])
+    const vistos = new Set<string>()
+    const combinados: RepositorioDoc[] = []
+    for (const d of [...deRida, ...deEdan]) {
+      const k = String(d.id_documento ?? d.idDocumento ?? '')
+      if (k && vistos.has(k)) continue
+      if (k) vistos.add(k)
+      combinados.push(d)
+    }
+    documentos.value = combinados
   } catch (e: any) {
     docsError.value =
-      'No se pudieron cargar los documentos del EDAN' + (e?.message ? `: ${e.message}` : '.')
+      'No se pudieron cargar los documentos' + (e?.message ? `: ${e.message}` : '.')
   } finally {
     docsCargando.value = false
   }
@@ -1068,6 +1502,130 @@ onMounted(async () => {
 .firma-checks span.na { background: var(--gray-100); color: var(--gray-500); }
 .rida-spin { animation: rida-spin 0.7s linear infinite; }
 @keyframes rida-spin { to { transform: rotate(360deg); } }
+
+/* ═══════ Modal subir documento + validación de firma ═══════ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--gray-200);
+}
+.modal-header h3 { font-size: 15px; font-weight: 700; color: var(--gray-900); margin: 0; }
+.modal-subtitulo { font-size: 12px; font-weight: 600; color: var(--gray-400); margin: 2px 0 0; }
+.modal-body { padding: 18px 20px; }
+.rida-carga-botones { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.rida-carga-fila { display: flex; align-items: center; gap: 10px; }
+.rida-carga-btn {
+  flex: 0 0 auto;
+  min-width: 280px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rida-doc-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.rida-doc-info .elp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rida-doc-info.ok { background: #f0fdf4; color: var(--success-dark, #15803d); border: 1px solid #bbf7d0; }
+.rida-doc-info.vacio { background: var(--gray-100, #f3f4f6); color: var(--gray-400, #9ca3af); }
+.rida-carga-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.rida-carga-aviso svg { flex: 0 0 auto; margin-top: 1px; }
+.rida-doc-campos { display: flex; flex-direction: column; gap: 10px; }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--gray-200);
+}
+.modal-body .input-group { margin-bottom: 14px; }
+.form-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--gray-200);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--gray-900);
+  background: var(--white);
+  outline: none;
+}
+.form-input:focus { border-color: var(--gray-900); }
+.form-input-italic::placeholder { font-style: italic; color: var(--gray-400); }
+.upload-error { color: var(--danger); font-size: 12px; margin-top: 8px; }
+.confirm-modal {
+  background: var(--white);
+  border-radius: 16px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  max-width: 420px;
+  width: 100%;
+  padding: 32px;
+  text-align: center;
+}
+.confirm-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  background: var(--gray-100);
+  color: var(--gray-500);
+  border-radius: 14px;
+}
+.confirm-icon.val-con { background: var(--success-light, #dcfce7); color: var(--success-dark, #15803d); }
+.confirm-icon.val-sin { background: var(--gray-100); color: var(--gray-500); }
+.confirm-icon.val-err { background: var(--danger-light); color: var(--danger); }
+.confirm-title { font-size: 18px; font-weight: 800; color: var(--gray-900); margin: 0 0 8px; }
+.confirm-text { font-size: 14px; color: var(--gray-600); margin: 0 0 4px; line-height: 1.5; }
+.confirm-subtext { font-size: 12px; color: var(--gray-400); margin: 0 0 24px; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; justify-content: center; }
+.confirm-actions .btn { min-width: 120px; justify-content: center; }
 
 /* ═══════ Avisos ═══════ */
 .rida-toast {

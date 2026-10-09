@@ -280,6 +280,7 @@ cargandoEdanes.value = true
     totalNecesidades,
     totalLocalidades,
     estadoNombreDe,
+    notificar,
     cargarEstados,
     cargarEventos,
     cargarEdanAprobados,
