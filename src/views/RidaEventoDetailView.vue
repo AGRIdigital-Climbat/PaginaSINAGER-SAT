@@ -126,24 +126,13 @@
             <button
               type="button"
               class="btn btn-sm btn-primary rida-doc-btn"
-              :disabled="docsAbriendo === docId(d) || docsDescargando === docId(d)"
-              title="Abrir vista previa del PDF"
+              :disabled="docsAbriendo === docId(d)"
+              title="Ver documento"
               @click="abrirDocumento(d)"
             >
               <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              <span>Abrir</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm btn-ghost rida-doc-btn"
-              :disabled="docsDescargando === docId(d) || docsAbriendo === docId(d)"
-              title="Descargar PDF"
-              @click="descargarDocumento(d)"
-            >
-              <svg v-if="docsDescargando === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Descargar</span>
+              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Ver documento</span>
             </button>
             <button
               v-if="docFirmaBadge(d).clase === 'sig-ok'"
@@ -264,6 +253,19 @@
       @cerrar="exportarModalAbierto = false"
     />
     </template>
+
+    <!-- ═══════ Visor PDF de documentos del repositorio ═══════ -->
+    <RidaPdfVerModal
+      :show="pdfVerVisible"
+      :url="pdfVerUrl"
+      :nombre="pdfVerNombre"
+      :origen="pdfVerDoc ? docOrigen(pdfVerDoc) : ''"
+      :tipo="pdfVerDoc ? docTipoNombre(pdfVerDoc) : ''"
+      :meta="pdfVerDoc ? docMeta(pdfVerDoc) : ''"
+      :firma="pdfVerDoc ? docFirmaBadge(pdfVerDoc) : null"
+      @close="cerrarPdfVer"
+      @ver-firma="pdfVerDoc && verFirma(pdfVerDoc)"
+    />
 
     <!-- ═══════ Modal información de la firma digital ═══════ -->
     <div v-if="firmaInfo" class="firma-overlay" @click.self="firmaInfo = null">
@@ -458,6 +460,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
+import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
 import { claveEstadoFormulario } from '../utils/rida'
 import { repositorioService, parseResultadoFirma, soloEdan, type RepositorioDoc } from '../api/repositorio'
 import { formatearFechaFirma, firmaDigitalService } from '../api/firmaDigital'
@@ -913,7 +916,6 @@ const documentos = ref<RepositorioDoc[]>([])
 const docsCargando = ref(false)
 const docsError = ref('')
 const docsAbriendo = ref<string | null>(null)
-const docsDescargando = ref<string | null>(null)
 
 /**
  * Carga la franja de documentos mezclando:
@@ -1052,43 +1054,39 @@ function docOrigen(d: RepositorioDoc): 'edan' | 'rida' {
   return d.id_formulario_rida != null ? 'rida' : 'edan'
 }
 
-/** Vista previa: abre el PDF en una pestaña del navegador. */
+/* ═══════ Visor PDF de documentos del repositorio ═══════ */
+const pdfVerVisible = ref(false)
+const pdfVerUrl = ref('')
+const pdfVerNombre = ref('')
+const pdfVerDoc = ref<RepositorioDoc | null>(null)
+
+/** Descarga autenticada del PDF y lo muestra en el modal de previsualización. */
 async function abrirDocumento(d: RepositorioDoc) {
   const id = Number(d.id_documento ?? d.idDocumento)
   if (!id) return
   docsAbriendo.value = docId(d)
   try {
     const blob = await repositorioService.descargarDocumento(id)
-    const url = URL.createObjectURL(blob)
-    window.open(url, '_blank')
-    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    if (pdfVerUrl.value) URL.revokeObjectURL(pdfVerUrl.value)
+    pdfVerUrl.value = URL.createObjectURL(blob)
+    pdfVerNombre.value = docNombre(d)
+    pdfVerDoc.value = d
+    pdfVerVisible.value = true
   } catch {
-    docsError.value = 'No se pudo abrir el documento.'
+    docsError.value = 'No se pudo cargar el documento.'
   } finally {
     docsAbriendo.value = null
   }
 }
 
-async function descargarDocumento(d: RepositorioDoc) {
-  const id = Number(d.id_documento ?? d.idDocumento)
-  if (!id) return
-  docsDescargando.value = docId(d)
-  try {
-    const blob = await repositorioService.descargarDocumento(id)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    const nombre = docNombre(d)
-    a.download = nombre.toLowerCase().endsWith('.pdf') ? nombre : `${nombre}.pdf`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch {
-    docsError.value = 'No se pudo descargar el documento.'
-  } finally {
-    docsDescargando.value = null
+function cerrarPdfVer() {
+  pdfVerVisible.value = false
+  if (pdfVerUrl.value) {
+    URL.revokeObjectURL(pdfVerUrl.value)
+    pdfVerUrl.value = ''
   }
+  pdfVerNombre.value = ''
+  pdfVerDoc.value = null
 }
 
 onMounted(async () => {
@@ -1366,14 +1364,14 @@ onMounted(async () => {
   letter-spacing: 0.4px;
 }
 .rida-doc-origen.es-edan {
-  background: var(--rida-light);
-  color: var(--rida-dark);
-  border-color: #BAE6FD;
+  background: #FFF3E9;
+  color: #E67E22;
+  border-color: #F6CFA9;
 }
 .rida-doc-origen.es-rida {
-  background: #F0FDF4;
-  color: #15803D;
-  border-color: #BBF7D0;
+  background: #EAF3FB;
+  color: #2980B9;
+  border-color: #BFDCF2;
 }
 .rida-doc-tipo {
   flex: none;
