@@ -253,16 +253,6 @@
       </article>
     </div>
 
-    <RidaReporteModal
-      :visible="reporteModalAbierto"
-      :pdf="reportePdf?.pdf"
-      :nombre-archivo="reportePdf?.nombreArchivo || ''"
-      :cargando="reporteCargando"
-      :error="reporteError"
-      @close="cerrarReporteModal"
-      @descargar="descargarReporte"
-    />
-
     <EdanPdfPreview
       :visible="exportarModalAbierto"
       :html="exportarHtml"
@@ -468,7 +458,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
-import RidaReporteModal from '../components/rida/RidaReporteModal.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 import { claveEstadoFormulario } from '../utils/rida'
 import { repositorioService, parseResultadoFirma, soloEdan, type RepositorioDoc } from '../api/repositorio'
@@ -849,12 +838,6 @@ function abrirFormulario(l: LocalidadEvento) {
   router.push({ name: 'rida-formulario-detalle', params: { id: String(l.idFormulario) } })
 }
 
-/* ═══════ Reportes: PDF a nivel comunidad y resumen municipal ═══════ */
-const reporteCargando = ref(false)
-const reporteError = ref('')
-const reporteModalAbierto = ref(false)
-const reportePdf = ref<{ pdf: any; nombreArchivo: string } | null>(null)
-
 /* ═══════ Exportar RIDA (consolidado oficial desde la API) ═══════ */
 const exportarCargando = ref(false)
 const exportarError = ref('')
@@ -924,15 +907,6 @@ async function generarPreviewRida() {
     exportarCargando.value = false
     exportarProgreso.value = ''
   }
-}
-
-function cerrarReporteModal() {
-  reporteModalAbierto.value = false
-}
-
-function descargarReporte() {
-  const r = reportePdf.value
-  if (r?.pdf) r.pdf.download(r.nombreArchivo)
 }
 
 /* ═══════ Documentos del repositorio (EDAN + RIDA) ═══════ */
@@ -1937,10 +1911,6 @@ onMounted(async () => {
   gap: 6px;
   white-space: nowrap;
 }
-.rida-row-btn-pdf {
-  flex-shrink: 0;
-}
-
 /* ═══════ Vacíos ═══════ */
 .rida-empty {
   text-align: center;
@@ -1974,10 +1944,6 @@ onMounted(async () => {
     width: 100%;
     min-width: 0;
     flex: none;
-  }
-  .rida-row-btn-pdf {
-    width: 100%;
-    justify-content: center;
   }
 }
 @media (max-width: 768px) {
