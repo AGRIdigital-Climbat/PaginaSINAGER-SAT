@@ -767,7 +767,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
-import { repositorioService, parseResultadoFirma } from '../api/repositorio'
+import { repositorioService, parseResultadoFirma, soloEdan } from '../api/repositorio'
 import { firmaDigitalService } from '../api/firmaDigital'
 import { formatearFechaFirma } from '../api/firmaDigital'
 import { downloadUrl } from '../api/config'
@@ -1241,7 +1241,7 @@ async function cargarDocumentos() {
   if (!edan.value?.idEdan) return
   cargandoDocumentos.value = true
   try {
-    documentos.value = await repositorioService.listarDocumentosEdan(edan.value.idEdan)
+    documentos.value = (await repositorioService.listarDocumentosEdan(edan.value.idEdan)).filter(soloEdan)
   } catch {
     documentos.value = []
   } finally {

@@ -266,7 +266,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { getAlcanceGeo } from '../utils/roles'
 import { edanV2Service, type AprobacionesEdan } from '../api/edanV2'
-import { repositorioService } from '../api/repositorio'
+import { repositorioService, soloEdan } from '../api/repositorio'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { useCatalogosStore } from '../stores/catalogos'
 import { mergeScopeParams } from '../utils/scope'
@@ -626,7 +626,7 @@ async function cargarCatalogosYDocumentos() {
     .filter((id) => isFinite(id) && id > 0)
   const tasks = ids.map(async (id) => {
     try {
-      const docs = await repositorioService.listarDocumentosEdan(id)
+      const docs = (await repositorioService.listarDocumentosEdan(id)).filter(soloEdan)
       return { id, docs }
     } catch {
       return { id, docs: [] as any[] }
