@@ -163,7 +163,7 @@
               v-for="c in cfg.campos"
               :key="c.key"
               class="input-group"
-              :class="{ 'col-full': c.tipo === 'textarea' }"
+              :class="{ 'col-full': c.tipo === 'textarea' || c.tipo === 'json' }"
             >
               <label :class="{ required: c.requerido }">{{ c.label }}</label>
 
@@ -179,6 +179,14 @@
                 v-model="formValues[c.key]"
                 class="input"
                 rows="3"
+              ></textarea>
+              <textarea
+                v-else-if="c.tipo === 'json'"
+                v-model="formValues[c.key]"
+                class="input code-input"
+                rows="4"
+                spellcheck="false"
+                placeholder='[{"campo":"edad","op":">=","valor":60}]'
               ></textarea>
               <input
                 v-else-if="c.tipo === 'number'"
@@ -251,7 +259,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { CATALOGOS, type CatalogoDef, type CampoCatalogo, type ColumnaCatalogo } from '../admin/catalogConfigs'
+import { CATALOGOS, LOOKUPS, type CatalogoDef, type CampoCatalogo, type ColumnaCatalogo } from '../admin/catalogConfigs'
 import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import { catalogosAdminService } from '../api/catalogosAdmin'
 import { useAuthStore } from '../stores/auth'
@@ -276,18 +284,21 @@ function bloquearCampoGeo(key: string): boolean {
   return CAMPOS_GEO_PADRE.includes(key) && !esSuperadmin.value
 }
 
+/** Catalogo de solo lectura: nunca permite agregar, editar ni eliminar. */
+const esSoloLectura = computed(() => cfg.value.soloLectura === true)
+
 /** Solo rol 1 agrega en cualquier catalogo; UGR (6) agrega solo en Cultivos y Pecuario. */
 const puedeAgregar = computed(() =>
-  esSuperadmin.value || (esUgr.value && CATALOGOS_AGRI_PECUARIO.includes(cfg.value.key))
+  !esSoloLectura.value && (esSuperadmin.value || (esUgr.value && CATALOGOS_AGRI_PECUARIO.includes(cfg.value.key)))
 )
 
 /** Solo rol 1 edita en cualquier catalogo; UGR (6) edita solo en Geografia. */
 const puedeEditar = computed(() =>
-  esSuperadmin.value || (esUgr.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key))
+  !esSoloLectura.value && (esSuperadmin.value || (esUgr.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key)))
 )
 
 /** Solo rol 1 elimina. */
-const puedeEliminar = computed(() => esSuperadmin.value)
+const puedeEliminar = computed(() => !esSoloLectura.value && esSuperadmin.value)
 
 /* Alcance geografico (mismo criterio acordado en el resto de la app). */
 const alcanceGeo = computed(() => {
@@ -352,6 +363,7 @@ const pagina = ref(1)
 const departamentos = ref<any[]>([])
 const provincias = ref<any[]>([])
 const categoriasAyuda = ref<any[]>([])
+const articulosAyuda = ref<any[]>([])
 
 const itemsFiltrados = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -440,6 +452,18 @@ async function cargarDependencias() {
   try {
     categoriasAyuda.value = await catalogosAdminService.categoriasAyuda.listar()
   } catch { categoriasAyuda.value = [] }
+  try {
+    articulosAyuda.value = await catalogosAdminService.articulosAyuda.listar()
+  } catch { articulosAyuda.value = [] }
+
+  LOOKUPS.categoriasAyuda.clear()
+  for (const c of categoriasAyuda.value) {
+    LOOKUPS.categoriasAyuda.set(Number(c.id_categoria_ayuda), c.nombre || c.codigo || `#${c.id_categoria_ayuda}`)
+  }
+  LOOKUPS.articulosAyuda.clear()
+  for (const a of articulosAyuda.value) {
+    LOOKUPS.articulosAyuda.set(Number(a.id_articulo), a.nombre || a.codigo || `#${a.id_articulo}`)
+  }
 }
 
 async function cargarCatalogo() {
@@ -508,6 +532,12 @@ function openEditar(item: any) {
   const v = valoresPorDefecto()
   for (const c of cfg.value.campos) {
     const raw = item[c.key]
+    if (c.tipo === 'json') {
+      v[c.key] = raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)
+        ? ''
+        : JSON.stringify(raw, null, 2)
+      continue
+    }
     v[c.key] = c.tipo !== 'bool' && (raw === undefined || raw === null) ? v[c.key] : raw
   }
   Object.assign(formValues, v)
@@ -535,6 +565,9 @@ function campoOpciones(c: CampoCatalogo): Array<{ value: any; label: string }> {
   }
   if (c.fuente === 'categoriasAyuda') {
     return categoriasAyuda.value.map(cat => ({ value: cat.id_categoria_ayuda, label: cat.nombre }))
+  }
+  if (c.fuente === 'articulosAyuda') {
+    return articulosAyuda.value.map(a => ({ value: a.id_articulo, label: a.nombre || a.codigo || `#${a.id_articulo}` }))
   }
   return c.opciones || []
 }
@@ -572,6 +605,23 @@ async function guardar() {
         return
       }
       v = n
+    } else if (c.tipo === 'json') {
+      if (typeof v === 'string') v = v.trim()
+      if (v === '' || v === null || v === undefined) {
+        if (c.requerido) {
+          formError.value = `El campo "${c.label}" es obligatorio`
+          return
+        }
+        continue
+      }
+      if (typeof v === 'string') {
+        try {
+          v = JSON.parse(v)
+        } catch {
+          formError.value = `El campo "${c.label}" debe ser un JSON válido`
+          return
+        }
+      }
     } else if (c.tipo !== 'bool') {
       if (typeof v === 'string') v = v.trim()
       if (v === '' || v === null || v === undefined) {
@@ -1030,6 +1080,12 @@ function extraerError(e: any): string {
   color: var(--gray-500);
   margin-top: 4px;
   line-height: 1.45;
+}
+
+.code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .confirm-warning {

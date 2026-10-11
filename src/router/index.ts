@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useSinbAuthStore } from '../sinb/stores/auth'
 import sinbRouteList from '../sinb/router'
+import { rutaBandeja } from '../utils/bandejasRida'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -200,6 +201,76 @@ const router = createRouter({
           props: true
         },
 
+        /* ── Ayuda humanitaria (Work Queue VIDECI) ── */
+        {
+          path: 'ayuda-humanitaria',
+          name: 'ayuda-humanitaria',
+          component: () => import('../views/AyudaHumanitariaListView.vue')
+        },
+
+        /* ── Bandejas RIDA: una vista dedicada por rol numérico ──
+           `rida/bandeja` redirige a la bandeja del rol del usuario; cada
+           bandeja concreta queda protegida con `soloRoles`. */
+        {
+          path: 'rida/bandeja',
+          name: 'rida-bandeja',
+          redirect: () => rutaBandeja(useAuthStore().idRol)
+        },
+        {
+          path: 'rida/bandeja/admin',
+          name: 'rida-bandeja-1',
+          component: () => import('../views/bandejas/RidaBandejaAdminView.vue'),
+          meta: { soloRoles: [1] }
+        },
+        {
+          path: 'rida/bandeja/supervisor',
+          name: 'rida-bandeja-2',
+          component: () => import('../views/bandejas/RidaBandejaSupervisorView.vue'),
+          meta: { soloRoles: [2] }
+        },
+        {
+          path: 'rida/bandeja/videci-regional',
+          name: 'rida-bandeja-3',
+          component: () => import('../views/bandejas/RidaBandejaVideciRegionalView.vue'),
+          meta: { soloRoles: [3] }
+        },
+        {
+          path: 'rida/bandeja/ugr-sectores',
+          name: 'rida-bandeja-4',
+          component: () => import('../views/bandejas/RidaBandejaUgrSectoresView.vue'),
+          meta: { soloRoles: [4] }
+        },
+        {
+          path: 'rida/bandeja/dgr',
+          name: 'rida-bandeja-5',
+          component: () => import('../views/bandejas/RidaBandejaDgrView.vue'),
+          meta: { soloRoles: [5] }
+        },
+        {
+          path: 'rida/bandeja/ugr-municipio',
+          name: 'rida-bandeja-6',
+          component: () => import('../views/bandejas/RidaBandejaUgrMunicipioView.vue'),
+          meta: { soloRoles: [6] }
+        },
+        {
+          path: 'rida/bandeja/responsable-local',
+          name: 'rida-bandeja-7',
+          component: () => import('../views/bandejas/RidaBandejaResponsableLocalView.vue'),
+          meta: { soloRoles: [7] }
+        },
+        {
+          path: 'rida/bandeja/alcalde',
+          name: 'rida-bandeja-8',
+          component: () => import('../views/bandejas/RidaBandejaAlcaldeView.vue'),
+          meta: { soloRoles: [8] }
+        },
+        {
+          path: 'rida/bandeja/videci-departamental',
+          name: 'rida-bandeja-9',
+          component: () => import('../views/bandejas/RidaBandejaVideciDepartamentalView.vue'),
+          meta: { soloRoles: [9] }
+        },
+
         /* ── Solicitudes de ayuda (RIDA) ── */
         {
           path: 'solicitudes',
@@ -291,6 +362,9 @@ router.beforeEach((to, _from, next) => {
     next({ name: 'login', query: { redirect: to.fullPath } })
   } else if (Array.isArray(to.meta.excluirRoles) && to.meta.excluirRoles.includes(auth.idRol)) {
     next({ name: 'edanlocal-graficos' })
+  } else if (Array.isArray(to.meta.soloRoles) && !to.meta.soloRoles.includes(auth.idRol)) {
+    /* Bandejas por rol: cada rol sólo entra a la suya. */
+    next({ path: rutaBandeja(auth.idRol) })
   } else if (to.path === '/sinagersat/motor-ia/tipos' && auth.idRol !== 1) {
     next('/sinagersat/motor-ia/biblioteca')
   } else if (to.path === '/sinagersat/motor-ia/llm' && auth.idRol !== 1) {

@@ -127,7 +127,7 @@ export const solicitudesService = {
         etapa: filtro.etapa ?? undefined,
         id_departamento: filtro.idDepartamento ?? undefined,
         id_municipio: filtro.idMunicipio ?? undefined,
-        id_formulario: filtro.idFormulario ?? undefined,
+        id_evento_rida: filtro.idEventoRida ?? undefined,
         q: filtro.q ?? undefined,
         skip: filtro.skip,
         limit: filtro.limit,

@@ -163,6 +163,7 @@ import { useReportesStore } from '../../stores/reportes'
 import { useEdanStore } from '../../stores/edan'
 import { useCatalogosStore } from '../../stores/catalogos'
 import { useRidaStore } from '../../stores/rida'
+import { PREFIJO_BANDEJA, perfilBandeja, rutaBandeja } from '../../utils/bandejasRida'
 
 const auth = useAuthStore()
 const reportes = useReportesStore()
@@ -406,8 +407,16 @@ const menuSections = computed(() => {
     },
     {
       title: 'RIDA',
-      visible: canRida || canSolicitudes,
+      visible: canRida || canSolicitudes || perfilBandeja(rol) != null,
       items: [
+        {
+          /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
+          to: rutaBandeja(rol),
+          match: [PREFIJO_BANDEJA],
+          label: 'Mi bandeja',
+          visible: perfilBandeja(rol) != null,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
+        },
         {
           to: '/sinagersat/rida/eventos',
           match: ['/sinagersat/rida/eventos', '/sinagersat/rida/evento', '/sinagersat/rida/formulario'],
@@ -423,9 +432,12 @@ const menuSections = computed(() => {
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
         },
         {
-          to: '/sinagersat/solicitudes',
-          match: ['/sinagersat/solicitudes', '/sinagersat/solicitud/'],
+          /* Work Queue VIDECI: listado maestro de expedientes de ayuda humanitaria.
+             La ruta de solicitudes y su detalle siguen existiendo en el router. */
+          to: '/sinagersat/ayuda-humanitaria',
+          match: ['/sinagersat/ayuda-humanitaria'],
           label: 'Ayuda humanitaria',
+          visible: canSolicitudes,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
         },
         {

@@ -56,7 +56,7 @@
           :key="f.id"
           type="button"
           class="rida-fase"
-          :class="{ active: fase === f.id }"
+          :class="{ active: fase === f.id, completada: f.id === 'ayuda-humanitaria' && solicitudAyudaExiste }"
           :aria-pressed="fase === f.id"
           @click="onClickFase(f.id)"
         >
@@ -153,6 +153,14 @@
             </button>
           </div>
         </article>
+      </div>
+    </section>
+
+    <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
+    <section v-if="modoAyuda" class="rida-ayuda-motor">
+      <AprobacionAyudaTimeline v-if="idSolicitudAyuda" :id-solicitud="idSolicitudAyuda ?? 0" />
+      <div v-else class="rida-empty card">
+        <p>No se encontró la solicitud de ayuda humanitaria asociada a este RIDA. Abre esta vista desde la lista de Ayuda humanitaria para gestionar su flujo.</p>
       </div>
     </section>
 
@@ -384,11 +392,20 @@
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="cerrarSubir">Cancelar</button>
           <button
+            v-if="solicitudAyudaExiste"
             class="btn btn-success"
-            :disabled="!ambosSubidos || subiendoGlobal"
+            @click="irAlMotor"
+          >
+            Abrir solicitud
+          </button>
+          <button
+            v-else
+            class="btn btn-success"
+            :disabled="!ambosSubidos || subiendoGlobal || enviandoSolicitud"
             @click="enviarSolicitud"
           >
-            Enviar solicitud
+            <span v-if="enviandoSolicitud" class="loading-spinner" style="width:13px;height:13px;border-width:2px"></span>
+            {{ enviandoSolicitud ? 'Creando solicitud…' : 'Enviar solicitud' }}
           </button>
         </div>
       </div>
@@ -477,7 +494,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
@@ -494,11 +511,18 @@ import {
   type DatosReporteRida
 } from '../services/ridaPdfMake'
 import { cargarComunidad } from '../services/ridaReporteDatos'
+import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
+import { useSolicitudesStore } from '../stores/solicitudes'
+import { useAuthStore } from '../stores/auth'
+import { puedeGestionarSolicitudes } from '../utils/solicitudes'
 import type { LocalidadEvento } from '../types/rida'
 
 const route = useRoute()
 const router = useRouter()
 const store = useRidaEventosStore()
+const solicitudesStore = useSolicitudesStore()
+const auth = useAuthStore()
 
 const id = computed(() => Number(route.params.id))
 const evento = computed(() => store.eventoActivo)
@@ -507,6 +531,40 @@ const localidades = computed<LocalidadEvento[]>(() => store.localidades)
 /** En la ruta "Ayuda humanitaria detalle" se muestra el encabezado + documentos,
  *  sin los botones de acción y con el cuerpo principal en blanco. */
 const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
+
+/* ═══════ Solicitud de ayuda humanitaria (motor de aprobación) ═══════
+ * El detalle es por evento RIDA, pero el motor de aprobación es por solicitud.
+ * El listado (Work Queue) navega con `?solicitud=<id>`; si no viene, se resuelve
+ * buscando el expediente de este evento en la Work Queue. */
+const idSolicitudAyuda = ref<number | null>(null)
+
+async function resolverSolicitudAyuda() {
+  const q = Number(route.query.solicitud)
+  if (Number.isFinite(q) && q > 0) {
+    idSolicitudAyuda.value = q
+    return
+  }
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+  try {
+    const r = await ayudaHumanitariaService.listar({ todos: true, limit: 500 })
+    const fila = r.rows.find((e) => e.idEventoRida === ev.idEventoRida)
+    idSolicitudAyuda.value = fila?.idSolicitud ?? null
+  } catch {
+    idSolicitudAyuda.value = null
+  }
+}
+
+/** El detalle reusa el mismo componente entre `rida-evento-detalle` y
+ * `rida-evento-ayuda-humanitaria`, por eso `onMounted` no vuelve a correr al
+ * navegar desde el RIDA: resolvemos la solicitud cuando entra en modo Ayuda. */
+watch(modoAyuda, (activo) => {
+  if (activo) resolverSolicitudAyuda()
+})
+
+watch(() => route.query.solicitud, () => {
+  if (modoAyuda.value) resolverSolicitudAyuda()
+})
 
 const busqueda = ref('')
 const filtroEstado = ref('todos')
@@ -575,6 +633,11 @@ const docValidando = ref<DocSlot | null>(null)
 
 const ambosSubidos = computed(() => docs.value.every((d) => d.subido))
 const subiendoGlobal = computed(() => docs.value.some((d) => d.subiendo || d.validando))
+/** Creación del expediente de ayuda humanitaria en curso (una por municipio). */
+const enviandoSolicitud = ref(false)
+
+/** Ya existe una solicitud de ayuda humanitaria para este RIDA. */
+const solicitudAyudaExiste = computed(() => idSolicitudAyuda.value != null)
 
 function formDocValido(d: DocSlot | null): boolean {
   return (
@@ -796,11 +859,67 @@ async function subirDocumento() {
   }
 }
 
-function enviarSolicitud() {
-  if (!ambosSubidos.value) return
-  modalSubir.value = false
-  store.notificar('Solicitud enviada correctamente.', 'ok')
-  window.open(`/sinagersat/rida/evento/${id.value}/ayuda-humanitaria`, '_blank', 'noopener')
+/**
+ * Crea el expediente de ayuda humanitaria del RIDA (uno por municipio) y
+ * navega al detalle con el motor de aprobación. Si el evento ya tiene una
+ * solicitud asociada, se reutiliza en vez de crear un duplicado.
+ */
+async function enviarSolicitud() {
+  if (!ambosSubidos.value || enviandoSolicitud.value) return
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+
+  enviandoSolicitud.value = true
+  try {
+    /* ¿Ya existe una solicitud para este evento? (una por municipio) */
+    if (!idSolicitudAyuda.value) await resolverSolicitudAyuda()
+
+    let creada = false
+    if (!idSolicitudAyuda.value) {
+      await solicitudesStore.cargarCatalogos()
+      const modalidad = solicitudesStore.modalidadesActivas.find((m) =>
+        /ayuda\s*humanitaria/i.test(m.nombre)
+      )
+      if (!modalidad) {
+        store.notificar('No se encontró la modalidad "Ayuda Humanitaria".', 'error')
+        return
+      }
+
+      const nueva = await solicitudesStore.crear({
+        idEventoRida: Number(ev.idEventoRida),
+        idModalidad: modalidad.idModalidad
+      })
+      if (!nueva) {
+        store.notificar(solicitudesStore.error || 'No se pudo crear la solicitud.', 'error')
+        return
+      }
+      idSolicitudAyuda.value = nueva.idSolicitud
+      creada = true
+    }
+
+    /* Envía a revisión el expediente recién creado (solo rol municipal 6/7/8). */
+    if (creada && idSolicitudAyuda.value != null && puedeGestionarSolicitudes(auth.idRol)) {
+      const enviada = await solicitudesStore.transicionar(idSolicitudAyuda.value, 'enviar')
+      if (!enviada) {
+        store.notificar(solicitudesStore.error || 'La solicitud quedó creada en borrador.', 'error')
+      }
+    }
+
+    modalSubir.value = false
+    store.notificar('Solicitud de ayuda humanitaria enviada.', 'ok')
+    await irAlMotor()
+  } finally {
+    enviandoSolicitud.value = false
+  }
+}
+
+/** Navega al detalle de ayuda humanitaria pasando el `idSolicitud` resuelto. */
+async function irAlMotor() {
+  await router.push({
+    name: 'rida-evento-ayuda-humanitaria',
+    params: { id: String(id.value) },
+    query: idSolicitudAyuda.value ? { solicitud: String(idSolicitudAyuda.value) } : undefined
+  })
 }
 
 /** ID geográfico de un objeto `Record<string,any>` del evento (`id` o `id_*`). */
@@ -1125,6 +1244,7 @@ async function descargarDocumento(d: RepositorioDoc) {
 onMounted(async () => {
   if (Number.isFinite(id.value) && id.value > 0) {
     await store.abrirEvento(id.value)
+    await resolverSolicitudAyuda()
     await cargarDocumentos()
   }
 })
@@ -1266,6 +1386,12 @@ onMounted(async () => {
 .rida-fase.active {
   border-color: var(--gray-900);
   background: var(--gray-900);
+  color: #fff;
+}
+.rida-fase.completada,
+.rida-fase.completada:hover {
+  border-color: var(--success, #16a34a);
+  background: var(--success, #16a34a);
   color: #fff;
 }
 

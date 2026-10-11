@@ -1,10 +1,10 @@
 export interface CampoCatalogo {
   key: string
   label: string
-  tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool'
+  tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool' | 'json'
   requerido?: boolean
   opciones?: Array<{ value: any; label: string }>
-  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda'
+  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda' | 'articulosAyuda'
   dependeDe?: string
   defecto?: any
   hint?: string
@@ -27,6 +27,13 @@ export interface CatalogoDef {
   columnas: ColumnaCatalogo[]
   campos: CampoCatalogo[]
   nombreParaRegistro?: (item: any) => string
+  soloLectura?: boolean
+}
+
+/** Mapas de resolucion de nombres, poblados por la vista de catalogos al cargar dependencias. */
+export const LOOKUPS = {
+  categoriasAyuda: new Map<number, string>(),
+  articulosAyuda: new Map<number, string>()
 }
 
 const opcionesCultivo = ['Cereales', 'Estimulantes', 'Frutales', 'Hortalizas', 'Industriales', 'Tuberculos', 'Forrajes']
@@ -405,5 +412,77 @@ export const CATALOGOS: CatalogoDef[] = [
       { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para registrar necesidades' }
     ],
     nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_articulo}`
+  },
+  {
+    key: 'tiposSolicitud',
+    label: 'Tipos de solicitud',
+    labelSingular: 'Tipo de solicitud',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_modalidad',
+    endpoint: '/rida/solicitudes/cat-modalidades',
+    columnas: [
+      { key: 'id_modalidad', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Ayuda humanitaria, Rehabilitación' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa en qué consiste este tipo de solicitud' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para crear solicitudes' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_modalidad}`
+  },
+  {
+    key: 'reglasCalculo',
+    label: 'Reglas del motor de cálculo',
+    labelSingular: 'Regla de cálculo',
+    grupo: 'RIDA',
+    idField: 'id_regla',
+    endpoint: '/ayuda-humanitaria/reglas-calculo',
+    columnas: [
+      { key: 'id_regla', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'id_articulo', label: 'Artículo', resolver: (i) => LOOKUPS.articulosAyuda.get(Number(i.id_articulo)) || i.articulo_nombre || `#${i.id_articulo}` },
+      { key: 'id_categoria_ayuda', label: 'Categoría', resolver: (i) => LOOKUPS.categoriasAyuda.get(Number(i.id_categoria_ayuda)) || i.categoria_nombre || (i.id_categoria_ayuda != null ? `#${i.id_categoria_ayuda}` : '-') },
+      { key: 'base', label: 'Base' },
+      { key: 'agregacion', label: 'Agregación' },
+      { key: 'factor', label: 'Factor' },
+      { key: 'cantidad_min', label: 'Cant. mín.' },
+      { key: 'cantidad_max', label: 'Cant. máx.' },
+      { key: 'redondeo', label: 'Redondeo' },
+      { key: 'prioridad', label: 'Prioridad' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. REG-ARROZ' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Ración de arroz por familia' },
+      { key: 'id_articulo', label: 'Artículo', tipo: 'select', fuente: 'articulosAyuda', requerido: true, hint: 'Artículo cuya cantidad calcula esta regla' },
+      { key: 'id_categoria_ayuda', label: 'Categoría de ayuda', tipo: 'select', fuente: 'categoriasAyuda', hint: 'Opcional: categoría del artículo' },
+      { key: 'base', label: 'Base de cálculo', tipo: 'select', requerido: true, opciones: [
+        { value: 'familia', label: 'Familia' },
+        { value: 'integrante', label: 'Integrante' },
+        { value: 'necesidad', label: 'Necesidad' }
+      ], hint: 'Sobre qué entidad se aplica el cálculo' },
+      { key: 'agregacion', label: 'Agregación', tipo: 'select', defecto: 'count', opciones: [
+        { value: 'count', label: 'Conteo' },
+        { value: 'sum', label: 'Suma' },
+        { value: 'count_familias', label: 'Conteo de familias' }
+      ], hint: 'Cómo se agrega el valor base' },
+      { key: 'factor', label: 'Factor', tipo: 'number', defecto: 1, hint: 'Multiplicador aplicado al resultado' },
+      { key: 'cantidad_min', label: 'Cantidad mínima', tipo: 'number', defecto: 0, hint: 'Mínimo garantizado (0 = sin mínimo)' },
+      { key: 'cantidad_max', label: 'Cantidad máxima', tipo: 'number', hint: 'Deje vacío para sin tope' },
+      { key: 'redondeo', label: 'Redondeo', tipo: 'select', defecto: 'techo', opciones: [
+        { value: 'ninguno', label: 'Ninguno' },
+        { value: 'techo', label: 'Techo' },
+        { value: 'piso', label: 'Piso' }
+      ], hint: 'Redondeo del resultado final' },
+      { key: 'prioridad', label: 'Prioridad', tipo: 'number', defecto: 100, hint: 'Menor = se evalúa antes' },
+      { key: 'condiciones', label: 'Condiciones (JSON)', tipo: 'json', hint: 'Arreglo de condiciones, ej. [{"campo":"edad","op":">=","valor":60}]' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: la regla participa del cálculo' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_regla}`
   }
 ]
