@@ -393,6 +393,9 @@ import {
 } from '../utils/geojsonCache'
 import { getAlcanceGeo } from '../utils/roles'
 import type { Municipio, Provincia, ResumenPoblacion } from '../types'
+import markerIconUrl from 'leaflet/dist/images/marker-icon.png'
+import markerIcon2xUrl from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadowUrl from 'leaflet/dist/images/marker-shadow.png'
 
 const catalogos = useCatalogosStore()
 const auth = useAuthStore()
@@ -1206,6 +1209,20 @@ async function initMapa() {
   if (!mapContainer.value || mapa) return
   const L: any = await import('leaflet')
   await import('leaflet/dist/leaflet.css')
+  /* El pin por defecto de Leaflet (GeoJSON con geometría Point en el nivel
+   * "Comunidades"): Vite inlinea las imágenes del paquete como data-URI en el
+   * CSS de producción, por lo que la autodetección de ruta de `Icon.Default`
+   * falla y el icono queda como `marker-icon.png` relativo (404). Se fijan las
+   * URLs importadas explícitamente para que funcione igual en dev y en dominio. */
+  L.Icon.Default.mergeOptions({
+    iconUrl: markerIconUrl,
+    iconRetinaUrl: markerIcon2xUrl,
+    shadowUrl: markerShadowUrl
+  })
+  /* `Icon.Default._getIconUrl()` devuelve `imagePath + iconUrl` (leaflet-src.esm.js),
+   * así que una ruta autodetectada se antepondría a la URL importada y rompería el
+   * icono. Fijándola en '' la detección queda anulada y se usa la URL literal. */
+  L.Icon.Default.imagePath = ''
   await nextTick()
   if (!mapContainer.value) return
   const map = L.map(mapContainer.value, {
