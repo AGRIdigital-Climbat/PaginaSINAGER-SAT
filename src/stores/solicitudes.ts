@@ -217,6 +217,27 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
     }
   }
 
+  /**
+   * Lista las solicitudes del alcance **sin tocar el estado compartido** del
+   * store. Pensada para las bandejas por rol, que agrupan varias etapas en una
+   * sola pantalla y no deben pisar `solicitudes`/`total` del listado general.
+   *
+   * `completo: false` significa que el lote no cubrió el total (o falló): en
+   * ese caso las cuentas por etapa deben mostrarse como aproximadas.
+   */
+  async function listarFilas(
+    filtro: SolicitudesFiltro = {}
+  ): Promise<TurnoBatch & { bloqueo: string }> {
+    const bloqueo = errorAlcance()
+    if (bloqueo) return { rows: [], total: 0, completo: false, bloqueo }
+    try {
+      const { rows, total: t } = await solicitudesService.listar({ ...alcance(), ...filtro })
+      return { rows, total: t, completo: rows.length === t, bloqueo: '' }
+    } catch (e: any) {
+      return { rows: [], total: 0, completo: false, bloqueo: mensajeError(e) }
+    }
+  }
+
   function setPaginacion(offset: number) {
     skip.value = Math.max(0, offset)
   }
@@ -347,8 +368,12 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
       avisar('Acción registrada correctamente.')
       return true
     } catch (e: any) {
-      error.value = mensajeError(e)
-      await recargarDetalle()
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
       return false
     } finally {
       transicionando.value = false
@@ -373,8 +398,12 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
       avisar(payload.aprobado ? 'Nivel aprobado.' : 'Nivel observado.')
       return maquina
     } catch (e: any) {
-      error.value = mensajeError(e)
-      await recargarDetalle()
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
       return null
     } finally {
       transicionando.value = false
@@ -474,7 +503,11 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
 
       await enLotes(sols, 4, async (lote) => {
         const resultados = await Promise.allSettled(
-          lote.map((s) => ridaNecesidadesService.listarPorFormularioPaginado(s.idFormulario, { limit: 200, todos: true }))
+          lote.map((s) =>
+            s.idFormulario != null
+              ? ridaNecesidadesService.listarPorFormularioPaginado(s.idFormulario, { limit: 200, todos: true })
+              : Promise.resolve({ rows: [] as Necesidad[], total: 0 })
+          )
         )
         return resultados.map((r, i) => {
           const sol = lote[i]
@@ -604,6 +637,7 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
     cargarCatalogos,
     listar,
     listarParaTurno,
+    listarFilas,
     setPaginacion,
     paginaActual,
     totalPaginas,

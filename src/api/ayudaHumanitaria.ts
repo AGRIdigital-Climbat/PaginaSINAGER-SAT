@@ -1,0 +1,280 @@
+import { apiV2 } from './config'
+import { toCamelCase, toSnakeCase } from '../utils/camelCase'
+import type {
+  AprobacionAyuda,
+  AprobacionNivelAyuda,
+  AprobacionRequestAyuda,
+  CalculoPreview,
+  EstadoNivelAyuda,
+  Expediente,
+  ExpedienteArticulo,
+  ExpedienteDetalle,
+  ExpedienteEstado,
+  ExpedientesFiltro,
+  NivelAprobacionAyuda
+} from '../types/ayudaHumanitaria'
+
+const BASE = '/ayuda-humanitaria/expedientes'
+
+/** El backend envuelve en `{ success, message, data, total }`. */
+function unwrap<T>(raw: any): T {
+  const body = raw?.data ?? raw
+  return toCamelCase(body) as T
+}
+
+function unwrapList<T>(raw: any): T[] {
+  const body = raw?.data ?? raw
+  const items = Array.isArray(body) ? body : body ? [body] : []
+  return items.map((i) => toCamelCase(i)) as T[]
+}
+
+/** `{ success, message, data, total }` → filas + total para el listado. */
+export interface Paginado<T> {
+  rows: T[]
+  total: number
+}
+
+function unwrapPaginado<T>(raw: any): Paginado<T> {
+  const body = raw?.data ?? raw
+  const items = Array.isArray(body) ? body : body ? [body] : []
+  const rows = items.map((i) => toCamelCase(i)) as T[]
+  const total = Number(raw?.total ?? raw?.data?.total ?? rows.length)
+  return { rows, total: Number.isFinite(total) ? total : rows.length }
+}
+
+/** Quita null/undefined/vacío para no mandar parámetros sucios en el query. */
+function limpiar(params: Record<string, any>): Record<string, any> {
+  const q: Record<string, any> = {}
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== null && v !== undefined && v !== '') q[k] = v
+  })
+  return q
+}
+
+/* ═══════ Motor de aprobación ═══════ */
+
+/** Los 7 niveles en orden secuencial (AYUDA_HUMANITARIA_BACKEND.md §1). */
+export const NIVELES_AYUDA: NivelAprobacionAyuda[] = [
+  'evaluacion',
+  'determinacion',
+  'autorizacion',
+  'almacen',
+  'despacho',
+  'entrega',
+  'cierre'
+]
+
+const ESTADOS_NIVEL: EstadoNivelAyuda[] = ['pendiente', 'aprobado', 'observado', 'espera_correccion']
+
+function nivelAyudaVacio(nivel: NivelAprobacionAyuda): AprobacionNivelAyuda {
+  return { nivel, estado: 'pendiente', observacion: null, por: null, fecha: null }
+}
+
+function parseNivelAyuda(nivel: NivelAprobacionAyuda, raw: any): AprobacionNivelAyuda {
+  if (raw == null || typeof raw !== 'object') {
+    if (typeof raw === 'boolean') {
+      return { ...nivelAyudaVacio(nivel), estado: raw ? 'aprobado' : 'pendiente' }
+    }
+    return nivelAyudaVacio(nivel)
+  }
+  const estado = String(raw.estado ?? 'pendiente') as EstadoNivelAyuda
+  return {
+    nivel,
+    estado: ESTADOS_NIVEL.includes(estado) ? estado : 'pendiente',
+    observacion: raw.observacion ?? null,
+    por: raw.por ?? raw.id_usuario ?? raw.idUsuario ?? null,
+    fecha: raw.fecha ?? null
+  }
+}
+
+/**
+ * Normaliza la máquina del motor (snake_case). Acepta la respuesta envuelta en
+ * `{ success, data }`, con la máquina en `data` o en `data.aprobacion`, y los
+ * niveles como objeto (`niveles`/`aprobaciones`) o como lista de filas.
+ */
+export function parseAprobacionAyuda(raw: any): AprobacionAyuda {
+  const body = raw?.data ?? raw ?? {}
+  const fuente = body.aprobacion ?? body
+  const cruda = fuente.niveles ?? fuente.aprobaciones ?? fuente
+
+  const mapa: Record<string, any> = {}
+  if (Array.isArray(cruda)) {
+    for (const fila of cruda) {
+      const k = fila?.nivel
+      if (k) mapa[k] = fila
+    }
+  } else if (cruda && typeof cruda === 'object') {
+    for (const n of NIVELES_AYUDA) {
+      if (cruda[n] !== undefined) mapa[n] = cruda[n]
+      else if (cruda[`aprob_${n}`] !== undefined) mapa[n] = cruda[`aprob_${n}`]
+    }
+  }
+
+  const niveles = {} as Record<NivelAprobacionAyuda, AprobacionNivelAyuda>
+  for (const n of NIVELES_AYUDA) niveles[n] = parseNivelAyuda(n, mapa[n])
+
+  const cadenaRaw = fuente.cadena
+  const cadena: NivelAprobacionAyuda[] = Array.isArray(cadenaRaw) && cadenaRaw.length
+    ? (cadenaRaw.filter((c: any) => NIVELES_AYUDA.includes(c)) as NivelAprobacionAyuda[])
+    : NIVELES_AYUDA.slice()
+
+  return {
+    idSolicitud: body.id_solicitud ?? body.idSolicitud ?? null,
+    idModalidad: body.id_modalidad ?? body.idModalidad ?? null,
+    cadena: cadena.length ? cadena : NIVELES_AYUDA.slice(),
+    estadoGlobal: fuente.estado_global ?? fuente.estadoGlobal ?? null,
+    niveles
+  }
+}
+
+export const ayudaHumanitariaService = {
+  /* ═══════ Catálogos ═══════ */
+  async estados(): Promise<ExpedienteEstado[]> {
+    const { data } = await apiV2.get(`${BASE.replace('/expedientes', '')}/estados`)
+    return unwrapList<ExpedienteEstado>(data)
+  },
+
+  /* ═══════ Work Queue ═══════ */
+  async listar(filtro: ExpedientesFiltro = {}): Promise<Paginado<Expediente>> {
+    const { data } = await apiV2.get(BASE, {
+      params: limpiar({
+        estado: filtro.estado ?? undefined,
+        id_municipio: filtro.idMunicipio ?? undefined,
+        id_departamento: filtro.idDepartamento ?? undefined,
+        id_modalidad: filtro.idModalidad ?? undefined,
+        tipo_evento: filtro.tipoEvento ?? undefined,
+        fecha_desde: filtro.fechaDesde ?? undefined,
+        fecha_hasta: filtro.fechaHasta ?? undefined,
+        q: filtro.q ?? undefined,
+        skip: filtro.skip,
+        limit: filtro.limit,
+        todos: filtro.todos ?? undefined
+      })
+    })
+    return unwrapPaginado<Expediente>(data)
+  },
+
+  async obtener(idSolicitud: number): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.get(`${BASE}/${idSolicitud}`)
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Motor de aprobación (7 niveles) ═══════ */
+  /** `GET /{id}/aprobacion` — máquina completa del motor (§5.3). */
+  async obtenerAprobacion(idSolicitud: number): Promise<AprobacionAyuda> {
+    const { data } = await apiV2.get(`${BASE}/${idSolicitud}/aprobacion`)
+    return parseAprobacionAyuda(data)
+  },
+
+  /**
+   * `PUT /{id}/aprobacion/{nivel}` — aprueba (`aprobado:true`) o devuelve
+   * (`aprobado:false` + `observacion`) un nivel (§5.3). Devuelve la máquina
+   * posterior a las reglas del servidor.
+   */
+  async aprobarNivel(
+    idSolicitud: number,
+    nivel: NivelAprobacionAyuda,
+    payload: AprobacionRequestAyuda
+  ): Promise<AprobacionAyuda> {
+    const { data } = await apiV2.put(
+      `${BASE}/${idSolicitud}/aprobacion/${nivel}`,
+      toSnakeCase(payload)
+    )
+    return parseAprobacionAyuda(data)
+  },
+
+  /* ═══════ Paso 4: Evaluación Nacional ═══════ */
+  async evaluar(
+    idSolicitud: number,
+    payload: { idUsuarioTecnico: number; observaciones?: string | null }
+  ): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/evaluacion`, toSnakeCase(payload))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Paso 5: Determinación de artículos (motor de cálculo) ═══════ */
+
+  /**
+   * `POST /{id}/motor-calculo/preview` — calcula SIN persistir. Devuelve las
+   * filas de `calculados` (por detalle de kit) y el total por `articulos`.
+   */
+  async previewMotor(idSolicitud: number): Promise<CalculoPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo/preview`)
+    return unwrap<CalculoPreview>(data)
+  },
+
+  /**
+   * `POST /{id}/motor-calculo` — calcula, suma por artículo y persiste
+   * (`fuente='motor'`). `forzar: true` sobrescribe los ajustes manuales.
+   */
+  async ejecutarMotor(idSolicitud: number, forzar = false): Promise<CalculoPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo`, toSnakeCase({ forzar }))
+    return unwrap<CalculoPreview>(data)
+  },
+
+  /**
+   * `PUT /{id}/articulos/{id_articulo}` — ajuste manual de un artículo
+   * (`fuente='manual'`). La cantidad o las observaciones omitidas no se tocan.
+   */
+  async actualizarArticulo(
+    idSolicitud: number,
+    idArticulo: number,
+    payload: { cantidad?: number; aprobado?: boolean; observaciones?: string | null }
+  ): Promise<ExpedienteArticulo> {
+    const { data } = await apiV2.put(
+      `${BASE}/${idSolicitud}/articulos/${idArticulo}`,
+      toSnakeCase(payload)
+    )
+    return unwrap<ExpedienteArticulo>(data)
+  },
+
+  /* ═══════ Paso 6: Autorización ═══════ */
+  async autorizar(idSolicitud: number, observaciones?: string | null): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/autorizar`, toSnakeCase({ observaciones }))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  async rechazar(idSolicitud: number, observaciones?: string | null): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/rechazar`, toSnakeCase({ observaciones }))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Paso 7: Almacén / orden de despacho ═══════ */
+  async generarOrdenDespacho(idSolicitud: number): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/orden-despacho`)
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  async ordenDespacho(idSolicitud: number): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.get(`${BASE}/${idSolicitud}/orden-despacho`)
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  async preparar(idSolicitud: number, observaciones?: string | null): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/preparar`, toSnakeCase({ observaciones }))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  async despachar(idSolicitud: number, observaciones?: string | null): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/despachar`, toSnakeCase({ observaciones }))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Paso 8: Acta de recepción ═══════ */
+  async actaRecepcion(
+    idSolicitud: number,
+    payload: { idDocumento?: number | null; firmas?: unknown[]; observaciones?: string | null } = {}
+  ): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/acta-recepcion`, toSnakeCase(payload))
+    return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Paso 9: Cierre ═══════ */
+  async cerrar(
+    idSolicitud: number,
+    payload: { observaciones?: string | null; fechaCierre?: string | null }
+  ): Promise<ExpedienteDetalle> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/cerrar`, toSnakeCase(payload))
+    return unwrap<ExpedienteDetalle>(data)
+  }
+}

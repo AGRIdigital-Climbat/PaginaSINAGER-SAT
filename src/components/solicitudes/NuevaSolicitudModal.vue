@@ -171,8 +171,10 @@ function cerrar() {
 async function crear() {
   if (!puedeCrear.value) return
   const idFormulario = formularioFijo.value ? (props.idFormulario as number) : Number(form.value.idFormulario)
+  const idEventoRida = formularios.value.find((f) => f.idFormulario === idFormulario)?.idEventoRida ?? null
+  if (!idEventoRida) return
   const nueva = await store.crear({
-    idFormulario,
+    idEventoRida,
     idModalidad: form.value.idModalidad,
     observaciones: form.value.observaciones || null
   })

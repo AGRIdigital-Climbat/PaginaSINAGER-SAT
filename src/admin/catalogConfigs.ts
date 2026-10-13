@@ -1,10 +1,10 @@
 export interface CampoCatalogo {
   key: string
   label: string
-  tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool'
+  tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool' | 'json'
   requerido?: boolean
   opciones?: Array<{ value: any; label: string }>
-  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda'
+  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda' | 'articulosAyuda'
   dependeDe?: string
   defecto?: any
   hint?: string
@@ -27,6 +27,15 @@ export interface CatalogoDef {
   columnas: ColumnaCatalogo[]
   campos: CampoCatalogo[]
   nombreParaRegistro?: (item: any) => string
+  soloLectura?: boolean
+  /** Roles (además del superadmin) que pueden agregar, editar y eliminar. */
+  rolesGestion?: number[]
+}
+
+/** Mapas de resolucion de nombres, poblados por la vista de catalogos al cargar dependencias. */
+export const LOOKUPS = {
+  categoriasAyuda: new Map<number, string>(),
+  articulosAyuda: new Map<number, string>()
 }
 
 const opcionesCultivo = ['Cereales', 'Estimulantes', 'Frutales', 'Hortalizas', 'Industriales', 'Tuberculos', 'Forrajes']
@@ -405,5 +414,73 @@ export const CATALOGOS: CatalogoDef[] = [
       { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para registrar necesidades' }
     ],
     nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_articulo}`
+  },
+  {
+    key: 'tiposSolicitud',
+    label: 'Tipos de solicitud',
+    labelSingular: 'Tipo de solicitud',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_modalidad',
+    endpoint: '/rida/solicitudes/cat-modalidades',
+    columnas: [
+      { key: 'id_modalidad', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Ayuda humanitaria, Rehabilitación' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea', hint: 'Describa en qué consiste este tipo de solicitud' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: disponible para crear solicitudes' }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_modalidad}`
+  },
+  {
+    key: 'reglasCalculo',
+    label: 'Reglas del motor de cálculo (kits)',
+    labelSingular: 'Regla de cálculo',
+    grupo: 'RIDA',
+    idField: 'id_regla',
+    rolesGestion: [1, 2],
+    endpoint: '/ayuda-humanitaria/reglas-calculo',
+    columnas: [
+      { key: 'id_regla', label: 'ID' },
+      { key: 'nombre_regla', label: 'Nombre' },
+      { key: 'criterio_aplicacion', label: 'Criterio' },
+      { key: 'dias_duracion', label: 'Días' },
+      { key: 'redondeo', label: 'Redondeo' },
+      { key: 'prioridad', label: 'Prioridad' },
+      { key: 'orden', label: 'Orden' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'nombre_regla', label: 'Nombre del kit', tipo: 'text', requerido: true, hint: 'Ej. Kit de alimentos por familia (30 días)' },
+      { key: 'criterio_aplicacion', label: 'Criterio de aplicación', tipo: 'select', requerido: true, opciones: [
+        { value: 'POR_FAMILIA', label: 'Por familia' },
+        { value: 'POR_INTEGRANTE', label: 'Por integrante' },
+        { value: 'POR_CONDICION_ESPECIAL', label: 'Por condición especial' }
+      ], hint: 'Define cómo la población objetivo multiplica las cantidades' },
+      { key: 'rango_edad_min_dias', label: 'Edad mínima (días)', tipo: 'number', hint: 'Opcional. Filtra integrantes por edad mínima en días' },
+      { key: 'rango_edad_max_dias', label: 'Edad máxima (días)', tipo: 'number', hint: 'Opcional. Filtra integrantes por edad máxima en días' },
+      { key: 'requiere_gestante', label: 'Solo gestantes', tipo: 'bool', defecto: false, hint: 'Sí: el kit aplica únicamente a personas gestantes' },
+      { key: 'requiere_discapacidad', label: 'Solo con discapacidad', tipo: 'bool', defecto: false, hint: 'Sí: el kit aplica únicamente a personas con discapacidad' },
+      { key: 'sexo', label: 'Sexo', tipo: 'select', opciones: [
+        { value: '', label: 'Cualquiera' },
+        { value: 'M', label: 'Masculino' },
+        { value: 'F', label: 'Femenino' }
+      ], hint: 'Opcional. Restringe el kit a un sexo' },
+      { key: 'dias_duracion', label: 'Días de duración', tipo: 'number', hint: 'Días que cubre el kit. Deje vacío para 1 día' },
+      { key: 'redondeo', label: 'Redondeo', tipo: 'select', defecto: 'techo', opciones: [
+        { value: 'ninguno', label: 'Ninguno' },
+        { value: 'techo', label: 'Techo' },
+        { value: 'piso', label: 'Piso' }
+      ], hint: 'Redondeo del resultado final' },
+      { key: 'prioridad', label: 'Prioridad', tipo: 'number', defecto: 100, hint: 'Menor = se evalúa antes y fija la cantidad en artículos repetidos' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 1, hint: 'Orden de presentación del kit' },
+      { key: 'detalles', label: 'Artículos del kit (JSON)', tipo: 'json', requerido: true, hint: 'Arreglo: [{"id_articulo":1,"cantidad_base_diaria":0.25,"cantidad_min":1,"cantidad_max":null}]' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: el kit participa del cálculo' }
+    ],
+    nombreParaRegistro: (i) => i.nombre_regla || `#${i.id_regla}`
   }
 ]

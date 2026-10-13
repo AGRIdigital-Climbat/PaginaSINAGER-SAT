@@ -53,5 +53,7 @@ export const catalogosAdminService: Record<string, CrudApi<any>> = {
   cultivos: makeCrud<any>('/shared/cultivos'),
   pecuario: makeCrud<any>('/shared/pecuario'),
   categoriasAyuda: makeCrud<any>('/rida/necesidades/cat-categorias'),
-  articulosAyuda: makeCrud<any>('/rida/necesidades/cat-articulos')
+  articulosAyuda: makeCrud<any>('/rida/necesidades/cat-articulos'),
+  tiposSolicitud: makeCrud<any>('/rida/solicitudes/cat-modalidades'),
+  reglasCalculo: makeCrud<any>('/ayuda-humanitaria/reglas-calculo')
 }

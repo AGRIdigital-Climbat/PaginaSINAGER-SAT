@@ -56,7 +56,7 @@
           :key="f.id"
           type="button"
           class="rida-fase"
-          :class="{ active: fase === f.id }"
+          :class="{ active: fase === f.id, completada: f.id === 'ayuda-humanitaria' && solicitudAyudaExiste }"
           :aria-pressed="fase === f.id"
           @click="onClickFase(f.id)"
         >
@@ -146,6 +146,53 @@
           </div>
         </article>
       </div>
+    </section>
+
+    <!-- ═══════ FOTOGRAMA DEL EVENTO (fotos del EDAN vinculado) ═══════ -->
+    <section v-if="modoAyuda && evento" class="rida-fotograma">
+      <div class="fotograma-head">
+        <div class="fotograma-titulos">
+          <h2>Fotograma del evento</h2>
+          <p>Evidencia fotográfica capturada en el EDAN del municipio.</p>
+        </div>
+        <span class="rida-count-badge">{{ fotos.length }}</span>
+      </div>
+
+      <div v-if="fotosCargando" class="rida-docs-cargando">
+        <div class="loading-spinner" style="width:24px;height:24px"></div>
+        <span>Cargando fotografías…</span>
+      </div>
+      <div v-else-if="fotosError" class="rida-docs-vacia">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <p>{{ fotosError }}</p>
+      </div>
+      <div v-else class="fotograma-grid">
+        <figure v-for="(f, i) in fotos" :key="f.id" class="fotograma-item" @click="verFoto(i)">
+          <img :src="f.url" :alt="f.detalle || f.seccion" loading="lazy" />
+          <figcaption>
+            <strong>{{ f.seccion }}</strong>
+            <span>{{ f.localidad || '—' }}{{ f.detalle ? ` · ${f.detalle}` : '' }}</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
+    <section v-if="modoAyuda" class="rida-ayuda-motor">
+      <AprobacionAyudaTimeline
+        v-if="idSolicitudAyuda"
+        :key="timelineKey"
+        :id-solicitud="idSolicitudAyuda ?? 0"
+        :acciones-externas="['determinacion']"
+      />
+      <div v-else class="rida-empty card">
+        <p>No se encontró la solicitud de ayuda humanitaria asociada a este RIDA. Abre esta vista desde la lista de Ayuda humanitaria para gestionar su flujo.</p>
+      </div>
+      <DeterminacionArticulos
+        v-if="idSolicitudAyuda"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
     </section>
 
     <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
@@ -362,11 +409,20 @@
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="cerrarSubir">Cancelar</button>
           <button
+            v-if="solicitudAyudaExiste"
             class="btn btn-success"
-            :disabled="!ambosSubidos || subiendoGlobal"
+            @click="irAlMotor"
+          >
+            Abrir solicitud
+          </button>
+          <button
+            v-else
+            class="btn btn-success"
+            :disabled="!ambosSubidos || subiendoGlobal || enviandoSolicitud"
             @click="enviarSolicitud"
           >
-            Enviar solicitud
+            <span v-if="enviandoSolicitud" class="loading-spinner" style="width:13px;height:13px;border-width:2px"></span>
+            {{ enviandoSolicitud ? 'Creando solicitud…' : 'Enviar solicitud' }}
           </button>
         </div>
       </div>
@@ -451,11 +507,26 @@
         </div>
       </div>
     </div>
+
+    <!-- ═══════ Visor de fotografías del evento ═══════ -->
+    <Teleport to="body">
+      <div v-if="fotoActiva !== null && fotos[fotoActiva]" class="fotograma-visor" @click.self="fotoActiva = null">
+        <button type="button" class="visor-nav visor-nav--prev" aria-label="Anterior" @click.stop="fotoAnterior">‹</button>
+        <img class="visor-img" :src="fotos[fotoActiva].url" :alt="fotos[fotoActiva].detalle || fotos[fotoActiva].seccion" />
+        <button type="button" class="visor-nav visor-nav--next" aria-label="Siguiente" @click.stop="fotoSiguiente">›</button>
+        <div class="visor-info">
+          {{ fotoActiva + 1 }} / {{ fotos.length }} — {{ fotos[fotoActiva].seccion }} · {{ fotos[fotoActiva].localidad || '—' }}
+        </div>
+        <button type="button" class="visor-x" aria-label="Cerrar" @click="fotoActiva = null">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
@@ -468,10 +539,20 @@ import type { ClaveEstadoFormulario } from '../utils/rida'
 import { ridaEventosService } from '../api/ridaEventos'
 import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
 import type { EventoIntegrantes, LocalidadEvento } from '../types/rida'
+import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
+import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
+import { useSolicitudesStore } from '../stores/solicitudes'
+import { useAuthStore } from '../stores/auth'
+import { puedeGestionarSolicitudes } from '../utils/solicitudes'
+import { edanLocalidadesService } from '../api/edanLocalidades'
+import { apiV2 } from '../api/config'
 
 const route = useRoute()
 const router = useRouter()
 const store = useRidaEventosStore()
+const solicitudesStore = useSolicitudesStore()
+const auth = useAuthStore()
 
 const id = computed(() => Number(route.params.id))
 const evento = computed(() => store.eventoActivo)
@@ -480,6 +561,42 @@ const localidades = computed<LocalidadEvento[]>(() => store.localidades)
 /** En la ruta "Ayuda humanitaria detalle" se muestra el encabezado + documentos,
  *  sin los botones de acción y con el cuerpo principal en blanco. */
 const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
+
+/* ═══════ Solicitud de ayuda humanitaria (motor de aprobación) ═══════
+ * El detalle es por evento RIDA, pero el motor de aprobación es por solicitud.
+ * El listado (Work Queue) navega con `?solicitud=<id>`; si no viene, se resuelve
+ * buscando el expediente de este evento en la Work Queue. */
+const idSolicitudAyuda = ref<number | null>(null)
+/** Fuerza el remonte de la máquina de aprobación tras un cambio de nivel. */
+const timelineKey = ref(0)
+
+async function resolverSolicitudAyuda() {
+  const q = Number(route.query.solicitud)
+  if (Number.isFinite(q) && q > 0) {
+    idSolicitudAyuda.value = q
+    return
+  }
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+  try {
+    const r = await ayudaHumanitariaService.listar({ todos: true, limit: 500 })
+    const fila = r.rows.find((e) => e.idEventoRida === ev.idEventoRida)
+    idSolicitudAyuda.value = fila?.idSolicitud ?? null
+  } catch {
+    idSolicitudAyuda.value = null
+  }
+}
+
+/** El detalle reusa el mismo componente entre `rida-evento-detalle` y
+ * `rida-evento-ayuda-humanitaria`, por eso `onMounted` no vuelve a correr al
+ * navegar desde el RIDA: resolvemos la solicitud cuando entra en modo Ayuda. */
+watch(modoAyuda, (activo) => {
+  if (activo) resolverSolicitudAyuda()
+})
+
+watch(() => route.query.solicitud, () => {
+  if (modoAyuda.value) resolverSolicitudAyuda()
+})
 
 const busqueda = ref('')
 const filtroEstado = ref('todos')
@@ -548,6 +665,11 @@ const docValidando = ref<DocSlot | null>(null)
 
 const ambosSubidos = computed(() => docs.value.every((d) => d.subido))
 const subiendoGlobal = computed(() => docs.value.some((d) => d.subiendo || d.validando))
+/** Creación del expediente de ayuda humanitaria en curso (una por municipio). */
+const enviandoSolicitud = ref(false)
+
+/** Ya existe una solicitud de ayuda humanitaria para este RIDA. */
+const solicitudAyudaExiste = computed(() => idSolicitudAyuda.value != null)
 
 function formDocValido(d: DocSlot | null): boolean {
   return (
@@ -769,11 +891,67 @@ async function subirDocumento() {
   }
 }
 
-function enviarSolicitud() {
-  if (!ambosSubidos.value) return
-  modalSubir.value = false
-  store.notificar('Solicitud enviada correctamente.', 'ok')
-  window.open(`/sinagersat/rida/evento/${id.value}/ayuda-humanitaria`, '_blank', 'noopener')
+/**
+ * Crea el expediente de ayuda humanitaria del RIDA (uno por municipio) y
+ * navega al detalle con el motor de aprobación. Si el evento ya tiene una
+ * solicitud asociada, se reutiliza en vez de crear un duplicado.
+ */
+async function enviarSolicitud() {
+  if (!ambosSubidos.value || enviandoSolicitud.value) return
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+
+  enviandoSolicitud.value = true
+  try {
+    /* ¿Ya existe una solicitud para este evento? (una por municipio) */
+    if (!idSolicitudAyuda.value) await resolverSolicitudAyuda()
+
+    let creada = false
+    if (!idSolicitudAyuda.value) {
+      await solicitudesStore.cargarCatalogos()
+      const modalidad = solicitudesStore.modalidadesActivas.find((m) =>
+        /ayuda\s*humanitaria/i.test(m.nombre)
+      )
+      if (!modalidad) {
+        store.notificar('No se encontró la modalidad "Ayuda Humanitaria".', 'error')
+        return
+      }
+
+      const nueva = await solicitudesStore.crear({
+        idEventoRida: Number(ev.idEventoRida),
+        idModalidad: modalidad.idModalidad
+      })
+      if (!nueva) {
+        store.notificar(solicitudesStore.error || 'No se pudo crear la solicitud.', 'error')
+        return
+      }
+      idSolicitudAyuda.value = nueva.idSolicitud
+      creada = true
+    }
+
+    /* Envía a revisión el expediente recién creado (solo rol municipal 6/7/8). */
+    if (creada && idSolicitudAyuda.value != null && puedeGestionarSolicitudes(auth.idRol)) {
+      const enviada = await solicitudesStore.transicionar(idSolicitudAyuda.value, 'enviar')
+      if (!enviada) {
+        store.notificar(solicitudesStore.error || 'La solicitud quedó creada en borrador.', 'error')
+      }
+    }
+
+    modalSubir.value = false
+    store.notificar('Solicitud de ayuda humanitaria enviada.', 'ok')
+    await irAlMotor()
+  } finally {
+    enviandoSolicitud.value = false
+  }
+}
+
+/** Navega al detalle de ayuda humanitaria pasando el `idSolicitud` resuelto. */
+async function irAlMotor() {
+  await router.push({
+    name: 'rida-evento-ayuda-humanitaria',
+    params: { id: String(id.value) },
+    query: idSolicitudAyuda.value ? { solicitud: String(idSolicitudAyuda.value) } : undefined
+  })
 }
 
 /** ID geográfico de un objeto `Record<string,any>` del evento (`id` o `id_*`). */
@@ -1089,9 +1267,168 @@ function cerrarPdfVer() {
   pdfVerDoc.value = null
 }
 
+/* ═══════ Fotograma del evento (fotos del EDAN vinculado) ═══════
+ * El RIDA no guarda fotos propias: se leen del EDAN del que nace. Ruta:
+ * evento RIDA → localidades (`idEdanLocalidad`) → secciones de impacto con
+ * foto (`/edan/localidades/{id}/{slug}?con_foto=true`) → `fotografia`/`fotos`.
+ * Cada imagen se descarga como blob autenticado y se expone por object URL.
+ */
+const SECTION_FOTOS: Array<{ slug: string; label: string }> = [
+  { slug: 'salud-establecimientos', label: 'Salud' },
+  { slug: 'danos-viales', label: 'Vías y puentes' },
+  { slug: 'danos-infra-publica', label: 'Infraestructura pública' },
+  { slug: 'servicios-basicos', label: 'Servicios básicos' },
+  { slug: 'unidades-educativas', label: 'Educación' },
+  { slug: 'danos-vivienda', label: 'Viviendas' },
+  { slug: 'danos-agricultura', label: 'Agricultura' },
+  { slug: 'danos-pecuarios', label: 'Pecuarios' },
+  { slug: 'infra-productiva', label: 'Infraestructura productiva' }
+]
+
+interface FotoEvento {
+  id: string
+  url: string
+  localidad: string
+  seccion: string
+  detalle: string
+}
+
+const fotos = ref<FotoEvento[]>([])
+const fotosCargando = ref(false)
+const fotosError = ref('')
+const fotoActiva = ref<number | null>(null)
+const objetoUrls = new Set<string>()
+let fotogramaFirma = ''
+
+function detalleFoto(it: any): string {
+  const v = it?.observaciones ?? it?.descripcion ?? it?.nombreEstablecimiento ?? it?.tramo ?? it?.tipo ?? ''
+  if (v && typeof v === 'object') return String(v.nombre ?? v.descripcion ?? '')
+  return String(v ?? '')
+}
+
+async function resolverFoto(ruta: string): Promise<string> {
+  if (!ruta) return ''
+  if (ruta.startsWith('data:')) return ruta
+  try {
+    const url = ruta.startsWith('http') ? ruta : `/upload/descargar/${encodeURIComponent(ruta)}`
+    const resp = await apiV2.get(url, { responseType: 'blob' })
+    const objectUrl = URL.createObjectURL(resp.data as Blob)
+    objetoUrls.add(objectUrl)
+    return objectUrl
+  } catch {
+    return ruta.startsWith('http') ? ruta : ''
+  }
+}
+
+async function cargarFotograma() {
+  const idEv = evento.value?.idEventoRida
+  if (!idEv) return
+  fotosCargando.value = true
+  fotosError.value = ''
+  fotos.value = []
+  fotoActiva.value = null
+  try {
+    const locs = localidades.value.filter((l) => l.idEdanLocalidad != null)
+    if (!locs.length) {
+      fotosError.value = 'El evento no está vinculado a ninguna localidad del EDAN.'
+      return
+    }
+    const rutas = new Map<string, { localidad: string; seccion: string; detalle: string }>()
+    await Promise.all(
+      locs.map(async (loc) => {
+        const idLocalidad = loc.idEdanLocalidad as number
+        const nombreLocalidad = loc.localidad || ''
+        const secciones = await Promise.all(
+          SECTION_FOTOS.map(async (sec) => {
+            try {
+              return { label: sec.label, items: (await edanLocalidadesService.getSection(idLocalidad, sec.slug)) as any[] }
+            } catch {
+              return { label: sec.label, items: [] as any[] }
+            }
+          })
+        )
+        secciones.forEach(({ label, items }) => {
+          items.forEach((it) => {
+            const agregar = (r: any) => {
+              const ruta = typeof r === 'string' ? r : (r?.ruta || '')
+              if (!ruta || rutas.has(ruta)) return
+              rutas.set(ruta, { localidad: nombreLocalidad, seccion: label, detalle: detalleFoto(it) })
+            }
+            if (typeof it?.fotografia === 'string') agregar(it.fotografia)
+            if (Array.isArray(it?.fotos)) it.fotos.forEach(agregar)
+          })
+        })
+      })
+    )
+    if (!rutas.size) {
+      fotosError.value = 'El EDAN vinculado no tiene fotografías registradas.'
+      return
+    }
+    const resueltas = await Promise.all(
+      Array.from(rutas.entries()).map(async ([ruta, meta]) => {
+        const url = await resolverFoto(ruta)
+        return url ? ({ id: ruta, url, ...meta } as FotoEvento) : null
+      })
+    )
+    fotos.value = resueltas.filter((f): f is FotoEvento => f !== null)
+    if (!fotos.value.length) fotosError.value = 'No se pudieron cargar las fotografías.'
+  } catch {
+    fotosError.value = 'No se pudieron cargar las fotografías del EDAN.'
+  } finally {
+    fotosCargando.value = false
+  }
+}
+
+function verFoto(i: number) {
+  fotoActiva.value = i
+}
+
+function fotoSiguiente() {
+  if (fotoActiva.value === null || !fotos.value.length) return
+  fotoActiva.value = (fotoActiva.value + 1) % fotos.value.length
+}
+
+function fotoAnterior() {
+  if (fotoActiva.value === null || !fotos.value.length) return
+  fotoActiva.value = (fotoActiva.value - 1 + fotos.value.length) % fotos.value.length
+}
+
+function onTeclaFotograma(e: KeyboardEvent) {
+  if (fotoActiva.value === null) return
+  if (e.key === 'Escape') fotoActiva.value = null
+  else if (e.key === 'ArrowRight') fotoSiguiente()
+  else if (e.key === 'ArrowLeft') fotoAnterior()
+}
+
+function liberarObjetoUrls() {
+  objetoUrls.forEach((url) => URL.revokeObjectURL(url))
+  objetoUrls.clear()
+}
+
+/** Carga el fotograma cuando la vista entra en modo Ayuda humanitaria y el
+ *  evento con sus localidades ya está resuelto. Evita recargar si nada cambió. */
+watch(
+  [modoAyuda, () => evento.value?.idEventoRida, () => localidades.value.length],
+  ([activo, idEv, nLoc]) => {
+    if (!activo || !idEv || !nLoc) return
+    const firma = `${idEv}|${nLoc}`
+    if (firma === fotogramaFirma) return
+    fotogramaFirma = firma
+    cargarFotograma()
+  },
+  { immediate: true }
+)
+
+onMounted(() => window.addEventListener('keydown', onTeclaFotograma))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onTeclaFotograma)
+  liberarObjetoUrls()
+})
+
 onMounted(async () => {
   if (Number.isFinite(id.value) && id.value > 0) {
     await store.abrirEvento(id.value)
+    await resolverSolicitudAyuda()
     await cargarDocumentos()
     const pendienteRaw = sessionStorage.getItem(PENDIENTE_RIDA_KEY)
     if (pendienteRaw && evento.value) {
@@ -1241,6 +1578,12 @@ onMounted(async () => {
 .rida-fase.active {
   border-color: var(--gray-900);
   background: var(--gray-900);
+  color: #fff;
+}
+.rida-fase.completada,
+.rida-fase.completada:hover {
+  border-color: var(--success, #16a34a);
+  background: var(--success, #16a34a);
   color: #fff;
 }
 
@@ -1955,4 +2298,104 @@ onMounted(async () => {
   .rida-segment { overflow-x: auto; scrollbar-width: thin; }
   .rida-seg { flex: 0 0 auto; }
 }
+
+/* ═══ Fotograma del evento ═══ */
+.rida-fotograma {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 20px;
+}
+.fotograma-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.fotograma-titulos h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--gray-800); }
+.fotograma-titulos p { margin: 3px 0 0; font-size: 12.5px; color: var(--gray-500); }
+.fotograma-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.fotograma-item {
+  margin: 0;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--gray-50);
+  transition: box-shadow 0.15s, transform 0.15s;
+}
+.fotograma-item:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.fotograma-item img { width: 100%; height: 130px; object-fit: cover; display: block; background: var(--gray-100); }
+.fotograma-item figcaption { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.fotograma-item figcaption strong { font-size: 12px; color: var(--gray-800); }
+.fotograma-item figcaption span { font-size: 11px; color: var(--gray-500); }
+
+.fotograma-visor {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.visor-img {
+  max-width: 88vw;
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+.visor-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.visor-nav:hover { background: rgba(255, 255, 255, 0.28); }
+.visor-nav--prev { left: 20px; }
+.visor-nav--next { right: 20px; }
+.visor-info {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 13px;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 6px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.visor-x {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  padding: 4px;
+}
+.visor-x:hover { background: rgba(255, 255, 255, 0.15); }
 </style>

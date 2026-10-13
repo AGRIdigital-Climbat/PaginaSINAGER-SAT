@@ -1,5 +1,11 @@
 <template>
-  <div class="sol-page">
+  <div v-if="redirigiendoAyuda" class="sol-page">
+    <div class="sol-redirect">
+      <div class="loading-spinner" style="width:16px;height:16px;border-width:2px"></div>
+      <span>Redirigiendo al detalle de ayuda humanitaria…</span>
+    </div>
+  </div>
+  <div v-else class="sol-page">
     <!-- ═══════ CABECERA ═══════ -->
     <div class="sol-hero">
       <div class="hero-top">
@@ -25,8 +31,8 @@
             <dd>{{ familiasConNecesidad || '—' }}</dd>
           </div>
           <div class="hero-meta-item">
-            <dt>Formulario</dt>
-            <dd>#{{ s?.idFormulario ?? '—' }}</dd>
+            <dt>Localidades</dt>
+            <dd>{{ idsFormulario.length || '—' }}</dd>
           </div>
           <div class="hero-meta-item">
             <dt>Inicio</dt>
@@ -138,11 +144,11 @@
           </span>
         </header>
         <ValidacionNecesidades
-          v-if="solicitudIdFormulario"
-          :id-formulario="solicitudIdFormulario"
+          v-if="idsFormulario.length"
+          :id-formularios="idsFormulario"
           @cargadas="store.setNecesidadesFormulario"
         />
-        <p v-else class="sol-card sol-vacio-inline">La solicitud no tiene formulario EDAN asociado.</p>
+        <p v-else class="sol-card sol-vacio-inline">El evento de la solicitud aún no tiene localidades registradas.</p>
       </section>
 
       <!-- ===== 2 · FAMILIAS ===== -->
@@ -155,8 +161,8 @@
           </div>
           <span v-if="familiasConNecesidad" class="sol-card-tag">{{ familiasConNecesidad }} en la solicitud</span>
         </header>
-        <SolicitudDamnificados v-if="solicitudIdFormulario" :id-formulario="solicitudIdFormulario" />
-        <p v-else class="sol-card sol-vacio-inline">La solicitud no tiene formulario EDAN asociado.</p>
+        <SolicitudDamnificados v-if="idsFormulario.length" :id-formularios="idsFormulario" />
+        <p v-else class="sol-card sol-vacio-inline">El evento de la solicitud aún no tiene localidades registradas.</p>
       </section>
 
       <!-- ===== 3 · DOCUMENTOS DEL EDAN ===== -->
@@ -169,78 +175,17 @@
           </div>
         </header>
         <SolicitudDocumentosEdan
-          v-if="solicitudIdFormulario"
-          :id-formulario="solicitudIdFormulario"
+          v-if="idsFormulario.length"
+          :id-formularios="idsFormulario"
           :nombre-modalidad="nombreModalidad"
         />
-        <p v-else class="sol-card sol-vacio-inline">La solicitud no tiene formulario EDAN asociado.</p>
+        <p v-else class="sol-card sol-vacio-inline">El evento de la solicitud aún no tiene localidades registradas.</p>
       </section>
 
-      <!-- ===== 4 · VALIDACIÓN Y APROBACIONES ===== -->
+      <!-- ===== 4 · LOGÍSTICA DE ENTREGA ===== -->
       <section v-show="activa === 4" class="sec" id="sec-4" role="tabpanel">
         <header class="sec-head">
           <span class="sec-num">4</span>
-          <div class="sec-titulos">
-            <h2 class="sec-titulo">Validación y aprobaciones</h2>
-            <p class="sec-sub">Decisiones registradas sobre el expediente (sin orden obligatorio de aprobación) · <strong>{{ etiquetaGlobal }}</strong></p>
-          </div>
-          <span class="sol-card-tag">{{ etiquetaEtapa(etapa) }}</span>
-        </header>
-
-        <section class="sol-card">
-          <ul class="apr-lista">
-            <li
-              v-for="n in niveles"
-              :key="n.key"
-              class="apr-item"
-              :class="{
-                'apr-item--ok': n.estado === 'aprobado',
-                'apr-item--obs': n.estado === 'observado',
-                'apr-item--esp': n.estado === 'espera_correccion',
-                'apr-item--turno': n.puedeActuar
-              }"
-            >
-              <span class="apr-dot">
-                <svg v-if="n.estado === 'aprobado'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                <svg v-else-if="n.estado === 'observado'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <svg v-else-if="n.estado === 'espera_correccion'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              </span>
-              <div class="apr-body">
-                <p class="apr-nombre">
-                  {{ n.label }}
-                  <span class="apr-alcance">{{ n.alcance }}</span>
-                  <span v-if="n.esSuNivel" class="apr-mio">tu nivel</span>
-                </p>
-                <p class="apr-pie">{{ textoNivel(n) }}</p>
-              </div>
-              <div v-if="n.puedeActuar" class="apr-acciones">
-                <button type="button" class="btn btn-sm btn-success" :disabled="store.transicionando" @click="visar(n.key)">
-                  Aprobar
-                </button>
-                <button
-                  v-if="puedeDevolverNivel(n)"
-                  type="button"
-                  class="btn btn-sm btn-ghost"
-                  :disabled="store.transicionando"
-                  @click="pedirObservarNivel(n.key)"
-                >
-                  Devolver
-                </button>
-              </div>
-            </li>
-          </ul>
-
-          <div v-if="s?.observaciones" class="sec-nota">
-            <h4 class="sec-nota-titulo">Observaciones de la solicitud</h4>
-            <p class="sol-texto">{{ s.observaciones }}</p>
-          </div>
-        </section>
-      </section>
-
-      <!-- ===== 5 · LOGÍSTICA DE ENTREGA ===== -->
-      <section v-show="activa === 5" class="sec" id="sec-5" role="tabpanel">
-        <header class="sec-head">
-          <span class="sec-num">5</span>
           <div class="sec-titulos">
             <h2 class="sec-titulo">Logística de entrega</h2>
             <p class="sec-sub">Orden de atención, preparación en almacén, despacho y recepción.</p>
@@ -336,6 +281,7 @@ import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
 import { useConfirm } from '../composables/useConfirm'
 import { solicitudesService } from '../api/solicitudes'
+import { ridaEventosService } from '../api/ridaEventos'
 import SolicitudDamnificados from '../components/solicitudes/SolicitudDamnificados.vue'
 import SolicitudDocumentosEdan from '../components/solicitudes/SolicitudDocumentosEdan.vue'
 import ProcesoSolicitud from '../components/solicitudes/ProcesoSolicitud.vue'
@@ -344,7 +290,6 @@ import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import {
   accionesDisponibles,
   codigoSolicitud,
-  estadoGlobalAprobacion,
   estadoNiveles,
   etiquetaEtapa,
   etiquetaNivel,
@@ -352,7 +297,7 @@ import {
   puedeGestionarSolicitudes,
   tonoEtapa
 } from '../utils/solicitudes'
-import type { AccionDef, EstadoNivel } from '../utils/solicitudes'
+import type { AccionDef } from '../utils/solicitudes'
 import type { AprobacionSolicitud, NivelAprobacionSolicitud } from '../types/solicitud'
 
 const route = useRoute()
@@ -367,8 +312,49 @@ const OBS_MIN = 10
 const id = computed(() => Number(route.params.id))
 const s = computed(() => store.solicitud)
 const etapa = computed(() => s.value?.etapa ?? '')
-/** Formulario EDAN/RIDA del que nacieron los damnificados y los documentos. */
-const solicitudIdFormulario = computed(() => s.value?.idFormulario ?? null)
+
+/** Modalidad «Ayuda humanitaria»: su detalle unificado vive en la vista del evento RIDA. */
+const NOMBRE_MODALIDAD_AH = 'ayuda humanitaria'
+const redirigiendoAyuda = ref(false)
+
+function normalizarModalidad(texto?: string | null): string {
+  return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+}
+
+/** `true` si el expediente es de ayuda humanitaria (por nombre o por catálogo). */
+function esAyudaHumanitaria(): boolean {
+  const det = s.value
+  if (!det) return false
+  if (normalizarModalidad(det.nombreModalidad).includes(NOMBRE_MODALIDAD_AH)) return true
+  const m = store.modalidades.find((x: any) => x.idModalidad === det.idModalidad)
+  return normalizarModalidad(m?.nombre).includes(NOMBRE_MODALIDAD_AH)
+}
+/**
+ * Formularios EDAN/RIDA de los que nacen los damnificados y los documentos.
+ * El backend ya no liga la solicitud a un formulario (`id_formulario`): la
+ * solicitud es por municipio/evento, así que se resuelven las localidades del
+ * evento y se agregan sus formularios.
+ */
+const idsFormulario = ref<number[]>([])
+
+async function cargarFormularios() {
+  const det = s.value
+  idsFormulario.value = []
+  if (!det) return
+  if (det.idFormulario) {
+    idsFormulario.value = [det.idFormulario]
+    return
+  }
+  if (!det.idEventoRida) return
+  try {
+    const locs = await ridaEventosService.listarLocalidades(det.idEventoRida)
+    idsFormulario.value = [
+      ...new Set(locs.map((l) => l.idFormulario).filter((v): v is number => v != null))
+    ]
+  } catch {
+    idsFormulario.value = []
+  }
+}
 
 /** Expediente legible: SOL-AAAA-000000. */
 const codigo = computed(() => codigoSolicitud(id.value, s.value?.fechaInicio))
@@ -398,8 +384,7 @@ const SECCIONES = [
   { n: 1, titulo: 'Necesidades' },
   { n: 2, titulo: 'Familias' },
   { n: 3, titulo: 'Documentos' },
-  { n: 4, titulo: 'Validación' },
-  { n: 5, titulo: 'Logística' }
+  { n: 4, titulo: 'Logística' }
 ] as const
 
 /** Pestaña activa: solo se muestra la sección elegida, las demás quedan ocultas. */
@@ -427,33 +412,7 @@ const pctAprobaciones = computed(() =>
 
 const acciones = computed(() => accionesDisponibles(etapa.value, auth.idRol))
 
-/** Texto de cada nivel: estados reales si hay máquina (§3), flags si no (§8). */
-function textoNivel(n: EstadoNivel): string {
-  if (n.estado === 'aprobado') return n.fecha ? `Aprobado el ${fecha(n.fecha)}` : 'Aprobado'
-  if (n.estado === 'observado')
-    return n.observacion ? `Devuelto: ${n.observacion}` : 'Devuelto, debe corregir'
-  if (n.estado === 'espera_correccion') return 'Esperando la corrección del nivel que devolvió'
-  return 'Pendiente de aprobación'
-}
 
-/**
- * `estado_global` del backend si hay máquina (`pendiente_x` / `observado_x` /
- * `aprobado`); si no, el derivado de los flags. Resumen de texto, no un turno
- * (§4, regla 3): con cadena no estricta hay varios niveles accionables.
- */
-const etiquetaGlobal = computed(() => {
-  const real = aprobacion.value?.estadoGlobal
-  const g = real && real !== '' ? real : estadoGlobalAprobacion(niveles.value)
-  if (g === 'aprobado') return 'Cadena aprobada'
-  const corte = g.indexOf('_')
-  if (corte < 0) return g
-  const prefijos: Record<string, string> = {
-    pendiente: 'Falta por aprobar',
-    observado: 'Observado',
-    espera_correccion: 'En espera de corrección'
-  }
-  return `${prefijos[g.slice(0, corte)] ?? g.slice(0, corte)}: ${etiquetaNivel(g.slice(corte + 1))}`
-})
 const puedeEliminar = computed(() => store.esBorrador && puedeGestionarSolicitudes(auth.idRol))
 
 /* ── transición ── */
@@ -475,7 +434,20 @@ function claseBoton(v: AccionDef['variante']): string {
         : 'btn-ghost'
 }
 
+async function ejecutar(a: AccionDef, obs: string | null): Promise<boolean> {
+  return store.transicionar(id.value, a.key as any, obs)
+}
+
+/**
+ * Acciones que no piden observaciones (enviar, revisar, validar,
+ * iniciar-aprobaciones, autorizar, cerrar) transicionan al primer clic, sin
+ * diálogo. Solo las que exigen motivo (observar, rechazar) abren el modal.
+ */
 function pedirAccion(a: AccionDef) {
+  if (!a.requiereObservaciones) {
+    void ejecutar(a, null)
+    return
+  }
   accionAbierta.value = a
   observaciones.value = ''
   accionError.value = ''
@@ -491,7 +463,7 @@ function cerrarAccion() {
 async function ejecutarAccion() {
   const a = accionAbierta.value
   if (!a || !puedeConfirmar.value) return
-  const ok = await store.transicionar(id.value, a.key as any, observaciones.value.trim() || null)
+  const ok = await ejecutar(a, observaciones.value.trim() || null)
   if (ok) cerrarAccion()
   else accionError.value = store.error
 }
@@ -501,29 +473,12 @@ const nivelObservar = ref<NivelAprobacionSolicitud | null>(null)
 const obsNivel = ref('')
 const obsNivelValido = computed(() => obsNivel.value.trim().length >= OBS_MIN)
 
-/** Regla 2 (§4): devolver exige no ser el primer nivel y que el anterior esté `aprobado`. */
-function puedeDevolverNivel(n: EstadoNivel): boolean {
-  if (n.indice === 0) return false
-  return niveles.value[n.indice - 1]?.estado === 'aprobado'
-}
-
 /** Nivel al que vuelve la devolución en curso (el anterior en la cadena). */
 const anteriorObservar = computed(() => {
   const propio = niveles.value.find((x) => x.key === nivelObservar.value)
   if (!propio || propio.indice === 0) return null
   return niveles.value[propio.indice - 1] ?? null
 })
-
-/** El PUT devuelve la máquina post-reglas: se guarda y se pinta sin más peticiones. */
-async function visar(nivel: NivelAprobacionSolicitud) {
-  const maquina = await store.aprobarNivel(id.value, nivel, { aprobado: true })
-  if (maquina) aprobacion.value = maquina
-}
-
-function pedirObservarNivel(nivel: NivelAprobacionSolicitud) {
-  nivelObservar.value = nivel
-  obsNivel.value = ''
-}
 
 async function observarNivel() {
   if (!nivelObservar.value || !obsNivelValido.value) return
@@ -565,8 +520,20 @@ async function cargarAprobacion() {
 
 async function cargar() {
   store.limpiarAvisos()
+  redirigiendoAyuda.value = false
   await Promise.all([store.cargarCatalogos(), store.cargarCadenas()])
   await Promise.all([store.cargarDetalle(id.value), cargarAprobacion()])
+  /* Ayuda humanitaria tiene su propio detalle unificado (evento RIDA + motor). */
+  if (esAyudaHumanitaria() && s.value?.idEventoRida) {
+    redirigiendoAyuda.value = true
+    await router.replace({
+      name: 'rida-evento-ayuda-humanitaria',
+      params: { id: String(s.value.idEventoRida) },
+      query: { solicitud: String(id.value) }
+    })
+    return
+  }
+  await cargarFormularios()
 }
 
 watch(id, cargar)
@@ -575,6 +542,18 @@ onMounted(cargar)
 
 <style scoped>
 .sol-page { display: flex; flex-direction: column; }
+
+/* Redirección a la vista unificada de Ayuda humanitaria */
+.sol-redirect {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 64px 0;
+  color: var(--gray-500);
+  font-size: 13px;
+  font-weight: 600;
+}
 
 /* Cabecera */
 .sol-hero {

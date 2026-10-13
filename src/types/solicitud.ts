@@ -47,29 +47,29 @@ export interface SolicitudRequisitoEstado extends SolicitudRequisito {
 
 export interface Solicitud {
   idSolicitud: number
-  idFormulario: number
+  /** El backend v2.4x+ liga la solicitud al evento RIDA (una por municipio),
+   *  no al formulario. */
+  idEventoRida: number
   idModalidad: number
   nombreModalidad: string | null
   /** Etapa actual del flujo, p. ej. BORRADOR, EN_REVISION, EN_APROBACION. */
   etapa: string
+  codigoEdan: string | null
+  eventoCodigo: string | null
   idMunicipio: number | null
   nombreMunicipio: string | null
   idDepartamento: number | null
   nombreDepartamento: string | null
   fechaInicio: string | null
-  aprobUgr: boolean | null
-  aprobUgrFecha: string | null
-  aprobAlcalde: boolean | null
-  aprobAlcaldeFecha: string | null
-  aprobDgr: boolean | null
-  aprobDgrFecha: string | null
-  aprobVidecid: boolean | null
-  aprobVidecidFecha: string | null
-  aprobDireccion: boolean | null
-  aprobDireccionFecha: string | null
+  /** Máquina de aprobación resumida que devuelve el listado (puede faltar). */
+  aprobaciones?: Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>> | null
+  estadoGlobal?: string | null
   observaciones: string | null
   fechaCierre: string | null
   idUsuarioCrea: number | null
+  /** @deprecated El backend ya no expone `id_formulario`; se conserva opcional
+   *  para no romper vistas heredadas. Resolver vía el evento si se necesita. */
+  idFormulario?: number | null
 }
 
 /** Fila de `solicitud_documento` con el requisito y el archivo físico. */
@@ -127,7 +127,7 @@ export interface CadenasAprobacion {
 }
 
 export interface SolicitudCreate {
-  idFormulario: number
+  idEventoRida: number
   idModalidad: number
   observaciones?: string | null
 }
@@ -179,6 +179,9 @@ export interface SolicitudesFiltro {
   etapa?: string | null
   idDepartamento?: number | null
   idMunicipio?: number | null
+  /** El backend v2.4x+ filtra por evento, no por formulario. */
+  idEventoRida?: number | null
+  /** @deprecated Reemplazado por `idEventoRida`. */
   idFormulario?: number | null
   q?: string | null
   skip?: number
