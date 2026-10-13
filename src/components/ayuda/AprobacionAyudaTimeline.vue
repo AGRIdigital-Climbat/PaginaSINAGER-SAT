@@ -71,16 +71,16 @@
           Turno de <b>{{ labelDe(pasoActivo) }}</b>:
         </span>
         <button
+          v-if="!accionExterna"
           type="button"
           class="btn btn-success aah-btn"
           :disabled="enviando"
           @click="pedirConfirmacion(pasoActivo, true)"
         >
-          <span v-if="enviando && confirmacion?.aprobado" class="loading-spinner" style="width:11px;height:11px;border-width:2px"></span>
+          <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
           Aprobar
         </button>
         <button
-          v-if="pasoActivo !== pasos[0].key"
           type="button"
           class="btn btn-danger aah-btn"
           :disabled="enviando"
@@ -88,6 +88,9 @@
         >
           Devolver
         </button>
+        <span v-if="accionExterna" class="aah-actions-nota">
+          La aprobación se realiza en el panel «Determinación de artículos».
+        </span>
       </div>
 
       <div v-else-if="flujoCompleto" class="aah-completo">
@@ -155,7 +158,11 @@ import type {
   NivelAprobacionAyuda
 } from '../../types/ayudaHumanitaria'
 
-const props = defineProps<{ idSolicitud: number }>()
+const props = defineProps<{
+  idSolicitud: number
+  /** Niveles cuyas acciones se gestionan en otro panel (p. ej. determinación). */
+  accionesExternas?: NivelAprobacionAyuda[]
+}>()
 
 interface PasoDef {
   key: NivelAprobacionAyuda
@@ -230,6 +237,11 @@ const pasoActivo = computed<NivelAprobacionAyuda | null>(() => {
   if (observadoKey.value) return observadoKey.value
   return orden.find((k) => estadoNivel(k) === 'pendiente') ?? null
 })
+
+/** `true` cuando el paso activo lo resuelve otro panel (acciones externas). */
+const accionExterna = computed(
+  () => !!pasoActivo.value && (props.accionesExternas ?? []).includes(pasoActivo.value)
+)
 
 function estadoDe(key: NivelAprobacionAyuda): TipoPaso {
   const e = estadoNivel(key)
@@ -584,6 +596,12 @@ watch(() => props.idSolicitud, cargar)
   font-weight: 700;
   padding: 6px 16px;
   border-radius: 8px;
+}
+.aah-actions-nota {
+  font-size: 11.5px;
+  color: var(--warning);
+  font-weight: 600;
+  margin-left: 2px;
 }
 
 .aah-completo {

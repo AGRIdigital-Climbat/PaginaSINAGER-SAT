@@ -287,18 +287,23 @@ function bloquearCampoGeo(key: string): boolean {
 /** Catalogo de solo lectura: nunca permite agregar, editar ni eliminar. */
 const esSoloLectura = computed(() => cfg.value.soloLectura === true)
 
-/** Solo rol 1 agrega en cualquier catalogo; UGR (6) agrega solo en Cultivos y Pecuario. */
+/** Roles extra declarados por el catálogo que pueden gestionarlo por completo. */
+const rolGestiona = computed(
+  () => auth.idRol != null && (cfg.value.rolesGestion ?? []).includes(auth.idRol)
+)
+
+/** Rol 1 o roles de gestión agregan en cualquier catálogo; UGR (6) solo en Cultivos y Pecuario. */
 const puedeAgregar = computed(() =>
-  !esSoloLectura.value && (esSuperadmin.value || (esUgr.value && CATALOGOS_AGRI_PECUARIO.includes(cfg.value.key)))
+  !esSoloLectura.value && (rolGestiona.value || esSuperadmin.value || (esUgr.value && CATALOGOS_AGRI_PECUARIO.includes(cfg.value.key)))
 )
 
-/** Solo rol 1 edita en cualquier catalogo; UGR (6) edita solo en Geografia. */
+/** Rol 1 o roles de gestión editan en cualquier catálogo; UGR (6) solo en Geografía. */
 const puedeEditar = computed(() =>
-  !esSoloLectura.value && (esSuperadmin.value || (esUgr.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key)))
+  !esSoloLectura.value && (rolGestiona.value || esSuperadmin.value || (esUgr.value && CATALOGOS_GEOGRAFIA.includes(cfg.value.key)))
 )
 
-/** Solo rol 1 elimina. */
-const puedeEliminar = computed(() => !esSoloLectura.value && esSuperadmin.value)
+/** Rol 1 o roles de gestión eliminan. */
+const puedeEliminar = computed(() => !esSoloLectura.value && (rolGestiona.value || esSuperadmin.value))
 
 /* Alcance geografico (mismo criterio acordado en el resto de la app). */
 const alcanceGeo = computed(() => {

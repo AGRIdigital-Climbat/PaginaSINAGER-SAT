@@ -4,10 +4,10 @@
    No existe una fuente separada de "damnificados" en el backend. */
 import { computed, ref, watch } from 'vue'
 import { ridaService } from '../../api/rida'
-import { fecha, mensajeError } from '../../utils/solicitudes'
+import { fecha } from '../../utils/solicitudes'
 import type { Familia, Integrante } from '../../types/rida'
 
-const props = defineProps<{ idFormulario: number | null }>()
+const props = defineProps<{ idFormularios: number[] }>()
 
 const familias = ref<Familia[]>([])
 const cargando = ref(false)
@@ -33,30 +33,39 @@ const kpis = computed(() => {
   }
 })
 
+/**
+ * Familias e integrantes de un formulario. Fuente principal: el formulario trae
+ * familias e integrantes en la misma respuesta. `GET /formularios/{id}/familias`
+ * responde 500 en el backend (verificado 2026-10-05), así que queda como respaldo.
+ */
+async function cargarFamiliasDeFormulario(idFormulario: number): Promise<Familia[]> {
+  try {
+    const formulario = await ridaService.obtenerFormulario(idFormulario)
+    const fams = formulario?.familias ?? []
+    if (fams.length) return fams
+  } catch (e: any) {
+    console.error('[solicitudes] no se pudo leer el formulario', idFormulario, e.response?.status, e.response?.data)
+  }
+  try {
+    return await ridaService.listarFamilias(idFormulario)
+  } catch (e2) {
+    console.error('[solicitudes] tampoco se pudieron listar las familias', idFormulario, e2)
+    return []
+  }
+}
+
 async function cargar() {
-  if (!props.idFormulario) {
+  const ids = props.idFormularios ?? []
+  if (!ids.length) {
     familias.value = []
     error.value = ''
     return
   }
   cargando.value = true
   error.value = ''
-  // Fuente principal: el formulario trae familias e integrantes en la misma
-  // respuesta. `GET /formularios/{id}/familias` responde 500 en el backend
-  // (verificado 2026-10-05), así que queda como respaldo.
   try {
-    const formulario = await ridaService.obtenerFormulario(props.idFormulario)
-    familias.value = formulario?.familias ?? []
-    if (!familias.value.length) error.value = 'El formulario no tiene familias registradas.'
-  } catch (e: any) {
-    console.error('[solicitudes] no se pudo leer el formulario', e.response?.status, e.response?.data)
-    try {
-      familias.value = await ridaService.listarFamilias(props.idFormulario)
-    } catch (e2) {
-      console.error('[solicitudes] tampoco se pudieron listar las familias', e2)
-      familias.value = []
-      error.value = mensajeError(e2)
-    }
+    const lotes = await Promise.all(ids.map(cargarFamiliasDeFormulario))
+    familias.value = lotes.flat()
   } finally {
     cargando.value = false
   }
@@ -94,7 +103,7 @@ function jefeDe(f: Familia): Integrante | undefined {
   return (f.integrantes || []).find((i) => i.esJefe)
 }
 
-watch(() => props.idFormulario, cargar, { immediate: true })
+watch(() => props.idFormularios.join(','), cargar, { immediate: true })
 defineExpose({ recargar: cargar })
 </script>
 

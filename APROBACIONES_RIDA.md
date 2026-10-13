@@ -583,3 +583,17 @@ el controlador de migraciones; ambos idempotentes):
 
    **Pregunta al backend/cliente:** ¿cuál de los dos sentidos aplica? De ello
    depende añadir columnas o no.
+8. **Permiso `CREATE` en `RIDA` para el rol 8 (Alcalde).** El frontend trata al
+   alcalde como rol de **gestión** (`ROLES_GESTION_SOLICITUDES = [6, 7, 8]` en
+   `src/utils/solicitudes.ts`), por lo que le ofrece "Enviar a revisión"
+   (`POST /rida/solicitudes/{id}/enviar`). El endpoint exige la acción `CREATE`
+   sobre la aplicación `RIDA`, que el rol 8 **hoy no tiene**: responde **403**
+   `Sin permiso: CREATE en RIDA`. Falta la fila
+   `usuarios.permiso (id_rol = 8, id_aplicacion = RIDA, id_accion = CREATE)`
+   (modelo en `DOCUMENTACION_SINB.md` §4.3). Se recomienda otorgarle al 8 el
+   **mismo set RIDA que a los municipales 6/7** (`CREATE, READ, UPDATE,
+   DELETE`), porque además de `enviar` debe poder `corregir` los borradores
+   observados. Verificación: `GET /auth/mis-permisos` con la sesión del alcalde
+   debe incluir `RIDA:CREATE`. No exige cambios de rol en el frontend: el 8 ya
+   participa asimismo en el motor de aprobación como nivel `alcalde` (§4,
+   regla 4).

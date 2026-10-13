@@ -8,32 +8,47 @@ import { repositorioService } from '../../api/repositorio'
 import type { RepositorioDoc } from '../../api/repositorio'
 import { fecha, mensajeError } from '../../utils/solicitudes'
 
-const props = defineProps<{ idFormulario: number | null; nombreModalidad?: string | null }>()
+const props = defineProps<{ idFormularios: number[]; nombreModalidad?: string | null }>()
 
 const docs = ref<RepositorioDoc[]>([])
 const cargando = ref(false)
 const error = ref('')
 const descargando = ref<number | null>(null)
 
+/** Documentos de un formulario; respaldo por el filtro del repositorio. */
+async function cargarDocsDeFormulario(idFormulario: number): Promise<RepositorioDoc[]> {
+  try {
+    return await solicitudesService.documentosFormulario(idFormulario)
+  } catch (e: any) {
+    console.error('[solicitudes] no se pudieron listar los documentos EDAN', idFormulario, e.response?.status, e.response?.data)
+    try {
+      return await solicitudesService.filtrarDocumentosEdan({ idFormularioRida: idFormulario })
+    } catch (e2) {
+      console.error('[solicitudes] tampoco se pudo consultar el repositorio', idFormulario, e2)
+      return []
+    }
+  }
+}
+
 async function cargar() {
-  if (!props.idFormulario) {
+  const ids = props.idFormularios ?? []
+  if (!ids.length) {
     docs.value = []
     return
   }
   cargando.value = true
   error.value = ''
   try {
-    docs.value = await solicitudesService.documentosFormulario(props.idFormulario)
-  } catch (e: any) {
-    console.error('[solicitudes] no se pudieron listar los documentos EDAN', e.response?.status, e.response?.data)
-    // Respaldo: el filtro del repositorio acepta el formulario como origen.
-    try {
-      docs.value = await solicitudesService.filtrarDocumentosEdan({ idFormularioRida: props.idFormulario })
-    } catch (e2) {
-      console.error('[solicitudes] tampoco se pudo consultar el repositorio', e2)
-      docs.value = []
-      error.value = mensajeError(e2)
+    const lotes = await Promise.all(ids.map(cargarDocsDeFormulario))
+    const vistos = new Set<string>()
+    const unicos: RepositorioDoc[] = []
+    for (const d of lotes.flat()) {
+      const k = String(d.idDocumento ?? d.id_documento ?? d.nombre_documento ?? '')
+      if (k && vistos.has(k)) continue
+      if (k) vistos.add(k)
+      unicos.push(d)
     }
+    docs.value = unicos
   } finally {
     cargando.value = false
   }
@@ -72,7 +87,7 @@ function fechaDoc(doc: RepositorioDoc): string {
   return fecha(doc.fechaDocumento ?? doc.fecha_documento)
 }
 
-watch(() => props.idFormulario, cargar, { immediate: true })
+watch(() => props.idFormularios.join(','), cargar, { immediate: true })
 defineExpose({ recargar: cargar })
 </script>
 

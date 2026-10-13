@@ -4,6 +4,7 @@ import type {
   AprobacionAyuda,
   AprobacionNivelAyuda,
   AprobacionRequestAyuda,
+  CalculoPreview,
   EstadoNivelAyuda,
   Expediente,
   ExpedienteArticulo,
@@ -191,16 +192,34 @@ export const ayudaHumanitariaService = {
     return unwrap<ExpedienteDetalle>(data)
   },
 
-  /* ═══════ Paso 5: Motor de cálculo / artículos ═══════ */
-  async ejecutarMotor(idSolicitud: number): Promise<ExpedienteArticulo[]> {
-    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo`)
-    return unwrapList<ExpedienteArticulo>(data)
+  /* ═══════ Paso 5: Determinación de artículos (motor de cálculo) ═══════ */
+
+  /**
+   * `POST /{id}/motor-calculo/preview` — calcula SIN persistir. Devuelve las
+   * filas de `calculados` (por detalle de kit) y el total por `articulos`.
+   */
+  async previewMotor(idSolicitud: number): Promise<CalculoPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo/preview`)
+    return unwrap<CalculoPreview>(data)
   },
 
+  /**
+   * `POST /{id}/motor-calculo` — calcula, suma por artículo y persiste
+   * (`fuente='motor'`). `forzar: true` sobrescribe los ajustes manuales.
+   */
+  async ejecutarMotor(idSolicitud: number, forzar = false): Promise<CalculoPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo`, toSnakeCase({ forzar }))
+    return unwrap<CalculoPreview>(data)
+  },
+
+  /**
+   * `PUT /{id}/articulos/{id_articulo}` — ajuste manual de un artículo
+   * (`fuente='manual'`). La cantidad o las observaciones omitidas no se tocan.
+   */
   async actualizarArticulo(
     idSolicitud: number,
     idArticulo: number,
-    payload: { cantidad: number; aprobado: boolean; observaciones?: string | null }
+    payload: { cantidad?: number; aprobado?: boolean; observaciones?: string | null }
   ): Promise<ExpedienteArticulo> {
     const { data } = await apiV2.put(
       `${BASE}/${idSolicitud}/articulos/${idArticulo}`,

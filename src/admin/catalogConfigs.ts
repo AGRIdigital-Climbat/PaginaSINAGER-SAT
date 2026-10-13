@@ -28,6 +28,8 @@ export interface CatalogoDef {
   campos: CampoCatalogo[]
   nombreParaRegistro?: (item: any) => string
   soloLectura?: boolean
+  /** Roles (además del superadmin) que pueden agregar, editar y eliminar. */
+  rolesGestion?: number[]
 }
 
 /** Mapas de resolucion de nombres, poblados por la vista de catalogos al cargar dependencias. */
@@ -436,53 +438,49 @@ export const CATALOGOS: CatalogoDef[] = [
   },
   {
     key: 'reglasCalculo',
-    label: 'Reglas del motor de cálculo',
+    label: 'Reglas del motor de cálculo (kits)',
     labelSingular: 'Regla de cálculo',
     grupo: 'RIDA',
     idField: 'id_regla',
+    rolesGestion: [1, 2],
     endpoint: '/ayuda-humanitaria/reglas-calculo',
     columnas: [
       { key: 'id_regla', label: 'ID' },
-      { key: 'codigo', label: 'Código' },
-      { key: 'nombre', label: 'Nombre' },
-      { key: 'id_articulo', label: 'Artículo', resolver: (i) => LOOKUPS.articulosAyuda.get(Number(i.id_articulo)) || i.articulo_nombre || `#${i.id_articulo}` },
-      { key: 'id_categoria_ayuda', label: 'Categoría', resolver: (i) => LOOKUPS.categoriasAyuda.get(Number(i.id_categoria_ayuda)) || i.categoria_nombre || (i.id_categoria_ayuda != null ? `#${i.id_categoria_ayuda}` : '-') },
-      { key: 'base', label: 'Base' },
-      { key: 'agregacion', label: 'Agregación' },
-      { key: 'factor', label: 'Factor' },
-      { key: 'cantidad_min', label: 'Cant. mín.' },
-      { key: 'cantidad_max', label: 'Cant. máx.' },
+      { key: 'nombre_regla', label: 'Nombre' },
+      { key: 'criterio_aplicacion', label: 'Criterio' },
+      { key: 'dias_duracion', label: 'Días' },
       { key: 'redondeo', label: 'Redondeo' },
       { key: 'prioridad', label: 'Prioridad' },
+      { key: 'orden', label: 'Orden' },
       { key: 'activo', label: 'Activo', formato: 'bool' }
     ],
     campos: [
-      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código corto único, ej. REG-ARROZ' },
-      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Ración de arroz por familia' },
-      { key: 'id_articulo', label: 'Artículo', tipo: 'select', fuente: 'articulosAyuda', requerido: true, hint: 'Artículo cuya cantidad calcula esta regla' },
-      { key: 'id_categoria_ayuda', label: 'Categoría de ayuda', tipo: 'select', fuente: 'categoriasAyuda', hint: 'Opcional: categoría del artículo' },
-      { key: 'base', label: 'Base de cálculo', tipo: 'select', requerido: true, opciones: [
-        { value: 'familia', label: 'Familia' },
-        { value: 'integrante', label: 'Integrante' },
-        { value: 'necesidad', label: 'Necesidad' }
-      ], hint: 'Sobre qué entidad se aplica el cálculo' },
-      { key: 'agregacion', label: 'Agregación', tipo: 'select', defecto: 'count', opciones: [
-        { value: 'count', label: 'Conteo' },
-        { value: 'sum', label: 'Suma' },
-        { value: 'count_familias', label: 'Conteo de familias' }
-      ], hint: 'Cómo se agrega el valor base' },
-      { key: 'factor', label: 'Factor', tipo: 'number', defecto: 1, hint: 'Multiplicador aplicado al resultado' },
-      { key: 'cantidad_min', label: 'Cantidad mínima', tipo: 'number', defecto: 0, hint: 'Mínimo garantizado (0 = sin mínimo)' },
-      { key: 'cantidad_max', label: 'Cantidad máxima', tipo: 'number', hint: 'Deje vacío para sin tope' },
+      { key: 'nombre_regla', label: 'Nombre del kit', tipo: 'text', requerido: true, hint: 'Ej. Kit de alimentos por familia (30 días)' },
+      { key: 'criterio_aplicacion', label: 'Criterio de aplicación', tipo: 'select', requerido: true, opciones: [
+        { value: 'POR_FAMILIA', label: 'Por familia' },
+        { value: 'POR_INTEGRANTE', label: 'Por integrante' },
+        { value: 'POR_CONDICION_ESPECIAL', label: 'Por condición especial' }
+      ], hint: 'Define cómo la población objetivo multiplica las cantidades' },
+      { key: 'rango_edad_min_dias', label: 'Edad mínima (días)', tipo: 'number', hint: 'Opcional. Filtra integrantes por edad mínima en días' },
+      { key: 'rango_edad_max_dias', label: 'Edad máxima (días)', tipo: 'number', hint: 'Opcional. Filtra integrantes por edad máxima en días' },
+      { key: 'requiere_gestante', label: 'Solo gestantes', tipo: 'bool', defecto: false, hint: 'Sí: el kit aplica únicamente a personas gestantes' },
+      { key: 'requiere_discapacidad', label: 'Solo con discapacidad', tipo: 'bool', defecto: false, hint: 'Sí: el kit aplica únicamente a personas con discapacidad' },
+      { key: 'sexo', label: 'Sexo', tipo: 'select', opciones: [
+        { value: '', label: 'Cualquiera' },
+        { value: 'M', label: 'Masculino' },
+        { value: 'F', label: 'Femenino' }
+      ], hint: 'Opcional. Restringe el kit a un sexo' },
+      { key: 'dias_duracion', label: 'Días de duración', tipo: 'number', hint: 'Días que cubre el kit. Deje vacío para 1 día' },
       { key: 'redondeo', label: 'Redondeo', tipo: 'select', defecto: 'techo', opciones: [
         { value: 'ninguno', label: 'Ninguno' },
         { value: 'techo', label: 'Techo' },
         { value: 'piso', label: 'Piso' }
       ], hint: 'Redondeo del resultado final' },
-      { key: 'prioridad', label: 'Prioridad', tipo: 'number', defecto: 100, hint: 'Menor = se evalúa antes' },
-      { key: 'condiciones', label: 'Condiciones (JSON)', tipo: 'json', hint: 'Arreglo de condiciones, ej. [{"campo":"edad","op":">=","valor":60}]' },
-      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: la regla participa del cálculo' }
+      { key: 'prioridad', label: 'Prioridad', tipo: 'number', defecto: 100, hint: 'Menor = se evalúa antes y fija la cantidad en artículos repetidos' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 1, hint: 'Orden de presentación del kit' },
+      { key: 'detalles', label: 'Artículos del kit (JSON)', tipo: 'json', requerido: true, hint: 'Arreglo: [{"id_articulo":1,"cantidad_base_diaria":0.25,"cantidad_min":1,"cantidad_max":null}]' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: el kit participa del cálculo' }
     ],
-    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_regla}`
+    nombreParaRegistro: (i) => i.nombre_regla || `#${i.id_regla}`
   }
 ]

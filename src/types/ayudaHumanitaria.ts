@@ -57,6 +57,87 @@ export interface ExpedienteArticulo {
   aprobado: boolean
   fuente: 'motor' | 'manual'
   observaciones: string | null
+  /** Kit que fijó la cantidad (mayor prioridad si está en varios). */
+  idRegla?: number | null
+  /** Cuántos detalles de kits aportan al total de este artículo. */
+  detalles?: number | null
+}
+
+/* ═══════ Motor de cálculo (kits) — v2.57.0 ═══════ */
+
+/** Criterio de aplicación de un kit. */
+export type CriterioAplicacionKit = 'POR_FAMILIA' | 'POR_INTEGRANTE' | 'POR_CONDICION_ESPECIAL'
+
+/** Fila de `calculados`: un detalle de kit aplicado (transparencia del motor). */
+export interface CalculoDetalle {
+  idRegla: number
+  nombreRegla: string
+  criterioAplicacion: string
+  idDetalleRegla: number
+  idArticulo: number
+  articulo: string
+  unidad: string | null
+  /** Cantidad base por día del detalle. */
+  cantidadBaseDiaria: number
+  /** Días de duración (null = 1 día). */
+  diasDuracion: number | null
+  /** Población objetivo del cálculo. */
+  poblacion: number
+  /** Total calculado del detalle (base × días × población, acotado). */
+  cantidad: number
+}
+
+/** Artículo a entregar; al persistir añade `fuente`, `aprobado` y `observaciones`. */
+export interface CalculoArticulo {
+  idArticulo: number
+  articulo: string
+  unidad: string | null
+  cantidad: number
+  idRegla: number | null
+  detalles: number | null
+  fuente?: 'motor' | 'manual'
+  aprobado?: boolean
+  observaciones?: string | null
+}
+
+/** Respuesta de `POST /{id}/motor-calculo[/preview]` (§2.6). */
+export interface CalculoPreview {
+  idSolicitud: number | null
+  /** `true` cuando el cálculo se persistió (POST sin `/preview`). */
+  persistido: boolean
+  /** Una fila por detalle de kit (transparencia). */
+  calculados: CalculoDetalle[]
+  /** Total por artículo (lo que se persiste; kits repetidos suman). */
+  articulos: CalculoArticulo[]
+}
+
+/** Detalle (artículo) de un kit de cálculo. */
+export interface ReglaCalculoDetalle {
+  idDetalleRegla?: number
+  idRegla?: number
+  idArticulo: number
+  cantidadBaseDiaria: number
+  cantidadMin: number | null
+  cantidadMax: number | null
+}
+
+/** Kit del motor de cálculo (`AYUDA_HUMANITARIA_BACKEND.md` §5.4). */
+export interface ReglaCalculo {
+  idRegla: number
+  nombreRegla: string
+  criterioAplicacion: CriterioAplicacionKit
+  rangoEdadMinDias: number | null
+  rangoEdadMaxDias: number | null
+  requiereGestante: boolean
+  requiereDiscapacidad: boolean
+  sexo: string | null
+  /** Días de duración (null = cálculo por día). */
+  diasDuracion: number | null
+  redondeo: 'piso' | 'techo' | 'ninguno' | null
+  prioridad: number
+  orden: number
+  activo: boolean
+  detalles: ReglaCalculoDetalle[]
 }
 
 /** Evaluación nacional (paso 4). */

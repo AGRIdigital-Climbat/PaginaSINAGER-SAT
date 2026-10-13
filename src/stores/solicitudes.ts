@@ -368,8 +368,12 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
       avisar('Acción registrada correctamente.')
       return true
     } catch (e: any) {
-      error.value = mensajeError(e)
-      await recargarDetalle()
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
       return false
     } finally {
       transicionando.value = false
@@ -394,8 +398,12 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
       avisar(payload.aprobado ? 'Nivel aprobado.' : 'Nivel observado.')
       return maquina
     } catch (e: any) {
-      error.value = mensajeError(e)
-      await recargarDetalle()
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
       return null
     } finally {
       transicionando.value = false

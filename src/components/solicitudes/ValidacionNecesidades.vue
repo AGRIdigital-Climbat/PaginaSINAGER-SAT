@@ -3,21 +3,20 @@
  *
  * Muestra las necesidades ya registradas en RIDA por familia, que es el punto de
  * partida del proceso. El backend todavía NO expone la validación por necesidad
- * (`PATCH /rida/solicitudes/{id}/necesidades/{id}`): sin ese endpoint no hay
- * forma de registrar "validada / observada / cantidad ajustada" de forma
- * auditable, así que las acciones quedan visibles pero desactivadas.
+ * (`PATCH /rida/solicitudes/{id}/necesidades/{id}`), así que aquí solo se lee y
+ * consolida lo registrado en el empadronamiento.
  */
 import { computed, ref, watch } from 'vue'
 import { ridaNecesidadesService } from '../../api/ridaNecesidades'
 import { fecha, mensajeError } from '../../utils/solicitudes'
 import type { Necesidad } from '../../types/rida'
 
-const props = defineProps<{ idFormulario: number | null }>()
+const props = defineProps<{ idFormularios: number[] }>()
 
 /** El detalle reutiliza las filas ya cargadas para mostrar el total de familias. */
 const emit = defineEmits<{ cargadas: [necesidades: Necesidad[]] }>()
 
-type Filtro = 'todas' | 'prioridad-alta' | 'prioridad-media' | 'sin-cantidad'
+type Filtro = 'todas' | 'sin-cantidad'
 
 const necesidades = ref<Necesidad[]>([])
 const cargando = ref(false)
@@ -26,15 +25,7 @@ const filtro = ref<Filtro>('todas')
 const busqueda = ref('')
 const familiaAbierta = ref<number | null>(null)
 
-const PRIORIDAD: Record<number, { etiqueta: string; clase: string }> = {
-  1: { etiqueta: 'Alta', clase: 'prio-1' },
-  2: { etiqueta: 'Media', clase: 'prio-2' },
-  3: { etiqueta: 'Baja', clase: 'prio-3' }
-}
 
-function prioridad(n: Necesidad) {
-  return PRIORIDAD[n.prioridad] ?? { etiqueta: `P${n.prioridad}`, clase: 'prio-0' }
-}
 
 function cantidad(n: Necesidad): number {
   const v = Number(n.cantidad)
@@ -42,17 +33,23 @@ function cantidad(n: Necesidad): number {
 }
 
 async function cargar() {
-  if (!props.idFormulario) {
+  const ids = props.idFormularios ?? []
+  if (!ids.length) {
     necesidades.value = []
     return
   }
   cargando.value = true
   error.value = ''
   try {
-    const { rows } = await ridaNecesidadesService.listarPorFormularioPaginado(props.idFormulario, {
-      limit: 200,
-      todos: true
-    })
+    const lotes = await Promise.all(
+      ids.map((idFormulario) =>
+        ridaNecesidadesService.listarPorFormularioPaginado(idFormulario, {
+          limit: 200,
+          todos: true
+        })
+      )
+    )
+    const rows = lotes.flatMap((l) => l.rows)
     necesidades.value = rows
     emit('cargadas', rows)
   } catch (e: any) {
@@ -68,8 +65,6 @@ async function cargar() {
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
   return necesidades.value.filter((n) => {
-    if (filtro.value === 'prioridad-alta' && n.prioridad !== 1) return false
-    if (filtro.value === 'prioridad-media' && n.prioridad !== 2) return false
     if (filtro.value === 'sin-cantidad' && cantidad(n) > 0) return false
     if (!q) return true
     return [n.articuloNombre, n.categoriaNombre, n.articuloCodigo, String(n.idFamilia ?? '')]
@@ -122,7 +117,7 @@ function alternarFamilia(id: number) {
   familiaAbierta.value = familiaAbierta.value === id ? null : id
 }
 
-watch(() => props.idFormulario, cargar, { immediate: true })
+watch(() => props.idFormularios.join(','), cargar, { immediate: true })
 defineExpose({ recargar: cargar })
 </script>
 
@@ -138,13 +133,6 @@ defineExpose({ recargar: cargar })
       <button type="button" class="btn btn-sm btn-ghost" :disabled="cargando" @click="cargar">Recargar</button>
     </header>
 
-    <div class="sol-nota">
-      <b>Validación departamental pendiente de backend.</b>
-      Registrar “validada”, “observada” o una cantidad ajustada requiere el endpoint
-      <code>PATCH /rida/solicitudes/{id}/necesidades/{idNecesidad}</code>. Mientras no exista, la bandeja es de
-      lectura: los totales de abajo son los que la nacional revisará.
-    </div>
-
     <div v-if="cargando" class="sol-hint">Cargando necesidades…</div>
     <div v-else-if="error" class="sol-error">{{ error }}</div>
 
@@ -158,15 +146,13 @@ defineExpose({ recargar: cargar })
       <div class="sol-filtros">
         <input v-model="busqueda" type="search" class="sol-busca" placeholder="Buscar artículo o familia…" />
         <select v-model="filtro" class="sol-select">
-          <option value="todas">Todas las prioridades</option>
-          <option value="prioridad-alta">Prioridad alta</option>
-          <option value="prioridad-media">Prioridad media</option>
+          <option value="todas">Todas</option>
           <option value="sin-cantidad">Sin cantidad</option>
         </select>
       </div>
 
       <p v-if="!filtradas.length" class="sol-hint">
-        Este formulario no tiene necesidades registradas.
+        El evento no tiene necesidades registradas.
       </p>
 
       <template v-else>
@@ -178,22 +164,16 @@ defineExpose({ recargar: cargar })
                 <th>Necesidad</th>
                 <th class="num">Cantidad</th>
                 <th>Unidad</th>
-                <th>Prioridad</th>
-                <th class="sol-celda-accion">Validación</th>
+
               </tr>
             </thead>
             <tbody>
               <template v-for="f in porFamilia" :key="f.idFamilia">
                 <tr class="sol-fila-familia" @click="alternarFamilia(f.idFamilia)">
                   <td><b>FAM-{{ String(f.idFamilia).padStart(3, '0') }}</b></td>
-                  <td colspan="5" class="sol-resumen-familia">
+                  <td colspan="3" class="sol-resumen-familia">
                     {{ f.filas.length }} necesidad(es) · {{ f.total }} unidad(es) en total
                     <span class="sol-caret" :class="{ 'sol-caret--open': familiaAbierta === f.idFamilia }">▾</span>
-                  </td>
-                  <td class="sol-celda-accion">
-                    <span class="sol-pill sol-pill--off" title="Requiere el endpoint de validación por necesidad">
-                      Pendiente
-                    </span>
                   </td>
                 </tr>
                 <tr v-for="n in f.filas" :key="n.idNecesidad" :class="{ 'sol-fila-detalle': familiaAbierta === f.idFamilia }">
@@ -204,13 +184,7 @@ defineExpose({ recargar: cargar })
                   </td>
                   <td class="num">{{ cantidad(n) }}</td>
                   <td>{{ n.unidadDeMedida || '—' }}</td>
-                  <td><span class="sol-prio" :class="prioridad(n).clase">{{ prioridad(n).etiqueta }}</span></td>
-                  <td class="sol-celda-accion">
-                    <div class="sol-acciones-off">
-                      <button type="button" disabled title="Requiere backend">Validar</button>
-                      <button type="button" disabled title="Requiere backend">Observar</button>
-                    </div>
-                  </td>
+
                 </tr>
               </template>
             </tbody>
@@ -244,7 +218,7 @@ defineExpose({ recargar: cargar })
     </template>
 
     <footer v-if="necesidades.length" class="sol-panel-foot">
-      Fuente: <code>/rida/necesidades/formularios/{idFormulario}/necesidades</code> · consulta {{ fecha(new Date().toISOString()) }}
+      Fuente: <code>/rida/necesidades/formularios/{idFormulario}/necesidades</code> ({{ props.idFormularios.length }} localidad(es)) · consulta {{ fecha(new Date().toISOString()) }}
     </footer>
   </div>
 </template>
@@ -263,12 +237,6 @@ defineExpose({ recargar: cargar })
 .sol-panel-foot code { font-size: 10.5px; }
 .sol-hint { padding: 16px; text-align: center; font-size: 13px; color: var(--gray-500, #6b7280); }
 .sol-error { padding: 12px; font-size: 13px; color: #b91c1c; background: #fee2e2; border-radius: 8px; }
-
-.sol-nota {
-  margin: 12px 0 0; padding: 10px 12px; font-size: 12px; line-height: 1.45;
-  background: #fef3c7; color: #92400e; border-radius: 8px;
-}
-.sol-nota code { font-size: 11px; }
 
 .sol-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0; }
 .sol-kpi {
