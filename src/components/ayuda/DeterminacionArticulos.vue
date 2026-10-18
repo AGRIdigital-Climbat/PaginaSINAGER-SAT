@@ -43,6 +43,8 @@
                 <th class="num">Días</th>
                 <th class="num">Pob.</th>
                 <th class="num">Cantidad</th>
+                <th v-if="hayPesoCalc" class="num">Peso (kg)</th>
+                <th v-if="hayVolumenCalc" class="num">Volumen (m³)</th>
               </tr>
             </thead>
             <tbody>
@@ -56,6 +58,8 @@
                 <td class="num">{{ c.diasDuracion ?? 1 }}</td>
                 <td class="num">{{ c.poblacion }}</td>
                 <td class="num det-strong">{{ num(c.cantidad) }}</td>
+                <td v-if="hayPesoCalc" class="num">{{ num(pesoDe(c)) }}</td>
+                <td v-if="hayVolumenCalc" class="num">{{ num(volumenDe(c)) }}</td>
               </tr>
             </tbody>
           </table>
@@ -67,6 +71,10 @@
         <div class="det-tabla-head">
           <h3>Artículos a entregar</h3>
           <span class="det-badge">{{ articulos.length }}</span>
+          <span class="det-spacer"></span>
+          <span v-if="diasAsistencia" class="det-meta">Días: <strong>{{ diasAsistencia }}</strong></span>
+          <span v-if="hayPeso" class="det-meta">Peso: <strong>{{ num(totalPeso) }} kg</strong></span>
+          <span v-if="hayVolumen" class="det-meta">Volumen: <strong>{{ num(totalVolumen) }} m³</strong></span>
         </div>
         <p v-if="!articulos.length" class="det-vacio">
           Todavía no hay artículos calculados. Pulsa «Calcular artículos» para generarlos.
@@ -80,6 +88,8 @@
                 <th class="num">Cantidad</th>
                 <th class="mid">Aprobado</th>
                 <th>Observaciones</th>
+                <th v-if="hayPeso" class="num">Peso (kg)</th>
+                <th v-if="hayVolumen" class="num">Volumen (m³)</th>
               </tr>
             </thead>
             <tbody>
@@ -118,6 +128,8 @@
                     @change="guardarFila(i)"
                   />
                 </td>
+                <td v-if="hayPeso" class="num det-strong">{{ num(pesoDe(a)) }}</td>
+                <td v-if="hayVolumen" class="num det-strong">{{ num(volumenDe(a)) }}</td>
               </tr>
             </tbody>
           </table>
@@ -180,6 +192,8 @@ const error = ref('')
 
 const articulos = ref<CalculoArticulo[]>([])
 const calculados = ref<CalculoDetalle[]>([])
+/** Días de asistencia del cálculo (parámetro global), si el backend lo envía. */
+const diasAsistencia = ref<number | null>(null)
 /** `true` cuando los `articulos` mostrados provienen de la base (persistidos). */
 const persistido = ref(false)
 /** `true` tras pulsar Calcular, mientras no se aplique (vista previa). */
@@ -198,6 +212,13 @@ const aplicando = ref(false)
 const aprobando = ref(false)
 const guardando = reactive<Record<number, boolean>>({})
 
+/** Coacciona un decimal del backend (string) a número; `null` si no es válido. */
+function toNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 /** Normaliza filas (preview o BD) para que las celdas editables tengan valores. */
 function normalizar(rows: (CalculoArticulo | ExpedienteArticulo)[], desdeDb: boolean): CalculoArticulo[] {
   return (rows || []).map((a) => ({
@@ -209,11 +230,34 @@ function normalizar(rows: (CalculoArticulo | ExpedienteArticulo)[], desdeDb: boo
     detalles: a.detalles ?? null,
     fuente: a.fuente ?? (desdeDb ? 'motor' : undefined),
     aprobado: a.aprobado ?? true,
-    observaciones: a.observaciones ?? ''
+    observaciones: a.observaciones ?? '',
+    pesoUnitarioKg: a.pesoUnitarioKg ?? null,
+    pesoTotalKg: a.pesoTotalKg ?? null,
+    volumenUnitarioM3: a.volumenUnitarioM3 ?? null,
+    volumenTotalM3: a.volumenTotalM3 ?? null
   }))
 }
 
+/** Peso total de una fila: el del backend o derivado (cantidad × unitario). */
+function pesoDe(fila: CalculoArticulo | CalculoDetalle): number | null {
+  const directo = toNum(fila.pesoTotalKg)
+  if (directo !== null) return directo
+  const unitario = toNum(fila.pesoUnitarioKg)
+  const q = toNum(fila.cantidad)
+  return unitario !== null && q !== null ? unitario * q : null
+}
+
+/** Volumen total de una fila: usa el del backend o lo deriva (cantidad × unitario). */
+function volumenDe(fila: CalculoArticulo | CalculoDetalle): number | null {
+  const directo = toNum(fila.volumenTotalM3)
+  if (directo !== null) return directo
+  const u = toNum(fila.volumenUnitarioM3)
+  const q = toNum(fila.cantidad)
+  return u !== null && q !== null ? u * q : null
+}
+
 function num(v: unknown): string {
+  if (v === null || v === undefined || v === '') return '—'
   const n = Number(v)
   if (!Number.isFinite(n)) return '—'
   return n.toLocaleString('es-BO', { maximumFractionDigits: 3 })
@@ -240,6 +284,7 @@ async function cargarTodo() {
   cargando.value = true
   error.value = ''
   calculados.value = []
+  diasAsistencia.value = null
   previewActivo.value = false
   try {
     const [det, aprob] = await Promise.all([
@@ -273,6 +318,7 @@ async function calcular() {
     const r: CalculoPreview = await ayudaHumanitariaService.previewMotor(props.idSolicitud)
     calculados.value = r.calculados || []
     articulos.value = normalizar(r.articulos || [], false)
+    diasAsistencia.value = r.diasAsistencia ?? null
     persistido.value = false
     previewActivo.value = true
     forzar.value = false
@@ -291,6 +337,7 @@ async function aplicar() {
     const r: CalculoPreview = await ayudaHumanitariaService.ejecutarMotor(props.idSolicitud, forzar.value)
     if (r.calculados?.length) calculados.value = r.calculados
     articulos.value = normalizar(r.articulos || [], true)
+    diasAsistencia.value = r.diasAsistencia ?? null
     persistido.value = true
     previewActivo.value = false
     emit('aprobado')
@@ -368,6 +415,14 @@ const chipClase = computed(() => {
   return 'ok'
 })
 
+/* Totales de peso/volumen de los artículos a entregar. */
+const totalPeso = computed(() => articulos.value.reduce((s, a) => s + (pesoDe(a) ?? 0), 0))
+const totalVolumen = computed(() => articulos.value.reduce((s, a) => s + (volumenDe(a) ?? 0), 0))
+const hayPeso = computed(() => articulos.value.some((a) => pesoDe(a) !== null))
+const hayVolumen = computed(() => articulos.value.some((a) => volumenDe(a) !== null))
+const hayPesoCalc = computed(() => calculados.value.some((c) => pesoDe(c) !== null))
+const hayVolumenCalc = computed(() => calculados.value.some((c) => volumenDe(c) !== null))
+
 onMounted(cargarTodo)
 watch(() => props.idSolicitud, cargarTodo)
 </script>
@@ -429,6 +484,8 @@ watch(() => props.idSolicitud, cargarTodo)
 }
 .det-btn { font-size: 12.5px; font-weight: 700; }
 .det-hint { font-size: 11.5px; color: var(--warning); font-weight: 600; }
+.det-meta { font-size: 11.5px; color: var(--gray-500); white-space: nowrap; }
+.det-meta strong { color: var(--gray-800); }
 
 .det-tabla { margin-top: 14px; }
 .det-tabla-head {

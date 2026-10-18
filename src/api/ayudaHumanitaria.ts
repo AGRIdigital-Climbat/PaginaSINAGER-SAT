@@ -127,6 +127,25 @@ export function parseAprobacionAyuda(raw: any): AprobacionAyuda {
   }
 }
 
+/**
+ * Normaliza la respuesta del motor de cálculo
+ * (`POST /{id}/motor-calculo[/preview]`). El OpenAPI no declara su schema, así
+ * que se lee de forma tolerante: acepta la respuesta envuelta en
+ * `{ success, data }`, fuerza los arrays y conserva los campos opcionales
+ * (peso, volumen y días de asistencia) cuando el backend los envía.
+ */
+export function parseMotor(raw: any): CalculoPreview {
+  const body = toCamelCase(raw?.data ?? raw ?? {}) as any
+  return {
+    idSolicitud: body.idSolicitud ?? body.id_solicitud ?? null,
+    persistido: !!body.persistido,
+    diasAsistencia: body.diasAsistencia ?? body.dias_asistencia ?? null,
+    calculados: Array.isArray(body.calculados) ? body.calculados : [],
+    articulos: Array.isArray(body.articulos) ? body.articulos : [],
+    localidades: Array.isArray(body.localidades) ? body.localidades : undefined
+  }
+}
+
 export const ayudaHumanitariaService = {
   /* ═══════ Catálogos ═══════ */
   async estados(): Promise<ExpedienteEstado[]> {
@@ -200,7 +219,7 @@ export const ayudaHumanitariaService = {
    */
   async previewMotor(idSolicitud: number): Promise<CalculoPreview> {
     const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo/preview`)
-    return unwrap<CalculoPreview>(data)
+    return parseMotor(data)
   },
 
   /**
@@ -209,7 +228,7 @@ export const ayudaHumanitariaService = {
    */
   async ejecutarMotor(idSolicitud: number, forzar = false): Promise<CalculoPreview> {
     const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo`, toSnakeCase({ forzar }))
-    return unwrap<CalculoPreview>(data)
+    return parseMotor(data)
   },
 
   /**

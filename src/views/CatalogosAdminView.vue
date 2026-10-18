@@ -254,6 +254,14 @@
     <Transition name="toast-fade">
       <div v-if="toast.visible" class="toast" :class="{ 'is-error': toast.error }">{{ toast.message }}</div>
     </Transition>
+
+    <!-- ═══════ EDITOR GUIADO DE REGLAS DE CÁLCULO ═══════ -->
+    <ReglaCalculoEditor
+      v-if="cfg.key === 'reglasCalculo'"
+      v-model:open="reglaEditor.open"
+      :item="reglaEditor.item"
+      @saved="onReglaGuardada"
+    />
   </div>
 </template>
 
@@ -263,6 +271,7 @@ import { CATALOGOS, LOOKUPS, type CatalogoDef, type CampoCatalogo, type ColumnaC
 import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import { catalogosAdminService } from '../api/catalogosAdmin'
 import { useAuthStore } from '../stores/auth'
+import ReglaCalculoEditor from '../components/ayuda/ReglaCalculoEditor.vue'
 
 const PAGE_SIZE = 50
 
@@ -514,6 +523,14 @@ const formValues = reactive<Record<string, any>>({})
 const formError = ref('')
 const guardando = ref(false)
 
+/** Editor guiado + simulador para el catálogo de reglas del motor (kits). */
+const reglaEditor = reactive({ open: false, item: null as any })
+
+function onReglaGuardada() {
+  toastShow(reglaEditor.item ? 'Regla de cálculo actualizada correctamente' : 'Regla de cálculo creada correctamente')
+  cargarCatalogo()
+}
+
 function valoresPorDefecto(): Record<string, any> {
   const v: Record<string, any> = {}
   for (const c of cfg.value.campos) {
@@ -525,6 +542,11 @@ function valoresPorDefecto(): Record<string, any> {
 
 function openNuevo() {
   if (!puedeAgregar.value) return
+  if (cfg.value.key === 'reglasCalculo') {
+    reglaEditor.item = null
+    reglaEditor.open = true
+    return
+  }
   Object.assign(formValues, valoresPorDefecto())
   modal.editando = false
   modal.id = null
@@ -534,6 +556,11 @@ function openNuevo() {
 
 function openEditar(item: any) {
   if (!puedeEditar.value) return
+  if (cfg.value.key === 'reglasCalculo') {
+    reglaEditor.item = item
+    reglaEditor.open = true
+    return
+  }
   const v = valoresPorDefecto()
   for (const c of cfg.value.campos) {
     const raw = item[c.key]

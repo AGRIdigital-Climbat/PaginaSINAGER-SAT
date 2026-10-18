@@ -104,7 +104,7 @@ export const solicitudesService = {
    * existe, el llamante debe tratarlo como «sin configuración».
    */
   async cadenas(): Promise<CadenasAprobacion> {
-    const { data } = await apiV2.get('/rida/aprobacion/cadena')
+    const { data } = await apiV2.get(`${BASE}/cat-cadena-aprobacion`)
     const crudo: any = data?.data ?? data ?? {}
     const camel: any = toCamelCase(crudo) ?? {}
     return {

@@ -89,7 +89,7 @@
           Devolver
         </button>
         <span v-if="accionExterna" class="aah-actions-nota">
-          La aprobación se realiza en el panel «Determinación de artículos».
+          La aprobación de este paso se realiza en su panel específico más abajo.
         </span>
       </div>
 

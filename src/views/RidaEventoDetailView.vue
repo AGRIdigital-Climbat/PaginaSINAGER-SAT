@@ -179,20 +179,46 @@
 
     <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
     <section v-if="modoAyuda" class="rida-ayuda-motor">
-      <AprobacionAyudaTimeline
-        v-if="idSolicitudAyuda"
-        :key="timelineKey"
-        :id-solicitud="idSolicitudAyuda ?? 0"
-        :acciones-externas="['determinacion']"
-      />
+      <template v-if="idSolicitudAyuda">
+        <AprobacionAyudaTimeline
+          :key="`timeline-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          :acciones-externas="nivelesExternosAyuda"
+        />
+        <EvaluacionAyuda
+          :key="`evaluacion-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+        <DeterminacionArticulos
+          :key="`determinacion-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+        <AutorizacionAyuda
+          :key="`autorizacion-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+        <OrdenDespachoAyuda
+          :key="`despacho-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+        <EntregaAyuda
+          :key="`entrega-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+        <CierreAyuda
+          :key="`cierre-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          @aprobado="timelineKey++"
+        />
+      </template>
       <div v-else class="rida-empty card">
         <p>No se encontró la solicitud de ayuda humanitaria asociada a este RIDA. Abre esta vista desde la lista de Ayuda humanitaria para gestionar su flujo.</p>
       </div>
-      <DeterminacionArticulos
-        v-if="idSolicitudAyuda"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
     </section>
 
     <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
@@ -541,7 +567,13 @@ import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
 import type { EventoIntegrantes, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
 import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
+import EvaluacionAyuda from '../components/ayuda/EvaluacionAyuda.vue'
+import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
+import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
+import EntregaAyuda from '../components/ayuda/EntregaAyuda.vue'
+import CierreAyuda from '../components/ayuda/CierreAyuda.vue'
 import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
+import type { NivelAprobacionAyuda } from '../types/ayudaHumanitaria'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
 import { puedeGestionarSolicitudes } from '../utils/solicitudes'
@@ -569,6 +601,17 @@ const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
 const idSolicitudAyuda = ref<number | null>(null)
 /** Fuerza el remonte de la máquina de aprobación tras un cambio de nivel. */
 const timelineKey = ref(0)
+
+/** Niveles cuyo avance se gestiona en un panel propio (no en el timeline). */
+const nivelesExternosAyuda: NivelAprobacionAyuda[] = [
+  'evaluacion',
+  'determinacion',
+  'autorizacion',
+  'almacen',
+  'despacho',
+  'entrega',
+  'cierre'
+]
 
 async function resolverSolicitudAyuda() {
   const q = Number(route.query.solicitud)

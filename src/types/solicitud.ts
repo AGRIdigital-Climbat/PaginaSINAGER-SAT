@@ -61,8 +61,8 @@ export interface Solicitud {
   idDepartamento: number | null
   nombreDepartamento: string | null
   fechaInicio: string | null
-  /** Máquina de aprobación resumida que devuelve el listado (puede faltar). */
-  aprobaciones?: Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>> | null
+  /** Cadena de aprobación derivada que devuelve el listado (fase 2, v2.45+). */
+  aprobaciones?: AprobacionNivelDerivada[] | null
   estadoGlobal?: string | null
   observaciones: string | null
   fechaCierre: string | null
@@ -102,7 +102,7 @@ export interface SolicitudBitacora {
 
 export type NivelAprobacionSolicitud = 'ugr' | 'alcalde' | 'dgr' | 'videcid' | 'direccion'
 
-/** Fila del catálogo de niveles de `GET /rida/aprobacion/cadena`. */
+/** Fila del catálogo de niveles de `GET /rida/solicitudes/cat-cadena-aprobacion`. */
 export interface NivelCatalogoAprobacion {
   codigo: NivelAprobacionSolicitud
   label: string
@@ -146,6 +146,20 @@ export interface AprobacionNivel {
   /** Motivo de la devolución (sólo en `observado`). */
   observacion: string | null
   /** Usuario que visó el nivel. */
+  por: number | null
+  fecha: string | null
+}
+
+/**
+ * Eslabón resumido que el listado incluye por solicitud (`Solicitud.aprobaciones`,
+ * fase 2, v2.45+). Trae el estado real de cada nivel de la cadena sin pedir la
+ * máquina por fila; para `puede_aprobar`/`puede_devolver` usar
+ * `GET /rida/solicitudes/{id}/aprobacion`.
+ */
+export interface AprobacionNivelDerivada {
+  nivel: NivelAprobacionSolicitud
+  estado: EstadoNivelAprobacion
+  observacion: string | null
   por: number | null
   fecha: string | null
 }

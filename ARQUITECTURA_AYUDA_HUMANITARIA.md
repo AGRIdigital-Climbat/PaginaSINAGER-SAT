@@ -42,6 +42,16 @@ La solicitud ("Enviar solicitud" desde el detalle del RIDA) sigue abriendo el
 | `src/router/index.ts` | Ruta `ayuda-humanitaria`; ruta `rida-evento-ayuda-humanitaria`. | Modificado |
 | `src/components/layout/AppLayout.vue` | Ítem de menú "Ayuda humanitaria" → Work Queue. | Modificado |
 | `src/views/RidaEventoDetailView.vue` | `modoAyuda`, franja de documentos fusionada, modal 2 docs, `enviarSolicitud()`. | Modificado |
+| `src/components/ayuda/DeterminacionArticulos.vue` | Paso 5: preview/aplicar del motor + ajuste manual. | Nuevo |
+| `src/components/ayuda/EvaluacionAyuda.vue` | Paso 4: técnico a cargo + observaciones → `POST /evaluacion`. | Nuevo |
+| `src/components/ayuda/AutorizacionAyuda.vue` | Paso 6: autorizar / rechazar → `POST /autorizar` \| `/rechazar`. | Nuevo |
+| `src/components/ayuda/OrdenDespachoAyuda.vue` | Paso 7: orden de despacho (almacén) + preparar/despachar. | Nuevo |
+| `src/components/ayuda/EntregaAyuda.vue` | Paso 8: acta de recepción → `POST /acta-recepcion`. | Nuevo |
+| `src/components/ayuda/CierreAyuda.vue` | Paso 9: cierre → `POST /cerrar`. | Nuevo |
+| `src/composables/usePasoAyuda.ts` | Turno del motor por paso (lee `GET /{id}/aprobacion`). | Nuevo |
+| `src/styles/ayudaPasos.css` | Estilos compartidos `ap-*` de los paneles por paso. | Nuevo |
+| `src/components/ayuda/ReglaCalculoEditor.vue` | Editor guiado de kits/reglas de cálculo + simulador (solo UI). | Nuevo |
+| `src/views/CatalogosAdminView.vue` | Delega «Nuevo/Editar» de `reglasCalculo` al editor guiado. | Modificado |
 | `src/api/repositorio.ts` | `origenDocumento()`, `soloEdan()`, `listarDocumentosEventoRida()`. | Modificado |
 | `src/views/EdanConsolidado*View.vue` (3) | Excluyen documentos de origen RIDA (`.filter(soloEdan)`). | Modificado |
 
@@ -88,7 +98,9 @@ Puntos clave del detalle en `modoAyuda`:
 - Franja de documentos con título **"Documentación de respaldo para la solicitud
   de ayuda humanitaria para el municipio"**.
 - Cuerpo principal en blanco (`<template v-if="!modoAyuda">`): aquí irán los
-  paneles de los pasos 4–9 cuando el backend los exponga.
+  un panel por paso (evaluación, determinación, autorización, almacén/despacho,
+  entrega y cierre); cada uno lee el turno de `GET /{id}/aprobacion` y solo se
+  muestra cuando le corresponde.
 - Modal de firma sigue disponible.
 
 ---
@@ -149,7 +161,7 @@ y `fecha_ultimo_cambio_estado` se **derivan** del motor.
 | `GET` | `/repositorio/edan/{id_edan}/documentos` | Documentos EDAN (read-only, filtrados por `soloEdan`). |
 | `GET` | `/repositorio/tipos` | Tipos de documento del modal. |
 | `GET` | `/rida/evento/{id_evento_rida}` | Cargar el evento en el detalle. |
-| `GET` | `/rida/aprobacion/cadena` | Catálogo de cadenas (patrón de diseño del motor). |
+| `GET` | `/rida/solicitudes/cat-cadena-aprobacion` | Catálogo de cadenas (patrón de diseño del motor). |
 | `GET/POST` | `/rida/solicitudes/*` | Solicitudes existentes (rol/supervisión). |
 | `GET` | `/rida/solicitudes/cat-modalidades` | Filtro por tipo de solicitud. |
 
@@ -163,7 +175,8 @@ y `fecha_ultimo_cambio_estado` se **derivan** del motor.
 | `PUT` | `/ayuda-humanitaria/expedientes/{id}/aprobacion/{nivel}` | `{ aprobado, observacion? }` | Máquina completa |
 | `GET` | `/ayuda-humanitaria/aprobacion/cadena` | — | Niveles/roles/alcance + cadenas |
 | `POST` | `/ayuda-humanitaria/expedientes/{id}/evaluacion` | `{ id_usuario_tecnico, observaciones }` | Detalle |
-| `POST` | `/ayuda-humanitaria/expedientes/{id}/motor-calculo` | — | `Articulo[]` |
+| `POST` | `/ayuda-humanitaria/expedientes/{id}/motor-calculo/preview` | — | `CalculoPreview` (sin persistir) |
+| `POST` | `/ayuda-humanitaria/expedientes/{id}/motor-calculo` | `{ forzar? }` | `CalculoPreview` (persiste en `solicitud_articulo`) |
 | `PUT` | `/ayuda-humanitaria/expedientes/{id}/articulos/{id_articulo}` | `{ cantidad, aprobado, observaciones? }` | Artículo |
 | `POST` | `/ayuda-humanitaria/expedientes/{id}/autorizar \| rechazar` | `{ observaciones? }` | Detalle |
 | `POST/GET` | `/ayuda-humanitaria/expedientes/{id}/orden-despacho` | — | Detalle |
@@ -230,10 +243,10 @@ Esta es la tabla que el backend debe validar contra lo que devolverá.
 | `rida.aprobaciones_ayuda_humanitaria` | ❌ | A crear (motor ayuda humanitaria). |
 | `GET /ayuda-humanitaria/expedientes` | ❌ | A crear. |
 | `/ayuda-humanitaria/expedientes/{id}/aprobacion` | ❌ | A crear. |
-| Acciones paso 4 (`evaluacion`) | ❌ | A crear. |
+| Acciones paso 4 (`evaluacion`) | ⚠️ | UI lista (`EvaluacionAyuda.vue`); endpoint pendiente. |
 | Motor de cálculo (`sp_EjecutarMotorCalculo`) | ❌ | A crear. |
 | `solicitud_articulo`, `orden_despacho`, `acta_recepcion` | ❌ | A crear. |
-| Pasos 7–8 (almacén/entrega) | ❌ | Faltan endpoints. |
+| Pasos 6–9 (autorización/almacén/entrega/cierre) | ⚠️ | UI lista (`AutorizacionAyuda`, `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`); endpoints pendientes. |
 
 ---
 

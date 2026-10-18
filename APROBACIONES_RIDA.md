@@ -389,7 +389,10 @@ el detalle sea auto-suficiente.
 `aprobaciones` contiene **solo los niveles de `cadena`**; los demás no tienen
 fila. Con una cadena de 3, la respuesta trae 3 entradas.
 
-### `GET /api/v2/rida/aprobacion/cadena` (nuevo, catálogo de configuración)
+### `GET /api/v2/rida/solicitudes/cat-cadena-aprobacion` (catálogo de configuración)
+
+Ruta real verificada contra el backend (`cat-cadena-aprobacion`; la documentación
+previa usaba `GET /rida/aprobacion/cadena`, que **no existe**).
 
 Devuelve todas las cadenas definidas. Se consume **una vez** y se cachea: sirve
 para el listado (donde no hay `GET …/{id}/aprobacion` por fila) y para el
@@ -515,7 +518,7 @@ el controlador de migraciones; ambos idempotentes):
   | Origen | Cuándo usarlo |
   |---|---|
   | `data.cadena` de `GET …/{id}/aprobacion` | Detalle de una solicitud (auto-suficiente). |
-  | `GET /rida/aprobacion/cadena` cacheado | Bandeja, KPIs, cualquier lista de filas. |
+  | `GET /rida/solicitudes/cat-cadena-aprobacion` cacheado | Bandeja, KPIs, cualquier lista de filas. |
   | `CADENA_POR_DEFECTO` (5 semilla) | Fallback si el backend aún no expone ninguno de los dos. |
 - **Degradación si el GET falla (implementada).** Si `GET …/{id}/aprobacion`
   no responde, el detalle cae a los 5 booleanos de la cabecera y sigue
@@ -536,12 +539,17 @@ el controlador de migraciones; ambos idempotentes):
   `observacion` es el motivo de devolución de un nivel concreto. No mezclarlos.
 - Para "ver qué me toca aprobar": **"mi nivel está en la cadena y aún puede
   decidir"** (`pendiente` o `observado`), con `esMiTurno(s, idRol, cadena,
-  reales?)`. En la bandeja (sin máquina por fila) es la versión por flags:
-  "mi nivel está en la cadena y su flag no es `true`". No usar `estado_global`.
-- **La bandeja sigue con flags.** El listado no trae máquina por fila, así que
-  "A mi turno" se calcula con los booleanos `aprob_*` de la cabecera; si algún
-  día el listado trae `estado_global` o la máquina por fila, se cambia sólo
-  `esMiTurno`.
+  reales?)`. En la bandeja (sin máquina por fila) se usa la **cadena derivada**
+  que el backend manda en el listado (`Solicitud.aprobaciones`, ver más abajo);
+  sólo si esa respuesta no llega se degrada a los flags. No usar
+  `estado_global`.
+- **La bandeja consume la cadena derivada, no los flags.** El listado no trae la
+  máquina por fila, pero el backend ya incluye `Solicitud.aprobaciones` (array de
+  `AprobacionNivelDerivada` con `nivel`/`estado`/`observacion`/`por`/`fecha`,
+  fase 2, v2.45+). `estadoNiveles()` la indexa por nivel y `esMiTurno()` la usa
+  con **prioridad** sobre los booleanos `aprob_*` de la cabecera; así la bandeja
+  ya distingue `observado`/`espera_correccion`. Los flags quedan **sólo como
+  fallback legado** mientras alguna respuesta no traiga `aprobaciones`.
 
 ---
 

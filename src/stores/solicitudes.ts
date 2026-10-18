@@ -131,7 +131,7 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
   const etapasActivas = computed(() => etapas.value.filter((e) => e.activo !== false))
 
   /* ═ Cadenas de aprobación (configuradas por modalidad de ayuda) ═
-   * `GET /rida/aprobacion/cadena` es nuevo (`APROBACIONES_RIDA.md` §2.1): si
+   * `GET /rida/solicitudes/cat-cadena-aprobacion` es nuevo (`APROBACIONES_RIDA.md` §2.1): si
    * aún no existe o no trae nada, `cadenas` queda a `null` y `cadenaDe`
    * devuelve la semilla de 5 niveles, con lo que el módulo se comporta igual
    * que antes. Se carga en silencio, sin pintar errores en pantalla. */

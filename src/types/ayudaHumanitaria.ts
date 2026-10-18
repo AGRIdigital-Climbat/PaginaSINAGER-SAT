@@ -61,12 +61,23 @@ export interface ExpedienteArticulo {
   idRegla?: number | null
   /** Cuántos detalles de kits aportan al total de este artículo. */
   detalles?: number | null
+  /** Peso/volumen (opcionales; derivables de cantidad × unitario). */
+  pesoUnitarioKg?: Decimal | null
+  pesoTotalKg?: Decimal | null
+  volumenUnitarioM3?: Decimal | null
+  volumenTotalM3?: Decimal | null
 }
 
 /* ═══════ Motor de cálculo (kits) — v2.57.0 ═══════ */
 
 /** Criterio de aplicación de un kit. */
 export type CriterioAplicacionKit = 'POR_FAMILIA' | 'POR_INTEGRANTE' | 'POR_CONDICION_ESPECIAL'
+
+/**
+ * Los decimales del backend llegan como string (p. ej. `"0.25"`), por eso los
+ * campos numéricos aceptan ambos tipos y se coaccionan en `normalizar()`.
+ */
+export type Decimal = number | string
 
 /** Fila de `calculados`: un detalle de kit aplicado (transparencia del motor). */
 export interface CalculoDetalle {
@@ -77,14 +88,22 @@ export interface CalculoDetalle {
   idArticulo: number
   articulo: string
   unidad: string | null
-  /** Cantidad base por día del detalle. */
-  cantidadBaseDiaria: number
+  /** Cantidad base por día del detalle (ración por persona/día). */
+  cantidadBaseDiaria: Decimal
   /** Días de duración (null = 1 día). */
   diasDuracion: number | null
   /** Población objetivo del cálculo. */
   poblacion: number
   /** Total calculado del detalle (base × días × población, acotado). */
-  cantidad: number
+  cantidad: Decimal
+  /** Peso por unidad del artículo (kg). */
+  pesoUnitarioKg?: Decimal | null
+  /** Peso total del detalle (cantidad × peso unitario, kg). */
+  pesoTotalKg?: Decimal | null
+  /** Volumen por unidad del artículo (m³). */
+  volumenUnitarioM3?: Decimal | null
+  /** Volumen total del detalle (cantidad × volumen unitario, m³). */
+  volumenTotalM3?: Decimal | null
 }
 
 /** Artículo a entregar; al persistir añade `fuente`, `aprobado` y `observaciones`. */
@@ -92,23 +111,50 @@ export interface CalculoArticulo {
   idArticulo: number
   articulo: string
   unidad: string | null
-  cantidad: number
+  cantidad: Decimal
   idRegla: number | null
   detalles: number | null
   fuente?: 'motor' | 'manual'
   aprobado?: boolean
   observaciones?: string | null
+  /** Peso por unidad del artículo (kg). */
+  pesoUnitarioKg?: Decimal | null
+  /** Peso total del artículo (cantidad × peso unitario, kg). */
+  pesoTotalKg?: Decimal | null
+  /** Volumen por unidad del artículo (m³). */
+  volumenUnitarioM3?: Decimal | null
+  /** Volumen total del artículo (cantidad × volumen unitario, m³). */
+  volumenTotalM3?: Decimal | null
 }
 
-/** Respuesta de `POST /{id}/motor-calculo[/preview]` (§2.6). */
+/**
+ * Fila de la tabla «necesidad por localidad y artículo» del modelo real
+ * (`MotorDeCalculo_Ejemplo.xlsx`). Puede no venir en la respuesta; es opcional.
+ */
+export interface CalculoLocalidad {
+  idLocalidad: number | null
+  localidad: string
+  idArticulo: number
+  articulo: string
+  unidad: string | null
+  cantidad: Decimal
+  pesoTotalKg?: Decimal | null
+  volumenTotalM3?: Decimal | null
+}
+
+/** Respuesta de `POST /{id}/motor-calculo[/preview]`. */
 export interface CalculoPreview {
   idSolicitud: number | null
   /** `true` cuando el cálculo se persistió (POST sin `/preview`). */
   persistido: boolean
+  /** Días de asistencia del cálculo (parámetro global), si el backend lo envía. */
+  diasAsistencia?: number | null
   /** Una fila por detalle de kit (transparencia). */
   calculados: CalculoDetalle[]
   /** Total por artículo (lo que se persiste; kits repetidos suman). */
   articulos: CalculoArticulo[]
+  /** Necesidad por localidad y artículo (opcional, según backend). */
+  localidades?: CalculoLocalidad[]
 }
 
 /** Detalle (artículo) de un kit de cálculo. */

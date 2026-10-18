@@ -1,6 +1,6 @@
 # Backend: Gestión de Ayuda Humanitaria (Work Queue VIDECI)
 
-**Versión:** v1.1
+**Versión:** v1.2
 **Base URL:** `/api/v2/ayuda-humanitaria`
 **Necesidad:** Centro de trabajo (Work Queue) para el personal de VIDECI donde se
 listan todos los expedientes de ayuda humanitaria (RIDA habilitados) y se gestionan
@@ -235,6 +235,81 @@ CREATE TABLE acta_recepcion (
 > Reiniciar `dias_en_estado` es automático: al moverse a otro nivel cambia el
 > nivel accionable y con él su `fecha`.
 
+### 2.6 Motor de cálculo (paso 5) — contrato de `motor-calculo`
+
+> El OpenAPI **no declara** el schema de respuesta de `motor-calculo`. La forma
+> de abajo es la que consume el frontend (`src/types/ayudaHumanitaria.ts`),
+> derivada del modelo de `MotorDeCalculo_Ejemplo.xlsx` y de los esquemas de kits.
+> Análisis completo en `AYUDA_HUMANITARIA_MOTOR_CALCULO.md`.
+
+**Request:** `POST /{id_solicitud}/motor-calculo` con
+`MotorCalculoRequest { forzar: boolean = false }` (`forzar` = recalcular también
+sobre filas `fuente='manual'`). `POST /{id_solicitud}/motor-calculo/preview`
+calcula **sin persistir**.
+
+**Response (`CalculoPreview`, camelCase):**
+
+```json
+{
+  "id_solicitud": 101,
+  "persistido": false,
+  "dias_asistencia": 30,
+  "calculados": [
+    {
+      "id_regla": 3, "nombre_regla": "Ración alimentaria estándar Altiplano",
+      "criterio_aplicacion": "POR_FAMILIA", "id_detalle_regla": 12,
+      "id_articulo": 7, "articulo": "Arroz", "unidad": "kilo",
+      "cantidad_base_diaria": "0.25", "dias_duracion": 30,
+      "poblacion": 45, "cantidad": "337.5",
+      "peso_unitario_kg": "1", "peso_total_kg": "337.5",
+      "volumen_unitario_m3": "0.001", "volumen_total_m3": "0.3375"
+    }
+  ],
+  "articulos": [
+    {
+      "id_articulo": 7, "articulo": "Arroz", "unidad": "kilo",
+      "cantidad": "337.5", "id_regla": 3, "detalles": 1,
+      "fuente": "motor", "aprobado": true, "observaciones": null,
+      "peso_total_kg": "337.5", "volumen_total_m3": "0.3375"
+    }
+  ]
+}
+```
+
+| Campo | Tipo | Origen |
+|---|---|---|
+| `id_solicitud` | int\|null | `solicitud.id_solicitud`. |
+| `persistido` | bool | `true` en el `POST` sin `/preview`. |
+| `dias_asistencia` | int\|null | **Parámetro global** (días del cálculo). Confirmar con backend. |
+| `calculados[]` | fila por detalle de kit | Transparencia del motor. |
+| `articulos[]` | total por artículo | Lo que se persiste en `solicitud_articulo`. |
+| `localidades[]` | opcional | Tabla por localidad+artículo del Excel. |
+
+**Decimales:** el backend los envía como **string** (p. ej. `"0.25"`), tanto en
+`cantidad_base_diaria` (kits) como en `peso_unitario_kg` (catálogo de artículos).
+El frontend coacciona con `Number()` y tolera campos ausentes.
+
+**Fórmula** (modelo del Excel):
+
+```
+cantidad        = cantidad_base_diaria × factor_población × días   (acotada min/máx + redondeo)
+peso_total_kg   = cantidad × peso_unitario_kg
+volumen_total_m3= cantidad × volumen_unitario_m3
+```
+
+- `factor_población` según `criterio_aplicacion`: familias (`POR_FAMILIA`),
+  integrantes (`POR_INTEGRANTE`) o integrantes con condición (`POR_CONDICION_ESPECIAL`).
+- Kits/reglas: `GET/POST /ayuda-humanitaria/reglas-calculo`
+  (`ReglaCalculoKitResponse` + `DetalleParametroKitResponse`).
+- Catálogo de artículos: `GET /rida/necesidades/cat-articulos`
+  (`CatArticuloResponse`, incluye `peso_unitario_kg`; **sin** volumen).
+
+**Administración de reglas (frontend):** el catálogo «Reglas del motor de cálculo
+(kits)» usa un editor guiado (`ReglaCalculoEditor.vue`) con simulador. Envía
+exactamente los campos de `ReglaCalculoKit` + `detalles[]`; **no** persiste
+`codigo`, `descripcion` ni la «estrategia de cálculo» (son solo de UI). Ver
+`AYUDA_HUMANITARIA_MOTOR_CALCULO.md` §7.
+
 ---
 
 ## 3. Estados de cada nivel (idénticos al motor de visaciones)
@@ -441,6 +516,11 @@ POST /{id_solicitud}/cerrar            → aprueba 'cierre' → solicitud CERRAD
 > El nivel `determinacion` se aprueba con `PUT /{id}/aprobacion/determinacion`
 > (§5.3) una vez revisados los artículos del motor. Los pasos sin endpoint
 > propio usan siempre el `PUT` genérico del motor.
+>
+> **Frontend:** cada acción tiene su panel en el detalle de la solicitud
+> (`EvaluacionAyuda`, `DeterminacionArticulos`, `AutorizacionAyuda`,
+> `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`); el timeline solo ofrece
+> «Devolver» y el panel del paso activo ejecuta el avance.
 
 ### 5.5 Catálogos
 

@@ -1,4 +1,6 @@
 import type {
+  AprobacionNivel,
+  AprobacionNivelDerivada,
   AprobacionSolicitud,
   NivelAprobacionSolicitud,
   Solicitud,
@@ -165,17 +167,41 @@ const FLAG_APROBACION: Record<NivelAprobacionSolicitud, { flag: string; fecha: s
 }
 
 /**
+ * Índice `nivel → estado` desde la cadena derivada del listado
+ * (`Solicitud.aprobaciones`, array, fase 2 v2.45+). Aporta `observado` /
+ * `espera_correccion` en los listados sin pedir la máquina por fila.
+ */
+function indexarDerivadas(
+  filas: AprobacionNivelDerivada[] | null | undefined
+): Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>> {
+  const salida: Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>> = {}
+  for (const fila of filas ?? []) {
+    const nivel = String(fila?.nivel ?? '').toLowerCase()
+    if (!esNivelConocido(nivel)) continue
+    salida[nivel] = {
+      estado: fila.estado,
+      observacion: fila.observacion ?? null,
+      por: fila.por ?? null,
+      fecha: fila.fecha ?? null
+    }
+  }
+  return salida
+}
+
+/**
  * Estado de cada nivel de la **cadena activa** de la solicitud.
  *
  * `cadena` la resuelve el backend por modalidad de ayuda
- * (`GET /rida/aprobacion/cadena`, o `data.cadena` de `reales`). Si no llega,
+ * (`GET /rida/solicitudes/cat-cadena-aprobacion`, o `data.cadena` de `reales`). Si no llega,
  * se usa la semilla de 5 niveles.
  *
  * `reales` es la máquina del backend (`GET /rida/solicitudes/{id}/aprobacion`
  * o la respuesta del PUT): con ella cada nivel toma su estado real
- * (`observado`/`espera_correccion` incluidos, §3) y su `observacion`. Sin
- * ella se degrada a los flags `aprob_*` de la cabecera, con los que solo se
- * distingue `aprobado`/`pendiente` (§8).
+ * (`observado`/`espera_correccion` incluidos, §3) y su `observacion`. En los
+ * listados no hay `reales`, pero el backend ya manda la cadena derivada en
+ * `Solicitud.aprobaciones` (fase 2, v2.45+), que se usa con la misma prioridad.
+ * Sólo cuando no llega ninguna de las dos se degrada a los flags `aprob_*` de
+ * la cabecera, con los que se distingue `aprobado`/`pendiente` (§8).
  */
 export function estadoNiveles(
   s: Solicitud | null | undefined,
@@ -187,11 +213,12 @@ export function estadoNiveles(
   const enAprobacion = String(etapa ?? s?.etapa ?? '').toUpperCase() === 'EN_APROBACION'
   const pasos = normalizarCadena(reales?.cadena?.length ? reales.cadena : cadena)
   const fuente = s as any
+  const derivadas = indexarDerivadas(fuente?.aprobaciones)
   const filas = pasos.map((key, indice): EstadoNivel => {
     const def = NIVEL_POR_KEY[key]
     const flags = FLAG_APROBACION[key]
     const esSuNivel = idRol != null && def.roles.includes(idRol)
-    const real = reales?.aprobaciones?.[key] ?? null
+    const real = reales?.aprobaciones?.[key] ?? derivadas[key] ?? null
     const porFlag = fuente ? fuente[flags.flag] === true : false
     const estado: EstadoNivelClave = real?.estado ?? (porFlag ? 'aprobado' : 'pendiente')
     return {
