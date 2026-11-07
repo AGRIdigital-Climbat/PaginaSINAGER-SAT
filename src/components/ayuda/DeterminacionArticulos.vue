@@ -275,6 +275,9 @@ function mensajeError(e: any, fallback = 'No se pudo ejecutar el cálculo.'): st
 /** Primer nivel de la cadena que aún no está aprobado; su turno manda. */
 function resolverTurno(): boolean {
   for (const n of cadena) {
+    /* El paso 4 (Evaluación) no se muestra en esta vista: se omite para que
+       el turno pase directo al paso 5 (Determinación). */
+    if (n === 'evaluacion') continue
     if (estados[n] !== 'aprobado') return n === 'determinacion'
   }
   return false

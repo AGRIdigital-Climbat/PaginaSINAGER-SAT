@@ -142,6 +142,35 @@ export interface CalculoLocalidad {
   volumenTotalM3?: Decimal | null
 }
 
+/** Necesidad generada por el motor (propuesta). */
+export interface NecesidadCalculada {
+  idFamilia: number | null
+  idLocalidad: number | null
+  localidad: string | null
+  idArticulo: number
+  articulo: string
+  categoria: string | null
+  cantidad: number | string
+  unidad: string | null
+  fuente: 'motor' | 'manual'
+  idRegla: number | null
+}
+
+/** Resumen de necesidades calculadas. */
+export interface NecesidadesResumen {
+  familias: number
+  articulosDistintos: number
+  unidades: number
+}
+
+/** Respuesta de `POST /{id}/motor-necesidades[/preview]` (propuesta). */
+export interface NecesidadesPreview {
+  idSolicitud: number | null
+  persistido: boolean
+  necesidades: NecesidadCalculada[]
+  resumen: NecesidadesResumen | null
+}
+
 /** Respuesta de `POST /{id}/motor-calculo[/preview]`. */
 export interface CalculoPreview {
   idSolicitud: number | null
@@ -179,7 +208,7 @@ export interface ReglaCalculo {
   sexo: string | null
   /** Días de duración (null = cálculo por día). */
   diasDuracion: number | null
-  redondeo: 'piso' | 'techo' | 'ninguno' | null
+  redondeo: 'techo' | null
   prioridad: number
   orden: number
   activo: boolean
@@ -251,6 +280,8 @@ export interface AprobacionNivelAyuda {
 export interface AprobacionAyuda {
   idSolicitud: number | null
   idModalidad: number | null
+  /** Etapa de la solicitud en el motor (`null` mientras no se haya iniciado). */
+  etapa: string | null
   cadena: NivelAprobacionAyuda[]
   estadoGlobal: string | null
   niveles: Record<NivelAprobacionAyuda, AprobacionNivelAyuda>

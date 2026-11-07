@@ -7,7 +7,8 @@ export const ROLES: Record<number, string> = {
   6: 'UGR Municipio',
   7: 'Responsable Local',
   8: 'Alcalde',
-  9: 'VIDECI Departamental'
+  9: 'VIDECI Departamental',
+  14: 'Encargado de Almacén'
 }
 
 /**

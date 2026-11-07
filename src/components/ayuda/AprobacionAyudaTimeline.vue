@@ -48,7 +48,7 @@
             <span v-else class="aah-dot"></span>
           </span>
 
-          <span class="aah-step-num">Paso {{ i + 4 }}</span>
+          <span class="aah-step-num">Paso {{ paso.num }}</span>
           <span class="aah-nombre">{{ paso.label }}</span>
           <span class="aah-estado">{{ estadoLabel(paso.key) }}</span>
           <span v-if="quien(paso.key)" class="aah-quien" :class="estadoDe(paso.key) === 'correccion' ? 'is-obs' : 'is-ok'">
@@ -65,31 +65,51 @@
         <span><b>Observación:</b> {{ motivoObservado }}</span>
       </div>
 
-      <!-- ═══════ ACCIONES ═══════ -->
-      <div v-if="pasoActivo && !flujoCompleto" class="aah-actions">
-        <span class="aah-actions-label">
-          Turno de <b>{{ labelDe(pasoActivo) }}</b>:
-        </span>
+      <!-- ═══════ MOTOR SIN INICIAR (Regla 0) ═══════ -->
+      <div v-if="hayDatos && !motorIniciado" class="aah-actions">
+        <span class="aah-actions-label">Flujo de aprobación sin iniciar.</span>
         <button
-          v-if="!accionExterna"
+          v-if="puedeIniciar"
           type="button"
           class="btn btn-success aah-btn"
           :disabled="enviando"
-          @click="pedirConfirmacion(pasoActivo, true)"
+          @click="iniciar"
         >
           <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
-          Aprobar
+          Iniciar flujo de aprobación
         </button>
-        <button
-          type="button"
-          class="btn btn-danger aah-btn"
-          :disabled="enviando"
-          @click="pedirConfirmacion(pasoActivo, false)"
-        >
-          Devolver
-        </button>
-        <span v-if="accionExterna" class="aah-actions-nota">
-          La aprobación de este paso se realiza en su panel específico más abajo.
+        <span v-else class="aah-actions-nota">{{ notaNoIniciado }}</span>
+      </div>
+
+      <!-- ═══════ ACCIONES ═══════ -->
+      <div v-else-if="pasoActivo && !flujoCompleto" class="aah-actions">
+        <span class="aah-actions-label">
+          Turno de <b>{{ labelDe(pasoActivo) }}</b>:
+        </span>
+        <template v-if="puedeGestionar">
+          <button
+            type="button"
+            class="btn btn-success aah-btn"
+            :disabled="enviando"
+            @click="pedirConfirmacion(pasoActivo, true)"
+          >
+            <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
+            Aprobar
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger aah-btn"
+            :disabled="enviando"
+            @click="pedirConfirmacion(pasoActivo, false)"
+          >
+            Devolver
+          </button>
+          <span v-if="accionExterna" class="aah-actions-nota">
+            Este paso tambi&eacute;n se gestiona en su panel espec&iacute;fico m&aacute;s abajo.
+          </span>
+        </template>
+        <span v-else class="aah-actions-nota">
+          Solo el rol responsable ({{ rolesResponsables }}) puede aprobar o devolver este paso.
         </span>
       </div>
 
@@ -151,6 +171,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ayudaHumanitariaService, NIVELES_AYUDA } from '../../api/ayudaHumanitaria'
+import { useAuthStore } from '../../stores/auth'
+import { puedeGestionarNivelAyuda, rolesNivelAyudaLabel } from '../../utils/ayudaHumanitaria'
 import type {
   AprobacionAyuda,
   AprobacionNivelAyuda,
@@ -164,19 +186,23 @@ const props = defineProps<{
   accionesExternas?: NivelAprobacionAyuda[]
 }>()
 
+const auth = useAuthStore()
+
 interface PasoDef {
   key: NivelAprobacionAyuda
   label: string
+  /** Número del paso VIDECI (`AYUDA_HUMANITARIA_BACKEND.md` §1): el paso 7
+   *  agrupa almacén y despacho, por eso `7a`/`7b`. */
+  num: string
 }
 
 const pasos: PasoDef[] = [
-  { key: 'evaluacion', label: 'Evaluación' },
-  { key: 'determinacion', label: 'Determinación' },
-  { key: 'autorizacion', label: 'Autorización' },
-  { key: 'almacen', label: 'Almacén' },
-  { key: 'despacho', label: 'Despacho' },
-  { key: 'entrega', label: 'Entrega' },
-  { key: 'cierre', label: 'Cierre' }
+  { key: 'determinacion', label: 'Determinación', num: '5' },
+  { key: 'autorizacion', label: 'Autorización', num: '6' },
+  { key: 'almacen', label: 'Almacén', num: '7a' },
+  { key: 'despacho', label: 'Despacho', num: '7b' },
+  { key: 'entrega', label: 'Entrega', num: '8' },
+  { key: 'cierre', label: 'Cierre', num: '9' }
 ]
 
 const orden: NivelAprobacionAyuda[] = pasos.map((p) => p.key)
@@ -222,6 +248,50 @@ function estadoNivel(key: NivelAprobacionAyuda): EstadoNivelAyuda {
   return aprob.value.niveles[key]?.estado ?? 'pendiente'
 }
 
+/** Etapas posteriores al arranque del motor (Regla 0). */
+const ETAPAS_CON_MOTOR = new Set([
+  'EN_APROBACION',
+  'APROBADA',
+  'AUTORIZADA',
+  'EN_PREPARACION',
+  'PREPARADA',
+  'DESPACHADA',
+  'ENTREGADA',
+  'CERRADA',
+  'OBSERVADA',
+  'RECHAZADA'
+])
+
+/**
+ * El motor está iniciado cuando el backend ya lo arrancó (`estado_global`
+ * presente), algún nivel tiene estado real, o la etapa es posterior al arranque.
+ * Antes de `POST /{id}/iniciar` la máquina vuelve vacía y **no** se debe aprobar.
+ */
+const motorIniciado = computed(() => {
+  if (!hayDatos.value) return false
+  if (aprob.value.estadoGlobal) return true
+  if (orden.some((k) => estadoNivel(k) !== 'pendiente')) return true
+  return ETAPAS_CON_MOTOR.has(String(aprob.value.etapa ?? '').toUpperCase())
+})
+
+const primerNivel = computed<NivelAprobacionAyuda>(() => aprob.value.cadena[0] ?? orden[0])
+
+/** Solo el rol del primer nivel puede arrancar el motor, y solo desde `VALIDADA`. */
+const puedeIniciar = computed(
+  () =>
+    hayDatos.value &&
+    !motorIniciado.value &&
+    String(aprob.value.etapa ?? '').toUpperCase() === 'VALIDADA' &&
+    puedeGestionarNivelAyuda(auth.idRol, primerNivel.value)
+)
+
+const notaNoIniciado = computed(() => {
+  if (String(aprob.value.etapa ?? '').toUpperCase() !== 'VALIDADA') {
+    return 'El flujo de aprobación se inicia cuando la solicitud está validada.'
+  }
+  return `Solo el rol responsable (${rolesNivelAyudaLabel(primerNivel.value)}) puede iniciar el flujo de aprobación.`
+})
+
 type TipoPaso = 'aprobado' | 'turno' | 'correccion' | 'espera' | 'bloqueado'
 
 const observadoKey = computed<NivelAprobacionAyuda | null>(
@@ -233,7 +303,7 @@ const flujoCompleto = computed(
 const esCorreccion = computed(() => observadoKey.value != null)
 
 const pasoActivo = computed<NivelAprobacionAyuda | null>(() => {
-  if (!hayDatos.value || flujoCompleto.value) return null
+  if (!hayDatos.value || !motorIniciado.value || flujoCompleto.value) return null
   if (observadoKey.value) return observadoKey.value
   return orden.find((k) => estadoNivel(k) === 'pendiente') ?? null
 })
@@ -242,6 +312,12 @@ const pasoActivo = computed<NivelAprobacionAyuda | null>(() => {
 const accionExterna = computed(
   () => !!pasoActivo.value && (props.accionesExternas ?? []).includes(pasoActivo.value)
 )
+
+/** Solo el rol responsable del nivel activo puede aprobar o devolver. */
+const puedeGestionar = computed(() =>
+  puedeGestionarNivelAyuda(auth.idRol, pasoActivo.value)
+)
+const rolesResponsables = computed(() => rolesNivelAyudaLabel(pasoActivo.value))
 
 function estadoDe(key: NivelAprobacionAyuda): TipoPaso {
   const e = estadoNivel(key)
@@ -314,6 +390,7 @@ const motivoObservado = computed(() => {
 
 const chipTexto = computed(() => {
   if (!hayDatos.value) return 'Sin motor'
+  if (!motorIniciado.value) return 'Sin iniciar'
   if (flujoCompleto.value) return 'Completado'
   const g = aprob.value.estadoGlobal
   if (g && g !== 'EN_APROBACION') return NIVEL_LABEL[g] || g.replace(/_/g, ' ')
@@ -321,11 +398,29 @@ const chipTexto = computed(() => {
 })
 
 const chipClase = computed(() => {
-  if (!hayDatos.value) return ''
+  if (!hayDatos.value || !motorIniciado.value) return ''
   if (flujoCompleto.value) return 'ok'
   if (esCorreccion.value) return 'bad'
   return aprobadosCount.value > 0 ? 'mid' : ''
 })
+
+/** Arranca el motor (Regla 0) cuando la solicitud está validada. */
+async function iniciar() {
+  enviando.value = true
+  error.value = ''
+  try {
+    aprob.value = await ayudaHumanitariaService.iniciar(props.idSolicitud)
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail
+    if (Array.isArray(detail)) {
+      error.value = detail.map((d: any) => d.msg || JSON.stringify(d)).join(' · ')
+    } else {
+      error.value = typeof detail === 'string' ? detail : e?.message || 'No se pudo iniciar el flujo de aprobación.'
+    }
+  } finally {
+    enviando.value = false
+  }
+}
 
 function pedirConfirmacion(paso: NivelAprobacionAyuda | null, aprobado: boolean) {
   if (!paso) return
@@ -377,11 +472,33 @@ async function confirmar() {
   }
 }
 
+/**
+ * El paso 4 (Evaluación Nacional) quedó fuera de esta vista, pero la cadena
+ * del backend lo sigue trayendo pendiente y bloquearía el paso 5. Si el motor
+ * ya está iniciado y el rol del usuario puede resolverlo, se aprueba solo para
+ * que el flujo continúe en Determinación.
+ */
+async function omitirEvaluacion() {
+  if (!motorIniciado.value) return
+  const cadena = aprob.value.cadena?.length ? aprob.value.cadena : NIVELES_AYUDA
+  const primer = cadena.find((n) => estadoNivel(n) !== 'aprobado')
+  if (primer !== 'evaluacion') return
+  if (!puedeGestionarNivelAyuda(auth.idRol, 'evaluacion')) return
+  try {
+    aprob.value = await ayudaHumanitariaService.aprobarNivel(props.idSolicitud, 'evaluacion', {
+      aprobado: true
+    })
+  } catch {
+    /* Sin permiso o la regla del backend lo rechaza: el motivo queda en el panel. */
+  }
+}
+
 async function cargar() {
   cargando.value = true
   error.value = ''
   try {
     aprob.value = await ayudaHumanitariaService.obtenerAprobacion(props.idSolicitud)
+    await omitirEvaluacion()
   } catch (e: any) {
     error.value = e?.response?.data?.detail || e?.message || 'No se pudo cargar el flujo de aprobación.'
   } finally {

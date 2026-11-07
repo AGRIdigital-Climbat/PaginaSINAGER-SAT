@@ -381,11 +381,11 @@ flowchart TD
 | Acta de recepción | `POST /{id}/acta-recepcion` | sube acta + aprueba `entrega` |
 | Cerrar | `POST /{id}/cerrar` | aprueba `cierre` → solicitud `CERRADA` |
 
-> Cada acción se ejecuta desde un **panel por paso** en el detalle de la solicitud
-> (`EvaluacionAyuda`, `DeterminacionArticulos`, `AutorizacionAyuda`,
-> `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`). El timeline solo ofrece
-> «Devolver»; el avance lo realiza el panel del paso activo, que lee el turno de
-> `GET /{id}/aprobacion`.
+> La **Evaluación** (paso 4) se aprueba o devuelve desde el timeline (botones
+> «Aprobar»/«Devolver», visibles solo al rol del nivel). El resto de acciones se
+> ejecuta desde un **panel por paso** en el detalle de la solicitud
+> (`DeterminacionArticulos`, `AutorizacionAyuda`, `OrdenDespachoAyuda`,
+> `EntregaAyuda`, `CierreAyuda`), que lee el turno de `GET /{id}/aprobacion`.
 
 > El nivel `determinacion` se aprueba con
 > `PUT /{id}/aprobacion/determinacion {aprobado:true}` tras revisar los artículos.

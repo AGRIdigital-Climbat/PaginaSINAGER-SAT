@@ -34,8 +34,14 @@ export function usePasoAyuda(idSolicitud: Ref<number>, nivel: NivelAprobacionAyu
   let cadena: NivelAprobacionAyuda[] = NIVELES_AYUDA.slice()
   let estados: Record<string, string> = {}
 
+  /**
+   * El paso 4 (Evaluación Nacional) no se muestra en esta vista: se omite al
+   * resolver el turno para que el flujo continúe en el paso 5 (Determinación)
+   * en vez de quedarse esperando un panel que ya no existe.
+   */
   function resolver() {
     for (const n of cadena) {
+      if (n === 'evaluacion') continue
       if (estados[n] !== 'aprobado') return n
     }
     return null

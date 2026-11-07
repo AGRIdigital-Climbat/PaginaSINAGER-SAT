@@ -43,7 +43,8 @@ La solicitud ("Enviar solicitud" desde el detalle del RIDA) sigue abriendo el
 | `src/components/layout/AppLayout.vue` | Ítem de menú "Ayuda humanitaria" → Work Queue. | Modificado |
 | `src/views/RidaEventoDetailView.vue` | `modoAyuda`, franja de documentos fusionada, modal 2 docs, `enviarSolicitud()`. | Modificado |
 | `src/components/ayuda/DeterminacionArticulos.vue` | Paso 5: preview/aplicar del motor + ajuste manual. | Nuevo |
-| `src/components/ayuda/EvaluacionAyuda.vue` | Paso 4: técnico a cargo + observaciones → `POST /evaluacion`. | Nuevo |
+| `src/components/ayuda/AprobacionAyudaTimeline.vue` | Motor de 7 niveles; aprobar/devolver del nivel activo (incl. Evaluación) restringido al rol del nivel. | Nuevo |
+| `src/utils/ayudaHumanitaria.ts` | Roles autorizados a aprobar/devolver por nivel (Regla 4). | Nuevo |
 | `src/components/ayuda/AutorizacionAyuda.vue` | Paso 6: autorizar / rechazar → `POST /autorizar` \| `/rechazar`. | Nuevo |
 | `src/components/ayuda/OrdenDespachoAyuda.vue` | Paso 7: orden de despacho (almacén) + preparar/despachar. | Nuevo |
 | `src/components/ayuda/EntregaAyuda.vue` | Paso 8: acta de recepción → `POST /acta-recepcion`. | Nuevo |
@@ -243,7 +244,7 @@ Esta es la tabla que el backend debe validar contra lo que devolverá.
 | `rida.aprobaciones_ayuda_humanitaria` | ❌ | A crear (motor ayuda humanitaria). |
 | `GET /ayuda-humanitaria/expedientes` | ❌ | A crear. |
 | `/ayuda-humanitaria/expedientes/{id}/aprobacion` | ❌ | A crear. |
-| Acciones paso 4 (`evaluacion`) | ⚠️ | UI lista (`EvaluacionAyuda.vue`); endpoint pendiente. |
+| Acciones paso 4 (`evaluacion`) | ⚠️ | Se aprueba/devuelve desde el timeline (`PUT /aprobacion/evaluacion`); panel `POST /evaluacion` descartado. |
 | Motor de cálculo (`sp_EjecutarMotorCalculo`) | ❌ | A crear. |
 | `solicitud_articulo`, `orden_despacho`, `acta_recepcion` | ❌ | A crear. |
 | Pasos 6–9 (autorización/almacén/entrega/cierre) | ⚠️ | UI lista (`AutorizacionAyuda`, `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`); endpoints pendientes. |

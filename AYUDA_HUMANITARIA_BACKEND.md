@@ -517,10 +517,10 @@ POST /{id_solicitud}/cerrar            → aprueba 'cierre' → solicitud CERRAD
 > (§5.3) una vez revisados los artículos del motor. Los pasos sin endpoint
 > propio usan siempre el `PUT` genérico del motor.
 >
-> **Frontend:** cada acción tiene su panel en el detalle de la solicitud
-> (`EvaluacionAyuda`, `DeterminacionArticulos`, `AutorizacionAyuda`,
-> `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`); el timeline solo ofrece
-> «Devolver» y el panel del paso activo ejecuta el avance.
+> **Frontend:** la **Evaluación** (paso 4) se aprueba o devuelve desde el
+> timeline (botones «Aprobar»/«Devolver», visibles solo al rol del nivel); el
+> resto de pasos tiene su panel en el detalle (`DeterminacionArticulos`,
+> `AutorizacionAyuda`, `OrdenDespachoAyuda`, `EntregaAyuda`, `CierreAyuda`).
 
 ### 5.5 Catálogos
 

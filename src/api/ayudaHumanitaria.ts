@@ -5,6 +5,7 @@ import type {
   AprobacionNivelAyuda,
   AprobacionRequestAyuda,
   CalculoPreview,
+  NecesidadesPreview,
   EstadoNivelAyuda,
   Expediente,
   ExpedienteArticulo,
@@ -121,6 +122,7 @@ export function parseAprobacionAyuda(raw: any): AprobacionAyuda {
   return {
     idSolicitud: body.id_solicitud ?? body.idSolicitud ?? null,
     idModalidad: body.id_modalidad ?? body.idModalidad ?? null,
+    etapa: (fuente.etapa ?? body.etapa ?? null) as string | null,
     cadena: cadena.length ? cadena : NIVELES_AYUDA.slice(),
     estadoGlobal: fuente.estado_global ?? fuente.estadoGlobal ?? null,
     niveles
@@ -134,6 +136,16 @@ export function parseAprobacionAyuda(raw: any): AprobacionAyuda {
  * `{ success, data }`, fuerza los arrays y conserva los campos opcionales
  * (peso, volumen y días de asistencia) cuando el backend los envía.
  */
+export function parseNecesidades(raw: any): NecesidadesPreview {
+  const body = toCamelCase(raw?.data ?? raw ?? {}) as any
+  return {
+    idSolicitud: body.idSolicitud ?? body.id_solicitud ?? null,
+    persistido: !!body.persistido,
+    necesidades: Array.isArray(body.necesidades) ? body.necesidades : [],
+    resumen: body.resumen ?? null
+  }
+}
+
 export function parseMotor(raw: any): CalculoPreview {
   const body = toCamelCase(raw?.data ?? raw ?? {}) as any
   return {
@@ -186,6 +198,17 @@ export const ayudaHumanitariaService = {
   },
 
   /**
+   * `POST /{id}/iniciar` — **Regla 0**: crea una fila `pendiente` por nivel de la
+   * cadena activa y avanza la solicitud a `EN_APROBACION`. Requiere etapa
+   * `VALIDADA` (409 si no) e idempotente si ya estaba iniciado
+   * (`AYUDA_HUMANITARIA_BACKEND.md` §4, Regla 0).
+   */
+  async iniciar(idSolicitud: number, observaciones?: string | null): Promise<AprobacionAyuda> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/iniciar`, toSnakeCase({ observaciones }))
+    return parseAprobacionAyuda(data)
+  },
+
+  /**
    * `PUT /{id}/aprobacion/{nivel}` — aprueba (`aprobado:true`) o devuelve
    * (`aprobado:false` + `observacion`) un nivel (§5.3). Devuelve la máquina
    * posterior a las reglas del servidor.
@@ -229,6 +252,22 @@ export const ayudaHumanitariaService = {
   async ejecutarMotor(idSolicitud: number, forzar = false): Promise<CalculoPreview> {
     const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-calculo`, toSnakeCase({ forzar }))
     return parseMotor(data)
+  },
+
+  /**
+   * `POST /{id}/motor-necesidades/preview` — calcula necesidades SIN persistir (propuesta).
+   */
+  async previewNecesidades(idSolicitud: number): Promise<NecesidadesPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-necesidades/preview`)
+    return parseNecesidades(data)
+  },
+
+  /**
+   * `POST /{id}/motor-necesidades` — calcula y persiste necesidades (`fuente='motor'`).
+   */
+  async ejecutarNecesidades(idSolicitud: number, forzar = false): Promise<NecesidadesPreview> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/motor-necesidades`, toSnakeCase({ forzar }))
+    return parseNecesidades(data)
   },
 
   /**

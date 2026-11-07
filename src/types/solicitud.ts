@@ -100,7 +100,13 @@ export interface SolicitudBitacora {
   fecha: string | null
 }
 
-export type NivelAprobacionSolicitud = 'ugr' | 'alcalde' | 'dgr' | 'videcid' | 'direccion'
+/**
+ * Niveles canónicos de la cadena de visaciones (v2.59.0): dejaron de ser
+ * nombres de rol y pasaron a ser etapas semánticas del expediente, en orden
+ * estricto `enviado → validacion → aprobado → despacho → entregado`.
+ * El backend publica en `cat-cadena-aprobacion` quién visa cada nivel.
+ */
+export type NivelAprobacionSolicitud = 'enviado' | 'validacion' | 'aprobado' | 'despacho' | 'entregado'
 
 /** Fila del catálogo de niveles de `GET /rida/solicitudes/cat-cadena-aprobacion`. */
 export interface NivelCatalogoAprobacion {
@@ -108,6 +114,8 @@ export interface NivelCatalogoAprobacion {
   label: string
   /** Roles que pueden visar el nivel. */
   roles: number[]
+  /** Nombres legibles de esos roles (el backend los publica). */
+  nomRoles?: string[]
   alcance: string
   /** Posición en la cadena canónica. */
   orden: number
@@ -140,14 +148,36 @@ export interface SolicitudUpdate {
 /** Estado real de un nivel según la máquina del backend (§3). */
 export type EstadoNivelAprobacion = 'aprobado' | 'pendiente' | 'observado' | 'espera_correccion'
 
-/** Entrada de `aprobaciones` en `GET /rida/solicitudes/{id}/aprobacion` (§6). */
+/**
+ * Entrada de `aprobaciones` en `GET /rida/solicitudes/{id}/aprobacion` (§6).
+ *
+ * `NivelAprobacionSolicitudResponse`: además del estado, el backend publica
+ * `orden`/`roles`/`alcance` y los permisos ya calculados con el token
+ * (`puedeAprobar`, `puedeDevolver`, `esMio`). El frontend **no** debe deducir
+ * el turno de `estadoGlobal`. Los campos de permiso son opcionales porque la
+ * cadena derivada del listado (`AprobacionNivelDerivada`) no los trae.
+ */
 export interface AprobacionNivel {
+  nivel?: NivelAprobacionSolicitud
+  /** Posición en la cadena canónica. */
+  orden?: number
   estado: EstadoNivelAprobacion
   /** Motivo de la devolución (sólo en `observado`). */
   observacion: string | null
   /** Usuario que visó el nivel. */
   por: number | null
   fecha: string | null
+  /** Roles que pueden visar el nivel (v2.59.0). */
+  roles?: number[]
+  /** Nombres legibles de esos roles (v2.59.0). */
+  nomRoles?: string[]
+  alcance?: string
+  /** El rol/alcance del token puede aprobar este nivel ahora. */
+  puedeAprobar?: boolean
+  /** El rol/alcance del token puede devolver este nivel ahora. */
+  puedeDevolver?: boolean
+  /** El nivel corresponde al rol del token. */
+  esMio?: boolean
 }
 
 /**
@@ -168,12 +198,20 @@ export interface AprobacionNivelDerivada {
  * Máquina de aprobaciones de una solicitud (`APROBACIONES_RIDA.md` §6):
  * cadena resuelta + `estado_global` + estado real de cada nivel. `null` en
  * `aprobaciones` para niveles de la cadena sin fila.
+ *
+ * `AprobacionesSolicitudResponse` (v2.59.0) incluye además `etapa` y
+ * `miNivel` (nivel que le toca al token, o `null`), y cada nivel trae sus
+ * permisos. Es auto-suficiente: la vista no necesita el catálogo.
  */
 export interface AprobacionSolicitud {
   idSolicitud: number | null
   idModalidad: number | null
+  /** Etapa de la solicitud en el momento de la consulta. */
+  etapa?: string
   cadena: NivelAprobacionSolicitud[]
   estadoGlobal: string | null
+  /** Nivel que le corresponde al rol/alcance del token, o `null`. */
+  miNivel?: NivelAprobacionSolicitud | null
   aprobaciones: Partial<Record<NivelAprobacionSolicitud, AprobacionNivel>>
 }
 

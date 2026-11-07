@@ -472,10 +472,8 @@ export const CATALOGOS: CatalogoDef[] = [
       ], hint: 'Opcional. Restringe el kit a un sexo' },
       { key: 'dias_duracion', label: 'Días de duración', tipo: 'number', hint: 'Días que cubre el kit. Deje vacío para 1 día' },
       { key: 'redondeo', label: 'Redondeo', tipo: 'select', defecto: 'techo', opciones: [
-        { value: 'ninguno', label: 'Ninguno' },
-        { value: 'techo', label: 'Techo' },
-        { value: 'piso', label: 'Piso' }
-      ], hint: 'Redondeo del resultado final' },
+        { value: 'techo', label: 'Techo (siempre arriba)' }
+      ], hint: 'Redondeo del resultado final. Siempre hacia arriba (techo).' },
       { key: 'prioridad', label: 'Prioridad', tipo: 'number', defecto: 100, hint: 'Menor = se evalúa antes y fija la cantidad en artículos repetidos' },
       { key: 'orden', label: 'Orden', tipo: 'number', defecto: 1, hint: 'Orden de presentación del kit' },
       { key: 'detalles', label: 'Artículos del kit (JSON)', tipo: 'json', requerido: true, hint: 'Arreglo: [{"id_articulo":1,"cantidad_base_diaria":0.25,"cantidad_min":1,"cantidad_max":null}]' },

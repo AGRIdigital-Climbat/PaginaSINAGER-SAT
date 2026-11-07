@@ -11,7 +11,7 @@ import { ridaNecesidadesService } from '../../api/ridaNecesidades'
 import { fecha, mensajeError } from '../../utils/solicitudes'
 import type { Necesidad } from '../../types/rida'
 
-const props = defineProps<{ idFormularios: number[] }>()
+const props = defineProps<{ idFormularios: number[]; idSolicitudAyuda?: number | null }>()
 
 /** El detalle reutiliza las filas ya cargadas para mostrar el total de familias. */
 const emit = defineEmits<{ cargadas: [necesidades: Necesidad[]] }>()

@@ -1,11 +1,5 @@
 <template>
-  <div v-if="redirigiendoAyuda" class="sol-page">
-    <div class="sol-redirect">
-      <div class="loading-spinner" style="width:16px;height:16px;border-width:2px"></div>
-      <span>Redirigiendo al detalle de ayuda humanitaria…</span>
-    </div>
-  </div>
-  <div v-else class="sol-page">
+  <div class="sol-page">
     <!-- ═══════ CABECERA ═══════ -->
     <div class="sol-hero">
       <div class="hero-top">
@@ -44,10 +38,8 @@
           </div>
         </dl>
       </div>
+      <ProcesoSolicitud :etapa="etapa" />
     </div>
-
-    <!-- ===== LÍNEA DE PROGRESO DE 8 ESTADOS ===== -->
-    <ProcesoSolicitud :etapa="etapa" />
 
     <div v-if="store.mensaje" class="sol-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
     <div v-if="store.error" class="sol-alert">{{ store.error }}</div>
@@ -108,6 +100,55 @@
     </div>
 
     <!-- ===== PESTAÑAS DEL EXPEDIENTE ===== -->
+    <!-- ===== ARTICULOS DEL MOTOR DE CALCULO (ayuda humanitaria) ===== -->
+    <section class="sol-resumen" v-if="s?.idEventoRida">
+      <div style="width:100%">
+        <h2 class="sec-titulo" style="margin-bottom:8px">Articulos calculados por el motor de calculo</h2>
+        <p class="sec-sub" style="margin-bottom:10px">
+          Resultado del expediente de ayuda humanitaria asociado a este evento (si existe).
+        </p>
+        <div v-if="motorCargando" class="sol-vacio-inline">Cargando articulos del motor...</div>
+        <div v-else-if="motorError" class="sol-alert">{{ motorError }}</div>
+        <div v-else-if="!motorArticulos.length" class="sol-vacio-inline">
+          Aun no hay articulos calculados por el motor para este evento.
+          <router-link :to="`/sinagersat/rida/evento/${s.idEventoRida}/ayuda-humanitaria`" class="btn btn-ghost btn-sm" style="margin-left:8px">
+            Abrir motor de calculo
+          </router-link>
+        </div>
+        <div v-else class="det-scroll">
+          <table class="det-table">
+            <thead>
+              <tr>
+                <th>Articulo</th>
+                <th>Unidad</th>
+                <th class="num">Cantidad</th>
+                <th>Fuente</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="a in motorArticulos" :key="a.idArticulo">
+                <td>{{ a.articulo }}</td>
+                <td class="det-unidad">{{ a.unidad || '-' }}</td>
+                <td class="num det-strong">{{ Number(a.cantidad).toLocaleString('es-BO', { maximumFractionDigits: 3 }) }}</td>
+                <td>
+                  <span v-if="a.fuente === 'manual'" class="det-fuente">manual</span>
+                  <span v-else class="det-fuente" style="background:var(--success-light);color:var(--success)">motor</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="motorIdSolicitud" style="margin-top:8px;font-size:12px;color:var(--gray-500)">
+            Expediente de ayuda: #{{ motorIdSolicitud }}
+            <router-link :to="`/sinagersat/rida/evento/${s.idEventoRida}/ayuda-humanitaria`" class="btn btn-ghost btn-sm" style="margin-left:8px">
+              Abrir motor de calculo
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <DeterminacionNecesidades :id-solicitud="motorIdSolicitud" />
+
     <nav class="sol-indice" aria-label="Contenido del expediente">
       <ol class="sol-indice-lista" role="tablist">
         <li v-for="sec in SECCIONES" :key="sec.n" role="presentation">
@@ -146,6 +187,7 @@
         <ValidacionNecesidades
           v-if="idsFormulario.length"
           :id-formularios="idsFormulario"
+          :id-solicitud-ayuda="motorIdSolicitud"
           @cargadas="store.setNecesidadesFormulario"
         />
         <p v-else class="sol-card sol-vacio-inline">El evento de la solicitud aún no tiene localidades registradas.</p>
@@ -282,10 +324,12 @@ import { useAuthStore } from '../stores/auth'
 import { useConfirm } from '../composables/useConfirm'
 import { solicitudesService } from '../api/solicitudes'
 import { ridaEventosService } from '../api/ridaEventos'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import SolicitudDamnificados from '../components/solicitudes/SolicitudDamnificados.vue'
 import SolicitudDocumentosEdan from '../components/solicitudes/SolicitudDocumentosEdan.vue'
 import ProcesoSolicitud from '../components/solicitudes/ProcesoSolicitud.vue'
 import ValidacionNecesidades from '../components/solicitudes/ValidacionNecesidades.vue'
+import DeterminacionNecesidades from '../components/ayuda/DeterminacionNecesidades.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import {
   accionesDisponibles,
@@ -313,22 +357,6 @@ const id = computed(() => Number(route.params.id))
 const s = computed(() => store.solicitud)
 const etapa = computed(() => s.value?.etapa ?? '')
 
-/** Modalidad «Ayuda humanitaria»: su detalle unificado vive en la vista del evento RIDA. */
-const NOMBRE_MODALIDAD_AH = 'ayuda humanitaria'
-const redirigiendoAyuda = ref(false)
-
-function normalizarModalidad(texto?: string | null): string {
-  return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
-}
-
-/** `true` si el expediente es de ayuda humanitaria (por nombre o por catálogo). */
-function esAyudaHumanitaria(): boolean {
-  const det = s.value
-  if (!det) return false
-  if (normalizarModalidad(det.nombreModalidad).includes(NOMBRE_MODALIDAD_AH)) return true
-  const m = store.modalidades.find((x: any) => x.idModalidad === det.idModalidad)
-  return normalizarModalidad(m?.nombre).includes(NOMBRE_MODALIDAD_AH)
-}
 /**
  * Formularios EDAN/RIDA de los que nacen los damnificados y los documentos.
  * El backend ya no liga la solicitud a un formulario (`id_formulario`): la
@@ -336,6 +364,12 @@ function esAyudaHumanitaria(): boolean {
  * evento y se agregan sus formularios.
  */
 const idsFormulario = ref<number[]>([])
+
+/** Art��culos persistidos por el motor de cǭlculo (ayuda humanitaria), si existen. */
+const motorArticulos = ref<any[]>([])
+const motorCargando = ref(false)
+const motorError = ref('')
+const motorIdSolicitud = ref<number | null>(null)
 
 async function cargarFormularios() {
   const det = s.value
@@ -518,22 +552,42 @@ async function cargarAprobacion() {
   }
 }
 
+async function cargarMotorArticulos() {
+  motorCargando.value = true
+  motorError.value = ''
+  motorArticulos.value = []
+  motorIdSolicitud.value = null
+  try {
+    const evId = s.value?.idEventoRida
+    if (!evId) return
+    await store.cargarCatalogos()
+    const modalidad = store.modalidades.find((m: any) =>
+      /ayuda\s*humanitaria/i.test(m?.nombre || '')
+    )
+    if (!modalidad) return
+    const lista = await solicitudesService.listar({
+      idEventoRida: Number(evId),
+      idModalidad: modalidad.idModalidad,
+      limit: 5
+    })
+    const expediente = (lista?.rows || [])[0]
+    if (!expediente?.idSolicitud) return
+    motorIdSolicitud.value = expediente.idSolicitud
+    const det = await ayudaHumanitariaService.obtener(expediente.idSolicitud)
+    motorArticulos.value = Array.isArray(det?.articulos) ? det.articulos : []
+  } catch (e: any) {
+    motorError.value = e?.response?.data?.detail || e?.message || 'No se pudieron cargar los art��culos del motor.'
+  } finally {
+    motorCargando.value = false
+  }
+}
+
 async function cargar() {
   store.limpiarAvisos()
-  redirigiendoAyuda.value = false
   await Promise.all([store.cargarCatalogos(), store.cargarCadenas()])
   await Promise.all([store.cargarDetalle(id.value), cargarAprobacion()])
-  /* Ayuda humanitaria tiene su propio detalle unificado (evento RIDA + motor). */
-  if (esAyudaHumanitaria() && s.value?.idEventoRida) {
-    redirigiendoAyuda.value = true
-    await router.replace({
-      name: 'rida-evento-ayuda-humanitaria',
-      params: { id: String(s.value.idEventoRida) },
-      query: { solicitud: String(id.value) }
-    })
-    return
-  }
   await cargarFormularios()
+  await cargarMotorArticulos()
 }
 
 watch(id, cargar)
@@ -543,18 +597,6 @@ onMounted(cargar)
 <style scoped>
 .sol-page { display: flex; flex-direction: column; }
 
-/* Redirección a la vista unificada de Ayuda humanitaria */
-.sol-redirect {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 64px 0;
-  color: var(--gray-500);
-  font-size: 13px;
-  font-weight: 600;
-}
-
 /* Cabecera */
 .sol-hero {
   background: linear-gradient(135deg, var(--rida) 0%, var(--rida-dark) 100%);
@@ -562,6 +604,9 @@ onMounted(cargar)
   padding: 18px 22px;
   margin-bottom: 16px;
   color: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
 .hero-back {

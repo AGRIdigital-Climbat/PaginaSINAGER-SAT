@@ -81,10 +81,8 @@
                 </label>
                 <label class="rce-field">
                   <span>Redondeo</span>
-                  <select v-model="form.redondeo" class="input">
-                    <option value="ninguno">Ninguno</option>
-                    <option value="techo">Techo</option>
-                    <option value="piso">Piso</option>
+                  <select v-model="form.redondeo" class="input" disabled>
+                    <option value="techo">Techo (siempre arriba)</option>
                   </select>
                 </label>
                 <label class="rce-field">
@@ -114,7 +112,6 @@
                 </label>
                 <label class="rce-check"><input type="checkbox" v-model="form.requiere_gestante" /> Solo gestantes</label>
                 <label class="rce-check"><input type="checkbox" v-model="form.requiere_discapacidad" /> Solo con discapacidad</label>
-                <label class="rce-check"><input type="checkbox" v-model="form.activo" /> Regla activa</label>
               </div>
 
               <div class="rce-formula">
@@ -130,7 +127,7 @@
             <!-- ═══════ Columna: simulador ═══════ -->
             <aside class="rce-aside">
               <div class="rce-result">
-                <div class="rce-result-head"><span class="rce-check-ic">✓</span><b>Simulación</b></div>
+                <div class="rce-result-head"><span class="rce-check-ic">✓</span><b>Verificación Rápida</b></div>
                 <label class="rce-field">
                   <span>{{ etiquetaPoblacion }} (N)</span>
                   <input v-model.number="simPoblacion" type="number" min="0" step="1" class="input" />
@@ -144,16 +141,6 @@
                   <p v-if="!simulacion.length" class="rce-muted">Agregue al menos un artículo con cantidad base.</p>
                 </div>
                 <p class="rce-note">Resultado de referencia. No representa aprobación, reserva de inventario ni entrega.</p>
-              </div>
-
-              <div class="rce-summary">
-                <h4>Resumen de la regla</h4>
-                <div class="rce-sum-row"><span>Nombre</span><b>{{ form.nombre_regla || '—' }}</b></div>
-                <div class="rce-sum-row"><span>Ámbito</span><b>{{ ambitoLabel }}</b></div>
-                <div class="rce-sum-row"><span>Artículos</span><b>{{ detallesValidos.length }}</b></div>
-                <div class="rce-sum-row"><span>Días</span><b>{{ num(form.dias_duracion) }}</b></div>
-                <div class="rce-sum-row"><span>Redondeo</span><b>{{ form.redondeo }}</b></div>
-                <div class="rce-sum-row"><span>Estado</span><b>{{ form.activo ? 'Activa' : 'Inactiva' }}</b></div>
               </div>
 
               <div class="rce-valid" :class="{ 'is-error': errores.length > 0 }">
@@ -199,7 +186,6 @@ interface FormularioRegla {
   redondeo: 'piso' | 'techo' | 'ninguno'
   prioridad: number | ''
   orden: number | ''
-  activo: boolean
   rango_edad_min_dias: number | ''
   rango_edad_max_dias: number | ''
   requiere_gestante: boolean
@@ -236,7 +222,6 @@ const form = reactive<FormularioRegla>({
   redondeo: 'techo',
   prioridad: 100,
   orden: 1,
-  activo: true,
   rango_edad_min_dias: '',
   rango_edad_max_dias: '',
   requiere_gestante: false,
@@ -283,7 +268,6 @@ function cargarFormulario() {
       redondeo: 'techo' as const,
       prioridad: 100,
       orden: 1,
-      activo: true,
       rango_edad_min_dias: '',
       rango_edad_max_dias: '',
       requiere_gestante: false,
@@ -298,10 +282,9 @@ function cargarFormulario() {
   form.descripcion = it.descripcion || ''
   form.criterio_aplicacion = it.criterio_aplicacion || 'POR_FAMILIA'
   form.dias_duracion = numOrBlank(it.dias_duracion)
-  form.redondeo = it.redondeo || 'techo'
+  form.redondeo = 'techo'
   form.prioridad = numOrBlank(it.prioridad, 100)
   form.orden = numOrBlank(it.orden, 1)
-  form.activo = it.activo !== false
   form.rango_edad_min_dias = numOrBlank(it.rango_edad_min_dias)
   form.rango_edad_max_dias = numOrBlank(it.rango_edad_max_dias)
   form.requiere_gestante = it.requiere_gestante === true
@@ -336,12 +319,6 @@ function quitarDetalle(i: number) {
 }
 
 /* ═══════ Cálculos (solo vista) ═══════ */
-
-const ambitoLabel = computed(() => {
-  if (form.criterio_aplicacion === 'POR_FAMILIA') return 'Por familia'
-  if (form.criterio_aplicacion === 'POR_INTEGRANTE') return 'Por integrante'
-  return 'Por condición especial'
-})
 
 const etiquetaPoblacion = computed(() =>
   form.criterio_aplicacion === 'POR_FAMILIA' ? 'N.º de familias' : 'N.º de integrantes'
@@ -392,8 +369,7 @@ function calcularCantidad(cantidad: number, min: number | null, max: number | nu
   let n = cantidad
   if (min !== null && n < min) n = min
   if (max !== null && n > max) n = max
-  if (form.redondeo === 'techo') n = Math.ceil(n)
-  else if (form.redondeo === 'piso') n = Math.floor(n)
+  n = Math.ceil(n)
   return n
 }
 
@@ -419,10 +395,10 @@ function construirPayload(): Record<string, any> {
     nombre_regla: form.nombre_regla.trim(),
     criterio_aplicacion: form.criterio_aplicacion,
     dias_duracion: Number(form.dias_duracion),
-    redondeo: form.redondeo,
+    redondeo: 'techo',
     prioridad: Number(form.prioridad) || 0,
     orden: Number(form.orden) || 0,
-    activo: form.activo,
+    activo: true,
     requiere_gestante: form.requiere_gestante,
     requiere_discapacidad: form.requiere_discapacidad,
     sexo: form.sexo || null,
@@ -496,11 +472,6 @@ function fmt(n: any): string {
   const v = Number(n)
   if (!Number.isFinite(v)) return '—'
   return new Intl.NumberFormat('es-BO', { maximumFractionDigits: 3 }).format(v)
-}
-
-function num(v: any): string {
-  if (v === '' || v === null || v === undefined) return '—'
-  return String(v)
 }
 
 function extraerError(e: any): string {
@@ -614,17 +585,10 @@ em { font-style: normal; color: var(--danger); }
   color: var(--gray-600); font-size: 11.5px; line-height: 1.5;
 }
 
-.rce-summary, .rce-valid {
+.rce-valid {
   border: 1px solid var(--gray-200); border-radius: var(--radius-md); padding: 14px 16px;
 }
-.rce-summary h4, .rce-valid h4 { font-size: 13px; font-weight: 700; color: var(--gray-800); margin-bottom: 8px; }
-.rce-sum-row {
-  display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 7px 0;
-  border-bottom: 1px solid var(--gray-100); font-size: 12px;
-}
-.rce-sum-row:last-child { border-bottom: none; }
-.rce-sum-row span { color: var(--gray-500); }
-.rce-sum-row b { font-weight: 600; overflow-wrap: anywhere; }
+.rce-valid h4 { font-size: 13px; font-weight: 700; color: var(--gray-800); margin-bottom: 8px; }
 
 .rce-valid p { font-size: 12px; color: var(--success); line-height: 1.5; margin: 6px 0; }
 .rce-valid.is-error p { color: var(--danger); }

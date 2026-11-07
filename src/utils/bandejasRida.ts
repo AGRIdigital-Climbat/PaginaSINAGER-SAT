@@ -60,47 +60,47 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'videci-regional',
     nombre: 'VIDECI Regional',
     titulo: 'Revisión y visación nacional',
-    descripcion: 'Revisa, valida e inicia aprobaciones; visa el nivel final (Dirección).',
+    descripcion: 'Revisa, valida e inicia aprobaciones; visa el nivel final de la cadena.',
     capacidades: ['revision', 'visacion'],
     responsabilidades: [
       'Iniciar la revisión de las solicitudes enviadas por el municipio.',
       'Validar el expediente o devolverlo con observaciones.',
-      'Iniciar las aprobaciones al validar y visar el nivel Dirección.'
+      'Iniciar las aprobaciones al validar y visar el nivel que le corresponde.'
     ]
   },
   4: {
     rol: 4,
     slug: 'ugr-sectores',
     nombre: 'UGR Sectores',
-    titulo: 'Visación UGR',
-    descripcion: 'Visa el nivel UGR de las solicitudes que llegan a aprobación.',
+    titulo: 'Visación de mi nivel',
+    descripcion: 'Visa el nivel de la cadena de visaciones que le corresponde.',
     capacidades: ['visacion'],
     responsabilidades: [
-      'Aprobar o devolver su nivel (UGR) cuando el expediente entra en aprobación.'
+      'Aprobar o devolver su nivel cuando el expediente entra en aprobación.'
     ]
   },
   5: {
     rol: 5,
     slug: 'dgr',
     nombre: 'DGR Gobernación',
-    titulo: 'Visación DGR',
-    descripcion: 'Visa el nivel DGR del departamento que le corresponde.',
+    titulo: 'Visación de mi nivel',
+    descripcion: 'Visa el nivel de la cadena que le corresponde en su departamento.',
     capacidades: ['visacion'],
     responsabilidades: [
-      'Aprobar o devolver su nivel (DGR) en las solicitudes de su departamento.'
+      'Aprobar o devolver su nivel en las solicitudes de su departamento.'
     ]
   },
   6: {
     rol: 6,
     slug: 'ugr-municipio',
     nombre: 'UGR Municipio',
-    titulo: 'Gestión municipal y visación UGR',
-    descripcion: 'Crea y envía solicitudes del municipio y visa el nivel UGR.',
+    titulo: 'Gestión municipal y visación',
+    descripcion: 'Crea y envía solicitudes del municipio y visa el nivel que le corresponde.',
     capacidades: ['gestion', 'visacion'],
     responsabilidades: [
       'Enviar a revisión los borradores del municipio.',
       'Corregir y reenviar las solicitudes observadas.',
-      'Visar el nivel UGR cuando el expediente entra en aprobación.'
+      'Visar su nivel cuando el expediente entra en aprobación.'
     ]
   },
   7: {
@@ -120,11 +120,11 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'alcalde',
     nombre: 'Alcalde',
     titulo: 'Gestión y visación municipal',
-    descripcion: 'Gestiona las solicitudes del municipio y visa el nivel Alcalde.',
+    descripcion: 'Gestiona las solicitudes del municipio y visa el nivel que le corresponde.',
     capacidades: ['gestion', 'visacion'],
     responsabilidades: [
       'Enviar a revisión los borradores y corregir los observados.',
-      'Visar el nivel Alcalde cuando el expediente entra en aprobación.'
+      'Visar su nivel cuando el expediente entra en aprobación.'
     ]
   },
   9: {
@@ -132,12 +132,12 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'videci-departamental',
     nombre: 'VIDECI Departamental',
     titulo: 'Revisión y visación departamental',
-    descripcion: 'Revisa, valida e inicia aprobaciones y visa el nivel VIDECI Departamental.',
+    descripcion: 'Revisa, valida e inicia aprobaciones y visa el nivel que le corresponde.',
     capacidades: ['revision', 'visacion'],
     responsabilidades: [
       'Revisar, validar u observar las solicitudes de su departamento.',
       'Iniciar las aprobaciones al validar.',
-      'Visar el nivel VIDECI Departamental.'
+      'Visar su nivel de la cadena de visaciones.'
     ]
   }
 }

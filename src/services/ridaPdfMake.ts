@@ -1,5 +1,13 @@
 import pdfMake from 'pdfmake/build/pdfmake'
-import type { EventoRida, Familia, FormularioRida, Integrante, Necesidad } from '../types/rida'
+import type {
+  EventoReporte,
+  EventoRida,
+  Familia,
+  FormularioRida,
+  Integrante,
+  Necesidad
+} from '../types/rida'
+import type { CalculoPreview } from '../types/ayudaHumanitaria'
 
 /**
  * Reporte PDF vectorial (pdfmake) de **necesidades e integrantes por familias**
@@ -546,7 +554,7 @@ function kpi(valor: string | number, texto: string): any {
   }
 }
 
-function seccionResumen(titulo: string, kpis: { valor: string | number; texto: string }[]): any {
+export function seccionResumen(titulo: string, kpis: { valor: string | number; texto: string }[]): any {
   const filas: any[][] = []
   for (let i = 0; i < kpis.length; i += 3) {
     const fila = kpis.slice(i, i + 3).map((k) => kpi(k.valor, k.texto))
@@ -1147,3 +1155,462 @@ export async function descargarPdfReporteMunicipio(datos: DatosReporteMunicipio)
   pdf.download(nombreArchivo)
   return { nombreArchivo }
 }
+
+/* ========================================================================== */
+/* Motor de cálculo (Ayuda Humanitaria) · estimado de entrega                 */
+/* ========================================================================== */
+
+const CRITERIO_LABEL: Record<string, string> = {
+  POR_FAMILIA: 'Por familia',
+  POR_INTEGRANTE: 'Por integrante',
+  POR_CONDICION_ESPECIAL: 'Condición especial'
+}
+
+/** Artículo estimado por el motor con su cantidad unitaria (familia/integrante). */
+export interface ArticuloEstimado {
+  idArticulo: number
+  articulo: string
+  unidad: string | null
+  regla: string
+  criterio: string
+  criterioLabel: string
+  /** FAMILIAS o INTEGRANTES que alcanza el motor. */
+  alcanza: number
+  /** Cantidad que corresponde a UNA familia o a UN integrante. */
+  porUnidad: number
+  /** Total calculado por el motor para todo el expediente. */
+  total: number
+}
+
+/** Artículo con la cantidad que sale hacia una localidad. */
+export interface ArticuloLocalidad {
+  articulo: string
+  unidad: string | null
+  cantidad: number
+}
+
+/** Consolidado por localidad: censo + artículos a despachar. */
+export interface LocalidadMotor {
+  localidad: string
+  familias: number
+  integrantes: number
+  necesidades: number
+  articulos: ArticuloLocalidad[]
+}
+
+/** Estimado de una familia concreta del empadronamiento. */
+export interface FamiliaEstimada {
+  localidad: string
+  idFamilia: number
+  integrantes: number
+  categorias: string[]
+  /** Unidades totales estimadas para esta familia. */
+  unidades: number
+  detalle: ArticuloLocalidad[]
+}
+
+export interface DatosMotorCalculo {
+  idEventoRida: number
+  codigoRida: string | null
+  solicitud: string | null
+  municipio: string | null
+  departamento: string | null
+  diasAsistencia: number | null
+  localidades: LocalidadMotor[]
+  estimados: ArticuloEstimado[]
+  familias: FamiliaEstimada[]
+  categorias: { categoria: string; familias: number }[]
+}
+
+function num0(v: unknown): number {
+  if (v === null || v === undefined || v === '') return 0
+  const n = Number(v)
+  return Number.isFinite(n) ? n : 0
+}
+
+function fmtNum(v: number): string {
+  if (!Number.isFinite(v)) return '—'
+  return v.toLocaleString('es-BO', { maximumFractionDigits: 3 })
+}
+
+function red3(v: number): number {
+  return Math.round(v * 1000) / 1000
+}
+
+/** Normaliza nombres de localidad para compararlos sin acentos ni mayúsculas. */
+function normLoc(v: unknown): string {
+  return String(v ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
+ * Consolida la respuesta del motor (`POST /{id}/motor-calculo`) con el
+ * reporte del RIDA (`GET /rida/evento/reporte`) para armar el estimado:
+ * cuánto entregar **por localidad**, **por familia** y **por integrante**.
+ */
+export function construirDatosMotorCalculo(
+  reporte: EventoReporte | null,
+  calc: CalculoPreview | null,
+  opts: {
+    idEventoRida: number
+    codigoRida?: string | null
+    solicitud?: string | null
+    municipio?: string | null
+    departamento?: string | null
+  }
+): DatosMotorCalculo {
+  /* ── 1. Estimado por artículo (del motor) ── */
+  const estimados: ArticuloEstimado[] = (calc?.calculados ?? []).map((d) => {
+    const alcanza = Math.max(0, Math.floor(num0(d.poblacion)))
+    const total = num0(d.cantidad)
+    const porUnidad = alcanza > 0 ? red3(total / alcanza) : red3(total)
+    return {
+      idArticulo: num0(d.idArticulo),
+      articulo: d.articulo || `Artículo #${num0(d.idArticulo)}`,
+      unidad: d.unidad ?? null,
+      regla: d.nombreRegla || `Regla #${num0(d.idRegla)}`,
+      criterio: String(d.criterioAplicacion || ''),
+      criterioLabel: CRITERIO_LABEL[String(d.criterioAplicacion || '')] || String(d.criterioAplicacion || '—'),
+      alcanza,
+      porUnidad,
+      total
+    }
+  })
+
+  /* ── 2. Consolidado por localidad: censo (reporte) + artículos (motor) ── */
+  const articulosPorLoc = new Map<string, { nombre: string; articulos: ArticuloLocalidad[] }>()
+  for (const f of calc?.localidades ?? []) {
+    const k = normLoc(f.localidad)
+    const existente = articulosPorLoc.get(k)
+    const fila: ArticuloLocalidad = {
+      articulo: f.articulo || `Artículo #${num0(f.idArticulo)}`,
+      unidad: f.unidad ?? null,
+      cantidad: num0(f.cantidad)
+    }
+    if (existente) existente.articulos.push(fila)
+    else articulosPorLoc.set(k, { nombre: f.localidad || 'Sin localidad', articulos: [fila] })
+  }
+
+  const localidades: LocalidadMotor[] = []
+  const idxLoc = new Map<string, LocalidadMotor>()
+  const familias: FamiliaEstimada[] = []
+
+  const empujar = (nombre: string): LocalidadMotor => {
+    const k = normLoc(nombre)
+    const existente = idxLoc.get(k)
+    if (existente) return existente
+    const nueva: LocalidadMotor = {
+      localidad: nombre || 'Sin localidad',
+      familias: 0,
+      integrantes: 0,
+      necesidades: 0,
+      articulos: articulosPorLoc.get(k)?.articulos ?? []
+    }
+    localidades.push(nueva)
+    idxLoc.set(k, nueva)
+    return nueva
+  }
+
+  for (const fo of reporte?.formularios ?? []) {
+    const nombre = fo.localidad?.localidad || `Formulario #${num0(fo.idFormulario)}`
+    const loc = empujar(nombre)
+    loc.familias = num0(fo.familias)
+    loc.integrantes = num0(fo.integrantes)
+    loc.necesidades = num0(fo.necesidades?.total)
+
+    for (const nf of fo.necesidadesPorFamilia ?? []) {
+      const nInt = Math.max(0, Math.floor(num0(nf.integrantes)))
+      const detalle: ArticuloLocalidad[] = []
+      for (const e of estimados) {
+        const porFamilia = e.criterio === 'POR_FAMILIA'
+        const porIntegrante = e.criterio === 'POR_INTEGRANTE'
+        if (!porFamilia && !porIntegrante) continue
+        const cantidad = red3(porFamilia ? e.porUnidad : e.porUnidad * nInt)
+        if (cantidad <= 0) continue
+        detalle.push({ articulo: e.articulo, unidad: e.unidad, cantidad })
+      }
+      familias.push({
+        localidad: loc.localidad,
+        idFamilia: num0(nf.idFamilia),
+        integrantes: nInt,
+        categorias: (nf.porCategoria ?? [])
+          .map((c) => c.categoriaNombre || c.categoria || '')
+          .filter(Boolean),
+        unidades: red3(detalle.reduce((a, d) => a + d.cantidad, 0)),
+        detalle
+      })
+    }
+  }
+
+  /* Localidades que solo aparecen en el motor (sin censo en el reporte). */
+  for (const [k, grupo] of articulosPorLoc) {
+    if (idxLoc.has(k)) continue
+    localidades.push({
+      localidad: grupo.nombre,
+      familias: 0,
+      integrantes: 0,
+      necesidades: 0,
+      articulos: grupo.articulos
+    })
+  }
+
+  /* ── 3. Resumen de necesidades por categoría (desde el censo) ── */
+  const conteoCat = new Map<string, Set<number>>()
+  for (const f of familias) {
+    for (const c of f.categorias) {
+      const set = conteoCat.get(c) ?? new Set<number>()
+      set.add(f.idFamilia)
+      conteoCat.set(c, set)
+    }
+  }
+  const categorias = Array.from(conteoCat.entries())
+    .map(([categoria, set]) => ({ categoria, familias: set.size }))
+    .sort((a, b) => b.familias - a.familias || a.categoria.localeCompare(b.categoria))
+
+  return {
+    idEventoRida: num0(opts.idEventoRida),
+    codigoRida: opts.codigoRida ?? null,
+    solicitud: opts.solicitud ?? null,
+    municipio: opts.municipio ?? null,
+    departamento: opts.departamento ?? null,
+    diasAsistencia: calc?.diasAsistencia ?? null,
+    localidades,
+    estimados,
+    familias,
+    categorias
+  }
+}
+
+function seccionDatosMotor(d: DatosMotorCalculo): any {
+  return bloqueSection('1. Datos del expediente', [
+    {
+      table: {
+        widths: ['auto', '*', 'auto', '*'],
+        body: [
+          [label('RIDA:'), cell(d.codigoRida || `#${d.idEventoRida}`), label('Solicitud:'), cell(d.solicitud || '—')],
+          [label('Municipio:'), cell(d.municipio || '—'), label('Departamento:'), cell(d.departamento || '—')],
+          [
+            label('Días de asistencia:'),
+            cell(d.diasAsistencia != null ? `${d.diasAsistencia} día(s)` : '—'),
+            label('Reporte generado:'),
+            cell(fechaCorta(new Date().toISOString()))
+          ]
+        ]
+      },
+      layout: layoutBase()
+    }
+  ])
+}
+
+/** Tabla 3 · consolidado por localidad (familias, integrantes y artículos). */
+function tablaConsolidadoLocalidad(d: DatosMotorCalculo): any {
+  if (!d.localidades.length) {
+    return {
+      table: { widths: ['*'], body: [[cell('Sin localidades para consolidar.', { align: 'center', color: SLATE_500 })]] },
+      layout: layoutBase()
+    }
+  }
+  const filas = d.localidades.map((l) => {
+    const unidades = l.articulos.reduce((a, x) => a + num0(x.cantidad), 0)
+    return [
+      cell(l.localidad),
+      cell(fmtNum(l.familias), { align: 'center', noWrap: true }),
+      cell(fmtNum(l.integrantes), { align: 'center', noWrap: true }),
+      cell(fmtNum(l.articulos.length), { align: 'center', noWrap: true }),
+      cell(fmtNum(unidades), { align: 'right', noWrap: true })
+    ]
+  })
+  const totalU = d.localidades.reduce((a, l) => a + l.articulos.reduce((s, x) => s + num0(x.cantidad), 0), 0)
+  const totales = [
+    { text: 'TOTAL', fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK },
+    {
+      text: fmtNum(d.localidades.reduce((a, l) => a + l.familias, 0)),
+      fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'center'
+    },
+    {
+      text: fmtNum(d.localidades.reduce((a, l) => a + l.integrantes, 0)),
+      fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'center'
+    },
+    {
+      text: fmtNum(d.localidades.reduce((a, l) => a + l.articulos.length, 0)),
+      fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'center'
+    },
+    { text: fmtNum(totalU), fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'right' }
+  ]
+  return {
+    table: {
+      widths: wPerc(38, 14, 16, 14, 18),
+      body: [[th('Localidad'), th('Familias'), th('Integrantes'), th('Artículos'), th('Unidades')], ...filas, totales]
+    },
+    layout: layoutBase({ py: 2.5, px: 5 })
+  }
+}
+
+/** Tabla 4 · cuánto entregar por familia o por integrante, según el criterio. */
+function tablaEstimadoUnidad(d: DatosMotorCalculo): any {
+  if (!d.estimados.length) {
+    return {
+      table: { widths: ['*'], body: [[cell('El motor no devolvió artículos calculados.', { align: 'center', color: SLATE_500 })]] },
+      layout: layoutBase()
+    }
+  }
+  const filas = d.estimados.map((e) => [
+    cell(e.articulo),
+    cell(e.unidad || '—', { align: 'center', noWrap: true }),
+    cell(e.regla, { color: SLATE_500, size: 8 }),
+    cell(e.criterioLabel, { align: 'center', noWrap: true }),
+    cell(fmtNum(e.porUnidad), { align: 'right', noWrap: true, bold: true }),
+    cell(fmtNum(e.total), { align: 'right', noWrap: true })
+  ])
+  const totales = [
+    { text: 'TOTAL', fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK },
+    { text: '', fillColor: SLATE_100_BG },
+    { text: '', fillColor: SLATE_100_BG },
+    { text: '', fillColor: SLATE_100_BG },
+    { text: '', fillColor: SLATE_100_BG },
+    {
+      text: fmtNum(d.estimados.reduce((a, e) => a + e.total, 0)),
+      fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'right'
+    }
+  ]
+  return {
+    table: {
+      widths: wPerc(30, 10, 22, 14, 12, 12),
+      body: [
+        [th('Artículo'), th('Unidad'), th('Regla de cálculo'), th('Criterio'), th('Por familia / integrante'), th('Total')],
+        ...filas,
+        totales
+      ]
+    },
+    layout: layoutBase({ py: 2.5, px: 5 })
+  }
+}
+
+/** Tabla 5 · familias de una localidad con su estimado individual. */
+function tablaFamiliasLocalidad(localidad: string, d: DatosMotorCalculo): any {
+  const lista = d.familias.filter((f) => normLoc(f.localidad) === normLoc(localidad))
+  if (!lista.length) {
+    return {
+      table: { widths: ['*'], body: [[cell('Sin familias con necesidades registradas en esta localidad.', { align: 'center', color: SLATE_500 })]] },
+      layout: layoutBase()
+    }
+  }
+  const filas = lista.map((f) => [
+    cell(`#${f.idFamilia}`, { align: 'center', noWrap: true, color: SLATE_500 }),
+    cell(fmtNum(f.integrantes), { align: 'center', noWrap: true }),
+    cell(f.categorias.length ? f.categorias.join(' · ') : '—', { size: 8 }),
+    cell(fmtNum(f.unidades), { align: 'right', noWrap: true, bold: true }),
+    cell(
+      f.detalle.length
+        ? f.detalle.map((x) => `${x.articulo}: ${fmtNum(x.cantidad)}${x.unidad ? ` ${x.unidad}` : ''}`).join('  ·  ')
+        : '—',
+      { size: 7.5, color: SLATE_500 }
+    )
+  ])
+  const totales = [
+    { text: 'TOTAL', fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK },
+    { text: '', fillColor: SLATE_100_BG },
+    { text: '', fillColor: SLATE_100_BG },
+    {
+      text: fmtNum(lista.reduce((a, f) => a + f.unidades, 0)),
+      fillColor: SLATE_100_BG, bold: true, fontSize: 8.5, color: RIDA_DARK, alignment: 'right'
+    },
+    { text: '', fillColor: SLATE_100_BG }
+  ]
+  return {
+    table: {
+      widths: wPerc(8, 11, 26, 13, 42),
+      body: [
+        [th('Familia'), th('Integrantes'), th('Necesidades registradas'), th('Unidades'), th('Detalle estimado a entregar')],
+        ...filas,
+        totales
+      ]
+    },
+    layout: layoutBase({ py: 2.5, px: 5 })
+  }
+}
+
+/** Construye el documento pdfmake del estimado, con el mismo formato que el RIDA. */
+export async function construirDocMotorCalculo(
+  datos: DatosMotorCalculo
+): Promise<{ doc: any; nombreArchivo: string }> {
+  const { logos } = await activosGarantizados()
+
+  const totalFamilias = datos.localidades.reduce((a, l) => a + l.familias, 0)
+  const totalIntegrantes = datos.localidades.reduce((a, l) => a + l.integrantes, 0)
+  const totalUnidades = datos.localidades.reduce(
+    (a, l) => a + l.articulos.reduce((s, x) => s + num0(x.cantidad), 0),
+    0
+  )
+
+  const identidad: IdentidadReporte = {
+    titulo: 'ESTIMADO DE ENTREGA POR LOCALIDAD, FAMILIA E INTEGRANTE - MOTOR DE CALCULO',
+    etiqueta: 'RIDA',
+    codigo: datos.codigoRida || `#${datos.idEventoRida}`,
+    subtitulo: `${datos.localidades.length} localidad(es)`
+  }
+
+  const body: any[] = []
+  body.push(seccionDatosMotor(datos))
+  body.push(
+    seccionResumen('2. Resumen', [
+      { valor: datos.localidades.length, texto: 'Localidades' },
+      { valor: totalFamilias, texto: 'Familias' },
+      { valor: totalIntegrantes, texto: 'Integrantes' },
+      { valor: datos.estimados.length, texto: 'Artículos' },
+      { valor: fmtNum(totalUnidades), texto: 'Unidades' },
+      { valor: datos.diasAsistencia != null ? datos.diasAsistencia : '—', texto: 'Días de asistencia' }
+    ])
+  )
+  body.push(bloqueSection('3. Consolidado por localidad', [tablaConsolidadoLocalidad(datos)]))
+  body.push(
+    bloqueSection('4. Estimado de entrega por familia / por integrante', [
+      tablaEstimadoUnidad(datos),
+      {
+        text: 'La columna «Por familia / integrante» indica cuántas unidades corresponden a UNA familia o a UN integrante, según el criterio de la regla aplicada por el motor.',
+        fontSize: 7.5,
+        color: SLATE_500,
+        margin: [0, 4, 0, 0]
+      }
+    ])
+  )
+  if (datos.categorias.length) body.push(seccionCategorias('5. Necesidades por categoría de ayuda', datos.categorias))
+
+  let n = datos.categorias.length ? 6 : 5
+  for (const l of datos.localidades) {
+    if (!l.familias && !l.articulos.length) continue
+    body.push(bloqueSection(`${n}. Localidad: ${l.localidad}`, [tablaFamiliasLocalidad(l.localidad, datos)]))
+    n++
+  }
+
+  const base = (datos.codigoRida || `RIDA_${datos.idEventoRida}`).replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-')
+  const nombreArchivo = `AH_Estimado_${base}.pdf`
+
+  const doc: any = {
+    pageSize: { width: PAGE_W, height: PAGE_H },
+    pageMargins: [M_LEFT, M_TOP, M_RIGHT, M_BOTTOM],
+    defaultStyle: { font: 'Roboto', fontSize: 9, color: RESPUESTA_COLOR },
+    header: (currentPage: number) => headerTop(logos, currentPage, identidad),
+    footer: (currentPage: number, pageCount: number) =>
+      footerBottom(currentPage, pageCount, identidad.codigo, 'Estimado'),
+    content: body
+  }
+  return { doc, nombreArchivo }
+}
+
+/** Genera el PDF del estimado del motor de cálculo. */
+export async function generarPdfMotorCalculo(datos: DatosMotorCalculo): Promise<ResultadoPdfRida> {
+  const { doc, nombreArchivo } = await construirDocMotorCalculo(datos)
+  return { pdf: pdfMake.createPdf(doc), nombreArchivo }
+}
+
+/** Genera y descarga el PDF del estimado del motor de cálculo. */
+export async function descargarPdfMotorCalculo(datos: DatosMotorCalculo): Promise<{ nombreArchivo: string }> {
+  const { pdf, nombreArchivo } = await generarPdfMotorCalculo(datos)
+  pdf.download(nombreArchivo)
+  return { nombreArchivo }
+}
+

@@ -267,9 +267,7 @@ function nivelesDe(s: Solicitud): EstadoNivel[] {
   return estadoNiveles(s, rolEfectivo.value, undefined, cadena(s))
 }
 function puedeDevolver(s: Solicitud): boolean {
-  const niveles = nivelesDe(s)
-  const i = niveles.findIndex((n) => n.esSuNivel)
-  return i > 0 && niveles[i - 1]?.aprobado === true
+  return nivelesDe(s).some((n) => n.esSuNivel && n.puedeDevolver)
 }
 function nivelDe(s: Solicitud): NivelAprobacionSolicitud | null {
   return nivelDeRol(rolEfectivo.value, cadena(s))

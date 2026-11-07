@@ -14,6 +14,31 @@ tenga que calcular nada.
 > La máquina de aprobaciones del **EDAN** sí está implementada y es la
 > referencia de diseño: [`APROBACIONES_EDAN.md`](./APROBACIONES_EDAN.md).
 
+> **⚠️ ACTUALIZACIÓN v2.59.0 (contrato en vivo, `openapi.json`).** Los
+> **códigos de nivel cambiaron** y la secuencia pasó a ser **estricta**. Todo lo
+> que sigue (§1–§5, §8) describe el contrato **anterior**
+> (`ugr/alcalde/dgr/videcid/direccion`, cadena no estricta) y se conserva como
+> histórico. El contrato vigente es:
+>
+> - **Niveles:** `enviado → validacion → aprobado → despacho → entregado`
+>   (etapas semánticas, ya no nombres de rol). `label`, `roles`, `alcance` y
+>   `nom_roles` los publica el backend en `cat-cadena-aprobacion`; el frontend
+>   **no** los replica (los carga con `setCatalogoNiveles`).
+> - **Secuencia estricta:** sólo se aprueba el **primer nivel no aprobado**, y
+>   la solicitud debe estar en la etapa que ese nivel exige (`enviado`/
+>   `validacion`/`aprobado` en `EN_APROBACION`; `despacho` en `AUTORIZADA`;
+>   `entregado` en `DESPACHADA`). Aprobar acopla motor y etapa:
+>   `aprobado`→`APROBADA`, `despacho`→`DESPACHADA`, `entregado`→`ENTREGADA`.
+> - **Permisos del servidor:** cada nivel trae `puede_aprobar`, `puede_devolver`
+>   y `es_mio`; la máquina incluye `etapa` y `mi_nivel`. El frontend usa esos
+>   flags y **no** deduce el turno de `estado_global`.
+> - La modalidad **Ayuda Humanitaria** no se configura aquí: usa su propio motor
+>   de 7 niveles.
+>
+> Impacto en el frontend: `src/types/solicitud.ts`, `src/utils/solicitudes.ts`
+> (semilla + catálogo vivo + reglas), `src/stores/solicitudes.ts` y las vistas
+> `BandejaRidaBase.vue` / `SolicitudesView.vue` / `SolicitudDetalleView.vue`.
+
 ---
 
 ## 1. Concepto general

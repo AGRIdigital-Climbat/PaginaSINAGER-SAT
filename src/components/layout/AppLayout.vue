@@ -228,6 +228,17 @@ type Crumb = { label: string; to?: string }
 
 const pageCrumbs = computed<Crumb[]>(() => {
   const path = route.path
+  /* El flujo de una solicitud de ayuda humanitaria vive dentro de
+     `/rida/evento/:id/ayuda-humanitaria`: las migas deben partir de la
+     solicitud, no de RIDA habilitados. */
+  if (route.name === 'rida-evento-ayuda-humanitaria') {
+    const q = route.query.solicitud
+    const idSolicitud = Array.isArray(q) ? q[0] : q
+    return [
+      { label: 'Ayuda humanitaria', to: '/sinagersat/ayuda-humanitaria' },
+      { label: idSolicitud ? `Solicitud #${idSolicitud}` : `RIDA #${route.params.id}` }
+    ]
+  }
   const inicio: Crumb = { label: 'RIDA habilitados', to: '/sinagersat/rida' }
   if (path.match(/\/sinagersat\/rida\/formulario\//)) {
     const f = rida.formularioActivo
@@ -523,6 +534,13 @@ const menuSections = computed(() => {
  */
 function isActive(item: { to: string; match?: string[] }) {
   if (item.to.includes('?')) return route.fullPath === item.to
+  /* El detalle de la solicitud de ayuda humanitaria vive dentro de
+     `/rida/evento/:id/ayuda-humanitaria`: el sidebar debe señalar la solicitud
+     (Ayuda humanitaria), no RIDA habilitados. */
+  if (route.name === 'rida-evento-ayuda-humanitaria') {
+    if (item.to === '/sinagersat/ayuda-humanitaria') return true
+    if (item.to === '/sinagersat/rida/eventos') return false
+  }
   const bases = item.match?.length ? item.match : [item.to.split('?')[0]]
   return bases.some((base) => route.path === base || route.path.startsWith(`${base}/`))
 }

@@ -3,6 +3,7 @@ import type {
   AprobacionNivelDerivada,
   AprobacionSolicitud,
   NivelAprobacionSolicitud,
+  NivelCatalogoAprobacion,
   Solicitud,
   SolicitudRequisito
 } from '../types/solicitud'
@@ -63,29 +64,47 @@ export function puedeRevisarSolicitud(idRol: number | null | undefined): boolean
 
 /* ═══════════════ Niveles de aprobación ═══════════════ */
 
+export type AlcanceNivel = 'municipio' | 'departamento' | 'nacional'
+
 export interface NivelDef {
   key: NivelAprobacionSolicitud
   label: string
-  /** Roles que pueden visar el nivel (mismo criterio que EDAN). */
+  /** Roles que pueden visar el nivel. El backend los publica (v2.59.0). */
   roles: number[]
-  alcance: 'municipio' | 'departamento' | 'nacional'
+  alcance: AlcanceNivel
+  /** Nombres legibles de los roles, si el backend los trae. */
+  nomRoles: string[]
+}
+
+/** Orden estricto de la cadena de visaciones (v2.59.0). */
+export const ORDEN_NIVELES: NivelAprobacionSolicitud[] = [
+  'enviado',
+  'validacion',
+  'aprobado',
+  'despacho',
+  'entregado'
+]
+
+const NIVELES_SET = new Set<string>(ORDEN_NIVELES)
+
+function esNivelConocido(v: string): v is NivelAprobacionSolicitud {
+  return NIVELES_SET.has(v)
 }
 
 /**
- * Catálogo semilla: los 5 niveles canónicos con quién los visa.
+ * Catálogo semilla: fallback mientras el backend no responda. Los `roles` son
+ * una aproximación posicional; el catálogo real (`cat-cadena-aprobacion`) los
+ * sobreescribe vía `setCatalogoNiveles` y es la fuente de verdad.
  *
  * **No es la cadena de cada solicitud.** La cadena se resuelve en el backend
  * por modalidad de ayuda y puede ser más corta (`APROBACIONES_RIDA.md` §2.1).
- * Este catálogo es el fallback mientras el backend no exponga la configuración.
  */
 export const CATALOGO_NIVELES: NivelDef[] = [
-  { key: 'ugr', label: 'UGR', roles: [ROL_UGR_SECTORES, ROL_UGR_MUNICIPIO], alcance: 'municipio' },
-  { key: 'alcalde', label: 'Alcalde', roles: [ROL_ALCALDE], alcance: 'municipio' },
-  // Decisión de negocio registrada en APROBACIONES_RIDA.md §4: el DGR **sí**
-  // visa solicitudes de ayuda (a diferencia del EDAN, donde no lo hace).
-  { key: 'dgr', label: 'DGR Gobernación', roles: [ROL_DGR], alcance: 'departamento' },
-  { key: 'videcid', label: 'VIDECI Departamental', roles: [ROL_VIDECI_DEPARTAMENTAL], alcance: 'departamento' },
-  { key: 'direccion', label: 'VIDECI Regional', roles: [ROL_VIDECI_REGIONAL], alcance: 'nacional' }
+  { key: 'enviado', label: 'Enviado', roles: [ROL_UGR_SECTORES, ROL_UGR_MUNICIPIO], alcance: 'municipio', nomRoles: [] },
+  { key: 'validacion', label: 'Validación', roles: [ROL_ALCALDE], alcance: 'municipio', nomRoles: [] },
+  { key: 'aprobado', label: 'Aprobado', roles: [ROL_DGR], alcance: 'departamento', nomRoles: [] },
+  { key: 'despacho', label: 'Despacho', roles: [ROL_VIDECI_DEPARTAMENTAL], alcance: 'departamento', nomRoles: [] },
+  { key: 'entregado', label: 'Entregado', roles: [ROL_VIDECI_REGIONAL], alcance: 'nacional', nomRoles: [] }
 ]
 
 /** Cadena con la que arranca toda solicitud mientras no haya configuración. */
@@ -94,17 +113,69 @@ export const CADENA_POR_DEFECTO: NivelAprobacionSolicitud[] = CATALOGO_NIVELES.m
 /** @deprecated Nombre histórico: es el catálogo semilla, no la cadena activa. */
 export const NIVELES_APROBACION: NivelDef[] = CATALOGO_NIVELES
 
-const NIVEL_POR_KEY: Record<NivelAprobacionSolicitud, NivelDef> = CATALOGO_NIVELES.reduce(
-  (acc, n) => ({ ...acc, [n.key]: n }),
-  {} as Record<NivelAprobacionSolicitud, NivelDef>
-)
+function indexarCatalogo(lista: NivelDef[]): Record<NivelAprobacionSolicitud, NivelDef> {
+  const base = CATALOGO_NIVELES.reduce(
+    (acc, n) => ({ ...acc, [n.key]: n }),
+    {} as Record<NivelAprobacionSolicitud, NivelDef>
+  )
+  for (const n of lista) {
+    if (esNivelConocido(n.key)) base[n.key] = n
+  }
+  return base
+}
 
-function esNivelConocido(v: string): v is NivelAprobacionSolicitud {
-  return Object.prototype.hasOwnProperty.call(NIVEL_POR_KEY, v)
+/** Catálogo vivo: la semilla, reemplazada por el del backend al cargarlo. */
+let catalogoVivo: Record<NivelAprobacionSolicitud, NivelDef> = indexarCatalogo(CATALOGO_NIVELES)
+
+function nivelDef(key: NivelAprobacionSolicitud): NivelDef {
+  return catalogoVivo[key] ?? CATALOGO_NIVELES.find((n) => n.key === key)!
+}
+
+function normalizarAlcance(valor: unknown, porDefecto: AlcanceNivel): AlcanceNivel {
+  const v = String(valor ?? '').toLowerCase()
+  if (v.includes('municip')) return 'municipio'
+  if (v.includes('depart') || v.includes('gobern')) return 'departamento'
+  if (v.includes('nacion') || v.includes('pais') || v.includes('país')) return 'nacional'
+  return porDefecto
+}
+
+/**
+ * Fija el catálogo de niveles que publica el backend
+ * (`GET /rida/solicitudes/cat-cadena-aprobacion` → `niveles`). Es la fuente de
+ * verdad de roles/alcance/label: el frontend no los replica. Con `null`/vacío
+ * vuelve a la semilla.
+ */
+export function setCatalogoNiveles(niveles?: NivelCatalogoAprobacion[] | null): void {
+  if (!Array.isArray(niveles) || !niveles.length) {
+    catalogoVivo = indexarCatalogo(CATALOGO_NIVELES)
+    return
+  }
+  const lista = niveles.map((n): NivelDef => {
+    const key = String(n.codigo ?? '').toLowerCase() as NivelAprobacionSolicitud
+    const semilla = CATALOGO_NIVELES.find((s) => s.key === key) ?? CATALOGO_NIVELES[0]
+    return {
+      key: esNivelConocido(key) ? key : semilla.key,
+      label: n.label || semilla.label,
+      roles: Array.isArray(n.roles) && n.roles.length ? n.roles : semilla.roles,
+      alcance: normalizarAlcance(n.alcance, semilla.alcance),
+      nomRoles: Array.isArray(n.nomRoles) ? n.nomRoles : []
+    }
+  })
+  catalogoVivo = indexarCatalogo(lista)
+}
+
+/** Roles (numéricos) que visan un nivel, según el catálogo vigente. */
+export function rolesDeNivel(key: NivelAprobacionSolicitud): number[] {
+  return nivelDef(key).roles
+}
+
+/** Nombres legibles de los roles que visan un nivel, si el backend los trae. */
+export function nomRolesDeNivel(key: NivelAprobacionSolicitud): string[] {
+  return nivelDef(key).nomRoles
 }
 
 export function etiquetaNivel(key: string): string {
-  return NIVEL_POR_KEY[key as NivelAprobacionSolicitud]?.label ?? key
+  return esNivelConocido(key) ? nivelDef(key).label : key
 }
 
 /**
@@ -134,36 +205,29 @@ export function normalizarCadena(cadena: unknown): CadenaAprobacion {
 
 /**
  * Estado de un nivel: con la máquina real del backend (`observado` /
- * `espera_correccion`, §3) o el derivado de los flags (`aprobado` /
- * `pendiente`, §8). Sin `bloqueado`: la cadena no es estricta.
+ * `espera_correccion`, §3) o derivado de la cadena del listado (`aprobado` /
+ * `pendiente`). La secuencia es estricta (v2.59.0): sólo el primer nivel no
+ * aprobado es accionable.
  */
 export type EstadoNivelClave = 'aprobado' | 'pendiente' | 'observado' | 'espera_correccion'
 
 export interface EstadoNivel {
   key: NivelAprobacionSolicitud
   label: string
-  alcance: 'municipio' | 'departamento' | 'nacional'
+  alcance: AlcanceNivel
   /** Posición dentro de la cadena activa (0 = primer nivel). */
   indice: number
   aprobado: boolean
-  /** Sin estado `bloqueado`: la cadena no es estricta, todos los no aprobados son accionables. */
   estado: EstadoNivelClave
   fecha: string | null
   /** Motivo de la devolución (sólo con la máquina real, en `observado`). */
   observacion: string | null
   /** El rol del usuario corresponde a este nivel. */
   esSuNivel: boolean
-  /** El rol del usuario puede visar este nivel ahora mismo. */
+  /** El nivel puede aprobarse ahora (flag del servidor o derivado estricto). */
   puedeActuar: boolean
-}
-
-/** `aprobAlcalde` / `aprobUgrFecha`: el flag se deriva de la clave del nivel. */
-const FLAG_APROBACION: Record<NivelAprobacionSolicitud, { flag: string; fecha: string }> = {
-  ugr: { flag: 'aprobUgr', fecha: 'aprobUgrFecha' },
-  alcalde: { flag: 'aprobAlcalde', fecha: 'aprobAlcaldeFecha' },
-  dgr: { flag: 'aprobDgr', fecha: 'aprobDgrFecha' },
-  videcid: { flag: 'aprobVidecid', fecha: 'aprobVidecidFecha' },
-  direccion: { flag: 'aprobDireccion', fecha: 'aprobDireccionFecha' }
+  /** El nivel puede devolverse ahora (lleva al anterior a observado). */
+  puedeDevolver: boolean
 }
 
 /**
@@ -189,19 +253,32 @@ function indexarDerivadas(
 }
 
 /**
+ * Etapa que exige cada nivel para poder aprobarse (v2.59.0): `enviado`/
+ * `validacion`/`aprobado` en `EN_APROBACION`, `despacho` en `AUTORIZADA` y
+ * `entregado` en `DESPACHADA`. Aprobar acopla el motor con la etapa.
+ */
+export const ETAPA_POR_NIVEL: Record<NivelAprobacionSolicitud, string> = {
+  enviado: 'EN_APROBACION',
+  validacion: 'EN_APROBACION',
+  aprobado: 'EN_APROBACION',
+  despacho: 'AUTORIZADA',
+  entregado: 'DESPACHADA'
+}
+
+/**
  * Estado de cada nivel de la **cadena activa** de la solicitud.
  *
  * `cadena` la resuelve el backend por modalidad de ayuda
- * (`GET /rida/solicitudes/cat-cadena-aprobacion`, o `data.cadena` de `reales`). Si no llega,
- * se usa la semilla de 5 niveles.
+ * (`GET /rida/solicitudes/cat-cadena-aprobacion`, o `data.cadena` de `reales`).
+ * Si no llega, se usa la semilla de 5 niveles.
  *
  * `reales` es la máquina del backend (`GET /rida/solicitudes/{id}/aprobacion`
- * o la respuesta del PUT): con ella cada nivel toma su estado real
- * (`observado`/`espera_correccion` incluidos, §3) y su `observacion`. En los
- * listados no hay `reales`, pero el backend ya manda la cadena derivada en
- * `Solicitud.aprobaciones` (fase 2, v2.45+), que se usa con la misma prioridad.
- * Sólo cuando no llega ninguna de las dos se degrada a los flags `aprob_*` de
- * la cabecera, con los que se distingue `aprobado`/`pendiente` (§8).
+ * o la respuesta del PUT): es auto-suficiente y trae, por nivel, `estado`,
+ * `observacion`, `roles`, `alcance` y los permisos ya calculados
+ * (`puedeAprobar`/`puedeDevolver`/`esMio`). En los listados no hay `reales`,
+ * pero el backend manda la cadena derivada en `Solicitud.aprobaciones`, que se
+ * usa como estado. Sin ninguna de las dos, se deriva con la **secuencia
+ * estricta** (v2.59.0): sólo el primer nivel no aprobado es accionable.
  */
 export function estadoNiveles(
   s: Solicitud | null | undefined,
@@ -210,66 +287,67 @@ export function estadoNiveles(
   cadena?: unknown,
   reales?: AprobacionSolicitud | null
 ): EstadoNivel[] {
-  const enAprobacion = String(etapa ?? s?.etapa ?? '').toUpperCase() === 'EN_APROBACION'
+  const etapaAct = String(etapa ?? s?.etapa ?? '').toUpperCase()
   const pasos = normalizarCadena(reales?.cadena?.length ? reales.cadena : cadena)
-  const fuente = s as any
-  const derivadas = indexarDerivadas(fuente?.aprobaciones)
+  const derivadas = indexarDerivadas((s as any)?.aprobaciones)
   const filas = pasos.map((key, indice): EstadoNivel => {
-    const def = NIVEL_POR_KEY[key]
-    const flags = FLAG_APROBACION[key]
-    const esSuNivel = idRol != null && def.roles.includes(idRol)
+    const def = nivelDef(key)
     const real = reales?.aprobaciones?.[key] ?? derivadas[key] ?? null
-    const porFlag = fuente ? fuente[flags.flag] === true : false
-    const estado: EstadoNivelClave = real?.estado ?? (porFlag ? 'aprobado' : 'pendiente')
+    const estado: EstadoNivelClave = real?.estado ?? 'pendiente'
+    const roles = reales?.aprobaciones?.[key]?.roles?.length ? reales.aprobaciones[key]!.roles! : def.roles
+    const esSuNivel = reales?.aprobaciones?.[key]?.esMio ?? (idRol != null && roles.includes(idRol))
     return {
       key,
       label: def.label,
       alcance: def.alcance,
       indice,
-      aprobado: real ? estado === 'aprobado' : porFlag,
+      aprobado: estado === 'aprobado',
       estado,
-      fecha: real?.fecha ?? (fuente ? ((fuente[flags.fecha] ?? null) as string | null) : null),
+      fecha: real?.fecha ?? null,
       observacion: real?.observacion ?? null,
       esSuNivel,
-      puedeActuar: false
+      puedeActuar: false,
+      puedeDevolver: false
     }
   })
 
-  // Accionable sin orden obligatorio (§1): todo nivel de la cadena que no
-  // esté `aprobado` puede visarlo su rol, salvo `espera_correccion` (ya
-  // decidió y espera la corrección del nivel que devolvió). `observado`
-  // sí: corrige y vuelve a aprobar. Funciona igual con cadenas cortas.
-  filas.forEach((n) => {
-    n.puedeActuar = enAprobacion && n.esSuNivel && (n.estado === 'pendiente' || n.estado === 'observado')
+  // Secuencia estricta: con la máquina del backend se usan sus permisos; sin
+  // ella sólo el primer nivel no aprobado, en la etapa que ese nivel exige, es
+  // accionable por su rol. Devolver exige que el nivel anterior esté aprobado.
+  const primerPendiente = filas.findIndex((n) => !n.aprobado)
+  filas.forEach((n, i) => {
+    const real = reales?.aprobaciones?.[n.key] ?? null
+    if (reales && real && (real.puedeAprobar != null || real.puedeDevolver != null)) {
+      n.puedeActuar = real.puedeAprobar === true
+      n.puedeDevolver = real.puedeDevolver === true
+      return
+    }
+    const etapaOk = etapaAct === ETAPA_POR_NIVEL[n.key]
+    const turno = etapaOk && n.esSuNivel && i === primerPendiente
+    n.puedeActuar = turno && (n.estado === 'pendiente' || n.estado === 'observado')
+    n.puedeDevolver = turno && i > 0 && filas[i - 1].aprobado === true
   })
   return filas
 }
 
 /**
- * Nivel de la cadena de visación que le corresponde al rol, o `null` cuando el
- * rol no participa en ninguna visación (1, 2, 7) **o cuando su nivel no está
- * en la cadena activa** de esa solicitud (p. ej. una cadena de 3 sin `dgr`
- * deja al rol 5 sin nada que aprobar). Es el mismo criterio que
- * `EstadoNivel.esSuNivel`, pero sin necesitar la solicitud.
+ * Nivel de la cadena que le corresponde al rol, o `null` cuando el rol no
+ * participa en ninguna visación o su nivel no está en la cadena activa. Los
+ * roles salen del catálogo del backend (o de la semilla como fallback).
  */
 export function nivelDeRol(
   idRol: number | null | undefined,
   cadena?: unknown
 ): NivelAprobacionSolicitud | null {
   if (idRol == null) return null
-  return normalizarCadena(cadena).find((k) => NIVEL_POR_KEY[k].roles.includes(idRol)) ?? null
+  return normalizarCadena(cadena).find((k) => nivelDef(k).roles.includes(idRol)) ?? null
 }
 
 /**
- * La solicitud espera la decisión del rol: está en `EN_APROBACION` y su nivel
- * está **en la cadena** y aún puede decidir (`pendiente`, o `observado` para
- * corregir y reaprobar). La cadena no es estricta (APROBACIONES_RIDA.md §1):
- * no se exige que los anteriores hayan aprobado, de modo que varios roles
- * pueden estar "en su turno" a la vez.
- *
- * Sin `reales` es puro sobre el objeto (flags `aprob_*`): apto para recorrer
- * listados sin llamadas de red. `cadena` es la de la modalidad de la
- * solicitud; si no se pasa, la semilla.
+ * ¿La solicitud espera la decisión del rol? Con la máquina del backend basta
+ * con que algún nivel marque `esMio` + `puedeAprobar`. Sin ella se deriva por
+ * la secuencia estricta (primer nivel no aprobado, en su etapa, del rol), apto
+ * para recorrer listados sin llamadas de red.
  */
 export function esMiTurno(
   s: Solicitud | null | undefined,
@@ -278,11 +356,10 @@ export function esMiTurno(
   reales?: AprobacionSolicitud | null
 ): boolean {
   if (!s) return false
-  if (String(s.etapa ?? '').toUpperCase() !== 'EN_APROBACION') return false
-  const nivel = nivelDeRol(idRol, reales?.cadena?.length ? reales.cadena : cadena)
-  if (!nivel) return false
-  const propio = estadoNiveles(s, idRol, undefined, cadena, reales).find((n) => n.key === nivel)
-  return propio != null && (propio.estado === 'pendiente' || propio.estado === 'observado')
+  if (reales) {
+    return Object.values(reales.aprobaciones).some((a) => a?.esMio === true && a?.puedeAprobar === true)
+  }
+  return estadoNiveles(s, idRol, undefined, cadena, null).some((n) => n.esSuNivel && n.puedeActuar)
 }
 
 /**

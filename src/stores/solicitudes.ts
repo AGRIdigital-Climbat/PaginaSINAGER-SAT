@@ -20,7 +20,7 @@ import type {
   SolicitudUpdate
 } from '../types/solicitud'
 import type { ConsolidadoArticulo, ConsolidadoFiltro, ConsolidadoResumen, SolicitudesFiltro } from '../types/solicitud'
-import { CADENA_POR_DEFECTO, mensajeError, normalizarCadena, type CadenaAprobacion } from '../utils/solicitudes'
+import { CADENA_POR_DEFECTO, mensajeError, normalizarCadena, setCatalogoNiveles, type CadenaAprobacion } from '../utils/solicitudes'
 
 const PAGE_SIZE = 20
 
@@ -143,10 +143,12 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
     cadenasCargadas.value = true
     try {
       const cfg = await solicitudesService.cadenas()
+      setCatalogoNiveles(cfg.niveles)
       const tieneCfg =
         cfg.niveles.length > 0 || cfg.defecto.length > 0 || Object.keys(cfg.porModalidad).length > 0
       cadenas.value = tieneCfg ? cfg : null
     } catch {
+      setCatalogoNiveles(null)
       cadenas.value = null
     }
   }

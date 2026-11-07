@@ -11,17 +11,29 @@
           </p>
         </div>
 
-        <button
-          v-if="!modoAyuda && evento"
-          type="button"
-          class="btn btn-solicitudes hero-exportar"
-          :disabled="exportarCargando"
-          title="Reporte consolidado del evento desde la API: datos del RIDA, resumen, grupos etarios, capacidades y necesidades"
-          @click="abrirExportarRida"
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          {{ exportarCargando ? 'Generando…' : 'Exportar RIDA' }}
-        </button>
+        <div v-if="!modoAyuda && evento" class="hero-acciones">
+          <button
+            type="button"
+            class="btn btn-solicitudes hero-exportar"
+            :disabled="motorCargando || exportarCargando"
+            title="Ejecuta el motor de cálculo con tus reglas (kits) y genera el consolidado por localidad de los artículos a despachar"
+            @click="abrirMotorCalculo"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+            {{ motorCargando ? 'Calculando…' : 'Consolidado por localidad' }}
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-solicitudes hero-exportar"
+            :disabled="exportarCargando || motorCargando"
+            title="Reporte consolidado del evento desde la API: datos del RIDA, resumen, grupos etarios, capacidades y necesidades"
+            @click="abrirExportarRida"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            {{ exportarCargando ? 'Generando…' : 'Exportar RIDA' }}
+          </button>
+        </div>
       </div>
 
       <!-- ═══════ METADATOS DEL EVENTO ═══════ -->
@@ -47,6 +59,41 @@
           <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
         </div>
       </dl>
+
+      <!-- ═══════ FLUJO DE APROBACIÓN DENTRO DE CABECERA (Ayuda Humanitaria) ═══════ -->
+      <div v-if="modoAyuda && idSolicitudAyuda" class="hero-flujo">
+        <div class="hero-flujo-barra">
+          <span class="hero-flujo-label">Motor de cálculo</span>
+          <button
+            type="button"
+            class="btn btn-solicitudes"
+            :disabled="motorCargando || pdfCargando"
+            title="Ejecuta el motor de cálculo con tus reglas (kits) y muestra el consolidado por localidad"
+            @click="abrirMotorCalculo"
+          >
+            {{ motorCargando ? 'Calculando…' : 'Consolidado por localidad' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-solicitudes"
+            :disabled="motorCargando || pdfCargando"
+            title="Estimado de entrega por localidad, familia e integrante en PDF (mismo formato que el RIDA)"
+            @click="generarPdfEstimado"
+          >
+            <span
+              v-if="pdfCargando"
+              class="loading-spinner"
+              style="width:13px;height:13px;border-width:2px"
+            ></span>
+            {{ pdfCargando ? 'Generando PDF…' : 'Generar PDF del estimado' }}
+          </button>
+        </div>
+        <AprobacionAyudaTimeline
+          :key="`timeline-${timelineKey}`"
+          :id-solicitud="idSolicitudAyuda"
+          :acciones-externas="nivelesExternosAyuda"
+        />
+      </div>
 
       <!-- ═══════ FASES DE ATENCIÓN ═══════ -->
       <nav v-if="!modoAyuda" class="rida-fases" aria-label="Fases de atención del RIDA">
@@ -178,47 +225,36 @@
     </section>
 
     <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
-    <section v-if="modoAyuda" class="rida-ayuda-motor">
-      <template v-if="idSolicitudAyuda">
-        <AprobacionAyudaTimeline
-          :key="`timeline-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          :acciones-externas="nivelesExternosAyuda"
-        />
-        <EvaluacionAyuda
-          :key="`evaluacion-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-        <DeterminacionArticulos
-          :key="`determinacion-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-        <AutorizacionAyuda
-          :key="`autorizacion-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-        <OrdenDespachoAyuda
-          :key="`despacho-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-        <EntregaAyuda
-          :key="`entrega-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-        <CierreAyuda
-          :key="`cierre-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          @aprobado="timelineKey++"
-        />
-      </template>
-      <div v-else class="rida-empty card">
-        <p>No se encontró la solicitud de ayuda humanitaria asociada a este RIDA. Abre esta vista desde la lista de Ayuda humanitaria para gestionar su flujo.</p>
-      </div>
+    <section v-if="modoAyuda && idSolicitudAyuda" class="rida-ayuda-paneles">
+      <DeterminacionNecesidades
+        :key="`necesidades-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+      />
+      <DeterminacionArticulos
+        :key="`determinacion-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
+      <AutorizacionAyuda
+        :key="`autorizacion-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
+      <OrdenDespachoAyuda
+        :key="`despacho-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
+      <EntregaAyuda
+        :key="`entrega-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
+      <CierreAyuda
+        :key="`cierre-${timelineKey}`"
+        :id-solicitud="idSolicitudAyuda"
+        @aprobado="timelineKey++"
+      />
     </section>
 
     <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
@@ -435,7 +471,7 @@
         <div class="modal-actions">
           <button class="btn btn-secondary" @click="cerrarSubir">Cancelar</button>
           <button
-            v-if="solicitudAyudaExiste"
+            v-if="solicitudAyudaExiste && !solicitudAyudaEsBorrador"
             class="btn btn-success"
             @click="irAlMotor"
           >
@@ -448,7 +484,127 @@
             @click="enviarSolicitud"
           >
             <span v-if="enviandoSolicitud" class="loading-spinner" style="width:13px;height:13px;border-width:2px"></span>
-            {{ enviandoSolicitud ? 'Creando solicitud…' : 'Enviar solicitud' }}
+            {{ enviandoSolicitud ? (solicitudAyudaExiste ? 'Enviando…' : 'Creando solicitud…') : 'Enviar solicitud' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════ Modal: consolidado por localidad (motor de cálculo AH) ═══════ -->
+    <div v-if="motorModalAbierto" class="modal-overlay" @click.self="cerrarMotor">
+      <div class="modal modal--amplio">
+        <div class="modal-header">
+          <div>
+            <h3>Consolidado por localidad</h3>
+            <p class="modal-subtitulo">
+              Motor de cálculo · artículos a despachar
+              <template v-if="motorResultado?.diasAsistencia != null">
+                · {{ motorResultado.diasAsistencia }} días de asistencia
+              </template>
+            </p>
+          </div>
+          <button class="btn-close" @click="cerrarMotor" aria-label="Cerrar">&times;</button>
+        </div>
+
+        <div class="modal-body">
+          <div v-if="motorCargando" class="motor-estado">
+            <span class="loading-spinner" style="width:15px;height:15px;border-width:2px"></span>
+            Ejecutando el motor de cálculo y guardando los artículos…
+          </div>
+
+          <p v-else-if="motorError" class="motor-error">{{ motorError }}</p>
+
+          <template v-else-if="motorResultado">
+            <div class="motor-resumen">
+              <span class="motor-chip">{{ motorLocalidades.length }} localidad{{ motorLocalidades.length === 1 ? '' : 'es' }}</span>
+              <span class="motor-chip">{{ motorArticulos.length }} artículo{{ motorArticulos.length === 1 ? '' : 's' }}</span>
+              <span v-if="motorResultado.persistido" class="motor-chip ok">Guardado en el expediente</span>
+              <span v-if="hayPeso" class="motor-meta">Peso total <b>{{ num(motorTotalPeso) }} kg</b></span>
+              <span v-if="hayVolumen" class="motor-meta">Volumen total <b>{{ num(motorTotalVolumen) }} m³</b></span>
+            </div>
+
+            <div v-if="motorPorLocalidad.length" class="motor-scroll">
+              <table class="motor-table">
+                <thead>
+                  <tr>
+                    <th>Localidad</th>
+                    <th>Artículo</th>
+                    <th>Unidad</th>
+                    <th class="num">Cantidad</th>
+                    <th v-if="hayPeso" class="num">Peso (kg)</th>
+                    <th v-if="hayVolumen" class="num">Volumen (m³)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="g in motorPorLocalidad" :key="g.localidad">
+                    <tr v-for="(f, i) in g.filas" :key="`${g.localidad}-${i}`">
+                      <td v-if="i === 0" :rowspan="g.filas.length" class="motor-loc">{{ g.localidad }}</td>
+                      <td>{{ f.articulo }}</td>
+                      <td>{{ f.unidad || '—' }}</td>
+                      <td class="num motor-fuerte">{{ num(f.cantidad) }}</td>
+                      <td v-if="hayPeso" class="num">{{ num(pesoDe(f)) }}</td>
+                      <td v-if="hayVolumen" class="num">{{ num(volumenDe(f)) }}</td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="motor-aviso">
+              El backend no devolvió el desglose por localidad; se muestran los totales del expediente.
+            </p>
+
+            <div class="motor-totales">
+              <h4>Total por artículo</h4>
+              <p v-if="!motorArticulos.length" class="motor-aviso">El motor no generó artículos.</p>
+              <div v-else class="motor-scroll">
+                <table class="motor-table">
+                  <thead>
+                    <tr>
+                      <th>Artículo</th>
+                      <th>Unidad</th>
+                      <th class="num">Cantidad</th>
+                      <th v-if="hayPeso" class="num">Peso (kg)</th>
+                      <th v-if="hayVolumen" class="num">Volumen (m³)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="a in motorArticulos" :key="a.idArticulo">
+                      <td>{{ a.articulo }}</td>
+                      <td>{{ a.unidad || '—' }}</td>
+                      <td class="num motor-fuerte">{{ num(a.cantidad) }}</td>
+                      <td v-if="hayPeso" class="num">{{ num(pesoDe(a)) }}</td>
+                      <td v-if="hayVolumen" class="num">{{ num(volumenDe(a)) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" @click="cerrarMotor">Cerrar</button>
+          <button
+            type="button"
+            class="btn btn-solicitudes"
+            :disabled="motorCargando || pdfCargando || !motorResultado || !motorArticulos.length"
+            @click="exportarMotorExcel"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Exportar Excel
+          </button>
+          <button
+            type="button"
+            class="btn btn-success"
+            :disabled="motorCargando || pdfCargando || !motorResultado || !motorArticulos.length"
+            @click="descargarPdfDesdeModal"
+          >
+            <span
+              v-if="pdfCargando"
+              class="loading-spinner"
+              style="width:13px;height:13px;border-width:2px"
+            ></span>
+            {{ pdfCargando ? 'Generando PDF…' : 'Descargar PDF' }}
           </button>
         </div>
       </div>
@@ -564,19 +720,27 @@ import { formatearFechaFirma, firmaDigitalService } from '../api/firmaDigital'
 import type { ClaveEstadoFormulario } from '../utils/rida'
 import { ridaEventosService } from '../api/ridaEventos'
 import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
-import type { EventoIntegrantes, LocalidadEvento } from '../types/rida'
+import type { EventoIntegrantes, EventoReporte, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
 import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
-import EvaluacionAyuda from '../components/ayuda/EvaluacionAyuda.vue'
+import DeterminacionNecesidades from '../components/ayuda/DeterminacionNecesidades.vue'
 import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
 import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
 import EntregaAyuda from '../components/ayuda/EntregaAyuda.vue'
 import CierreAyuda from '../components/ayuda/CierreAyuda.vue'
 import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
-import type { NivelAprobacionAyuda } from '../types/ayudaHumanitaria'
+import type {
+  CalculoArticulo,
+  CalculoLocalidad,
+  CalculoPreview,
+  NivelAprobacionAyuda
+} from '../types/ayudaHumanitaria'
+import { exportarConsolidadoMotorExcel } from '../utils/exportConsolidadoMotor'
+import { construirDatosMotorCalculo, descargarPdfMotorCalculo } from '../services/ridaPdfMake'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
-import { puedeGestionarSolicitudes } from '../utils/solicitudes'
+import { accionesDisponibles, puedeGestionarSolicitudes } from '../utils/solicitudes'
+import type { AccionSolicitud } from '../api/solicitudes'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { apiV2 } from '../api/config'
 
@@ -599,12 +763,20 @@ const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
  * El listado (Work Queue) navega con `?solicitud=<id>`; si no viene, se resuelve
  * buscando el expediente de este evento en la Work Queue. */
 const idSolicitudAyuda = ref<number | null>(null)
+/** Etapa real de la solicitud (`BORRADOR`, `ENVIADA`, …). `null` = aún desconocida. */
+const etapaSolicitudAyuda = ref<string | null>(null)
+/** Expediente existente que todavía no salió de borrador (o con etapa desconocida):
+ *  permite reintentar "Enviar" en vez de quedarse bloqueado. */
+const solicitudAyudaEsBorrador = computed(() => {
+  if (idSolicitudAyuda.value == null) return false
+  const etapa = String(etapaSolicitudAyuda.value ?? '').toUpperCase()
+  return etapa === '' || etapa === 'BORRADOR'
+})
 /** Fuerza el remonte de la máquina de aprobación tras un cambio de nivel. */
 const timelineKey = ref(0)
 
 /** Niveles cuyo avance se gestiona en un panel propio (no en el timeline). */
 const nivelesExternosAyuda: NivelAprobacionAyuda[] = [
-  'evaluacion',
   'determinacion',
   'autorizacion',
   'almacen',
@@ -613,20 +785,82 @@ const nivelesExternosAyuda: NivelAprobacionAyuda[] = [
   'cierre'
 ]
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 async function resolverSolicitudAyuda() {
   const q = Number(route.query.solicitud)
   if (Number.isFinite(q) && q > 0) {
     idSolicitudAyuda.value = q
-    return
+  } else {
+    const ev = evento.value
+    if (!ev?.idEventoRida) return
+    try {
+      const r = await ayudaHumanitariaService.listar({ todos: true, limit: 500 })
+      const fila = r.rows.find((e) => e.idEventoRida === ev.idEventoRida)
+      idSolicitudAyuda.value = fila?.idSolicitud ?? null
+    } catch {
+      idSolicitudAyuda.value = null
+    }
+    /* Refleja la solicitud resuelta en la URL para que la cabecera muestre su
+       número (en vez del RIDA) y se conserve al refrescar. */
+    if (modoAyuda.value && idSolicitudAyuda.value != null) {
+      router.replace({ query: { ...route.query, solicitud: String(idSolicitudAyuda.value) } })
+    }
   }
-  const ev = evento.value
-  if (!ev?.idEventoRida) return
+  await cargarEtapaSolicitudAyuda()
+}
+
+/** Lee la etapa real de la solicitud (para distinguir un borrador de una enviada). */
+async function cargarEtapaSolicitudAyuda() {
+  etapaSolicitudAyuda.value = null
+  if (idSolicitudAyuda.value == null) return
   try {
-    const r = await ayudaHumanitariaService.listar({ todos: true, limit: 500 })
-    const fila = r.rows.find((e) => e.idEventoRida === ev.idEventoRida)
-    idSolicitudAyuda.value = fila?.idSolicitud ?? null
+    await solicitudesStore.cargarDetalle(idSolicitudAyuda.value)
+    etapaSolicitudAyuda.value = solicitudesStore.solicitud?.etapa ?? null
   } catch {
-    idSolicitudAyuda.value = null
+    /* silencioso: la etapa es orientativa, no bloquea la vista */
   }
 }
 
@@ -939,49 +1173,67 @@ async function subirDocumento() {
  * navega al detalle con el motor de aprobación. Si el evento ya tiene una
  * solicitud asociada, se reutiliza en vez de crear un duplicado.
  */
+/**
+ * Garantiza un expediente AH para el evento: reutiliza el existente (una
+ * solicitud por municipio) o lo crea en BORRADOR. Devuelve `null` (con aviso)
+ * si no hay modalidad o el backend rechaza la creación. Lo usan el envío y el
+ * motor de cálculo.
+ */
+async function asegurarExpedienteAyuda(): Promise<number | null> {
+  /* ¿Ya existe una solicitud para este evento? (una por municipio) */
+  if (!idSolicitudAyuda.value) await resolverSolicitudAyuda()
+  else if (etapaSolicitudAyuda.value == null) await cargarEtapaSolicitudAyuda()
+  if (idSolicitudAyuda.value != null) return idSolicitudAyuda.value
+
+  const ev = evento.value
+  if (!ev?.idEventoRida) return null
+
+  await solicitudesStore.cargarCatalogos()
+  const modalidad = solicitudesStore.modalidadesActivas.find((m) =>
+    /ayuda\s*humanitaria/i.test(m.nombre)
+  )
+  if (!modalidad) {
+    store.notificar('No se encontró la modalidad "Ayuda Humanitaria".', 'error')
+    return null
+  }
+
+  const nueva = await solicitudesStore.crear({
+    idEventoRida: Number(ev.idEventoRida),
+    idModalidad: modalidad.idModalidad
+  })
+  if (!nueva) {
+    store.notificar(solicitudesStore.error || 'No se pudo crear la solicitud.', 'error')
+    return null
+  }
+  idSolicitudAyuda.value = nueva.idSolicitud
+  etapaSolicitudAyuda.value = 'BORRADOR'
+  return nueva.idSolicitud
+}
+
 async function enviarSolicitud() {
   if (!ambosSubidos.value || enviandoSolicitud.value) return
-  const ev = evento.value
-  if (!ev?.idEventoRida) return
+  if (!evento.value?.idEventoRida) return
 
   enviandoSolicitud.value = true
   try {
-    /* ¿Ya existe una solicitud para este evento? (una por municipio) */
-    if (!idSolicitudAyuda.value) await resolverSolicitudAyuda()
+    const idSol = await asegurarExpedienteAyuda()
+    if (idSol == null) return
 
-    let creada = false
-    if (!idSolicitudAyuda.value) {
-      await solicitudesStore.cargarCatalogos()
-      const modalidad = solicitudesStore.modalidadesActivas.find((m) =>
-        /ayuda\s*humanitaria/i.test(m.nombre)
-      )
-      if (!modalidad) {
-        store.notificar('No se encontró la modalidad "Ayuda Humanitaria".', 'error')
-        return
-      }
-
-      const nueva = await solicitudesStore.crear({
-        idEventoRida: Number(ev.idEventoRida),
-        idModalidad: modalidad.idModalidad
-      })
-      if (!nueva) {
-        store.notificar(solicitudesStore.error || 'No se pudo crear la solicitud.', 'error')
-        return
-      }
-      idSolicitudAyuda.value = nueva.idSolicitud
-      creada = true
-    }
-
-    /* Envía a revisión el expediente recién creado (solo rol municipal 6/7/8). */
-    if (creada && idSolicitudAyuda.value != null && puedeGestionarSolicitudes(auth.idRol)) {
-      const enviada = await solicitudesStore.transicionar(idSolicitudAyuda.value, 'enviar')
+    /* Envía a revisión el expediente recién creado o uno que sigue en BORRADOR
+       (solo rol municipal 6/7/8). Sin esto, un expediente existente en borrador
+       quedaba atascado: el botón solo abría el motor. */
+    let enviada = false
+    if (solicitudAyudaEsBorrador.value && puedeGestionarSolicitudes(auth.idRol)) {
+      enviada = await solicitudesStore.transicionar(idSol, 'enviar')
       if (!enviada) {
-        store.notificar(solicitudesStore.error || 'La solicitud quedó creada en borrador.', 'error')
+        store.notificar(solicitudesStore.error || 'La solicitud quedó en borrador.', 'error')
+      } else {
+        etapaSolicitudAyuda.value = 'ENVIADA'
       }
     }
 
     modalSubir.value = false
-    store.notificar('Solicitud de ayuda humanitaria enviada.', 'ok')
+    store.notificar(enviada ? 'Solicitud de ayuda humanitaria enviada.' : 'El expediente ya estaba enviado.', 'ok')
     await irAlMotor()
   } finally {
     enviandoSolicitud.value = false
@@ -995,6 +1247,345 @@ async function irAlMotor() {
     params: { id: String(id.value) },
     query: idSolicitudAyuda.value ? { solicitud: String(idSolicitudAyuda.value) } : undefined
   })
+}
+
+/* ═══════════ Motor de cálculo · consolidado por localidad ═══════════ */
+
+const motorModalAbierto = ref(false)
+const motorCargando = ref(false)
+const pdfCargando = ref(false)
+const motorError = ref('')
+const motorResultado = ref<CalculoPreview | null>(null)
+
+/** Coacciona un decimal del backend (string) a número; `null` si no aplica. */
+function toNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Formato de números en pantalla (mismo criterio que `DeterminacionArticulos`). */
+function num(v: unknown): string {
+  if (v === null || v === undefined || v === '') return '—'
+  const n = Number(v)
+  if (!Number.isFinite(n)) return '—'
+  return n.toLocaleString('es-BO', { maximumFractionDigits: 3 })
+}
+
+function mensajeErrorMotor(e: unknown, fallback = 'No se pudo ejecutar el motor de cálculo.'): string {
+  const detail = (e as any)?.response?.data?.detail
+  if (Array.isArray(detail)) {
+    return detail.map((d: any) => d.msg || d.message || JSON.stringify(d)).join(' · ')
+  }
+  if (typeof detail === 'string') return detail
+  return (e as any)?.message || fallback
+}
+
+/** Pesos/volumen unitarios por artículo, para derivar filas sin totales. */
+const motorUnitarios = computed(() => {
+  const m = new Map<number, { peso: number | null; volumen: number | null }>()
+  for (const a of motorResultado.value?.articulos ?? []) {
+    m.set(a.idArticulo, { peso: toNum(a.pesoUnitarioKg), volumen: toNum(a.volumenUnitarioM3) })
+  }
+  return m
+})
+
+const motorLocalidades = computed<CalculoLocalidad[]>(() => motorResultado.value?.localidades ?? [])
+
+/** Total por artículo: el del backend; si no viene, se suma desde `localidades[]`. */
+const motorArticulos = computed<CalculoArticulo[]>(() => {
+  const backend = motorResultado.value?.articulos ?? []
+  if (backend.length) return backend
+
+  const m = new Map<number, CalculoArticulo>()
+  for (const f of motorLocalidades.value) {
+    const q = toNum(f.cantidad) ?? 0
+    const p = pesoDe(f)
+    const v = volumenDe(f)
+    const prev = m.get(f.idArticulo)
+    if (prev) {
+      prev.cantidad = (toNum(prev.cantidad) ?? 0) + q
+      prev.pesoTotalKg = (toNum(prev.pesoTotalKg) ?? 0) + (p ?? 0)
+      prev.volumenTotalM3 = (toNum(prev.volumenTotalM3) ?? 0) + (v ?? 0)
+    } else {
+      m.set(f.idArticulo, {
+        idArticulo: f.idArticulo,
+        articulo: f.articulo,
+        unidad: f.unidad,
+        cantidad: q,
+        idRegla: null,
+        detalles: null,
+        pesoTotalKg: p,
+        volumenTotalM3: v
+      })
+    }
+  }
+  return [...m.values()]
+})
+
+function pesoUnitarioDe(idArticulo: number): number | null {
+  return motorUnitarios.value.get(idArticulo)?.peso ?? null
+}
+
+/** Peso total de una fila: el del backend o derivado (cantidad × unitario). */
+function pesoDe(f: CalculoLocalidad | CalculoArticulo): number | null {
+  const directo = toNum(f.pesoTotalKg)
+  if (directo !== null) return directo
+  const unitario = toNum((f as CalculoArticulo).pesoUnitarioKg) ?? pesoUnitarioDe(f.idArticulo)
+  const q = toNum(f.cantidad)
+  return unitario !== null && q !== null ? unitario * q : null
+}
+
+/** Volumen total de una fila: el del backend o derivado (cantidad × unitario). */
+function volumenDe(f: CalculoLocalidad | CalculoArticulo): number | null {
+  const directo = toNum(f.volumenTotalM3)
+  if (directo !== null) return directo
+  const unitario =
+    toNum((f as CalculoArticulo).volumenUnitarioM3) ??
+    motorUnitarios.value.get(f.idArticulo)?.volumen ??
+    null
+  const q = toNum(f.cantidad)
+  return unitario !== null && q !== null ? unitario * q : null
+}
+
+/** Necesidad por localidad, agrupada en el orden en que la mandó el backend. */
+const motorPorLocalidad = computed<{ localidad: string; filas: CalculoLocalidad[] }[]>(() => {
+  const grupos = new Map<string, CalculoLocalidad[]>()
+  for (const f of motorLocalidades.value) {
+    const k = f.localidad || 'Sin localidad'
+    const arr = grupos.get(k)
+    if (arr) arr.push(f)
+    else grupos.set(k, [f])
+  }
+  return [...grupos].map(([localidad, filas]) => ({ localidad, filas }))
+})
+
+const hayPeso = computed(() =>
+  [...motorLocalidades.value, ...motorArticulos.value].some((f) => pesoDe(f) !== null)
+)
+const hayVolumen = computed(() =>
+  [...motorLocalidades.value, ...motorArticulos.value].some((f) => volumenDe(f) !== null)
+)
+
+function totalDe(fila: (f: CalculoLocalidad | CalculoArticulo) => number | null): number | null {
+  const base = motorResultado.value?.articulos.length
+    ? motorResultado.value.articulos
+    : [...motorLocalidades.value, ...motorArticulos.value]
+  const ns = base.map(fila).filter((n): n is number => n !== null)
+  if (!ns.length) return null
+  return Math.round(ns.reduce((a, b) => a + b, 0) * 1000) / 1000
+}
+
+const motorTotalPeso = computed(() => totalDe(pesoDe))
+const motorTotalVolumen = computed(() => totalDe(volumenDe))
+
+/**
+ * Abre el consolidado: resuelve (o crea) el expediente AH y ejecuta el motor
+ * `POST /{id}/motor-calculo`, que **guarda** los artículos del expediente.
+ */
+/** Etapas desde las que `POST /motor-calculo` ya no reclama «motor iniciado». */
+const ETAPAS_CON_MOTOR_AH = [
+  'EN_APROBACION',
+  'APROBADA',
+  'AUTORIZADA',
+  'EN_PREPARACION',
+  'PREPARADA',
+  'DESPACHADA',
+  'EN_TRANSITO',
+  'RECIBIDA',
+  'EN_DISTRIBUCION',
+  'ENTREGADA',
+  'CERRADA'
+]
+
+/** Motivo legible cuando el rol del usuario no puede avanzar la etapa. */
+const MOTIVO_BLOQUEO: Record<string, string> = {
+  BORRADOR:
+    'La solicitud sigue en borrador: faltan documentos de respaldo o el rol municipal (6/7/8) debe enviarla a revisión.',
+  ENVIADA: 'La solicitud fue enviada y espera revisión institucional (VIDECI 3/9).',
+  EN_REVISION: 'La solicitud está en revisión: debe validarse (VIDECI 3/9).',
+  VALIDADA: 'La solicitud está validada: falta iniciar el flujo de aprobación (VIDECI 3/9).',
+  CORREGIDA: 'La solicitud fue corregida: VIDECI (3/9) debe retomarla para validarla.',
+  OBSERVADA: 'La solicitud está observada: el municipio (6/7/8) debe corregirla y reenviarla.',
+  RECHAZADA: 'La solicitud fue rechazada y no admite más acciones.'
+}
+
+/** Lee la etapa real del expediente tal como la ve el backend. */
+async function refrescarEtapa(): Promise<string> {
+  await cargarEtapaSolicitudAyuda()
+  return String(etapaSolicitudAyuda.value ?? solicitudesStore.solicitud?.etapa ?? '').toUpperCase()
+}
+
+/**
+ * `POST /motor-calculo` exige etapa `EN_APROBACION`. Aquí se avanza el
+ * expediente por las etapas que el rol del usuario puede ejecutar
+ * (`enviar → revisar → validar → iniciar`) y, si aún no se llega, se devuelve
+ * `null` con un mensaje que dice exactamente qué falta.
+ */
+async function prepararMotor(): Promise<number | null> {
+  const idSol = await asegurarExpedienteAyuda()
+  if (idSol == null) return null
+
+  let etapa = await refrescarEtapa()
+  if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
+
+  for (let i = 0; i < 5 && !ETAPAS_CON_MOTOR_AH.includes(etapa); i++) {
+    const acc = accionesDisponibles(etapa, auth.idRol)[0]
+    if (!acc) break
+
+    /* `enviar` exige la documentación de respaldo cargada. */
+    if (acc.endpoint === 'enviar' && !ambosSubidos.value) {
+      etapa = 'BORRADOR'
+      break
+    }
+
+    let ok = false
+    if (acc.endpoint === 'iniciar-aprobacion') {
+      /* Regla 0 del motor AH: crea los niveles y deja EN_APROBACION. */
+      try {
+        await ayudaHumanitariaService.iniciar(idSol)
+        ok = true
+      } catch {
+        ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
+      }
+    } else {
+      ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
+    }
+    if (!ok) break
+
+    timelineKey.value++
+    etapa = await refrescarEtapa()
+  }
+
+  if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
+
+  const motivo =
+    MOTIVO_BLOQUEO[etapa] ||
+    `El expediente está en «${etapa || 'estado desconocido'}»; el motor de cálculo solo corre desde EN APROBACIÓN.`
+  motorError.value = motivo
+  store.notificar(motivo, 'error')
+  return null
+}
+
+async function abrirMotorCalculo() {
+  if (motorCargando.value) return
+
+  motorModalAbierto.value = true
+  motorCargando.value = true
+  motorError.value = ''
+  motorResultado.value = null
+  try {
+    const idSol = await prepararMotor()
+    if (idSol == null) return
+    motorResultado.value = await ayudaHumanitariaService.ejecutarMotor(idSol, true)
+    timelineKey.value++
+  } catch (e: unknown) {
+    motorError.value = mensajeErrorMotor(e)
+  } finally {
+    motorCargando.value = false
+  }
+}
+
+function cerrarMotor() {
+  if (motorCargando.value) return
+  motorModalAbierto.value = false
+}
+
+function exportarMotorExcel() {
+  const calc = motorResultado.value
+  if (!calc || !motorArticulos.value.length) return
+
+  exportarConsolidadoMotorExcel(
+    {
+      ...calc,
+      articulos: motorArticulos.value,
+      localidades: motorLocalidades.value.map((f) => ({
+        ...f,
+        pesoTotalKg: pesoDe(f),
+        volumenTotalM3: volumenDe(f)
+      }))
+    },
+    {
+      codigoRida: codigoRida.value,
+      municipio: evento.value?.municipio?.nombre ?? null,
+      departamento: evento.value?.departamento?.nombre ?? null
+    },
+    `RIDA_${codigoRida.value || id.value}_consolidado_motor.xlsx`
+  )
+}
+
+/**
+ * Monta el PDF del estimado combinando la respuesta del motor con el reporte
+ * del RIDA (censo por localidad: familias, integrantes y necesidades) y lo
+ * descarga con el mismo formato que el resto de PDFs del módulo RIDA.
+ */
+async function descargarEstimado(calc: CalculoPreview): Promise<void> {
+  let reporte: EventoReporte | null = null
+  const idEv = Number(evento.value?.idEventoRida || 0)
+  if (idEv) {
+    try {
+      reporte = await ridaEventosService.reporteEvento(idEv)
+    } catch {
+      reporte = null
+    }
+  }
+
+  const datos = construirDatosMotorCalculo(reporte, calc, {
+    idEventoRida: idEv || id.value,
+    codigoRida: codigoRida.value,
+    solicitud: idSolicitudAyuda.value != null ? `#${idSolicitudAyuda.value}` : null,
+    municipio: evento.value?.municipio?.nombre ?? null,
+    departamento: evento.value?.departamento?.nombre ?? null
+  })
+
+  await descargarPdfMotorCalculo(datos)
+}
+
+/** Botón de cabecera: ejecuta el motor y descarga el PDF del estimado. */
+async function generarPdfEstimado() {
+  if (motorCargando.value || pdfCargando.value) return
+
+  pdfCargando.value = true
+  motorError.value = ''
+  try {
+    const idSol = await prepararMotor()
+    if (idSol == null) return
+
+    const calc = await ayudaHumanitariaService.ejecutarMotor(idSol, true)
+    motorResultado.value = calc
+
+    if (!calc?.calculados?.length) {
+      store.notificar('El motor no devolvió artículos calculados para este expediente.', 'error')
+      return
+    }
+    await descargarEstimado(calc)
+    timelineKey.value++
+    store.notificar('PDF del estimado generado correctamente.', 'ok')
+  } catch (e: unknown) {
+    const msg = mensajeErrorMotor(e, 'No se pudo generar el PDF del estimado.')
+    motorError.value = msg
+    store.notificar(msg, 'error')
+  } finally {
+    pdfCargando.value = false
+  }
+}
+
+/** Botón «Descargar PDF» del modal: reusa el último cálculo en pantalla. */
+async function descargarPdfDesdeModal() {
+  const calc = motorResultado.value
+  if (!calc || pdfCargando.value) return
+
+  pdfCargando.value = true
+  try {
+    await descargarEstimado(calc)
+    store.notificar('PDF del estimado generado correctamente.', 'ok')
+  } catch (e: unknown) {
+    const msg = mensajeErrorMotor(e, 'No se pudo generar el PDF del estimado.')
+    motorError.value = msg
+    store.notificar(msg, 'error')
+  } finally {
+    pdfCargando.value = false
+  }
 }
 
 /** ID geográfico de un objeto `Record<string,any>` del evento (`id` o `id_*`). */
@@ -1507,6 +2098,13 @@ onMounted(async () => {
   gap: 16px 28px;
   flex-wrap: wrap;
 }
+.hero-acciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
 .hero-exportar {
   flex-shrink: 0;
   white-space: nowrap;
@@ -1905,6 +2503,103 @@ onMounted(async () => {
   max-height: 90vh;
   overflow: auto;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+}
+.modal--amplio { max-width: 980px; }
+
+/* ─── Consolidado por localidad (motor de cálculo AH) ─── */
+.motor-estado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-500);
+  padding: 8px 0;
+}
+.motor-error {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #B91C1C;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.motor-resumen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.motor-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--gray-100, #f3f4f6);
+  color: var(--gray-600, #4b5563);
+}
+.motor-chip.ok {
+  background: #f0fdf4;
+  color: var(--success-dark, #15803d);
+  border: 1px solid #bbf7d0;
+}
+.motor-meta { font-size: 12.5px; color: var(--gray-500); }
+.motor-meta b { color: var(--gray-800); }
+.motor-scroll {
+  max-height: 46vh;
+  overflow: auto;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+}
+.motor-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.motor-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--gray-500);
+  background: var(--gray-100, #f3f4f6);
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+.motor-table td {
+  padding: 8px 10px;
+  border-top: 1px solid var(--gray-200);
+  color: var(--gray-700, #374151);
+}
+.motor-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.motor-table .motor-loc {
+  font-weight: 700;
+  color: var(--gray-800);
+  background: var(--gray-50, #f9fafb);
+  vertical-align: top;
+}
+.motor-table .motor-fuerte { font-weight: 700; color: var(--gray-900); }
+.motor-aviso {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gray-500);
+  line-height: 1.5;
+}
+.motor-totales { margin-top: 16px; }
+.motor-totales h4 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--gray-500);
+  margin: 0 0 8px;
 }
 .modal-header {
   display: flex;
@@ -2441,4 +3136,35 @@ onMounted(async () => {
   padding: 4px;
 }
 .visor-x:hover { background: rgba(255, 255, 255, 0.15); }
+
+.hero-flujo {
+  margin-top: 14px;
+}
+.hero-flujo-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--rida-light, #f0f9ff);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+}
+.hero-flujo-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--rida-dark, #0c4a6e);
+  margin-right: 2px;
+}
+.rida-ayuda-paneles {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 </style>

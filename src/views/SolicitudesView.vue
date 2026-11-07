@@ -307,11 +307,9 @@ function nivelesDe(s: Solicitud): EstadoNivel[] {
   return estadoNiveles(s, auth.idRol, undefined, store.cadenaDe(s.idModalidad))
 }
 
-/** Regla 2 (§4): devolver exige no ser el primer nivel y que el anterior esté aprobado. */
+/** Secuencia estricta (v2.59.0): devolver exige tener el turno y que el nivel anterior esté aprobado. */
 function puedeDevolver(s: Solicitud): boolean {
-  const niveles = nivelesDe(s)
-  const indice = niveles.findIndex((n) => n.esSuNivel)
-  return indice > 0 && niveles[indice - 1]?.aprobado === true
+  return nivelesDe(s).some((n) => n.esSuNivel && n.puedeDevolver)
 }
 
 const devolverNiveles = computed(() => (devolver.value ? nivelesDe(devolver.value) : []))
