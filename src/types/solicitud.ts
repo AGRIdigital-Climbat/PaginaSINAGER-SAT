@@ -52,7 +52,7 @@ export interface Solicitud {
   idEventoRida: number
   idModalidad: number
   nombreModalidad: string | null
-  /** Etapa actual del flujo, p. ej. BORRADOR, EN_REVISION, EN_APROBACION. */
+  /** Etapa actual del flujo (v2.60.0): ENVIADA, EN_APROBACION, APROBADA… */
   etapa: string
   codigoEdan: string | null
   eventoCodigo: string | null
@@ -101,12 +101,19 @@ export interface SolicitudBitacora {
 }
 
 /**
- * Niveles canónicos de la cadena de visaciones (v2.59.0): dejaron de ser
- * nombres de rol y pasaron a ser etapas semánticas del expediente, en orden
- * estricto `enviado → validacion → aprobado → despacho → entregado`.
- * El backend publica en `cat-cadena-aprobacion` quién visa cada nivel.
+ * Niveles canónicos de la cadena de visaciones (v2.60.0), en orden estricto:
+ * `validacion → viceministro → dgea → revision_articulos → suministro →
+ * despacho → entrega`. El backend publica en `cat-cadena-aprobacion` quién
+ * visa cada nivel.
  */
-export type NivelAprobacionSolicitud = 'enviado' | 'validacion' | 'aprobado' | 'despacho' | 'entregado'
+export type NivelAprobacionSolicitud =
+  | 'validacion'
+  | 'viceministro'
+  | 'dgea'
+  | 'revision_articulos'
+  | 'suministro'
+  | 'despacho'
+  | 'entrega'
 
 /** Fila del catálogo de niveles de `GET /rida/solicitudes/cat-cadena-aprobacion`. */
 export interface NivelCatalogoAprobacion {
@@ -219,10 +226,16 @@ export interface AprobacionSolicitud {
 export interface AprobacionRequest {
   aprobado: boolean
   observacion?: string | null
+  /** Informe de validación (obligatorio en el nivel `validacion`). */
+  archivo?: File | null
+  nombreDocumento?: string | null
+  fechaDocumento?: string | null
 }
 
 export interface TransicionRequest {
   observaciones?: string | null
+  /** Motivo de la devolución (shim `observar`). */
+  motivo?: string | null
 }
 
 /** Filtros de `GET /rida/solicitudes`. El alcance por rol lo añade el store. */

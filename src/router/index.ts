@@ -270,6 +270,24 @@ const router = createRouter({
           component: () => import('../views/bandejas/RidaBandejaVideciDepartamentalView.vue'),
           meta: { soloRoles: [9] }
         },
+        {
+          path: 'rida/bandeja/viceministro',
+          name: 'rida-bandeja-15',
+          component: () => import('../views/bandejas/RidaBandejaViceministroView.vue'),
+          meta: { soloRoles: [15] }
+        },
+        {
+          path: 'rida/bandeja/dgea',
+          name: 'rida-bandeja-16',
+          component: () => import('../views/bandejas/RidaBandejaDgeaView.vue'),
+          meta: { soloRoles: [16] }
+        },
+        {
+          path: 'rida/bandeja/suministro',
+          name: 'rida-bandeja-17',
+          component: () => import('../views/bandejas/RidaBandejaSuministroView.vue'),
+          meta: { soloRoles: [17] }
+        },
 
         /* ── Solicitudes de ayuda (RIDA) ── */
         {

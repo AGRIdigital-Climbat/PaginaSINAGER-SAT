@@ -200,7 +200,7 @@ export const ayudaHumanitariaService = {
   /**
    * `POST /{id}/iniciar` — **Regla 0**: crea una fila `pendiente` por nivel de la
    * cadena activa y avanza la solicitud a `EN_APROBACION`. Requiere etapa
-   * `VALIDADA` (409 si no) e idempotente si ya estaba iniciado
+   * `ENVIADA` (409 si no) e idempotente si ya estaba iniciado
    * (`AYUDA_HUMANITARIA_BACKEND.md` §4, Regla 0).
    */
   async iniciar(idSolicitud: number, observaciones?: string | null): Promise<AprobacionAyuda> {

@@ -42,9 +42,19 @@ export const ROL_UGR_MUNICIPIO = 6
 export const ROL_RESPONSABLE_LOCAL = 7
 export const ROL_ALCALDE = 8
 export const ROL_VIDECI_DEPARTAMENTAL = 9
+export const ROL_VICEMINISTRO = 15
+export const ROL_DGEA = 16
+export const ROL_SUMINISTRO = 17
+
+/** Modalidad `1` = Ayuda Humanitaria: usa su propio motor de 7 niveles. */
+export const MODALIDAD_AYUDA_HUMANITARIA = 1
+
+export function esModalidadAyudaHumanitaria(idModalidad: number | null | undefined): boolean {
+  return Number(idModalidad) === MODALIDAD_AYUDA_HUMANITARIA
+}
 
 /** Consultation: rol 2 entra como supervisor de solo lectura. */
-export const ROLES_CONSULTA_SOLICITUDES = [1, 2, 3, 5, 6, 7, 8, 9]
+export const ROLES_CONSULTA_SOLICITUDES = [1, 2, 3, 5, 6, 7, 8, 9, 15, 16, 17]
 /** Crear solicitudes, editarlas en BORRADOR y cargar requisitos. */
 export const ROLES_GESTION_SOLICITUDES = [6, 7, 8]
 /** Revisión institucional previa a las aprobaciones. */
@@ -76,13 +86,15 @@ export interface NivelDef {
   nomRoles: string[]
 }
 
-/** Orden estricto de la cadena de visaciones (v2.59.0). */
+/** Orden estricto de la cadena de visaciones (v2.60.0). */
 export const ORDEN_NIVELES: NivelAprobacionSolicitud[] = [
-  'enviado',
   'validacion',
-  'aprobado',
+  'viceministro',
+  'dgea',
+  'revision_articulos',
+  'suministro',
   'despacho',
-  'entregado'
+  'entrega'
 ]
 
 const NIVELES_SET = new Set<string>(ORDEN_NIVELES)
@@ -100,11 +112,13 @@ function esNivelConocido(v: string): v is NivelAprobacionSolicitud {
  * por modalidad de ayuda y puede ser más corta (`APROBACIONES_RIDA.md` §2.1).
  */
 export const CATALOGO_NIVELES: NivelDef[] = [
-  { key: 'enviado', label: 'Enviado', roles: [ROL_UGR_SECTORES, ROL_UGR_MUNICIPIO], alcance: 'municipio', nomRoles: [] },
-  { key: 'validacion', label: 'Validación', roles: [ROL_ALCALDE], alcance: 'municipio', nomRoles: [] },
-  { key: 'aprobado', label: 'Aprobado', roles: [ROL_DGR], alcance: 'departamento', nomRoles: [] },
+  { key: 'validacion', label: 'Validación VIDECI Departamental', roles: [ROL_VIDECI_DEPARTAMENTAL], alcance: 'departamento', nomRoles: [] },
+  { key: 'viceministro', label: 'Viceministro', roles: [ROL_VICEMINISTRO], alcance: 'nacional', nomRoles: [] },
+  { key: 'dgea', label: 'Dirección General de Emergencia y Auxilio', roles: [ROL_DGEA], alcance: 'nacional', nomRoles: [] },
+  { key: 'revision_articulos', label: 'Revisión de artículos', roles: [ROL_VICEMINISTRO], alcance: 'nacional', nomRoles: [] },
+  { key: 'suministro', label: 'Gestión de suministro', roles: [ROL_SUMINISTRO], alcance: 'nacional', nomRoles: [] },
   { key: 'despacho', label: 'Despacho', roles: [ROL_VIDECI_DEPARTAMENTAL], alcance: 'departamento', nomRoles: [] },
-  { key: 'entregado', label: 'Entregado', roles: [ROL_VIDECI_REGIONAL], alcance: 'nacional', nomRoles: [] }
+  { key: 'entrega', label: 'Entrega', roles: [ROL_UGR_MUNICIPIO], alcance: 'municipio', nomRoles: [] }
 ]
 
 /** Cadena con la que arranca toda solicitud mientras no haya configuración. */
@@ -253,16 +267,19 @@ function indexarDerivadas(
 }
 
 /**
- * Etapa que exige cada nivel para poder aprobarse (v2.59.0): `enviado`/
- * `validacion`/`aprobado` en `EN_APROBACION`, `despacho` en `AUTORIZADA` y
- * `entregado` en `DESPACHADA`. Aprobar acopla el motor con la etapa.
+ * Etapa que exige cada nivel para poder aprobarse (v2.60.0). Aprobar acopla
+ * el motor con la etapa: `validacion` corre sobre `ENVIADA`; los tres niveles
+ * nacionales sobre `EN_APROBACION`; `suministro` en `APROBADA`, `despacho` en
+ * `AUTORIZADA` y `entrega` en `DESPACHADA`.
  */
 export const ETAPA_POR_NIVEL: Record<NivelAprobacionSolicitud, string> = {
-  enviado: 'EN_APROBACION',
-  validacion: 'EN_APROBACION',
-  aprobado: 'EN_APROBACION',
+  validacion: 'ENVIADA',
+  viceministro: 'EN_APROBACION',
+  dgea: 'EN_APROBACION',
+  revision_articulos: 'EN_APROBACION',
+  suministro: 'APROBADA',
   despacho: 'AUTORIZADA',
-  entregado: 'DESPACHADA'
+  entrega: 'DESPACHADA'
 }
 
 /**
@@ -393,10 +410,11 @@ export const ETIQUETA_ETAPA: Record<string, string> = {
   APROBADA: 'Aprobada',
   RECHAZADA: 'Rechazada',
   AUTORIZADA: 'Autorizada',
-  EN_PREPARACION: 'En preparación',
-  PREPARADA: 'Preparada',
+  EN_SUMINISTROS: 'En suministros',
+  DESPACHO_AUTORIZADO: 'Despacho autorizado',
   DESPACHADA: 'Despachada',
   EN_TRANSITO: 'En tránsito',
+  EN_TRANSPORTE: 'En transporte',
   RECIBIDA: 'Recibida',
   EN_DISTRIBUCION: 'En distribución',
   ENTREGADA: 'Entregada',
@@ -416,8 +434,11 @@ export const TONO_ETAPA: Record<string, TonoEtapa> = {
   AUTORIZADA: 'success',
   EN_PREPARACION: 'warning',
   PREPARADA: 'info',
+  EN_SUMINISTROS: 'warning',
+  DESPACHO_AUTORIZADO: 'info',
   DESPACHADA: 'info',
   EN_TRANSITO: 'warning',
+  EN_TRANSPORTE: 'warning',
   RECIBIDA: 'info',
   EN_DISTRIBUCION: 'warning',
   ENTREGADA: 'success',
@@ -470,59 +491,59 @@ export interface GrupoProceso {
 export const GRUPOS_PROCESO: GrupoProceso[] = [
   {
     key: 'NECESIDADES',
-    etiqueta: 'Necesidades identificadas',
-    resumen: 'La solicitud se crea con las necesidades registradas en el RIDA.',
-    etapas: ['BORRADOR', 'ENVIADA'],
+    etiqueta: 'Enviada',
+    resumen: 'La solicitud nace con las necesidades del RIDA y espera validación departamental.',
+    etapas: ['ENVIADA'],
     pendienteBackend: false
   },
   {
     key: 'VALIDACION_DEP',
-    etiqueta: 'Validación departamental',
-    resumen: 'La Departamental revisa, observa o valida el expediente.',
-    etapas: ['EN_REVISION', 'OBSERVADA', 'CORREGIDA', 'VALIDADA'],
-    pendienteBackend: false
-  },
-  {
-    key: 'REVISION_NAC',
-    etiqueta: 'Revisión nacional',
-    resumen: 'La Nacional consolida y aprueba el expediente.',
+    etiqueta: 'Aprobación de 7 niveles',
+    resumen: 'Validación, Viceministro, DGEA, artículos y suministro visan el expediente.',
     etapas: ['EN_APROBACION'],
     pendienteBackend: false
   },
   {
-    key: 'ORDEN_ATENCION',
-    etiqueta: 'Orden de atención',
-    resumen: 'La aprobación genera la orden de atención con los artículos autorizados.',
+    key: 'REVISION_NAC',
+    etiqueta: 'Aprobada',
+    resumen: 'La cadena nacional aprobó el expediente; sigue la autorización.',
     etapas: ['APROBADA'],
-    pendienteBackend: true
+    pendienteBackend: false
+  },
+  {
+    key: 'ORDEN_ATENCION',
+    etiqueta: 'Autorizada',
+    resumen: 'Suministro autorizó la ayuda; se prepara el despacho.',
+    etapas: ['AUTORIZADA', 'EN_SUMINISTROS'],
+    pendienteBackend: false
   },
   {
     key: 'ALMACEN',
-    etiqueta: 'Preparación / almacén',
-    resumen: 'Verificación de stock y preparación de la ayuda.',
-    etapas: ['AUTORIZADA', 'EN_PREPARACION', 'PREPARADA'],
+    etiqueta: 'Despacho autorizado',
+    resumen: 'La ayuda está lista para salir del almacén.',
+    etapas: ['DESPACHO_AUTORIZADO'],
     pendienteBackend: true
   },
   {
     key: 'DESPACHO',
-    etiqueta: 'Despacho y transporte',
-    resumen: 'Nota de salida, vehículo y seguimiento del traslado.',
-    etapas: ['DESPACHADA', 'EN_TRANSITO'],
+    etiqueta: 'Despachada',
+    resumen: 'Nota de salida y seguimiento del traslado.',
+    etapas: ['DESPACHADA', 'EN_TRANSITO', 'EN_TRANSPORTE'],
     pendienteBackend: true
   },
   {
     key: 'RECEPCION',
-    etiqueta: 'Recepción y distribución',
-    resumen: 'Control de lo recibido frente a lo enviado y entrega por familia.',
+    etiqueta: 'Recepción',
+    resumen: 'Control de lo recibido frente a lo enviado.',
     etapas: ['RECIBIDA', 'EN_DISTRIBUCION'],
     pendienteBackend: true
   },
   {
     key: 'CIERRE',
-    etiqueta: 'Cierre y trazabilidad',
-    resumen: 'Expediente completo y cierre de la ayuda.',
+    etiqueta: 'Entregada / cerrada',
+    resumen: 'Acta de entrega y cierre del expediente.',
     etapas: ['ENTREGADA', 'CERRADA'],
-    pendienteBackend: true
+    pendienteBackend: false
   }
 ]
 
@@ -535,15 +556,13 @@ const GRUPO_POR_ETAPA: Record<string, number> = GRUPOS_PROCESO.reduce((acc, g, i
 
 /** Palabras clave para reconocer etapas que no estén en la lista anterior. */
 const PATRON_GRUPO: [RegExp, GrupoProcesoClave][] = [
-  [/BORRAD|DRAFT|NUEVA/, 'NECESIDADES'],
-  [/ENVI|SOLICIT/, 'NECESIDADES'],
-  [/REVIS|VALID|OBSERV|CORREG/, 'VALIDACION_DEP'],
-  [/APROBAC/, 'REVISION_NAC'],
-  [/APROBAD/, 'ORDEN_ATENCION'],
-  [/AUTORIZ/, 'ALMACEN'],
-  [/PREPARAC|EMPAQUET/, 'ALMACEN'],
-  [/DESPACH|SALIDA|TRANSIT|ENVIAD_/, 'DESPACHO'],
-  [/RECIBID|DISTRIBUC|DESPACHO_/, 'RECEPCION'],
+  [/BORRAD|DRAFT|NUEVA|ENVI/, 'NECESIDADES'],
+  [/APROBAC|VALID|REVIS|OBSERV|CORREG/, 'VALIDACION_DEP'],
+  [/^APROBAD/, 'REVISION_NAC'],
+  [/AUTORIZ|SUMINISTRO/, 'ORDEN_ATENCION'],
+  [/DESPACHO_AUTORIZADO|ALMACEN|PREPARAC|EMPAQUET/, 'ALMACEN'],
+  [/DESPACH|SALIDA|TRANSIT|TRANSPORTE/, 'DESPACHO'],
+  [/RECIBID|DISTRIBUC/, 'RECEPCION'],
   [/ENTREG|CERRAD|FINALIZ/, 'CIERRE']
 ]
 
@@ -613,6 +632,8 @@ export interface AccionDef {
   /** `gestion`: municipal (crear/editar/subir). `revision`: institucional. */
  ambito: 'gestion' | 'revision'
   requiereObservaciones: boolean
+  /** El shim `validar` de RIDA exige el informe de validación en PDF. */
+  requiereArchivo?: boolean
   variante: 'primary' | 'secondary' | 'danger' | 'success'
   /** Texto de ayuda para el modal de confirmación. */
   ayuda: string
@@ -623,77 +644,17 @@ export interface AccionDef {
  * El backend sigue siendo la autoridad: si rechaza, se muestra su mensaje.
  */
 export const ACCIONES: Record<string, AccionDef[]> = {
-  BORRADOR: [
-    {
-      key: 'enviar',
-      label: 'Enviar a revisión',
-      endpoint: 'enviar',
-      ambito: 'gestion',
-      requiereObservaciones: false,
-      variante: 'primary',
-      ayuda: 'La solicitud deja de editable y entra a revisión institucional.'
-    }
-  ],
   ENVIADA: [
     {
-      key: 'revisar',
-      label: 'Iniciar revisión',
-      endpoint: 'revisar',
-      ambito: 'revision',
-      requiereObservaciones: false,
-      variante: 'primary',
-      ayuda: 'Toma la solicitud para revisarla.'
-    },
-    {
-      key: 'observar',
-      label: 'Observar',
-      endpoint: 'observar',
-      ambito: 'revision',
-      requiereObservaciones: true,
-      variante: 'secondary',
-      ayuda: 'Devuelve la solicitud al municipio indicando qué debe corregir.'
-    }
-  ],
-  EN_REVISION: [
-    {
       key: 'validar',
-      label: 'Validar',
+      label: 'Validar / iniciar aprobaciones',
       endpoint: 'validar',
       ambito: 'revision',
       requiereObservaciones: false,
+      requiereArchivo: true,
       variante: 'primary',
-      ayuda: 'Valida el expediente y habilita las aprobaciones.'
-    },
-    {
-      key: 'observar',
-      label: 'Observar',
-      endpoint: 'observar',
-      ambito: 'revision',
-      requiereObservaciones: true,
-      variante: 'secondary',
-      ayuda: 'Devuelve la solicitud al municipio indicando qué debe corregir.'
-    }
-  ],
-  OBSERVADA: [
-    {
-      key: 'corregir',
-      label: 'Corregir y reenviar',
-      endpoint: 'corregir',
-      ambito: 'gestion',
-      requiereObservaciones: false,
-      variante: 'primary',
-      ayuda: 'Confirma que se corrigió lo observado.'
-    }
-  ],
-  VALIDADA: [
-    {
-      key: 'iniciar-aprobacion',
-      label: 'Iniciar aprobaciones',
-      endpoint: 'iniciar-aprobacion',
-      ambito: 'revision',
-      requiereObservaciones: false,
-      variante: 'primary',
-      ayuda: 'Abre las 5 visaciones institucionales.'
+      ayuda:
+        'Valida el expediente e inicia la cadena de 7 niveles. En RIDA debes adjuntar el informe de validación en PDF; en Ayuda Humanitaria solo se inicia el flujo.'
     },
     {
       key: 'rechazar',
@@ -714,39 +675,6 @@ export const ACCIONES: Record<string, AccionDef[]> = {
       requiereObservaciones: true,
       variante: 'danger',
       ayuda: 'Rechaza la solicitud de forma terminal.'
-    }
-  ],
-  APROBADA: [
-    {
-      key: 'autorizar',
-      label: 'Autorizar ayuda',
-      endpoint: 'autorizar',
-      ambito: 'revision',
-      requiereObservaciones: false,
-      variante: 'success',
-      ayuda: 'Autoriza la ayuda y genera la orden de atención.'
-    }
-  ],
-  AUTORIZADA: [
-    {
-      key: 'cerrar',
-      label: 'Cerrar solicitud',
-      endpoint: 'cerrar',
-      ambito: 'revision',
-      requiereObservaciones: false,
-      variante: 'secondary',
-      ayuda: 'Cierra el expediente una vez completada la distribución.'
-    }
-  ],
-  ENTREGADA: [
-    {
-      key: 'cerrar',
-      label: 'Cerrar solicitud',
-      endpoint: 'cerrar',
-      ambito: 'revision',
-      requiereObservaciones: false,
-      variante: 'secondary',
-      ayuda: 'Cierra el expediente una vez completada la distribución.'
     }
   ]
 }

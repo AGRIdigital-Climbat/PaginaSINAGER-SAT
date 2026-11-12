@@ -739,8 +739,7 @@ import { exportarConsolidadoMotorExcel } from '../utils/exportConsolidadoMotor'
 import { construirDatosMotorCalculo, descargarPdfMotorCalculo } from '../services/ridaPdfMake'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
-import { accionesDisponibles, puedeGestionarSolicitudes } from '../utils/solicitudes'
-import type { AccionSolicitud } from '../api/solicitudes'
+import { puedeGestionarSolicitudes } from '../utils/solicitudes'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { apiV2 } from '../api/config'
 
@@ -1206,7 +1205,7 @@ async function asegurarExpedienteAyuda(): Promise<number | null> {
     return null
   }
   idSolicitudAyuda.value = nueva.idSolicitud
-  etapaSolicitudAyuda.value = 'BORRADOR'
+  etapaSolicitudAyuda.value = String(nueva.etapa ?? 'ENVIADA')
   return nueva.idSolicitud
 }
 
@@ -1219,21 +1218,28 @@ async function enviarSolicitud() {
     const idSol = await asegurarExpedienteAyuda()
     if (idSol == null) return
 
-    /* Envía a revisión el expediente recién creado o uno que sigue en BORRADOR
-       (solo rol municipal 6/7/8). Sin esto, un expediente existente en borrador
-       quedaba atascado: el botón solo abría el motor. */
-    let enviada = false
+    /* v2.60.0: la solicitud nace ENVIADA; ya no existe `enviar`. Si quedó un
+       expediente legado en BORRADOR, se intenta iniciar el motor AH y se muestra
+       el mensaje del backend si falta el checklist. */
+    let iniciada = false
     if (solicitudAyudaEsBorrador.value && puedeGestionarSolicitudes(auth.idRol)) {
-      enviada = await solicitudesStore.transicionar(idSol, 'enviar')
-      if (!enviada) {
-        store.notificar(solicitudesStore.error || 'La solicitud quedó en borrador.', 'error')
-      } else {
-        etapaSolicitudAyuda.value = 'ENVIADA'
+      try {
+        await ayudaHumanitariaService.iniciar(idSol)
+        iniciada = true
+        etapaSolicitudAyuda.value = 'EN_APROBACION'
+      } catch (e: any) {
+        store.notificar(
+          e?.response?.data?.detail || 'La solicitud sigue en borrador: no se pudo iniciar el flujo AH.',
+          'error'
+        )
       }
     }
 
     modalSubir.value = false
-    store.notificar(enviada ? 'Solicitud de ayuda humanitaria enviada.' : 'El expediente ya estaba enviado.', 'ok')
+    store.notificar(
+      iniciada ? 'Flujo de ayuda humanitaria iniciado.' : 'El expediente ya estaba enviado.',
+      'ok'
+    )
     await irAlMotor()
   } finally {
     enviandoSolicitud.value = false
@@ -1401,12 +1407,9 @@ const ETAPAS_CON_MOTOR_AH = [
 /** Motivo legible cuando el rol del usuario no puede avanzar la etapa. */
 const MOTIVO_BLOQUEO: Record<string, string> = {
   BORRADOR:
-    'La solicitud sigue en borrador: faltan documentos de respaldo o el rol municipal (6/7/8) debe enviarla a revisión.',
-  ENVIADA: 'La solicitud fue enviada y espera revisión institucional (VIDECI 3/9).',
-  EN_REVISION: 'La solicitud está en revisión: debe validarse (VIDECI 3/9).',
-  VALIDADA: 'La solicitud está validada: falta iniciar el flujo de aprobación (VIDECI 3/9).',
-  CORREGIDA: 'La solicitud fue corregida: VIDECI (3/9) debe retomarla para validarla.',
-  OBSERVADA: 'La solicitud está observada: el municipio (6/7/8) debe corregirla y reenviarla.',
+    'La solicitud es legada y sigue en borrador: no se puede iniciar el motor desde esta etapa.',
+  ENVIADA: 'La solicitud está enviada; inicia el flujo de aprobación de ayuda humanitaria.',
+  EN_APROBACION: 'La solicitud está en la cadena de 7 niveles; completa las visaciones.',
   RECHAZADA: 'La solicitud fue rechazada y no admite más acciones.'
 }
 
@@ -1429,32 +1432,18 @@ async function prepararMotor(): Promise<number | null> {
   let etapa = await refrescarEtapa()
   if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
 
-  for (let i = 0; i < 5 && !ETAPAS_CON_MOTOR_AH.includes(etapa); i++) {
-    const acc = accionesDisponibles(etapa, auth.idRol)[0]
-    if (!acc) break
-
-    /* `enviar` exige la documentación de respaldo cargada. */
-    if (acc.endpoint === 'enviar' && !ambosSubidos.value) {
-      etapa = 'BORRADOR'
-      break
+  /* v2.60.0: el motor AH se inicia desde ENVIADA con `POST /{id}/iniciar`. */
+  if (etapa === 'ENVIADA') {
+    try {
+      await ayudaHumanitariaService.iniciar(idSol)
+      timelineKey.value++
+      etapa = await refrescarEtapa()
+    } catch (e: any) {
+      motorError.value =
+        e?.response?.data?.detail || 'No se pudo iniciar el flujo de aprobación de ayuda humanitaria.'
+      store.notificar(motorError.value, 'error')
+      return null
     }
-
-    let ok = false
-    if (acc.endpoint === 'iniciar-aprobacion') {
-      /* Regla 0 del motor AH: crea los niveles y deja EN_APROBACION. */
-      try {
-        await ayudaHumanitariaService.iniciar(idSol)
-        ok = true
-      } catch {
-        ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
-      }
-    } else {
-      ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
-    }
-    if (!ok) break
-
-    timelineKey.value++
-    etapa = await refrescarEtapa()
   }
 
   if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol

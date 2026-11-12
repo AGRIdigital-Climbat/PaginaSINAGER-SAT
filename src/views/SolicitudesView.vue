@@ -205,6 +205,10 @@
               anterior (<strong>{{ devolverAnterior.label }}</strong>) como observado para su
               corrección, y tu nivel queda en espera de esa corrección.
             </p>
+            <p v-else-if="devolverEsAyuda" class="mi-modal-note">
+              La visación actual de ayuda humanitaria devuelve el expediente al nivel
+              anterior como observado para su corrección.
+            </p>
             <div class="mi-field">
               <label class="mi-field-label" for="sol-obs-devolver">Motivo de devolución <b>*</b></label>
               <textarea
@@ -258,9 +262,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useSolicitudesStore, type TurnoBatch } from '../stores/solicitudes'
 import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
-import { esMiTurno, estadoNiveles, etiquetaEtapa, fecha, nivelDeRol, tonoEtapa } from '../utils/solicitudes'
+import { esMiTurno, esModalidadAyudaHumanitaria, estadoNiveles, etiquetaEtapa, fecha, nivelDeRol, tonoEtapa } from '../utils/solicitudes'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import type { EstadoNivel } from '../utils/solicitudes'
-import type { Solicitud } from '../types/solicitud'
+import type { NivelAprobacionSolicitud, Solicitud } from '../types/solicitud'
 
 const route = useRoute()
 const router = useRouter()
@@ -281,7 +286,9 @@ const turno = ref<TurnoBatch | null>(null)
 const cargandoTurno = ref(false)
 const soloMiTurno = ref(false)
 
-const puedeTurno = computed(() => nivelDeRol(auth.idRol, store.cadenaDe()) !== null)
+const puedeTurno = computed(
+  () => [3, 9].includes(Number(auth.idRol)) || nivelDeRol(auth.idRol, store.cadenaDe()) !== null
+)
 
 /**
  * ¿La fila espera la decisión del rol? Pasa la cadena de la modalidad de esa
@@ -289,6 +296,9 @@ const puedeTurno = computed(() => nivelDeRol(auth.idRol, store.cadenaDe()) !== n
  * no aprueba nada aquí). Puro, apto para la plantilla y para los filtros.
  */
 function aMiTurno(s: Solicitud): boolean {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    return String(s.etapa).toUpperCase() === 'EN_APROBACION' && [3, 9].includes(Number(auth.idRol))
+  }
   return esMiTurno(s, auth.idRol, store.cadenaDe(s.idModalidad))
 }
 
@@ -307,21 +317,55 @@ function nivelesDe(s: Solicitud): EstadoNivel[] {
   return estadoNiveles(s, auth.idRol, undefined, store.cadenaDe(s.idModalidad))
 }
 
-/** Secuencia estricta (v2.59.0): devolver exige tener el turno y que el nivel anterior esté aprobado. */
+/** Secuencia estricta (v2.60.0): devolver exige tener el turno y que el nivel anterior esté aprobado. */
 function puedeDevolver(s: Solicitud): boolean {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    return String(s.etapa).toUpperCase() === 'EN_APROBACION' && [3, 9].includes(Number(auth.idRol))
+  }
   return nivelesDe(s).some((n) => n.esSuNivel && n.puedeDevolver)
 }
 
-const devolverNiveles = computed(() => (devolver.value ? nivelesDe(devolver.value) : []))
-const devolverMio = computed(() => devolverNiveles.value.find((n) => n.esSuNivel) ?? null)
+/** Nivel propio que espera una acción (roles con más de un nivel: 9 y 15). */
+function nivelAccionable(s: Solicitud): NivelAprobacionSolicitud | null {
+  return nivelesDe(s).find((n) => n.esSuNivel && n.puedeActuar)?.key ?? null
+}
+
+/** Nivel propio que puede devolver en este momento. */
+function nivelDevolver(s: Solicitud): NivelAprobacionSolicitud | null {
+  return nivelesDe(s).find((n) => n.esSuNivel && n.puedeDevolver)?.key ?? null
+}
+
+const devolverEsAyuda = computed(() => !!devolver.value && esModalidadAyudaHumanitaria(devolver.value.idModalidad))
+const devolverNiveles = computed(() =>
+  devolver.value && !devolverEsAyuda.value ? nivelesDe(devolver.value) : []
+)
+const devolverMio = computed(
+  () =>
+    devolverNiveles.value.find((n) => n.esSuNivel && (n.puedeActuar || n.puedeDevolver)) ??
+    devolverNiveles.value.find((n) => n.esSuNivel) ??
+    null
+)
 const devolverAnterior = computed(() => {
   const mio = devolverMio.value
   if (!mio || mio.indice === 0) return null
   return devolverNiveles.value[mio.indice - 1] ?? null
 })
 
+/** Nivel AH que espera decisión: el primero no aprobado de la cadena. */
+async function nivelAyudaPendiente(s: Solicitud): Promise<string | null> {
+  const maquina = await ayudaHumanitariaService.obtenerAprobacion(s.idSolicitud)
+  return maquina.cadena.find((n) => maquina.niveles[n]?.estado !== 'aprobado') ?? null
+}
+
 async function aprobarDesdeLista(s: Solicitud) {
-  const nivel = nivelDeRol(auth.idRol, store.cadenaDe(s.idModalidad))
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    const nivel = await nivelAyudaPendiente(s)
+    if (!nivel) return
+    const maquina = await store.aprobarNivelAyuda(s.idSolicitud, nivel, { aprobado: true })
+    if (maquina) await refrescar()
+    return
+  }
+  const nivel = nivelAccionable(s)
   if (!nivel) return
   const maquina = await store.aprobarNivel(s.idSolicitud, nivel, { aprobado: true })
   if (maquina) await refrescar()
@@ -340,7 +384,20 @@ function cerrarDevolver() {
 async function confirmarDevolver() {
   const s = devolver.value
   if (!s || !obsDevolverValido.value) return
-  const nivel = nivelDeRol(auth.idRol, store.cadenaDe(s.idModalidad))
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    const nivel = await nivelAyudaPendiente(s)
+    if (!nivel) return
+    const maquina = await store.aprobarNivelAyuda(s.idSolicitud, nivel, {
+      aprobado: false,
+      observacion: obsDevolver.value.trim()
+    })
+    if (maquina) {
+      devolver.value = null
+      await refrescar()
+    }
+    return
+  }
+  const nivel = nivelDevolver(s)
   if (!nivel) return
   const maquina = await store.aprobarNivel(s.idSolicitud, nivel, {
     aprobado: false,

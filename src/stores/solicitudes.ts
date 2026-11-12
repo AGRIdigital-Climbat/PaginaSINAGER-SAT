@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { solicitudesService } from '../api/solicitudes'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import { ridaNecesidadesService } from '../api/ridaNecesidades'
 import type { AccionSolicitud, SubirRequisitoPayload } from '../api/solicitudes'
 import { useAuthStore } from './auth'
@@ -360,12 +361,18 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
   async function transicionar(
     idSolicitud: number,
     accion: AccionSolicitud,
-    observaciones?: string | null
+    observaciones?: string | null,
+    archivo?: File | null
   ): Promise<boolean> {
     transicionando.value = true
     limpiarAvisos()
     try {
-      await solicitudesService.transicion(idSolicitud, accion, { observaciones: observaciones ?? null })
+      await solicitudesService.transicion(
+        idSolicitud,
+        accion,
+        { observaciones: observaciones ?? null, motivo: observaciones ?? null },
+        archivo
+      )
       await recargarDetalle()
       avisar('Acción registrada correctamente.')
       return true
@@ -398,6 +405,61 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
       const maquina = await solicitudesService.aprobarNivel(idSolicitud, nivel, payload)
       await recargarDetalle()
       avisar(payload.aprobado ? 'Nivel aprobado.' : 'Nivel observado.')
+      return maquina
+    } catch (e: any) {
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
+      return null
+    } finally {
+      transicionando.value = false
+    }
+  }
+
+  /**
+   * `POST …/ayuda-humanitaria/expedientes/{id}/iniciar` — Regla 0 del motor AH.
+   * Solo aplica a solicitudes de modalidad 1 en etapa ENVIADA.
+   */
+  async function iniciarAprobacionAyuda(idSolicitud: number): Promise<boolean> {
+    transicionando.value = true
+    limpiarAvisos()
+    try {
+      await ayudaHumanitariaService.iniciar(idSolicitud)
+      await recargarDetalle()
+      avisar('Flujo de aprobación de ayuda humanitaria iniciado.')
+      return true
+    } catch (e: any) {
+      const msg = mensajeError(e)
+      try {
+        await recargarDetalle()
+      } finally {
+        error.value = msg
+      }
+      return false
+    } finally {
+      transicionando.value = false
+    }
+  }
+
+  /**
+   * `PUT …/ayuda-humanitaria/expedientes/{id}/aprobacion/{nivel}` (JSON, no
+   * multipart). Se separa de `aprobarNivel` porque la cadena AH tiene sus
+   * propios niveles y roles.
+   */
+  async function aprobarNivelAyuda(
+    idSolicitud: number,
+    nivel: string,
+    payload: { aprobado: boolean; observacion?: string | null }
+  ): Promise<unknown | null> {
+    transicionando.value = true
+    limpiarAvisos()
+    try {
+      const maquina = await ayudaHumanitariaService.aprobarNivel(idSolicitud, nivel as any, payload)
+      await recargarDetalle()
+      avisar(payload.aprobado ? 'Nivel de ayuda humanitaria aprobado.' : 'Nivel devuelto.')
       return maquina
     } catch (e: any) {
       const msg = mensajeError(e)
@@ -652,6 +714,8 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
     eliminarDocumento,
     transicionar,
     aprobarNivel,
+    iniciarAprobacionAyuda,
+    aprobarNivelAyuda,
     necesidadesFormulario,
     necesidadesCargando,
     cargarNecesidades,

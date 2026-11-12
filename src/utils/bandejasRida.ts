@@ -4,10 +4,10 @@
  * Cada rol involucrado en el flujo de solicitudes de ayuda humanitaria tiene
  * una bandeja que muestra **sólo lo que le toca hacer**:
  *
- * - `gestion`   → roles municipales (6/7/8): crear, corregir y enviar.
- * - `revision`  → VIDECI (3/9): revisar, observar, validar, iniciar aprobaciones.
- * - `visacion`  → quien visa un nivel de la cadena (3/4/5/6/8/9).
- * - `consulta`  → administración (1/2): supervisión de sólo lectura.
+ * - `gestion`   → roles municipales (6/7/8): crear y dar seguimiento.
+ * - `revision`  → VIDECI (3/9): validar (con informe PDF) y rechazar.
+ * - `visacion`  → quien visa un nivel de la cadena (3/6/9/15/16/17).
+ * - `consulta`  → administración y roles sin nivel (1/2/4/5/7): sólo lectura.
  *
  * Las acciones concretas se resuelven con `accionesDisponibles()` y
  * `esMiTurno()` de `utils/solicitudes.ts`; este archivo sólo describe el rol.
@@ -60,47 +60,48 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'videci-regional',
     nombre: 'VIDECI Regional',
     titulo: 'Revisión y visación nacional',
-    descripcion: 'Revisa, valida e inicia aprobaciones; visa el nivel final de la cadena.',
+    descripcion: 'Valida expedientes, rechaza y visa los niveles de ayuda humanitaria.',
     capacidades: ['revision', 'visacion'],
     responsabilidades: [
-      'Iniciar la revisión de las solicitudes enviadas por el municipio.',
-      'Validar el expediente o devolverlo con observaciones.',
-      'Iniciar las aprobaciones al validar y visar el nivel que le corresponde.'
+      'Validar las solicitudes enviadas por el municipio con el informe PDF.',
+      'Rechazar de forma terminal los expedientes que no correspondan.',
+      'Visar los niveles de la cadena de ayuda humanitaria.'
     ]
   },
   4: {
     rol: 4,
     slug: 'ugr-sectores',
     nombre: 'UGR Sectores',
-    titulo: 'Visación de mi nivel',
-    descripcion: 'Visa el nivel de la cadena de visaciones que le corresponde.',
-    capacidades: ['visacion'],
+    titulo: 'Consulta institucional',
+    descripcion: 'Consulta las solicitudes de su alcance; el flujo v2.60.0 no le asigna visación.',
+    capacidades: ['consulta'],
     responsabilidades: [
-      'Aprobar o devolver su nivel cuando el expediente entra en aprobación.'
+      'Seguir el avance de las solicitudes de su alcance.',
+      'Coordinar con los roles que sí tienen visación en la cadena.'
     ]
   },
   5: {
     rol: 5,
     slug: 'dgr',
     nombre: 'DGR Gobernación',
-    titulo: 'Visación de mi nivel',
-    descripcion: 'Visa el nivel de la cadena que le corresponde en su departamento.',
-    capacidades: ['visacion'],
+    titulo: 'Consulta departamental',
+    descripcion: 'Consulta las solicitudes de su departamento; el flujo v2.60.0 no le asigna visación.',
+    capacidades: ['consulta'],
     responsabilidades: [
-      'Aprobar o devolver su nivel en las solicitudes de su departamento.'
+      'Seguir el avance de las solicitudes de su departamento.',
+      'Coordinar con VIDECI Departamental (rol 9) para la validación.'
     ]
   },
   6: {
     rol: 6,
     slug: 'ugr-municipio',
     nombre: 'UGR Municipio',
-    titulo: 'Gestión municipal y visación',
-    descripcion: 'Crea y envía solicitudes del municipio y visa el nivel que le corresponde.',
+    titulo: 'Gestión municipal y visación de entrega',
+    descripcion: 'Crea solicitudes del municipio y visa el nivel de entrega.',
     capacidades: ['gestion', 'visacion'],
     responsabilidades: [
-      'Enviar a revisión los borradores del municipio.',
-      'Corregir y reenviar las solicitudes observadas.',
-      'Visar su nivel cuando el expediente entra en aprobación.'
+      'Crear las solicitudes de ayuda de su municipio (nacen ENVIADAS).',
+      'Visar el nivel de entrega cuando el expediente llega a DESPACHADA.'
     ]
   },
   7: {
@@ -108,23 +109,23 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'responsable-local',
     nombre: 'Responsable local',
     titulo: 'Gestión municipal',
-    descripcion: 'Crea, corrige y envía las solicitudes de ayuda de su municipio.',
+    descripcion: 'Crea y da seguimiento a las solicitudes de ayuda de su municipio.',
     capacidades: ['gestion'],
     responsabilidades: [
-      'Preparar y enviar a revisión las solicitudes del municipio.',
-      'Corregir y reenviar lo observado por la instancia revisora.'
+      'Preparar las solicitudes del municipio.',
+      'Seguir el avance de la cadena de aprobación.'
     ]
   },
   8: {
     rol: 8,
     slug: 'alcalde',
     nombre: 'Alcalde',
-    titulo: 'Gestión y visación municipal',
-    descripcion: 'Gestiona las solicitudes del municipio y visa el nivel que le corresponde.',
-    capacidades: ['gestion', 'visacion'],
+    titulo: 'Gestión municipal',
+    descripcion: 'Crea y da seguimiento a las solicitudes de ayuda de su municipio.',
+    capacidades: ['gestion'],
     responsabilidades: [
-      'Enviar a revisión los borradores y corregir los observados.',
-      'Visar su nivel cuando el expediente entra en aprobación.'
+      'Preparar las solicitudes del municipio.',
+      'Seguir el avance de la cadena de aprobación.'
     ]
   },
   9: {
@@ -132,12 +133,46 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     slug: 'videci-departamental',
     nombre: 'VIDECI Departamental',
     titulo: 'Revisión y visación departamental',
-    descripcion: 'Revisa, valida e inicia aprobaciones y visa el nivel que le corresponde.',
+    descripcion: 'Valida con informe PDF y visa validación, despacho y niveles de ayuda humanitaria.',
     capacidades: ['revision', 'visacion'],
     responsabilidades: [
-      'Revisar, validar u observar las solicitudes de su departamento.',
-      'Iniciar las aprobaciones al validar.',
-      'Visar su nivel de la cadena de visaciones.'
+      'Validar las solicitudes de su departamento adjuntando el informe PDF.',
+      'Visar el nivel de validación y el de despacho.',
+      'Visar los niveles de la cadena de ayuda humanitaria.'
+    ]
+  },
+  15: {
+    rol: 15,
+    slug: 'viceministro',
+    nombre: 'Viceministro',
+    titulo: 'Visación nacional',
+    descripcion: 'Visa los niveles de Viceministro y Revisión de artículos.',
+    capacidades: ['visacion'],
+    responsabilidades: [
+      'Aprobar o devolver el nivel de Viceministro.',
+      'Aprobar o devolver la Revisión de artículos.'
+    ]
+  },
+  16: {
+    rol: 16,
+    slug: 'dgea',
+    nombre: 'DGEA',
+    titulo: 'Visación nacional',
+    descripcion: 'Visa el nivel de la Dirección General de Emergencia y Auxilio.',
+    capacidades: ['visacion'],
+    responsabilidades: [
+      'Aprobar o devolver el nivel de DGEA.'
+    ]
+  },
+  17: {
+    rol: 17,
+    slug: 'suministro',
+    nombre: 'Gestión de suministro',
+    titulo: 'Visación nacional de suministro',
+    descripcion: 'Visa el nivel de suministro antes del despacho.',
+    capacidades: ['visacion'],
+    responsabilidades: [
+      'Aprobar o devolver el nivel de suministro.'
     ]
   }
 }

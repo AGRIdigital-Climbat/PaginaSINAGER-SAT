@@ -172,7 +172,7 @@
         <h3 class="confirm-title">{{ accionPendiente.label }}</h3>
         <p class="confirm-text">{{ accionPendiente.ayuda }}</p>
 
-        <div class="aah-confirm-field">
+        <div v-if="accionPendiente.requiereObservaciones" class="aah-confirm-field">
           <label class="aah-confirm-label" for="ast-accion-obs">Motivo <span class="req">*</span></label>
           <textarea
             id="ast-accion-obs"
@@ -184,6 +184,20 @@
           ></textarea>
           <p v-if="accionError" class="aah-obs-error">{{ accionError }}</p>
         </div>
+        <div v-if="accionPendiente.requiereArchivo" class="aah-confirm-field">
+          <label class="aah-confirm-label" for="ast-accion-archivo">
+            Informe de validación (PDF) <span class="req">*</span>
+          </label>
+          <input
+            id="ast-accion-archivo"
+            type="file"
+            accept="application/pdf"
+            class="form-input"
+            :disabled="ocupado"
+            @change="archivoEtapa = ($event.target as HTMLInputElement).files?.[0] ?? null"
+          />
+          <p v-if="accionError" class="aah-obs-error">{{ accionError }}</p>
+        </div>
 
         <div class="confirm-actions">
           <button type="button" class="btn btn-secondary" :disabled="ocupado" @click="cerrarAccionEtapa">Cancelar</button>
@@ -191,7 +205,7 @@
             type="button"
             class="btn"
             :class="accionPendiente.variante === 'danger' ? 'btn-danger' : 'btn-primary'"
-            :disabled="ocupado || accionObs.trim().length < OBS_MIN"
+            :disabled="ocupado || (accionPendiente.requiereObservaciones && accionObs.trim().length < OBS_MIN) || (accionPendiente.requiereArchivo && !archivoEtapa)"
             @click="ejecutarAccionEtapa"
           >
             <span v-if="ocupado" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></span>
@@ -308,6 +322,7 @@ const motivoObservado = computed(() => observadoNivel.value?.observacion || null
 const OBS_MIN = 10
 const accionPendiente = ref<AccionDef | null>(null)
 const accionObs = ref('')
+const archivoEtapa = ref<File | null>(null)
 const accionError = ref('')
 
 const accionesEtapa = computed(() => accionesDisponibles(etapaActual.value, auth.idRol))
@@ -324,12 +339,13 @@ function claseBoton(v: AccionDef['variante']): string {
 }
 
 function pedirAccion(a: AccionDef) {
-  if (!a.requiereObservaciones) {
+  if (!a.requiereObservaciones && !a.requiereArchivo) {
     void ejecutarTransicion(a, null)
     return
   }
   accionPendiente.value = a
   accionObs.value = ''
+  archivoEtapa.value = null
   accionError.value = ''
 }
 
@@ -337,15 +353,17 @@ function cerrarAccionEtapa() {
   if (ocupado.value) return
   accionPendiente.value = null
   accionObs.value = ''
+  archivoEtapa.value = null
   accionError.value = ''
 }
 
 async function ejecutarTransicion(a: AccionDef, obs: string | null) {
   accionError.value = ''
-  const ok = await store.transicionar(props.idSolicitud, a.key as any, obs)
+  const ok = await store.transicionar(props.idSolicitud, a.key as any, obs, archivoEtapa.value)
   if (ok) {
     accionPendiente.value = null
     accionObs.value = ''
+    archivoEtapa.value = null
   } else {
     accionError.value = store.error || 'No se pudo ejecutar la acción.'
   }
@@ -354,8 +372,10 @@ async function ejecutarTransicion(a: AccionDef, obs: string | null) {
 
 function ejecutarAccionEtapa() {
   const a = accionPendiente.value
-  if (!a || accionObs.value.trim().length < OBS_MIN) return
-  return ejecutarTransicion(a, accionObs.value.trim())
+  if (!a) return
+  if (a.requiereObservaciones && accionObs.value.trim().length < OBS_MIN) return
+  if (a.requiereArchivo && !archivoEtapa.value) return
+  return ejecutarTransicion(a, a.requiereObservaciones ? accionObs.value.trim() : null)
 }
 
 function estadoDe(paso: EstadoNivel): TipoPaso {

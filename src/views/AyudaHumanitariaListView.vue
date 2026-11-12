@@ -202,13 +202,14 @@ const kpis = computed(() => {
   const contar = (codigos: string[]) =>
     pilaCompleta.value.filter((s) => codigos.includes(String(s.etapa || '').toUpperCase())).length
   return {
-    enTramite: contar(['BORRADOR', 'ENVIADA', 'EN_REVISION', 'OBSERVADA', 'CORREGIDA', 'VALIDADA', 'EN_APROBACION']),
+    enTramite: contar(['ENVIADA', 'EN_APROBACION']),
     aprobadas: contar(['APROBADA', 'AUTORIZADA']),
     entrega: contar([
-      'EN_PREPARACION',
-      'PREPARADA',
+      'EN_SUMINISTROS',
+      'DESPACHO_AUTORIZADO',
       'DESPACHADA',
       'EN_TRANSITO',
+      'EN_TRANSPORTE',
       'RECIBIDA',
       'EN_DISTRIBUCION',
       'ENTREGADA'

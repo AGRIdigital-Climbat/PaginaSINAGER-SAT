@@ -3,20 +3,18 @@ import type { NivelAprobacionAyuda } from '../types/ayudaHumanitaria'
 
 /**
  * Roles autorizados a aprobar/devolver cada nivel del motor de ayuda humanitaria.
- * Mapeo confirmado con el flujo real: UGR municipal (6) envía la solicitud →
- * VIDECI departamental/regional (3, 9) evalúa y determina artículos → Dirección
- * VIDECI (3) autoriza → encargado de almacenes (14) prepara y despacha →
- * vuelve al UGR municipal (6) para la entrega y el cierre.
- * Coincide con `AYUDA_HUMANITARIA_BACKEND.md` §4, Regla 4.
+ * v2.60.0: los siete niveles los gestionan VIDECI Regional (3) y VIDECI
+ * Departamental (9); el alcance cambia por nivel, no el rol.
+ * Coincide con `ROLES_NIVEL` de `api/ayuda_humanitaria/service.py`.
  */
 export const ROLES_NIVEL_AYUDA: Record<NivelAprobacionAyuda, number[]> = {
   evaluacion: [3, 9],
   determinacion: [3, 9],
-  autorizacion: [3],
-  almacen: [14],
-  despacho: [14],
-  entrega: [6],
-  cierre: [6]
+  autorizacion: [3, 9],
+  almacen: [3, 9],
+  despacho: [3, 9],
+  entrega: [3, 9],
+  cierre: [3, 9]
 }
 
 export function puedeGestionarNivelAyuda(

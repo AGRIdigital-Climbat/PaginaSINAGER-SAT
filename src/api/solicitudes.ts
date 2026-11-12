@@ -225,8 +225,19 @@ export const solicitudesService = {
   async transicion(
     idSolicitud: number,
     accion: AccionSolicitud,
-    payload: TransicionRequest = {}
+    payload: TransicionRequest = {},
+    archivo?: File | null
   ): Promise<void> {
+    if (archivo) {
+      const fd = new FormData()
+      const plano = toSnakeCase(payload) as Record<string, unknown>
+      for (const [k, v] of Object.entries(plano)) {
+        if (v != null && v !== '') fd.append(k, String(v))
+      }
+      fd.append('archivo', archivo)
+      await apiV2.post(`${BASE}/${idSolicitud}/${accion}`, fd)
+      return
+    }
     await apiV2.post(`${BASE}/${idSolicitud}/${accion}`, toSnakeCase(payload))
   },
 
@@ -237,8 +248,9 @@ export const solicitudesService = {
   },
 
   /**
-   * `PUT /{id}/aprobacion/{nivel}` — aprueba o devuelve un nivel con el cuerpo
-   * canónico `{aprobado, observacion}` (§6). Devuelve la máquina completa
+   * `PUT /{id}/aprobacion/{nivel}` — aprueba o devuelve un nivel. El backend
+   * de RIDA exige **multipart/form-data** (`aprobado`, `observacion` y, en el
+   * nivel `validacion`, el `archivo` del informe). Devuelve la máquina completa
    * posterior a las reglas, igual que el GET.
    */
   async aprobarNivel(
@@ -246,7 +258,13 @@ export const solicitudesService = {
     nivel: NivelAprobacionSolicitud,
     payload: AprobacionRequest
   ): Promise<AprobacionSolicitud> {
-    const { data } = await apiV2.put(`${BASE}/${idSolicitud}/aprobacion/${nivel}`, toSnakeCase(payload))
+    const fd = new FormData()
+    fd.append('aprobado', String(payload.aprobado))
+    if (payload.observacion) fd.append('observacion', payload.observacion)
+    if (payload.archivo) fd.append('archivo', payload.archivo)
+    if (payload.nombreDocumento) fd.append('nombre_documento', payload.nombreDocumento)
+    if (payload.fechaDocumento) fd.append('fecha_documento', payload.fechaDocumento)
+    const { data } = await apiV2.put(`${BASE}/${idSolicitud}/aprobacion/${nivel}`, fd)
     return unwrap<AprobacionSolicitud>(data)
   }
 }

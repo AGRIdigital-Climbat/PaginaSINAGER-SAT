@@ -99,6 +99,12 @@
       </span>
     </div>
 
+    <!-- ===== FLUJO DE APROBACIÓN (7 niveles) ===== -->
+    <section v-if="s" class="sol-flujo">
+      <AprobacionAyudaTimeline v-if="esAyuda" :id-solicitud="id" />
+      <AprobacionSolicitudTimeline v-else :id-solicitud="id" />
+    </section>
+
     <!-- ===== PESTAÑAS DEL EXPEDIENTE ===== -->
     <!-- ===== ARTICULOS DEL MOTOR DE CALCULO (ayuda humanitaria) ===== -->
     <section class="sol-resumen" v-if="s?.idEventoRida">
@@ -263,6 +269,18 @@
                 {{ observaciones.trim().length }}/{{ OBS_MIN }} caracteres mínimo
               </span>
             </div>
+            <div v-if="archivoRequerido" class="mi-field">
+              <label class="mi-field-label" for="sol-archivo-accion">
+                Informe de validación (PDF) <b>*</b>
+              </label>
+              <input
+                id="sol-archivo-accion"
+                type="file"
+                accept="application/pdf"
+                class="input"
+                @change="archivoAccion = ($event.target as HTMLInputElement).files?.[0] ?? null"
+              />
+            </div>
             <p v-if="accionError" class="mi-error">{{ accionError }}</p>
           </div>
           <div class="mi-modal-foot">
@@ -328,11 +346,14 @@ import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import SolicitudDamnificados from '../components/solicitudes/SolicitudDamnificados.vue'
 import SolicitudDocumentosEdan from '../components/solicitudes/SolicitudDocumentosEdan.vue'
 import ProcesoSolicitud from '../components/solicitudes/ProcesoSolicitud.vue'
+import AprobacionSolicitudTimeline from '../components/solicitudes/AprobacionSolicitudTimeline.vue'
+import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
 import ValidacionNecesidades from '../components/solicitudes/ValidacionNecesidades.vue'
 import DeterminacionNecesidades from '../components/ayuda/DeterminacionNecesidades.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
 import {
   accionesDisponibles,
+  esModalidadAyudaHumanitaria,
   codigoSolicitud,
   estadoNiveles,
   etiquetaEtapa,
@@ -444,7 +465,11 @@ const pctAprobaciones = computed(() =>
   niveles.value.length ? Math.round((nivelesAprobados.value / niveles.value.length) * 100) : 0
 )
 
-const acciones = computed(() => accionesDisponibles(etapa.value, auth.idRol))
+const esAyuda = computed(() => esModalidadAyudaHumanitaria(s.value?.idModalidad))
+/** En AH el arranque del flujo se gestiona en su timeline (`POST /iniciar`). */
+const acciones = computed(() =>
+  accionesDisponibles(etapa.value, auth.idRol).filter((a) => !(esAyuda.value && a.key === 'validar'))
+)
 
 
 const puedeEliminar = computed(() => store.esBorrador && puedeGestionarSolicitudes(auth.idRol))
@@ -452,10 +477,16 @@ const puedeEliminar = computed(() => store.esBorrador && puedeGestionarSolicitud
 /* ── transición ── */
 const accionAbierta = ref<AccionDef | null>(null)
 const observaciones = ref('')
+const archivoAccion = ref<File | null>(null)
 const accionError = ref('')
 const obsValido = computed(() => observaciones.value.trim().length >= OBS_MIN)
+const archivoRequerido = computed(
+  () => !!accionAbierta.value?.requiereArchivo && !esAyuda.value
+)
 const puedeConfirmar = computed(
-  () => !accionAbierta.value?.requiereObservaciones || obsValido.value
+  () =>
+    (!accionAbierta.value?.requiereObservaciones || obsValido.value) &&
+    (!archivoRequerido.value || !!archivoAccion.value)
 )
 
 function claseBoton(v: AccionDef['variante']): string {
@@ -469,7 +500,8 @@ function claseBoton(v: AccionDef['variante']): string {
 }
 
 async function ejecutar(a: AccionDef, obs: string | null): Promise<boolean> {
-  return store.transicionar(id.value, a.key as any, obs)
+  if (esAyuda.value && a.key === 'validar') return store.iniciarAprobacionAyuda(id.value)
+  return store.transicionar(id.value, a.key as any, obs, archivoAccion.value)
 }
 
 /**
@@ -478,12 +510,13 @@ async function ejecutar(a: AccionDef, obs: string | null): Promise<boolean> {
  * diálogo. Solo las que exigen motivo (observar, rechazar) abren el modal.
  */
 function pedirAccion(a: AccionDef) {
-  if (!a.requiereObservaciones) {
+  if (!a.requiereObservaciones && !(a.requiereArchivo && !esAyuda.value)) {
     void ejecutar(a, null)
     return
   }
   accionAbierta.value = a
   observaciones.value = ''
+  archivoAccion.value = null
   accionError.value = ''
 }
 
@@ -491,6 +524,7 @@ function cerrarAccion() {
   if (store.transicionando) return
   accionAbierta.value = null
   observaciones.value = ''
+  archivoAccion.value = null
   accionError.value = ''
 }
 

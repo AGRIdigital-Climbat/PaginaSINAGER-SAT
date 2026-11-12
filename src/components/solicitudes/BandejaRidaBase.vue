@@ -156,21 +156,33 @@
           </div>
           <div class="br-modal-body">
             <p class="br-modal-note">{{ notaPendiente }}</p>
-            <label class="br-field-label" for="br-obs">Motivo <b>*</b></label>
-            <textarea
-              id="br-obs"
-              v-model.trim="obs"
-              rows="3"
-              class="input br-textarea"
-              placeholder="Describe el motivo (qué debe corregirse)"
-            ></textarea>
-            <span class="br-help" :class="{ 'br-help--error': obs.length > 0 && !obsValido }">
-              {{ obs.length }}/{{ OBS_MIN }} caracteres mínimo
-            </span>
+            <template v-if="pendiente.tipo === 'visacion' || pendiente.accion?.requiereObservaciones">
+              <label class="br-field-label" for="br-obs">Motivo <b>*</b></label>
+              <textarea
+                id="br-obs"
+                v-model.trim="obs"
+                rows="3"
+                class="input br-textarea"
+                placeholder="Describe el motivo (qué debe corregirse)"
+              ></textarea>
+              <span class="br-help" :class="{ 'br-help--error': obs.length > 0 && !obsValido }">
+                {{ obs.length }}/{{ OBS_MIN }} caracteres mínimo
+              </span>
+            </template>
+            <template v-if="archivoRequerido">
+              <label class="br-field-label" for="br-archivo">Informe de validación (PDF) <b>*</b></label>
+              <input
+                id="br-archivo"
+                type="file"
+                accept="application/pdf"
+                class="input"
+                @change="archivo = ($event.target as HTMLInputElement).files?.[0] ?? null"
+              />
+            </template>
           </div>
           <div class="br-modal-foot">
             <button type="button" class="btn btn-ghost" :disabled="store.transicionando" @click="cerrarPendiente">Cancelar</button>
-            <button type="button" class="btn btn-danger" :disabled="!obsValido || store.transicionando" @click="confirmarPendiente">
+            <button type="button" class="btn btn-danger" :disabled="!puedeConfirmarPendiente || store.transicionando" @click="confirmarPendiente">
               {{ store.transicionando ? 'Procesando…' : 'Confirmar' }}
             </button>
           </div>
@@ -185,14 +197,15 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../../stores/auth'
 import { useSolicitudesStore } from '../../stores/solicitudes'
+import { ayudaHumanitariaService } from '../../api/ayudaHumanitaria'
 import RidaKpiCard from '../rida/RidaKpiCard.vue'
 import {
   accionesDisponibles,
   esMiTurno,
+  esModalidadAyudaHumanitaria,
   estadoNiveles,
   etiquetaEtapa,
   fecha,
-  nivelDeRol,
   tonoEtapa
 } from '../../utils/solicitudes'
 import type { AccionDef, EstadoNivel } from '../../utils/solicitudes'
@@ -222,7 +235,16 @@ type Pendiente =
   | { tipo: 'visacion'; s: Solicitud; nivel: NivelAprobacionSolicitud }
 const pendiente = ref<Pendiente | null>(null)
 const obs = ref('')
+const archivo = ref<File | null>(null)
 const obsValido = computed(() => obs.value.trim().length >= OBS_MIN)
+const archivoRequerido = computed(() => {
+  const p = pendiente.value
+  return p?.tipo === 'transicion' && !!p.accion.requiereArchivo &&
+    !esModalidadAyudaHumanitaria(p.s.idModalidad)
+})
+const puedeConfirmarPendiente = computed(
+  () => (!pendiente.value || obsValido.value) && (!archivoRequerido.value || !!archivo.value)
+)
 
 /* ═══ Carga ═══ */
 async function cargarFilas() {
@@ -258,6 +280,9 @@ function cadena(s: Solicitud) {
   return store.cadenaDe(s.idModalidad)
 }
 function aMiTurno(s: Solicitud): boolean {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    return String(s.etapa).toUpperCase() === 'EN_APROBACION' && [3, 9].includes(rolEfectivo.value)
+  }
   return esMiTurno(s, rolEfectivo.value, cadena(s))
 }
 function accionesDe(s: Solicitud): AccionDef[] {
@@ -267,10 +292,19 @@ function nivelesDe(s: Solicitud): EstadoNivel[] {
   return estadoNiveles(s, rolEfectivo.value, undefined, cadena(s))
 }
 function puedeDevolver(s: Solicitud): boolean {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    return String(s.etapa).toUpperCase() === 'EN_APROBACION' && [3, 9].includes(rolEfectivo.value)
+  }
   return nivelesDe(s).some((n) => n.esSuNivel && n.puedeDevolver)
 }
+/** Nivel propio que espera aprobación (roles con más de un nivel: 9 y 15). */
 function nivelDe(s: Solicitud): NivelAprobacionSolicitud | null {
-  return nivelDeRol(rolEfectivo.value, cadena(s))
+  return nivelesDe(s).find((n) => n.esSuNivel && n.puedeActuar)?.key ?? null
+}
+
+/** Nivel propio que puede devolver en este momento. */
+function nivelDevolver(s: Solicitud): NivelAprobacionSolicitud | null {
+  return nivelesDe(s).find((n) => n.esSuNivel && n.puedeDevolver)?.key ?? null
 }
 
 /* ═══ Secciones por capacidad ═══ */
@@ -296,16 +330,14 @@ const ICONO_OJO =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
 
 const GESTION: SeccionSpec[] = [
-  { key: 'g-borrador', titulo: 'Borradores por enviar', desc: 'Solicitudes creadas que aún no salen a revisión.', etapas: ['BORRADOR'], tone: 'warning', icon: ICONO_RELOJ },
-  { key: 'g-observada', titulo: 'Observadas por corregir', desc: 'Devueltas por la instancia revisora: corrige y reenvía.', etapas: ['OBSERVADA', 'CORREGIDA'], tone: 'warning', icon: ICONO_RELOJ },
-  { key: 'g-resto', titulo: 'En trámite institucional', desc: 'Siguen su curso; sólo seguimiento.', etapas: null, seguimiento: true, tone: 'info', icon: ICONO_OJO }
+  { key: 'g-enviada', titulo: 'Enviadas', desc: 'Ya salieron a validación departamental; sólo seguimiento.', etapas: ['ENVIADA'], tone: 'info', icon: ICONO_OJO },
+  { key: 'g-resto', titulo: 'En trámite institucional', desc: 'Siguen su curso en la cadena de 7 niveles.', etapas: null, seguimiento: true, tone: 'info', icon: ICONO_OJO }
 ]
 
 const REVISION: SeccionSpec[] = [
-  { key: 'r-enviada', titulo: 'Enviadas por revisar', desc: 'Esperan que inicies la revisión.', etapas: ['ENVIADA'], tone: 'warning', icon: ICONO_RELOJ },
-  { key: 'r-revision', titulo: 'En revisión', desc: 'Toma la decisión: validar u observar.', etapas: ['EN_REVISION'], tone: 'warning', icon: ICONO_RELOJ },
-  { key: 'r-validada', titulo: 'Validadas para aprobación', desc: 'Habilita la cadena con «Iniciar aprobaciones».', etapas: ['VALIDADA'], tone: 'info', icon: ICONO_CHECK },
-  { key: 'r-resto', titulo: 'En aprobación y cierre', desc: 'Sigue el resultado de las visaciones.', etapas: null, seguimiento: true, tone: 'info', icon: ICONO_OJO }
+  { key: 'r-enviada', titulo: 'Enviadas por validar', desc: 'Adjunta el informe PDF y valida (o inicia el flujo AH).', etapas: ['ENVIADA'], tone: 'warning', icon: ICONO_RELOJ },
+  { key: 'r-aprobacion', titulo: 'En aprobación', desc: 'Cadena de 7 niveles: aprueba o devuelve tu visación.', etapas: ['EN_APROBACION'], tone: 'warning', icon: ICONO_RELOJ },
+  { key: 'r-resto', titulo: 'Aprobadas y cierre', desc: 'Sigue el resultado de las visaciones.', etapas: null, seguimiento: true, tone: 'info', icon: ICONO_OJO }
 ]
 
 const VISACION: SeccionSpec[] = [
@@ -364,22 +396,47 @@ async function correr(fn: () => Promise<unknown>) {
 }
 
 function ejecutarAccion(s: Solicitud, a: AccionDef) {
-  if (a.requiereObservaciones) {
+  const ayuda = esModalidadAyudaHumanitaria(s.idModalidad)
+  if (a.key === 'validar' && ayuda) {
+    void correr(() => store.iniciarAprobacionAyuda(s.idSolicitud))
+    return
+  }
+  if (a.requiereObservaciones || (a.requiereArchivo && !ayuda)) {
     obs.value = ''
+    archivo.value = null
     pendiente.value = { tipo: 'transicion', s, accion: a }
     return
   }
   void correr(() => store.transicionar(s.idSolicitud, a.key))
 }
 
+/** Nivel AH que espera decisión: el primero no aprobado de la cadena. */
+async function nivelAyudaPendiente(s: Solicitud): Promise<string | null> {
+  const maquina = await ayudaHumanitariaService.obtenerAprobacion(s.idSolicitud)
+  return maquina.cadena.find((n) => maquina.niveles[n]?.estado !== 'aprobado') ?? null
+}
+
 async function aprobar(s: Solicitud) {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    const nivel = await nivelAyudaPendiente(s)
+    if (!nivel) return
+    await correr(() => store.aprobarNivelAyuda(s.idSolicitud, nivel, { aprobado: true }))
+    return
+  }
   const nivel = nivelDe(s)
   if (!nivel) return
   await correr(() => store.aprobarNivel(s.idSolicitud, nivel, { aprobado: true }))
 }
 
-function pedirDevolver(s: Solicitud) {
-  const nivel = nivelDe(s)
+async function pedirDevolver(s: Solicitud) {
+  if (esModalidadAyudaHumanitaria(s.idModalidad)) {
+    const nivel = await nivelAyudaPendiente(s)
+    if (!nivel) return
+    obs.value = ''
+    pendiente.value = { tipo: 'visacion', s, nivel: nivel as NivelAprobacionSolicitud }
+    return
+  }
+  const nivel = nivelDevolver(s)
   if (!nivel) return
   obs.value = ''
   pendiente.value = { tipo: 'visacion', s, nivel }
@@ -404,18 +461,23 @@ const notaPendiente = computed(() => {
 function cerrarPendiente() {
   if (store.transicionando) return
   pendiente.value = null
+  archivo.value = null
 }
 
 async function confirmarPendiente() {
   const p = pendiente.value
-  if (!p || !obsValido.value) return
+  if (!p || !puedeConfirmarPendiente.value) return
   const motivo = obs.value.trim()
+  const ayuda = esModalidadAyudaHumanitaria(p.s.idModalidad)
   if (p.tipo === 'transicion') {
-    await correr(() => store.transicionar(p.s.idSolicitud, p.accion.key, motivo))
+    await correr(() => store.transicionar(p.s.idSolicitud, p.accion.key, motivo, archivo.value))
+  } else if (ayuda) {
+    await correr(() => store.aprobarNivelAyuda(p.s.idSolicitud, p.nivel, { aprobado: false, observacion: motivo }))
   } else {
     await correr(() => store.aprobarNivel(p.s.idSolicitud, p.nivel, { aprobado: false, observacion: motivo }))
   }
   pendiente.value = null
+  archivo.value = null
 }
 
 function abrir(s: Solicitud) {
