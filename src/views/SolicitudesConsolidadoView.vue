@@ -6,15 +6,26 @@
  * El backend no expone `GET /rida/solicitudes/consolidado`, así que el store
  * recorre las solicitudes y suma las necesidades de cada formulario.
  */
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
+import { useUmeeStore } from '../stores/umee'
+import UmeeListView from './UmeeListView.vue'
 import { etiquetaEtapa, fecha } from '../utils/solicitudes'
 
 const store = useSolicitudesStore()
 const auth = useAuthStore()
+const umeeStore = useUmeeStore()
+const route = useRoute()
 const router = useRouter()
+
+const tab = ref<'rida' | 'umee'>((route.query.tab === 'umee') ? 'umee' : 'rida')
+
+watch(() => route.query.tab, (v) => {
+  tab.value = v === 'umee' ? 'umee' : 'rida'
+})
+const umeeExpedientes = ref<any[]>([])
 
 const q = ref('')
 
@@ -41,7 +52,13 @@ async function cargar() {
   await Promise.all([
     store.cargarConsolidado({}),
     store.listar({ limit: 50 }).then(() => {
-      solicitudes.value = store.solicitudes
+      solicitudes.value = store.solicitudes.filter((s: any) => {
+        const nombre = String(s.nombreModalidad || '').toLowerCase()
+        return !nombre.includes('umee') && !nombre.includes('respuesta')
+      })
+    }),
+    umeeStore.listar({ limit: 50 }).then(() => {
+      umeeExpedientes.value = umeeStore.expedientes
     })
   ])
 }
@@ -67,10 +84,16 @@ onMounted(cargar)
       </button>
     </header>
 
-    <div v-if="store.consolidadoParcial" class="sol-aviso">
-      Se consolidaron las primeras solicitudes del alcance. Para el total nacional completo hace falta
-      <code>GET /rida/solicitudes/consolidado</code> en el backend.
+    <div class="sol-tabs">
+      <button type="button" class="sol-tab" :class="{ active: tab === 'rida' }" @click="tab = 'rida'">Solicitudes RIDA</button>
+      <button type="button" class="sol-tab" :class="{ active: tab === 'umee' }" @click="tab = 'umee'">Respuesta inmediata (UMEE)</button>
     </div>
+
+    <template v-if="tab === 'rida'">
+      <div v-if="store.consolidadoParcial" class="sol-aviso">
+        Se consolidaron las primeras solicitudes del alcance. Para el total nacional completo hace falta
+        <code>GET /rida/solicitudes/consolidado</code> en el backend.
+      </div>
 
     <div class="sol-kpis">
       <div class="sol-kpi"><strong>{{ store.consolidadoResumen.articulos }}</strong><span>Artículos</span></div>
@@ -155,6 +178,11 @@ onMounted(cargar)
         </tbody>
       </table>
     </section>
+    </template>
+
+    <template v-else>
+      <UmeeListView />
+    </template>
   </div>
 </template>
 
@@ -163,6 +191,10 @@ onMounted(cargar)
 .sol-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sol-page-head h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--gray-800, #1f2937); }
 .sol-page-sub { margin: 4px 0 0; font-size: 13px; color: var(--gray-500, #6b7280); }
+
+.sol-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.sol-tab { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--gray-200, #e5e7eb); background: #fff; cursor: pointer; font-size: 12.5px; }
+.sol-tab.active { background: var(--gray-100, #f3f4f6); font-weight: 700; }
 
 .sol-aviso {
   padding: 10px 12px; font-size: 12px; background: #fef3c7; color: #92400e; border-radius: 8px;

@@ -225,7 +225,7 @@
     </section>
 
     <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
-    <section v-if="modoAyuda && idSolicitudAyuda" class="rida-ayuda-paneles">
+    <section v-if="modoAyuda && idSolicitudAyuda && fase === 'ayuda-humanitaria'" class="rida-ayuda-paneles">
       <DeterminacionNecesidades
         :key="`necesidades-${timelineKey}`"
         :id-solicitud="idSolicitudAyuda"
@@ -260,6 +260,7 @@
     <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
     <template v-if="!modoAyuda">
     <!-- ═══════ RIDA POR LOCALIDAD ═══════ -->
+    <template v-if="fase !== 'respuesta-inmediata'">
     <div class="rida-seccion" v-if="evento && localidades.length">
       <div class="rida-seccion-texto">
         <h2>RIDA por localidad</h2>
@@ -349,6 +350,7 @@
         </button>
       </article>
     </div>
+    </template>
 
     <EdanPdfPreview
       :visible="exportarModalAbierto"
@@ -911,6 +913,9 @@ const fase = ref<string>('ayuda-humanitaria')
 function onClickFase(idFase: string) {
   fase.value = idFase
   if (idFase === 'ayuda-humanitaria') abrirSubirDocumento()
+  if (idFase === 'respuesta-inmediata') {
+    router.push({ name: 'umee' })
+  }
 }
 
 /* ═══════ Enviar solicitud (Ayuda humanitaria): 2 documentos ═══════ */

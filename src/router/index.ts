@@ -31,6 +31,13 @@ const router = createRouter({
       component: () => import('../views/RegistroUgrView.vue')
     },
     /* ═══════ APLICACIÓN AUTHENTICADA ═══════ */
+    /* DEMO (sin autenticacion) */
+    {
+      path: '/demo/flujo',
+      name: 'demo-flujo',
+      component: () => import('../views/DemoFlujoAprobacionesView.vue')
+    },
+
     {
       path: '/sinagersat',
       component: () => import('../components/layout/AppLayout.vue'),
@@ -271,11 +278,22 @@ const router = createRouter({
           meta: { soloRoles: [9] }
         },
 
-        /* ── Solicitudes de ayuda (RIDA) ── */
+        {
+          path: 'umee/expediente/:id',
+          name: 'umee-expediente-detalle',
+          component: () => import('../views/UmeeExpedienteDetailView.vue'),
+          props: true
+        },
+
         {
           path: 'solicitudes',
           name: 'solicitudes',
           component: () => import('../views/SolicitudesView.vue')
+        },
+        {
+          path: 'umee',
+          name: 'umee',
+          component: () => import('../views/UmeeListView.vue')
         },
         {
           path: 'solicitudes/consolidado',
