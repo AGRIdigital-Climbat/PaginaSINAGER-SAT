@@ -54,23 +54,40 @@
         </div>
         <div class="filtro-group">
           <label>Tipo Evento</label>
-          <select v-model="filtroTipoEvento" class="input">
+          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
             <option :value="null">Todos</option>
             <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
           </select>
         </div>
         <div class="filtro-group">
           <label>Desde</label>
-          <input type="date" v-model="filtroDesde" class="input" />
+          <input type="date" v-model="filtroDesde" class="input" @change="onFechasChange" />
         </div>
         <div class="filtro-group">
           <label>Hasta</label>
-          <input type="date" v-model="filtroHasta" class="input" />
+          <input type="date" v-model="filtroHasta" class="input" @change="onFechasChange" />
         </div>
         <div class="filtros-actions">
           <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
         </div>
       </div>
+    </div>
+
+    <!-- Carga incremental de localidades (páginas de 1000, server-side) -->
+    <div v-if="reportes.totalMapa != null && reportes.totalMapa > 0" class="mapa-carga-bar">
+      <span class="carga-info">
+        Mostrando {{ reportes.mapaSkip }}<template v-if="reportes.totalMapa != null"> de {{ reportes.totalMapa }}</template> localidades
+      </span>
+      <button
+        v-if="reportes.totalMapa != null && reportes.mapaSkip < reportes.totalMapa"
+        type="button"
+        class="btn btn-ghost btn-sm"
+        :disabled="reportes.mapaCargandoMas"
+        @click="cargarMasLocalidades"
+      >
+        <span v-if="reportes.mapaCargandoMas" class="loading-spinner" style="width:12px;height:12px"></span>
+        {{ reportes.mapaCargandoMas ? 'Cargando…' : 'Cargar más' }}
+      </button>
     </div>
 
     <div ref="mapaWrapper" class="mapa-wrapper">
@@ -131,8 +148,9 @@
       <!-- Mapa - SIEMPRE renderizado -->
       <div ref="mapContainer" class="leaflet-map"></div>
 
-      <!-- Estado vacío sobre el mapa -->
-      <div v-if="mapReady && expedientesFiltrados.length === 0" class="empty-state-map">
+      <!-- Estado vacío sobre el mapa: solo cuando YA se cargó (el reset limpia
+           la lista mientras carga y antes parpadeaba un "Sin resultados" falso). -->
+      <div v-if="mapReady && !mapLoading && !cargandoFiltros && !reportes.mapaCargandoMas && expedientesFiltrados.length === 0" class="empty-state-map">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
         <p class="empty-state-title">{{ hayFiltrosMapa ? 'Sin resultados' : 'Sin coordenadas' }}</p>
         <p class="empty-state-text">{{ hayFiltrosMapa ? 'No hay localidades con los filtros seleccionados' : 'No hay reportes con coordenadas GPS para mostrar' }}</p>
@@ -191,10 +209,10 @@
         </button>
       </div>
 
-      <!-- Overlay de carga inicial -->
-      <div v-if="mapLoading" class="map-loading-overlay">
+      <!-- Overlay de carga inicial / obtención de datos al filtrar -->
+      <div v-if="mapLoading || cargandoFiltros" class="map-loading-overlay">
         <div class="loading-spinner" style="width:28px;height:28px"></div>
-        <span>Cargando mapa...</span>
+        <span>{{ mapLoading ? 'Cargando mapa...' : 'Obteniendo datos...' }}</span>
       </div>
     </div>
 
@@ -254,8 +272,8 @@ import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
 import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
-import { fotoUrlV2 } from '../api/edanV2'
-import { API_BASE_URL } from '../api/config'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
+import { rangoUltimoAnio, parseFechaLocal } from '../utils/fechas'
 import { getMunicipiosGeoJson, filtrarGeoJson, type GeoScope } from '../utils/geojsonCache'
 
 const router = useRouter()
@@ -265,6 +283,8 @@ const catalogos = useCatalogosStore()
 
 const mapContainer = ref<HTMLDivElement | null>(null)
 const mapLoading = ref(false)
+/* Feedback al aplicar filtros: overlay "Obteniendo datos..." sobre el mapa. */
+const cargandoFiltros = ref(false)
 const mapReady = ref(false)
 const mapLayer = ref<'street' | 'satellite'>('street')
 const fechaSeleccionada = ref<string | null>(null)
@@ -282,13 +302,17 @@ const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
 const filtroTipoEvento = ref<number | null>(null)
-const filtroDesde = ref('')
-const filtroHasta = ref('')
+/* Rango por defecto visible/pre-marcado: 1 de enero del año actual → hoy.
+ * Se envía al server como `fecha_evento_*` en YYYY-MM-DD (format: date). */
+const rangoDefecto = rangoUltimoAnio()
+const filtroDesde = ref(rangoDefecto.desde)
+const filtroHasta = ref(rangoDefecto.hasta)
 
 const hayFiltrosMapa = computed(() =>
-  !!filtroTipoEvento.value || !!filtroDesde.value || !!filtroHasta.value ||
+  !!filtroTipoEvento.value ||
   !!fechaSeleccionada.value || filtroDepto.value != null ||
-  filtroProv.value != null || filtroMun.value != null
+  filtroProv.value != null || filtroMun.value != null ||
+  filtroDesde.value !== rangoDefecto.desde || filtroHasta.value !== rangoDefecto.hasta
 )
 
 /* Alcance efectivo para los polígonos: unidad mínima = municipio */
@@ -306,6 +330,10 @@ let debounceGeo: ReturnType<typeof setTimeout> | null = null
 
 function paramsFiltrosGeo(): Record<string, unknown> {
   const p: Record<string, unknown> = {}
+  // Alcance por rol (igual que el historial): 1-4 nacional con filtros del
+  // usuario · 5/9 departamento fijo + prov/mun opcionales · 6/7/8 municipio
+  // (el server escopea por token). Rol 7 en el MAPA: TODO su municipio
+  // (sin id_usuario — decisión: el mapa no estrecha a "solo sus datos").
   if (alcanceGeo.value === 'nacional') {
     if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
@@ -315,35 +343,78 @@ function paramsFiltrosGeo(): Record<string, unknown> {
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
     if (filtroMun.value != null) p.id_municipio = filtroMun.value
   }
+  if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
+  // Fechas al servidor (default: 1 enero año actual → hoy), YYYY-MM-DD puro
+  // (el API las declara `format: date`; con hora da 422 y se vacía el mapa).
+  if (filtroDesde.value) p.fecha_evento_desde = filtroDesde.value
+  if (filtroHasta.value) p.fecha_evento_hasta = filtroHasta.value
   return p
 }
 
 async function cargarFiltradas() {
-  await reportes.loadLocalidadesFiltradas(paramsFiltrosGeo())
+  cargandoFiltros.value = true
+  try {
+    fotosYaListado.clear()
+    limpiarIndiceFotos()
+    await reportes.loadLocalidadesMapa(paramsFiltrosGeo(), { reset: true })
+    // SIEMPRE marcar el chip de la FECHA MÁS RECIENTE tras cada recarga
+    // (fechasConReportes está ordenado ascendente → el último es el más nuevo).
+    const fechas = fechasConReportes.value
+    fechaSeleccionada.value = fechas.length ? fechas[fechas.length - 1].key : null
+  } finally {
+    // Los datos ya llegaron: se apaga ANTES del prefetch de fotos para no
+    // tapar el mapa durante la descarga de miniaturas.
+    cargandoFiltros.value = false
+  }
+  await prefetchFotos()
+}
+
+/** "Cargar más": appenda la siguiente página de 1000 localidades y sus fotos. */
+async function cargarMasLocalidades() {
+  await reportes.cargarMasMapa()
+  // Si la selección quedó vacía o ya no existe entre los chips, volver a
+  // marcar la fecha más reciente (no pisar la elección manual del usuario).
+  const fechas = fechasConReportes.value
+  const actual = fechaSeleccionada.value
+  if (!actual || !fechas.some(f => f.key === actual)) {
+    fechaSeleccionada.value = fechas.length ? fechas[fechas.length - 1].key : null
+  }
   await prefetchFotos()
 }
 
 function programarRefetch() {
   if (debounceGeo) clearTimeout(debounceGeo)
+  // Feedback inmediato desde que el usuario aplica el filtro (incluye los
+  // 350 ms del debounce); cargarFiltradas lo apaga al terminar la carga.
+  cargandoFiltros.value = true
   debounceGeo = setTimeout(() => {
     void cargarFiltradas()
   }, 350)
 }
 
+/** Al cambiar cualquier filtro se limpia el chip de fecha: si no, el chip
+ *  viejo (de los datos anteriores) vaciaba el mapa al cambiar de depto. */
+function resetFechaChip() {
+  fechaSeleccionada.value = null
+}
+
 async function onDeptoChange() {
   filtroProv.value = null
   filtroMun.value = null
+  resetFechaChip()
   if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
   programarRefetch()
 }
 
 async function onProvChange() {
   filtroMun.value = null
+  resetFechaChip()
   if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
   programarRefetch()
 }
 
 function onMunChange() {
+  resetFechaChip()
   programarRefetch()
 }
 
@@ -353,9 +424,23 @@ function clearFiltros() {
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
-  filtroDesde.value = ''
-  filtroHasta.value = ''
+  // "Limpiar" vuelve al default (1 enero año actual → hoy).
+  filtroDesde.value = rangoDefecto.desde
+  filtroHasta.value = rangoDefecto.hasta
   fechaSeleccionada.value = null
+  programarRefetch()
+}
+
+function onTipoEventoChange() {
+  resetFechaChip()
+  programarRefetch()
+}
+
+/** Cambiar Desde/Hasta recarga al server (los chips horizontales de fechas
+ *  se derivan de los datos cargados) y limpia el chip activo: si no, el chip
+ *  viejo o el rango sin refetch dejaban el mapa/chips desactualizados. */
+function onFechasChange() {
+  resetFechaChip()
   programarRefetch()
 }
 
@@ -395,7 +480,8 @@ const fechasConReportes = computed(() => {
     const fecha = e.fecha_evento || ''
     if (!fecha) return
     const key = fecha
-    const label = new Date(fecha).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+    // parseFechaLocal: en UTC (new Date directo) la etiqueta salía un día antes.
+    const label = parseFechaLocal(fecha).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
     const existing = mapasPorFecha.get(key) || { count: 0, label, ids: new Set<string>() }
     if (!existing.ids.has(e.id_edan_localidad)) {
       existing.ids.add(e.id_edan_localidad)
@@ -410,10 +496,15 @@ const fechasConReportes = computed(() => {
 
 function matchRangoFecha(e: any): boolean {
   if (!filtroDesde.value && !filtroHasta.value) return true
-  const fe = e.fecha_evento ? new Date(e.fecha_evento).getTime() : 0
+  // Todo en HORA LOCAL: antes `fe` se parseaba en UTC y con "Desde = día X"
+  // el mapa OCULTABA los registros del día X (y el server sí los traía).
+  const fe = e.fecha_evento ? parseFechaLocal(e.fecha_evento).getTime() : 0
   if (!fe) return false
-  if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
-  if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  if (filtroDesde.value && fe < parseFechaLocal(filtroDesde.value).getTime()) return false
+  if (filtroHasta.value) {
+    const [y, m, d] = filtroHasta.value.split('-').map(Number)
+    if (Number.isFinite(y) && fe > new Date(y, (m || 1) - 1, d || 1, 23, 59, 59, 999).getTime()) return false
+  }
   return true
 }
 
@@ -430,7 +521,8 @@ const expedientesFiltrados = computed(() => {
 function getFotoUrl(ruta: string): string {
   if (!ruta) return ''
   if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
-  return fotoCache.get(ruta) || fotoUrlV2(ruta)
+  // Solo blob descargado por v2 (uuid/url_descarga); sin fallback /upload/descargar.
+  return fotoCache.get(ruta) || ''
 }
 
 // Solo URLs listas para <img> sin token (blob cacheado o http/data directo)
@@ -573,9 +665,6 @@ onMounted(async () => {
       await catalogos.fetchProvincias(auth.idDepartamento)
     }
     await cargarFiltradas()
-    if (fechasConReportes.value.length > 0) {
-      fechaSeleccionada.value = fechasConReportes.value[fechasConReportes.value.length - 1].key
-    }
     await nextTick()
     await initMap()
   } catch (e) {
@@ -594,6 +683,7 @@ onBeforeUnmount(() => {
   }
   fotoCache.forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) })
   fotoCache.clear()
+  limpiarFotoCache()
   window.removeEventListener('keydown', onEscKey)
 })
 
@@ -636,50 +726,107 @@ function setMapLayer(layer: 'street' | 'satellite') {
   mapLayer.value = layer
 }
 
+/* ══════════════ FOTOS v2 (solo uuid/url_descarga; sin fallback v1) ══════════════
+   1) Listado geo-scopado de GET /edan/fotografias (1 página de 1000, SIN
+      fechas: la foto puede ser posterior al evento) → índices ruta/uuid.
+   2) Localidades no cubiertas → listado por id_edan_localidad (una vez c/u).
+   3) Blobs descargados con caché + cola de 6 (descargarFotoBlob). */
+const fotoUrlPorRuta = new Map<string, string>()
+const fotoUrlPorUuid = new Map<string, string>()
+const fotoUrlPorUuidRegistro = new Map<string, string[]>()
+const fotosYaListado = new Set<string>()
+
+function limpiarIndiceFotos() {
+  fotoUrlPorRuta.clear()
+  fotoUrlPorUuid.clear()
+  fotoUrlPorUuidRegistro.clear()
+}
+
+function alcanceFotosParams(): Record<string, any> {
+  const p: Record<string, any> = {}
+  // /edan/fotografias acepta id_municipio/id_usuario (NO id_departamento).
+  if (alcanceGeo.value === 'municipio' && auth.idMunicipio) p.id_municipio = auth.idMunicipio
+  return p
+}
+
+function indexarFotos(items: any[]) {
+  items.forEach((f: any) => {
+    const url = urlDescargaFoto(f)
+    if (!url) return
+    const ruta = String(f.rutaArchivo ?? '')
+    if (ruta && !fotoUrlPorRuta.has(ruta)) fotoUrlPorRuta.set(ruta, url)
+    const uuid = String(f.uuidFotografia ?? '')
+    if (uuid && !fotoUrlPorUuid.has(uuid)) fotoUrlPorUuid.set(uuid, url)
+    const reg = String(f.uuidRegistro ?? '')
+    if (reg) {
+      const arr = fotoUrlPorUuidRegistro.get(reg) ?? []
+      arr.push(url)
+      fotoUrlPorUuidRegistro.set(reg, arr)
+    }
+  })
+}
+
+/** Cola simple: a lo sumo `max` tareas en paralelo. */
+async function conCola<T>(arr: T[], fn: (t: T) => Promise<void>, max = 6) {
+  let i = 0
+  const workers = Array.from({ length: Math.min(max, arr.length || 1) }, async () => {
+    while (i < arr.length) {
+      const idx = i++
+      await fn(arr[idx])
+    }
+  })
+  await Promise.all(workers)
+}
+
 async function prefetchFotos() {
-  const rutas = new Set<string>()
+  // 1) Listado geo-scopado inicial. Rol 5/9: /edan/fotografias no tiene
+  //    id_departamento → se resuelve por localidad (paso 2).
+  if (alcanceGeo.value !== 'departamento') {
+    try {
+      const { items } = await listarFotos(alcanceFotosParams(), 0, 1000)
+      indexarFotos(items)
+    } catch { /* lo faltante lo cubre el lazy por localidad */ }
+  }
+
+  // 2) Pares ruta → (uuid de foto, fila dueña, localidad) de los expedientes
+  interface FotoRef { ruta: string; idLocalidad: string; uuid: string | null; uuidRegistro: string | null }
+  const pares: FotoRef[] = []
   expedientes.value.forEach(e => {
     e.secciones.forEach((s: any) => {
       s.items.forEach((it: any) => {
-        if (it.fotografia) rutas.add(it.fotografia)
-        it.fotos.forEach((r: string) => rutas.add(r))
+        const idL = `${e.id_edan_localidad}`
+        const uuidReg = it.uuidRegistro ?? null
+        if (it.fotografia) pares.push({ ruta: it.fotografia, idLocalidad: idL, uuid: null, uuidRegistro: uuidReg })
+        it.fotos.forEach((r: string, i: number) => {
+          pares.push({ ruta: r, idLocalidad: idL, uuid: it.fotoUuids?.[i] ?? null, uuidRegistro: uuidReg })
+        })
       })
     })
   })
 
-  const token = localStorage.getItem('rea_token')
-  const V1_FOTOS = `${API_BASE_URL}/upload/descargar`
-  const fetchOne = async (ruta: string) => {
-    if (fotoCache.has(ruta)) return
-    try {
-      if (ruta.startsWith('data:')) { fotoCache.set(ruta, ruta); return }
-      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
-      if (ruta.startsWith('http')) {
-        // URL absoluta: intentar con token (puede requerir auth) y fallar a acceso directo
-        try {
-          const resp = await fetch(ruta, { headers })
-          if (resp.ok) { fotoCache.set(ruta, URL.createObjectURL(await resp.blob())); return }
-        } catch { /* acceso directo */ }
-        fotoCache.set(ruta, ruta)
-        return
-      }
-      const urls = [fotoUrlV2(ruta), `${V1_FOTOS}/${encodeURIComponent(ruta)}`]
-      for (const url of urls) {
-        try {
-          const resp = await fetch(url, { headers })
-          if (!resp.ok) throw new Error(`${resp.status}`)
-          const blobUrl = URL.createObjectURL(await resp.blob())
-          fotoCache.set(ruta, blobUrl)
-          return
-        } catch { /* intentar siguiente */ }
-      }
-      fotoCache.set(ruta, '')
-    } catch {
-      fotoCache.set(ruta, '')
+  const resolverUrl = (p: FotoRef): string =>
+    fotoUrlPorRuta.get(p.ruta) ||
+    (p.uuid ? fotoUrlPorUuid.get(p.uuid) || '' : '') ||
+    (p.uuidRegistro ? (fotoUrlPorUuidRegistro.get(p.uuidRegistro) || [''])[0] : '') || ''
+
+  const fetchOne = async (p: FotoRef) => {
+    if (fotoCache.has(p.ruta)) return
+    if (p.ruta.startsWith('data:') || p.ruta.startsWith('http')) return
+    let url = resolverUrl(p)
+    if (!url && !fotosYaListado.has(p.idLocalidad)) {
+      fotosYaListado.add(p.idLocalidad)
+      try {
+        const { items } = await listarFotos({ id_edan_localidad: p.idLocalidad }, 0, 500)
+        indexarFotos(items)
+        url = resolverUrl(p)
+      } catch { /* sin foto */ }
     }
+    if (!url) { fotoCache.set(p.ruta, ''); return }
+    const blobUrl = await descargarFotoBlob(url)
+    fotoCache.set(p.ruta, blobUrl || '')
   }
 
-  await Promise.allSettled(Array.from(rutas).map(fetchOne))
+  await conCola(pares, fetchOne, 6)
   fotoCacheReady.value++
 }
 
@@ -1126,7 +1273,8 @@ function fitMapBounds() {
 
 function formatDate(d: string) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  // parseFechaLocal: `YYYY-MM-DD` → hora local (en UTC mostraba el día antes).
+  return parseFechaLocal(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 async function loadGeoJson(L: any, map: any) {
@@ -1236,6 +1384,23 @@ function poligonosFitBounds() {
   .filtros-row { flex-direction: column; }
   .filtro-group { min-width: 100%; }
 }
+
+/* ═══════ CARGA INCREMENTAL (páginas de 1000) ═══════ */
+.mapa-carga-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: -6px 0 10px;
+  padding: 6px 12px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+.mapa-carga-bar .carga-info { font-size: 12px; color: var(--gray-500); }
+.mapa-carga-bar .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .mapa-wrapper {
   position: relative;
@@ -1394,7 +1559,22 @@ function poligonosFitBounds() {
   gap: 7px;
   flex-shrink: 0;
 }
-.chip-date { font-weight: 600; }
+/* Chip ACTIVO: marcado bien visible (relleno sólido + sombra + escala). */
+.map-date-filter .btn-date-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-weight: 800;
+  transform: scale(1.07);
+  box-shadow: 0 3px 12px rgba(59, 130, 246, 0.5);
+  outline: 2px solid rgba(59, 130, 246, 0.35);
+  outline-offset: 1px;
+}
+.map-date-filter .btn-date-chip.active .chip-count {
+  background: #fff;
+  color: var(--primary);
+}
+.chip-date { font-weight: 700; }
 .chip-count {
   width: 20px;
   height: 20px;

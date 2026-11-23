@@ -7,6 +7,7 @@ import { mergeScopeParams } from '../utils/scope'
 import { edanV2Service } from '../api/edanV2'
 import { getEstadoCounts, ESTADO_FILTRO_MAP } from '../utils/estados'
 import { normalizarLocalidadDocumento } from '../utils/edanGrupos'
+import { fechaEdanBruta } from '../utils/fechas'
 
 export const useReportesStore = defineStore('reportes', () => {
   const reportes = ref<ReporteResumen[]>([])
@@ -19,6 +20,12 @@ const isSyncing = ref(false)
   const error = ref<string | null>(null)
   const filtroEstado = ref<ReporteEstadoFiltro>('todos')
   const searchQuery = ref('')
+
+  /* ── Paginación server-side (GET /edan/localidades/filtrar con skip/limit) ── */
+  const pagina = ref(1)
+  const porPagina = ref(25)
+  /** Total real del filtro (envelope `total`); `null` = el server no lo trajo. */
+  const totalServidor = ref<number | null>(null)
 
   const totalReportes = computed(() => reportes.value.length)
   const totalAllReportes = computed(() => allReportes.value.length)
@@ -228,6 +235,12 @@ const isSyncing = ref(false)
         }
         const fotos = (item.fotos || []).map((f: any) => f.ruta || f).filter(Boolean)
         const fotografia = item.fotografia || null
+        // UUIDs de las fotos (mismo orden que `fotos`) + uuid de la fila dueña:
+        // permiten descargar por /edan/fotografias/{uuid}/descargar (v2).
+        const fotoUuids = (item.fotos || [])
+          .map((f: any) => f?.uuidFotografia || f?.uuid_fotografia || null)
+          .filter(Boolean)
+        const uuidRegistro = item.uuidRegistro || item.uuid_registro || null
         total_fotos += fotos.length + (fotografia ? 1 : 0)
         expItems.push({
           itemKey: `${section}|${idx}`,
@@ -236,6 +249,8 @@ const isSyncing = ref(false)
           fotoCount: fotos.length + (fotografia ? 1 : 0),
           datos: seccionDatos(section, item),
           fotos,
+          fotoUuids,
+          uuidRegistro,
           fotografia
         })
       })
@@ -287,7 +302,7 @@ const isSyncing = ref(false)
       id_reporte: Number(doc.id_reporte || doc.id_edan_localidad || doc.idEdanLocalidad || doc.id_localidad || 0),
       id_usuario: doc.idUsuario || doc.id_usuario || null,
       comunidad: doc.comunidad || doc.localidad || doc.nombre || '',
-      fecha_reporte: doc.fecha_reporte || doc.fechaModificacion || doc.fechaLlenado || doc.fechaEvento || '',
+      fecha_reporte: doc.fecha_reporte || fechaEdanBruta(doc),
       fecha_evento: doc.fechaEvento || doc.fecha_evento || '',
       id_tipo_evento: doc.idTipoEvento || doc.id_tipo_evento || null,
       tipo_evento: doc.tipo_evento || doc.tipoEvento || undefined,
@@ -299,24 +314,103 @@ const isSyncing = ref(false)
 
 
   /**
-   * Carga el historial desde `GET /edan/localidades/filtrar` (v2). La API ya
-   * escopea por rol (nacional/departamento/municipio) según la autenticación;
-   * los filtros geo/tipo-evento se pasan como parámetros y el resto
-   * (fecha del evento, estado, búsqueda) se aplica en el componente.
+   * Carga una PÁGINA del historial desde `GET /edan/localidades/filtrar` (v2)
+   * con paginación server-side (`skip`/`limit`) y `total` real del filtro.
+   * La API ya escopea por rol (nacional/departamento/municipio); el rol 7
+   * se estrecha a sus propios datos con `id_usuario` (alcancePropioParams).
+   * Los filtros de fecha van al servidor (`fecha_evento_desde/hasta`).
    */
-  async function loadLocalidadesFiltradas(params: Record<string, unknown> = {}) {
+  let ultimosParamsFiltrar: Record<string, unknown> = {}
+  async function loadLocalidadesFiltradas(
+    params: Record<string, unknown> = {},
+    opts: { resetPagina?: boolean } = {}
+  ) {
+    if (opts.resetPagina && pagina.value !== 1) pagina.value = 1
+    ultimosParamsFiltrar = { ...params }
     isLoading.value = true
     error.value = null
     try {
       // El alcance por rol manda: los params del componente solo pueden
       // restringirlo, nunca ampliarlo (un null/undefined no puede borrar el scope).
-      const localidades = await edanLocalidadesService.getFiltradasPaginado(mergeScopeParams(params))
-      reportes.value = localidades.map(localidadToReporte)
+      const skip = (pagina.value - 1) * porPagina.value
+      const { items, total } = await edanLocalidadesService.getFiltradasServer(
+        mergeScopeParams(params),
+        skip,
+        porPagina.value
+      )
+      reportes.value = items.map(localidadToReporte)
+      totalServidor.value = total
+      // Tras un borrado la página puede quedar vacía: retrocede una página.
+      if (!items.length && pagina.value > 1) {
+        pagina.value -= 1
+        return loadLocalidadesFiltradas(params)
+      }
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al cargar localidades'
     } finally {
       isLoading.value = false
     }
+  }
+
+  /** Navega a una página del listado server-side (recarga con los últimos params). */
+  function irPagina(p: number) {
+    if (p < 1 || p === pagina.value) return
+    pagina.value = p
+    loadLocalidadesFiltradas(ultimosParamsFiltrar)
+  }
+
+  /** Cambia el tamaño de página y vuelve a la primera. */
+  function setPorPagina(n: number) {
+    const v = Number(n) || 25
+    if (v === porPagina.value) return
+    porPagina.value = v
+    pagina.value = 1
+    loadLocalidadesFiltradas(ultimosParamsFiltrar)
+  }
+
+  /* ── MAPA: loader dedicado (páginas de 1000, "cargar más", sin tope duro) ──
+   * Independiente de la paginación del historial: el mapa acumula páginas de
+   * 1000 (`limit` máximo de la API) y el usuario pide más con `cargarMasMapa`. */
+  const totalMapa = ref<number | null>(null)
+  const mapaSkip = ref(0)
+  const mapaCargandoMas = ref(false)
+  const MAPA_PAGE = 1000
+  let ultimosParamsMapa: Record<string, unknown> = {}
+
+  /** Carga (reset) o appenda la siguiente página de localidades del mapa. */
+  async function loadLocalidadesMapa(
+    params: Record<string, unknown> = {},
+    opts: { reset?: boolean } = {}
+  ) {
+    ultimosParamsMapa = { ...params }
+    if (opts.reset) {
+      mapaSkip.value = 0
+      reportes.value = []
+      totalMapa.value = null
+    }
+    mapaCargandoMas.value = true
+    error.value = null
+    try {
+      const { items, total } = await edanLocalidadesService.getFiltradasServer(
+        mergeScopeParams(params),
+        mapaSkip.value,
+        MAPA_PAGE
+      )
+      const docs = items.map(localidadToReporte)
+      reportes.value = opts.reset ? docs : [...reportes.value, ...docs]
+      totalMapa.value = total
+      mapaSkip.value += items.length
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al cargar localidades del mapa'
+    } finally {
+      mapaCargandoMas.value = false
+    }
+  }
+
+  /** "Cargar más": appenda la siguiente página de 1000 con los últimos params. */
+  function cargarMasMapa() {
+    if (mapaCargandoMas.value) return
+    return loadLocalidadesMapa(ultimosParamsMapa)
   }
 
   async function loadReportes() {
@@ -409,6 +503,10 @@ const isSyncing = ref(false)
     try {
       await edanLocalidadesService.deleteLocalidad(idLocalidad)
       reportes.value = reportes.value.filter(r => r.id_reporte !== idLocalidad)
+      // Tras el borrado se recarga la página actual para refrescar el total.
+      if (Object.keys(ultimosParamsFiltrar).length) {
+        await loadLocalidadesFiltradas(ultimosParamsFiltrar)
+      }
       return true
     } catch (e: any) {
       error.value = e.response?.data?.detail || 'Error al eliminar la localidad'
@@ -463,7 +561,9 @@ const isSyncing = ref(false)
 
   return {
     reportes, allReportes, isLoading, isLoadingAll, isSyncing, lastSyncTime, syncMessage, error, filtroEstado, searchQuery,
+    pagina, porPagina, totalServidor, totalMapa, mapaSkip, mapaCargandoMas,
     totalReportes, totalAllReportes, isMunicipalUser, reportesFiltrados, reportesPorEstado, allReportesFiltrados, allReportesPorEstado, mapMarkers, mapExpedientes, SECCIONES_META,
-    loadReportes, loadReportesV2, loadLocalidadesFiltradas, loadAllReportes, deleteLocalidad, actualizarLocalidad, syncAll, setFiltro, setSearch, localidadToReporte
+    loadReportes, loadReportesV2, loadLocalidadesFiltradas, loadLocalidadesMapa, cargarMasMapa, loadAllReportes, deleteLocalidad, actualizarLocalidad, syncAll, setFiltro, setSearch, localidadToReporte,
+    irPagina, setPorPagina
   }
 })

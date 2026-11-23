@@ -121,17 +121,48 @@
     <div class="ri-grid ri-grid--familiar">
       <div class="input-group">
         <label>Parentesco</label>
-        <select v-model="form.idParentesco" class="input">
+        <!--
+          "Jefe/a de hogar" no se ofrece como elección libre: se deriva del rol.
+          Si el valor actual es ese parentesco (la persona es jefe/a) se muestra
+          igual para no ocultar el dato, pero queda fijo.
+        -->
+        <select
+          v-model="form.idParentesco"
+          class="input"
+          :disabled="jefeBloqueado || form.esJefe"
+          :title="form.esJefe ? 'El parentesco del jefe/a se asigna con el rol' : undefined"
+        >
           <option :value="null">Seleccionar</option>
-          <option v-for="p in parentescos" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+          <option v-for="p in parentescosVisibles" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+          <option v-if="parentescoJefeVisible" :value="idJefeCat">{{ nombreParentescoJefe }}</option>
         </select>
-        <span class="ri-slot"></span>
+        <span class="ri-slot">
+          <span v-if="jefeBloqueado" class="ri-hint--info">
+            Fijado en <b>Jefe/a de hogar</b> por el rol de este hogar.
+          </span>
+          <span v-else-if="form.esJefe" class="ri-hint--info">
+            Fijado en <b>Jefe/a de hogar</b> por el rol; desactívalo para elegir otro parentesco.
+          </span>
+        </span>
       </div>
       <div class="ri-rol">
         <label>Rol en la familia</label>
+        <!--
+          Paso 2 del modal: el rol ya está dado, así que se muestra como
+          etiqueta fija en vez de un control (evita duplicar lo mismo que
+          acaba de fijar el parentesco).
+        -->
+        <div v-if="jefeBloqueado" class="ri-rol-fijo">
+          <span class="ri-rol-fijo-icon" v-html="ICON_JEFE"></span>
+          <span class="ri-rol-fijo-label">Jefe/a de familia</span>
+          <span class="ri-rol-fijo-check" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
         <RidaToggleCard
+          v-else
           v-model="form.esJefe"
-          :disabled="jefeBloqueado || (jefeYaRegistrado && !form.esJefe)"
+          :disabled="jefeYaRegistrado && !form.esJefe"
           label="Jefe/a de familia"
           :icon="ICON_JEFE"
         />
@@ -140,6 +171,7 @@
             Ya existe un jefe/a registrado en esta familia.
           </span>
           <span v-else-if="jefeBloqueado" class="ri-hint--info">Se asignará como jefe/a de este hogar.</span>
+          <span v-else-if="form.esJefe" class="ri-hint--info">Será el jefe/a de este hogar.</span>
         </span>
       </div>
     </div>
@@ -155,13 +187,13 @@
       <RidaToggleCard v-if="esFemenino" v-model="flags.gestante" label="Gestante" :icon="ICON_GESTANTE">
         <div class="input-group">
           <label>Semanas de gestación</label>
-          <input v-model.number="form.gestanteSemanas" type="number" min="1" max="42" class="input" placeholder="1 - 42" />
+          <input v-model.number="form.gestanteSemanas" type="number" min="0" max="45" class="input" placeholder="0 - 45" />
         </div>
       </RidaToggleCard>
       <RidaToggleCard v-if="esFemenino" v-model="flags.lactante" label="Lactante" :icon="ICON_LACTANTE">
         <div class="input-group">
           <label>Meses de lactancia</label>
-          <input v-model.number="form.lactanteMeses" type="number" min="0" max="60" class="input" placeholder="0 - 60" />
+          <input v-model.number="form.lactanteMeses" type="number" min="0" max="36" class="input" placeholder="0 - 36" />
         </div>
       </RidaToggleCard>
       <RidaToggleCard v-model="flags.discapacidad" label="Discapacidad" :icon="ICON_DISCAPACIDAD">
@@ -190,7 +222,7 @@ import type {
   TipoDocumento
 } from '../../types/rida'
 import { ridaService } from '../../api/rida'
-import { calcularEdad, TIPO_DOCUMENTO_OPCIONES, validarIntegrante } from '../../utils/rida'
+import { calcularEdad, idParentescoJefe, TIPO_DOCUMENTO_OPCIONES, validarIntegrante } from '../../utils/rida'
 import RidaSegmented from './RidaSegmented.vue'
 import RidaToggleCard from './RidaToggleCard.vue'
 
@@ -272,6 +304,41 @@ const buscandoPersona = ref(false)
 const esFemenino = computed(() => form.sexo === 'F')
 const edad = computed(() => calcularEdad(form.fechaNacimiento))
 
+/* ---------------------------------------------------------------------------
+ * Jefatura ↔ parentesco: el toggle `esJefe` es la única fuente de verdad y el
+ * parentesco "Jefe/a de hogar" se deriva de él (nunca se elige libremente).
+ * ------------------------------------------------------------------------- */
+
+/** Id del parentesco "Jefe/a de hogar" del catálogo vigente (null si no está). */
+const idJefeCat = computed(() => idParentescoJefe(props.parentescos))
+
+/** Opciones del select sin el parentesco de jefe. */
+const parentescosVisibles = computed(() =>
+  props.parentescos.filter((p) => p.id !== idJefeCat.value)
+)
+
+/** Se muestra la opción de jefe solo si el valor actual ya es ese parentesco. */
+const parentescoJefeVisible = computed(
+  () => idJefeCat.value != null && form.idParentesco === idJefeCat.value
+)
+
+const nombreParentescoJefe = computed(
+  () => props.parentescos.find((p) => p.id === idJefeCat.value)?.nombre || 'Jefe/a de hogar'
+)
+
+/** Ajusta el parentesco para que nunca contradiga el rol. */
+function normalizarParentesco() {
+  const idJefe = idJefeCat.value
+  if (idJefe == null) return
+  if (form.esJefe) {
+    form.idParentesco = idJefe
+  } else if (form.idParentesco === idJefe) {
+    form.idParentesco = null
+  }
+}
+
+watch(() => form.esJefe, () => normalizarParentesco())
+
 watch(
   () => form.sexo,
   (s) => {
@@ -305,6 +372,8 @@ function reset(i: Integrante | null) {
   flags.gestante = i?.gestanteSemanas != null
   flags.lactante = i?.lactanteMeses != null
   flags.discapacidad = i?.idDiscapacidad != null
+  /* El rol manda: alineamos el parentesco cargado con la jefatura. */
+  normalizarParentesco()
   limpiarErrores()
   limpiarBusqueda()
 }
@@ -360,7 +429,7 @@ onMounted(() => {
 })
 
 function validarCampo(campo: string) {
-  const v = validarIntegrante(buildPayload())
+  const v = validarIntegrante(buildPayload(), idJefeCat.value)
   delete fieldErrors[campo]
   const msg = v.errores.find((e) => {
     const t = e.toLowerCase()
@@ -374,6 +443,15 @@ function validarCampo(campo: string) {
 }
 
 function buildPayload(): IntegranteCreate {
+  const esJefe = props.jefeBloqueado ? true : !!form.esJefe
+  /* Nunca se envía una mezcla contradictoria: el parentesco sigue al rol. */
+  const idJefe = idJefeCat.value
+  const idParentesco =
+    idJefe != null && (esJefe || form.idParentesco === idJefe)
+      ? esJefe
+        ? idJefe
+        : null
+      : form.idParentesco ?? null
   return {
     nombre: String(form.nombre || '').trim(),
     apellido: String(form.apellido || '').trim(),
@@ -382,8 +460,8 @@ function buildPayload(): IntegranteCreate {
     sexo: form.sexo || null,
     fechaNacimiento: form.fechaNacimiento || null,
     telefono: form.telefono || null,
-    idParentesco: form.idParentesco ?? null,
-    esJefe: props.jefeBloqueado ? true : !!form.esJefe,
+    idParentesco,
+    esJefe,
     gestanteSemanas: flags.gestante && form.sexo === 'F' ? form.gestanteSemanas ?? null : null,
     lactanteMeses: flags.lactante ? form.lactanteMeses ?? null : null,
     idDiscapacidad: flags.discapacidad ? form.idDiscapacidad ?? null : null
@@ -392,7 +470,7 @@ function buildPayload(): IntegranteCreate {
 
 function onSubmit() {
   const payload = buildPayload()
-  const v = validarIntegrante(payload)
+  const v = validarIntegrante(payload, idJefeCat.value)
   limpiarErrores()
   if (!v.valido) {
     v.errores.forEach((e) => {
@@ -625,6 +703,44 @@ defineExpose({ submit: onSubmit })
 .ri-rol :deep(.rtoggle-head) {
   padding: 10px 14px;
   min-height: 40px;
+}
+/* Etiqueta estática del rol (paso 2 del modal): sin control redundante. */
+.ri-rol-fijo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  min-height: 40px;
+  border: 1.5px solid var(--rida-accent);
+  border-radius: var(--radius-md);
+  background: var(--rida-light);
+}
+.ri-rol-fijo-icon {
+  display: inline-flex;
+  color: var(--rida-accent);
+  line-height: 0;
+}
+.ri-rol-fijo-icon :deep(svg) {
+  width: 18px;
+  height: 18px;
+}
+.ri-rol-fijo-label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--rida-dark);
+}
+.ri-rol-fijo-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--rida-accent);
+  border: 1.5px solid var(--rida-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--white);
+  flex-shrink: 0;
 }
 .ri-warn {
   color: var(--warning);

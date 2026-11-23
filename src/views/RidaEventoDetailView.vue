@@ -148,34 +148,15 @@
       </div>
     </section>
 
-    <!-- ═══════ FOTOGRAMA DEL EVENTO (fotos del EDAN vinculado) ═══════ -->
-    <section v-if="modoAyuda && evento" class="rida-fotograma">
-      <div class="fotograma-head">
-        <div class="fotograma-titulos">
-          <h2>Fotograma del evento</h2>
-          <p>Evidencia fotográfica capturada en el EDAN del municipio.</p>
-        </div>
-        <span class="rida-count-badge">{{ fotos.length }}</span>
-      </div>
-
-      <div v-if="fotosCargando" class="rida-docs-cargando">
-        <div class="loading-spinner" style="width:24px;height:24px"></div>
-        <span>Cargando fotografías…</span>
-      </div>
-      <div v-else-if="fotosError" class="rida-docs-vacia">
-        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-        <p>{{ fotosError }}</p>
-      </div>
-      <div v-else class="fotograma-grid">
-        <figure v-for="(f, i) in fotos" :key="f.id" class="fotograma-item" @click="verFoto(i)">
-          <img :src="f.url" :alt="f.detalle || f.seccion" loading="lazy" />
-          <figcaption>
-            <strong>{{ f.seccion }}</strong>
-            <span>{{ f.localidad || '—' }}{{ f.detalle ? ` · ${f.detalle}` : '' }}</span>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
+    <!-- ═══════ FOTOGRAMA DEL EVENTO (fotos del EDAN vinculado — componente compartido) ═══════ -->
+    <FotogramaEvidencia
+      v-if="evento"
+      :fotos="fotos"
+      :cargando="fotosCargando"
+      :error="fotosError"
+      titulo="Fotograma del evento"
+      subtitulo="Evidencia fotográfica capturada en el EDAN del municipio."
+    />
 
     <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
     <section v-if="modoAyuda" class="rida-ayuda-motor">
@@ -534,20 +515,6 @@
       </div>
     </div>
 
-    <!-- ═══════ Visor de fotografías del evento ═══════ -->
-    <Teleport to="body">
-      <div v-if="fotoActiva !== null && fotos[fotoActiva]" class="fotograma-visor" @click.self="fotoActiva = null">
-        <button type="button" class="visor-nav visor-nav--prev" aria-label="Anterior" @click.stop="fotoAnterior">‹</button>
-        <img class="visor-img" :src="fotos[fotoActiva].url" :alt="fotos[fotoActiva].detalle || fotos[fotoActiva].seccion" />
-        <button type="button" class="visor-nav visor-nav--next" aria-label="Siguiente" @click.stop="fotoSiguiente">›</button>
-        <div class="visor-info">
-          {{ fotoActiva + 1 }} / {{ fotos.length }} — {{ fotos[fotoActiva].seccion }} · {{ fotos[fotoActiva].localidad || '—' }}
-        </div>
-        <button type="button" class="visor-x" aria-label="Cerrar" @click="fotoActiva = null">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-    </Teleport>
   </div>
 </template>
 
@@ -558,6 +525,7 @@ import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
+import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { claveEstadoFormulario } from '../utils/rida'
 import { repositorioService, parseResultadoFirma, soloEdan, type RepositorioDoc } from '../api/repositorio'
 import { formatearFechaFirma, firmaDigitalService } from '../api/firmaDigital'
@@ -577,8 +545,8 @@ import type { NivelAprobacionAyuda } from '../types/ayudaHumanitaria'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
 import { puedeGestionarSolicitudes } from '../utils/solicitudes'
-import { edanLocalidadesService } from '../api/edanLocalidades'
-import { apiV2 } from '../api/config'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
+import { referenciaFoto } from '../utils/fotoItems'
 
 const route = useRoute()
 const router = useRouter()
@@ -1311,57 +1279,25 @@ function cerrarPdfVer() {
 }
 
 /* ═══════ Fotograma del evento (fotos del EDAN vinculado) ═══════
- * El RIDA no guarda fotos propias: se leen del EDAN del que nace. Ruta:
- * evento RIDA → localidades (`idEdanLocalidad`) → secciones de impacto con
- * foto (`/edan/localidades/{id}/{slug}?con_foto=true`) → `fotografia`/`fotos`.
- * Cada imagen se descarga como blob autenticado y se expone por object URL.
+ * El RIDA no guarda fotos propias: se leen del EDAN del que nace usando la
+ * API v2 uuid-first (`GET /edan/fotografias?id_edan_localidad=id|uuid`) y
+ * los bytes se bajan con la cola/caché de api/fotosEdan. La sección y el
+ * grupo de impacto se derivan del `tipo_entidad` de cada foto
+ * (utils/fotoItems → referenciaFoto). Solo lectura.
  */
-const SECTION_FOTOS: Array<{ slug: string; label: string }> = [
-  { slug: 'salud-establecimientos', label: 'Salud' },
-  { slug: 'danos-viales', label: 'Vías y puentes' },
-  { slug: 'danos-infra-publica', label: 'Infraestructura pública' },
-  { slug: 'servicios-basicos', label: 'Servicios básicos' },
-  { slug: 'unidades-educativas', label: 'Educación' },
-  { slug: 'danos-vivienda', label: 'Viviendas' },
-  { slug: 'danos-agricultura', label: 'Agricultura' },
-  { slug: 'danos-pecuarios', label: 'Pecuarios' },
-  { slug: 'infra-productiva', label: 'Infraestructura productiva' }
-]
-
 interface FotoEvento {
   id: string
   url: string
   localidad: string
   seccion: string
+  grupo: string
   detalle: string
 }
 
 const fotos = ref<FotoEvento[]>([])
 const fotosCargando = ref(false)
 const fotosError = ref('')
-const fotoActiva = ref<number | null>(null)
-const objetoUrls = new Set<string>()
 let fotogramaFirma = ''
-
-function detalleFoto(it: any): string {
-  const v = it?.observaciones ?? it?.descripcion ?? it?.nombreEstablecimiento ?? it?.tramo ?? it?.tipo ?? ''
-  if (v && typeof v === 'object') return String(v.nombre ?? v.descripcion ?? '')
-  return String(v ?? '')
-}
-
-async function resolverFoto(ruta: string): Promise<string> {
-  if (!ruta) return ''
-  if (ruta.startsWith('data:')) return ruta
-  try {
-    const url = ruta.startsWith('http') ? ruta : `/upload/descargar/${encodeURIComponent(ruta)}`
-    const resp = await apiV2.get(url, { responseType: 'blob' })
-    const objectUrl = URL.createObjectURL(resp.data as Blob)
-    objetoUrls.add(objectUrl)
-    return objectUrl
-  } catch {
-    return ruta.startsWith('http') ? ruta : ''
-  }
-}
 
 async function cargarFotograma() {
   const idEv = evento.value?.idEventoRida
@@ -1369,48 +1305,38 @@ async function cargarFotograma() {
   fotosCargando.value = true
   fotosError.value = ''
   fotos.value = []
-  fotoActiva.value = null
   try {
     const locs = localidades.value.filter((l) => l.idEdanLocalidad != null)
     if (!locs.length) {
       fotosError.value = 'El evento no está vinculado a ninguna localidad del EDAN.'
       return
     }
-    const rutas = new Map<string, { localidad: string; seccion: string; detalle: string }>()
+    // API v2 uuid-first: una fila de edan.fotografias por foto, por id|uuid de localidad
+    const pares: Array<{ nombreLocalidad: string; f: any }> = []
     await Promise.all(
       locs.map(async (loc) => {
-        const idLocalidad = loc.idEdanLocalidad as number
-        const nombreLocalidad = loc.localidad || ''
-        const secciones = await Promise.all(
-          SECTION_FOTOS.map(async (sec) => {
-            try {
-              return { label: sec.label, items: (await edanLocalidadesService.getSection(idLocalidad, sec.slug)) as any[] }
-            } catch {
-              return { label: sec.label, items: [] as any[] }
-            }
-          })
-        )
-        secciones.forEach(({ label, items }) => {
-          items.forEach((it) => {
-            const agregar = (r: any) => {
-              const ruta = typeof r === 'string' ? r : (r?.ruta || '')
-              if (!ruta || rutas.has(ruta)) return
-              rutas.set(ruta, { localidad: nombreLocalidad, seccion: label, detalle: detalleFoto(it) })
-            }
-            if (typeof it?.fotografia === 'string') agregar(it.fotografia)
-            if (Array.isArray(it?.fotos)) it.fotos.forEach(agregar)
-          })
-        })
+        const clave = String((loc as any).uuidEdanLocalidad ?? loc.idEdanLocalidad)
+        try {
+          const { items } = await listarFotos({ id_edan_localidad: clave })
+          items.forEach((f: any) => pares.push({ nombreLocalidad: loc.localidad || '', f }))
+        } catch { /* localidad sin acceso a fotos: continuar */ }
       })
     )
-    if (!rutas.size) {
+    if (!pares.length) {
       fotosError.value = 'El EDAN vinculado no tiene fotografías registradas.'
       return
     }
+    const vistos = new Set<string>()
     const resueltas = await Promise.all(
-      Array.from(rutas.entries()).map(async ([ruta, meta]) => {
-        const url = await resolverFoto(ruta)
-        return url ? ({ id: ruta, url, ...meta } as FotoEvento) : null
+      pares.map(async ({ nombreLocalidad, f }) => {
+        const uuid = String(f.uuidFotografia ?? '')
+        const key = uuid || String(f.urlDescarga ?? '') || String(f.rutaArchivo ?? '')
+        if (!key || vistos.has(key)) return null
+        vistos.add(key)
+        const url = await descargarFotoBlob(urlDescargaFoto(f))
+        if (!url) return null
+        const ref = referenciaFoto(f.tipoEntidad)
+        return { id: key, url, localidad: nombreLocalidad, seccion: ref.seccion, grupo: ref.grupo, detalle: '' } as FotoEvento
       })
     )
     fotos.value = resueltas.filter((f): f is FotoEvento => f !== null)
@@ -1422,38 +1348,12 @@ async function cargarFotograma() {
   }
 }
 
-function verFoto(i: number) {
-  fotoActiva.value = i
-}
-
-function fotoSiguiente() {
-  if (fotoActiva.value === null || !fotos.value.length) return
-  fotoActiva.value = (fotoActiva.value + 1) % fotos.value.length
-}
-
-function fotoAnterior() {
-  if (fotoActiva.value === null || !fotos.value.length) return
-  fotoActiva.value = (fotoActiva.value - 1 + fotos.value.length) % fotos.value.length
-}
-
-function onTeclaFotograma(e: KeyboardEvent) {
-  if (fotoActiva.value === null) return
-  if (e.key === 'Escape') fotoActiva.value = null
-  else if (e.key === 'ArrowRight') fotoSiguiente()
-  else if (e.key === 'ArrowLeft') fotoAnterior()
-}
-
-function liberarObjetoUrls() {
-  objetoUrls.forEach((url) => URL.revokeObjectURL(url))
-  objetoUrls.clear()
-}
-
 /** Carga el fotograma cuando la vista entra en modo Ayuda humanitaria y el
  *  evento con sus localidades ya está resuelto. Evita recargar si nada cambió. */
 watch(
-  [modoAyuda, () => evento.value?.idEventoRida, () => localidades.value.length],
-  ([activo, idEv, nLoc]) => {
-    if (!activo || !idEv || !nLoc) return
+  [() => evento.value?.idEventoRida, () => localidades.value.length],
+  ([idEv, nLoc]) => {
+    if (!idEv || !nLoc) return
     const firma = `${idEv}|${nLoc}`
     if (firma === fotogramaFirma) return
     fotogramaFirma = firma
@@ -1462,10 +1362,8 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => window.addEventListener('keydown', onTeclaFotograma))
 onUnmounted(() => {
-  window.removeEventListener('keydown', onTeclaFotograma)
-  liberarObjetoUrls()
+  limpiarFotoCache()
 })
 
 onMounted(async () => {
@@ -2342,103 +2240,6 @@ onMounted(async () => {
   .rida-seg { flex: 0 0 auto; }
 }
 
-/* ═══ Fotograma del evento ═══ */
-.rida-fotograma {
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 16px 20px;
-}
-.fotograma-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.fotograma-titulos h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--gray-800); }
-.fotograma-titulos p { margin: 3px 0 0; font-size: 12.5px; color: var(--gray-500); }
-.fotograma-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 12px;
-}
-.fotograma-item {
-  margin: 0;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  cursor: pointer;
-  background: var(--gray-50);
-  transition: box-shadow 0.15s, transform 0.15s;
-}
-.fotograma-item:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
-.fotograma-item img { width: 100%; height: 130px; object-fit: cover; display: block; background: var(--gray-100); }
-.fotograma-item figcaption { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-.fotograma-item figcaption strong { font-size: 12px; color: var(--gray-800); }
-.fotograma-item figcaption span { font-size: 11px; color: var(--gray-500); }
-
-.fotograma-visor {
-  position: fixed;
-  inset: 0;
-  z-index: 1300;
-  background: rgba(0, 0, 0, 0.9);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.visor-img {
-  max-width: 88vw;
-  max-height: 86vh;
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-}
-.visor-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-  font-size: 28px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.visor-nav:hover { background: rgba(255, 255, 255, 0.28); }
-.visor-nav--prev { left: 20px; }
-.visor-nav--next { right: 20px; }
-.visor-info {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #fff;
-  font-size: 13px;
-  background: rgba(0, 0, 0, 0.45);
-  padding: 6px 14px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.visor-x {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  padding: 4px;
-}
-.visor-x:hover { background: rgba(255, 255, 255, 0.15); }
+/* ═══ Fotograma del evento: ahora en el componente compartido
+       components/fotograma/FotogramaEvidencia.vue (estilos incluidos). ═══ */
 </style>

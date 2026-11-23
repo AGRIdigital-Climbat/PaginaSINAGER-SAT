@@ -22,14 +22,34 @@ import type {
 } from '../types/rida'
 
 function errMsg(e: any): string {
-  return (
-    e.response?.data?.detail ||
-    e.response?.data?.message ||
-    (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')
-      ? 'Sin conexión al servidor. Verifica tu red.'
-      : e.message) ||
-    'Ocurrió un error'
-  )
+  const status = e.response?.status
+  const raw = e.response?.data?.detail ?? e.response?.data?.message ?? ''
+  const texto = typeof raw === 'string' ? raw : JSON.stringify(raw ?? '')
+
+  /*
+   * Regla de negocio del backend (§3.1 del contrato): el índice
+   * `idx_integrante_unico_persona` devuelve 400 cuando es la MISMA persona
+   * (tipo+núm. doc, nombre, apellido y fecha de nacimiento) aunque el
+   * `uuid_integrante` sea distinto. Es distinto de un fallo de sync: un
+   * reintento con el MISMO uuid es idempotente y no duplica.
+   */
+  if (status === 400 && /persona|unic|duplic|ya\s+(existe|esta|está)|idx_integrante/i.test(texto)) {
+    return 'Esa persona ya está empadronada con el mismo documento, nombre y fecha de nacimiento. Edita el registro existente o revisa los datos.'
+  }
+
+  // 422 de FastAPI: `detail` es una lista de errores de validación {loc, msg}.
+  if (Array.isArray(raw)) {
+    const campos = raw
+      .map((d: any) => `${(d?.loc ?? []).filter((p: any) => p !== 'body').join('.') || 'cuerpo'}: ${d?.msg ?? 'inválido'}`)
+      .join(' · ')
+    return campos ? `Datos rechazados: ${campos}.` : 'Datos inválidos.'
+  }
+
+  if (typeof raw === 'string' && raw.trim()) return raw
+  if (e.code === 'ERR_NETWORK' || e.message?.includes('Network Error')) {
+    return 'Sin conexión al servidor. Verifica tu red.'
+  }
+  return e.message || 'Ocurrió un error'
 }
 
 export const useRidaStore = defineStore('rida', () => {
@@ -155,12 +175,18 @@ export const useRidaStore = defineStore('rida', () => {
   /* ═══════ Familias ═══════ */
   async function crearFamilia(idFormulario: number, payload: FamiliaCreate): Promise<Familia | null> {
     guardando.value = true
+    // Identidad dual (v2.68): `uuid_familia` es la clave de sync y se genera
+    // UNA sola vez con el alta (nunca en un reintento); `id_familia_off` sigue
+    // siendo el código visible que muestra la UI.
+    const uuidFamilia = resolverIdOffline(payload.uuidFamilia)
     const idFamiliaOff = resolverIdOffline(payload.idFamiliaOff)
     try {
       const creada = await ridaService.crearFamilia(idFormulario, {
         ...payload,
+        uuidFamilia,
         idFamiliaOff
       })
+      creada.uuidFamilia = creada.uuidFamilia ?? uuidFamilia
       creada.idFamiliaOff = creada.idFamiliaOff ?? idFamiliaOff
       if (formularioActivo.value) {
         formularioActivo.value.familias = [...formularioActivo.value.familias, creada]
@@ -212,12 +238,18 @@ export const useRidaStore = defineStore('rida', () => {
   /* ═══════ Integrantes ═══════ */
   async function crearIntegrante(idFamilia: number, payload: IntegranteCreate): Promise<Integrante | null> {
     guardando.value = true
+    // Identidad dual (v2.68): uuid de sync generado una sola vez + código
+    // visible `*_off` para la UI. El backend puede rechazar igual con 400 si
+    // es la MISMA persona ya empadronada (idx_integrante_unico_persona).
+    const uuidIntegrante = resolverIdOffline(payload.uuidIntegrante)
     const idIntegranteOff = resolverIdOffline(payload.idIntegranteOff)
     try {
       const creado = await ridaService.crearIntegrante(idFamilia, {
         ...payload,
+        uuidIntegrante,
         idIntegranteOff
       })
+      creado.uuidIntegrante = creado.uuidIntegrante ?? uuidIntegrante
       creado.idIntegranteOff = creado.idIntegranteOff ?? idIntegranteOff
       if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
         familiaActiva.value.integrantes = [...familiaActiva.value.integrantes, creado]
@@ -237,12 +269,13 @@ export const useRidaStore = defineStore('rida', () => {
     payload: Partial<IntegranteCreate>
   ): Promise<Integrante | null> {
     guardando.value = true
-    // El id offline es la identidad estable del registro: nunca se envía en una
-    // edición, solo se crea una vez en el alta.
-    const { idIntegranteOff: _of, ...datos } = payload
+    // La identidad (`uuid_integrante` e `id_integrante_off`) es estable: se
+    // crea una vez en el alta y NUNCA se envía en una edición.
+    const { uuidIntegrante: _ui, idIntegranteOff: _of, ...datos } = payload
     const anterior = familiaActiva.value?.integrantes.find((i) => i.idIntegrante === idIntegrante)
     try {
       const actualizado = await ridaService.actualizarIntegrante(idIntegrante, datos)
+      actualizado.uuidIntegrante = actualizado.uuidIntegrante ?? anterior?.uuidIntegrante ?? null
       actualizado.idIntegranteOff = actualizado.idIntegranteOff ?? anterior?.idIntegranteOff ?? null
       if (familiaActiva.value) {
         familiaActiva.value.integrantes = familiaActiva.value.integrantes.map((i) =>
@@ -277,12 +310,16 @@ export const useRidaStore = defineStore('rida', () => {
 
   /* ═══════ Ubicaciones ═══════ */
   async function crearUbicacion(idFamilia: number, payload: UbicacionFamiliaCreate): Promise<UbicacionFamilia | null> {
+    // Identidad dual (v2.68): uuid de sync generado una sola vez + `*_off`.
+    const uuidUbicacion = resolverIdOffline(payload.uuidUbicacion)
     const idUbicacionOff = resolverIdOffline(payload.idUbicacionOff)
     try {
       const creada = await ridaService.crearUbicacion(idFamilia, {
         ...payload,
+        uuidUbicacion,
         idUbicacionOff
       })
+      creada.uuidUbicacion = creada.uuidUbicacion ?? uuidUbicacion
       creada.idUbicacionOff = creada.idUbicacionOff ?? idUbicacionOff
       if (familiaActiva.value && familiaActiva.value.idFamilia === idFamilia) {
         familiaActiva.value.ubicaciones = [...familiaActiva.value.ubicaciones, creada]

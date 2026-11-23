@@ -1,0 +1,311 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { ondApi, type Qafectacion } from '../api/ond'
+import { catalogosService } from '../../api/catalogos'
+import { rangoUltimoAnio } from '../../utils/fechas'
+import type {
+  OndFilaDepto, OndFilaEvento, OndFilaMunicipio, OndFilaDinamica,
+  OndIndicadores, OndInconsistente, OndProyeccion, OndSituacion,
+  OndSolicitudPendiente, OndTrazabilidad
+} from '../types'
+
+export type OndTabId =
+  | 'situacion' | 'deptamento' | 'evento' | 'municipio'
+  | 'declaratorias' | 'atenciones' | 'proyeccion' | 'calidad'
+
+const VACIO = () => ({ cargando: false, error: '' as string })
+
+/**
+ * Estado por sección (lazy: cada pestaña pide SOLO sus endpoints al
+ * activarse o al cambiar filtros — nada de 13 llamadas en cascada).
+ */
+export const useOndStore = defineStore('ond', () => {
+  /* ── Filtros comunes (barra estilo repositorio_nacional) ──────── */
+  const idDepartamento = ref<number | null>(null)
+  const idProvincia = ref<number | null>(null)
+  const idMunicipio = ref<number | null>(null)
+  const idTipoEvento = ref<number | null>(null)
+  const procedencia = ref<string | null>(null)
+  /* Regla de negocio (igual que EDAN/Repositorio): al abrir, el rango
+     visible es 1 de enero del año actual → hoy. "Limpiar" lo restaura. */
+  const rangoDefecto = rangoUltimoAnio()
+  const desde = ref(rangoDefecto.desde)
+  const hasta = ref(rangoDefecto.hasta)
+  /* Filtros propios de pestañas */
+  const nivelDeclaratoria = ref<string | null>(null)
+  const tipoDeclaratoria = ref<string | null>(null)
+
+  /* IDs de municipios de la provincia elegida (la API OND no acepta
+     id_provincia: con ese filtro se recorta client-side el detalle). */
+  const provMunicipioIds = ref<number[] | null>(null)
+
+  const tab = ref<OndTabId>('situacion')
+
+  /* ── Datos ─────────────────────────────────────────────────────── */
+  const indicadores = ref<OndIndicadores | null>(null)
+  const porDepto = ref<OndFilaDepto[]>([])
+  const porEvento = ref<OndFilaEvento[]>([])
+  const porMunicipio = ref<OndFilaMunicipio[]>([])
+  const declaratorias = ref<OndFilaDinamica[]>([])
+  const atencionesResumen = ref<OndFilaDinamica[]>([])
+  const entregas = ref<OndFilaDinamica[]>([])
+  const solicitudes = ref<{ summary: any; items: OndSolicitudPendiente[]; total: number }>({ summary: {}, items: [], total: 0 })
+  const trazabilidad = ref<OndTrazabilidad[]>([])
+  const situacion = ref<OndSituacion | null>(null)
+  const proyeccion = ref<OndProyeccion[]>([])
+  const inconsistentes = ref<OndInconsistente[]>([])
+  const cortes = ref<OndFilaDinamica[]>([])
+
+  const estados = ref<Record<string, { cargando: boolean; error: string }>>({
+    indicadores: VACIO(), porDepto: VACIO(), porEvento: VACIO(), porMunicipio: VACIO(),
+    declaratorias: VACIO(), atencionesResumen: VACIO(), entregas: VACIO(),
+    solicitudes: VACIO(), trazabilidad: VACIO(), situacion: VACIO(),
+    proyeccion: VACIO(), inconsistentes: VACIO(), cortes: VACIO()
+  })
+
+  /* Opciones del select Evento: se extraen de por-evento (catálogo
+     /edan/tipo-evento exige token; OND es público). */
+  const eventosFiltro = ref<Array<{ id: number; nombre: string }>>([])
+
+  const cargando = computed(() => Object.values(estados.value).some(e => e.cargando))
+  /* Alcance territorial actual de la barra de filtros: lo consumen los
+     mapas (OndMapa) para recortar y encuadrar sus polígonos. */
+  const geoScope = computed(() => ({
+    idDepartamento: idDepartamento.value,
+    idProvincia: idProvincia.value,
+    idMunicipio: idMunicipio.value
+  }))
+  const fechaCorte = computed(() => indicadores.value?.fecha_corte || situacion.value?.fecha_corte || '')
+  const fuente = computed(() => indicadores.value?.fuente || situacion.value?.fuente || 'EDAN + Repositorio (OND)')
+
+  function setEst(clave: string, patch: Partial<{ cargando: boolean; error: string }>) {
+    estados.value[clave] = { ...estados.value[clave], ...patch }
+  }
+
+  /* ── Query común desde los filtros ──────────────────────────────── */
+  function qafectacion(): Qafectacion {
+    return {
+      id_tipo_evento: idTipoEvento.value,
+      desde: desde.value || null,
+      hasta: hasta.value || null,
+      id_departamento: idDepartamento.value,
+      id_municipio: idMunicipio.value,
+      procedencia: procedencia.value
+    }
+  }
+
+  /** ¿Hay provincia elegida sin municipio? → aplicar recorte client-side. */
+  const provinciaActiva = computed(() => idProvincia.value != null && idMunicipio.value == null && !!provMunicipioIds.value?.length)
+
+  function recortarPorProvincia<T extends Record<string, any>>(rows: T[]): T[] {
+    if (!provinciaActiva.value) return rows
+    const ids = new Set(provMunicipioIds.value as number[])
+    return rows.filter(r => {
+      const id = r.id_municipio ?? r.municipio?.id ?? null
+      return id == null ? true : ids.has(Number(id))
+    })
+  }
+
+  async function cargarProvMunicipios(idProv: number | null, idDepto: number | null) {
+    if (idProv == null || idDepto == null) { provMunicipioIds.value = null; return }
+    try {
+      const m = await catalogosService.getMunicipios(idProv, idDepto)
+      provMunicipioIds.value = m.map(x => Number(x.id)).filter(Boolean)
+    } catch { provMunicipioIds.value = null }
+  }
+
+  /* ── Carga por sección ─────────────────────────────────────────── */
+  async function cargarIndicadores() {
+    setEst('indicadores', { cargando: true, error: '' })
+    try { indicadores.value = (await ondApi.indicadores(qafectacion())).data }
+    catch (e: any) { setEst('indicadores', { error: e?.message || 'Error' }) }
+    finally { setEst('indicadores', { cargando: false }) }
+  }
+
+  async function cargarSituacion() {
+    setEst('situacion', { cargando: true, error: '' })
+    try {
+      /* Corte por defecto: la fecha de la última actualización de la base. */
+      situacion.value = (await ondApi.situacionNacional({})).data
+    } catch (e: any) { setEst('situacion', { error: e?.message || 'Error' }) }
+    finally { setEst('situacion', { cargando: false }) }
+  }
+
+  async function cargarPorDepto() {
+    setEst('porDepto', { cargando: true, error: '' })
+    try { porDepto.value = (await ondApi.porDepartamento(qafectacion())).data || [] }
+    catch (e: any) { setEst('porDepto', { error: e?.message || 'Error' }) }
+    finally { setEst('porDepto', { cargando: false }) }
+  }
+
+  async function cargarPorEvento() {
+    setEst('porEvento', { cargando: true, error: '' })
+    try { porEvento.value = (await ondApi.porEvento(qafectacion())).data || [] }
+    catch (e: any) { setEst('porEvento', { error: e?.message || 'Error' }) }
+    finally { setEst('porEvento', { cargando: false }) }
+  }
+
+  async function cargarPorMunicipio() {
+    setEst('porMunicipio', { cargando: true, error: '' })
+    try { porMunicipio.value = filtrarGeoClient((await ondApi.porMunicipio(qafectacion())).data || []) }
+    catch (e: any) { setEst('porMunicipio', { error: e?.message || 'Error' }) }
+    finally { setEst('porMunicipio', { cargando: false }) }
+  }
+
+  /* ── Filtro territorial en CLIENTE ────────────────────────────────
+     Varios endpoints OND no aceptan id_municipio/id_provincia
+     (trazabilidad, proyeccion; solicitudes solo departamento; resumen
+     sin municipio). Para que "todo se ajuste" cuando el filtro llega a
+     municipio, se recorta también del lado del navegador. Con `estricto`
+     se eliminan las filas sin id geo (datasets que sí lo traen:
+     trazabilidad, proyeccion, solicitudes); sin él se conservan por si
+     acaso (filas dinámicas sin esquema). */
+  function geoMuniId(r: any): number | null {
+    const n = Number(r?.id_municipio ?? r?.municipio?.id)
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+  function geoDeptoId(r: any): number | null {
+    const n = Number(r?.id_departamento ?? r?.departamento?.id)
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+
+  function filtrarGeoClient<T extends Record<string, any>>(rows: T[], estricto = false): T[] {
+    let out = rows
+    if (idDepartamento.value != null) {
+      const d = Number(idDepartamento.value)
+      out = out.filter(r => { const id = geoDeptoId(r); return id == null ? !estricto : id === d })
+    }
+    if (idMunicipio.value != null) {
+      const m = Number(idMunicipio.value)
+      out = out.filter(r => { const id = geoMuniId(r); return id == null ? !estricto : id === m })
+    } else if (provinciaActiva.value) {
+      out = recortarPorProvincia(out)
+    }
+    return out
+  }
+
+  async function cargarDeclaratorias() {
+    setEst('declaratorias', { cargando: true, error: '' })
+    try {
+      declaratorias.value = filtrarGeoClient(
+        (await ondApi.declaratorias({ ...qafectacion(), nivel: nivelDeclaratoria.value, tipo: tipoDeclaratoria.value })).data || []
+      )
+    } catch (e: any) { setEst('declaratorias', { error: e?.message || 'Error' }) }
+    finally { setEst('declaratorias', { cargando: false }) }
+  }
+
+  async function cargarAtenciones() {
+    for (const k of ['atencionesResumen', 'entregas', 'solicitudes', 'trazabilidad']) setEst(k, { cargando: true, error: '' })
+    const p = { desde: desde.value || null, hasta: hasta.value || null, id_departamento: idDepartamento.value, id_municipio: idMunicipio.value, id_tipo_evento: idTipoEvento.value }
+    try { atencionesResumen.value = filtrarGeoClient((await ondApi.atencionesResumen(p)).data || []) }
+    catch (e: any) { setEst('atencionesResumen', { error: e?.message || 'Error' }) }
+    finally { setEst('atencionesResumen', { cargando: false }) }
+    try { entregas.value = filtrarGeoClient((await ondApi.atencionesEntregas(p)).data || []) }
+    catch (e: any) { setEst('entregas', { error: e?.message || 'Error' }) }
+    finally { setEst('entregas', { cargando: false }) }
+    try {
+      /* El server de solicitudes solo entiende hasta / id_departamento:
+         municipio y provincia se recortan aquí y el summary se recalcula
+         sobre las filas visibles (coherente con la tabla y el mapa). */
+      const resp = (await ondApi.solicitudesPendientes({ hasta: hasta.value || null, id_departamento: idDepartamento.value })).data
+      const items = filtrarGeoClient(resp?.items || [], true)
+      const municipios = new Set(items.map(x => geoMuniId(x)).filter(Boolean) as number[])
+      solicitudes.value = {
+        summary: {
+          municipios: municipios.size,
+          familias_damnificadas: items.reduce((s, x) => s + Number(x.familias_damnificadas || 0), 0),
+          comunidades: items.reduce((s, x) => s + Number(x.comunidades || 0), 0)
+        },
+        items,
+        total: items.length
+      }
+    }
+    catch (e: any) { setEst('solicitudes', { error: e?.message || 'Error' }) }
+    finally { setEst('solicitudes', { cargando: false }) }
+    try {
+      trazabilidad.value = filtrarGeoClient(
+        (await ondApi.trazabilidad({ id_tipo_evento: idTipoEvento.value, desde: desde.value || null, hasta: hasta.value || null })).data || [],
+        true
+      )
+    } catch (e: any) { setEst('trazabilidad', { error: e?.message || 'Error' }) }
+    finally { setEst('trazabilidad', { cargando: false }) }
+  }
+
+  async function cargarProyeccion() {
+    setEst('proyeccion', { cargando: true, error: '' })
+    try {
+      proyeccion.value = filtrarGeoClient(
+        (await ondApi.proyeccionRiesgo({ id_tipo_evento: idTipoEvento.value })).data || [],
+        true
+      )
+    } catch (e: any) { setEst('proyeccion', { error: e?.message || 'Error' }) }
+    finally { setEst('proyeccion', { cargando: false }) }
+  }
+
+  async function cargarCalidad() {
+    for (const k of ['inconsistentes', 'cortes']) setEst(k, { cargando: true, error: '' })
+    try { inconsistentes.value = (await ondApi.inconsistentes(qafectacion())).data || [] }
+    catch (e: any) { setEst('inconsistentes', { error: e?.message || 'Error' }) }
+    finally { setEst('inconsistentes', { cargando: false }) }
+    try { cortes.value = (await ondApi.cortes(qafectacion())).data || [] }
+    catch (e: any) { setEst('cortes', { error: e?.message || 'Error' }) }
+    finally { setEst('cortes', { cargando: false }) }
+  }
+
+  /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
+  async function cargarTab(t: OndTabId = tab.value) {
+    switch (t) {
+      case 'situacion': return Promise.all([cargarIndicadores(), cargarSituacion(), cargarPorEvento(), cargarPorMunicipio()])
+      case 'deptamento': return Promise.all([cargarIndicadores(), cargarPorDepto()])
+      case 'evento': return Promise.all([cargarIndicadores(), cargarPorEvento(), cargarPorMunicipio()])
+      case 'municipio': return Promise.all([cargarIndicadores(), cargarPorMunicipio()])
+      case 'declaratorias': return Promise.all([cargarIndicadores(), cargarDeclaratorias()])
+      case 'atenciones': return Promise.all([cargarIndicadores(), cargarAtenciones()])
+      case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
+      case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
+    }
+  }
+
+  /** Catálogo público de eventos para el filtro (una sola vez). */
+  let eventosCargados = false
+  async function cargarEventosFiltro() {
+    if (eventosCargados) return
+    eventosCargados = true
+    try {
+      const rows = (await ondApi.porEvento({ todos: true })).data || []
+      eventosFiltro.value = rows
+        .filter(r => r.id_tipo_evento != null)
+        .map(r => ({ id: Number(r.id_tipo_evento), nombre: String(r.evento?.nombre || r.id_tipo_evento) }))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    } catch { /* el select queda solo con "Todos" */ }
+  }
+
+  function limpiarFiltros() {
+    const r = rangoUltimoAnio()
+    idDepartamento.value = null
+    idProvincia.value = null
+    idMunicipio.value = null
+    idTipoEvento.value = null
+    procedencia.value = null
+    desde.value = r.desde
+    hasta.value = r.hasta
+    nivelDeclaratoria.value = null
+    tipoDeclaratoria.value = null
+    provMunicipioIds.value = null
+  }
+
+  return {
+    /* filtros */
+    idDepartamento, idProvincia, idMunicipio, idTipoEvento, procedencia, desde, hasta,
+    nivelDeclaratoria, tipoDeclaratoria,
+    provMunicipioIds, cargarProvMunicipios, limpiarFiltros, qafectacion,
+    /* estado */
+    tab, estados, cargando, geoScope, fechaCorte, fuente, eventosFiltro, cargarEventosFiltro,
+    /* datos */
+    indicadores, porDepto, porEvento, porMunicipio, declaratorias, atencionesResumen,
+    entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes,
+    /* acciones */
+    cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,
+    cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad
+  }
+})

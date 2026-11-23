@@ -270,6 +270,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { edanV2Service } from '../api/edanV2'
+import { parseFechaLocal } from '../utils/fechas'
 import type { Edan } from '../types'
 
 const route = useRoute()
@@ -319,7 +320,7 @@ function getEstadoIcon(nombre?: string): string {
 
 function formatDate(d?: string) {
   if (!d) return '-'
-  return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  return parseFechaLocal(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 </script>
 

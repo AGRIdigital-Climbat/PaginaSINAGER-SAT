@@ -25,6 +25,8 @@
           <a href="#contacto" class="menu-link">Contacto</a>
           <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'EDAN-RIDA' }}</router-link>
           <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb btn-sm">{{ isSinbAuthed ? 'Ir a SIN-B' : 'SIN-B' }}</router-link>
+          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo btn-sm">{{ isRepoAuthed ? 'Ir a Repositorio' : 'REPOSITORIO NACIONAL' }}</router-link>
+          <router-link to="/ond" class="btn btn-ond btn-sm">OND</router-link>
         </nav>
 
         <button class="btn btn-ghost btn-sm burger" @click="mobileOpen = !mobileOpen">
@@ -43,6 +45,8 @@
         <a href="#contacto" @click="mobileOpen=false">Contacto</a>
         <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
         <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb" style="margin-top:8px">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
+        <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo" style="margin-top:8px">{{ isRepoAuthed ? 'Ir al Repositorio Nacional' : 'Acceder al Repositorio Nacional' }}</router-link>
+        <router-link to="/ond" class="btn btn-ond" style="margin-top:8px">Dashboard OND</router-link>
       </div>
     </header>
 
@@ -54,10 +58,20 @@
         <div class="hero-actions">
           <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
           <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
+          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo">{{ isRepoAuthed ? 'Ir al Repositorio Nacional' : 'Acceder al Repositorio Nacional' }}</router-link>
+          <router-link to="/ond" class="btn btn-ond">Dashboard OND</router-link>
           <a href="#componentes" class="btn btn-ghost">Ver componentes</a>
         </div>
       </div>
     </section>
+
+    <!-- Banda de KPIs globales (flota sobre el borde del hero) -->
+    <CifrasBand />
+
+    <SeccionEdan />
+    <SeccionCenso />
+    <SeccionDocumentos />
+    <SeccionMotoria />
 
     <section id="componentes" class="section">
       <div class="section-head">
@@ -104,7 +118,9 @@
             <a href="https://www.gob.bo" target="_blank" rel="noopener">Portal Gob.bo</a>
             <a href="https://defensacivil.gob.bo/index.php/sinager-sat/" target="_blank" rel="noopener">SINAGER-SAT oficial</a>
             <router-link to="/login">Acceder EDAN-RIDA</router-link><br />
-            <router-link to="/sinb/login">Acceder SIN-B</router-link>
+            <router-link to="/sinb/login">Acceder SIN-B</router-link><br />
+            <router-link to="/repositorio_nacional/login">Acceder al Repositorio Nacional</router-link>
+            <router-link to="/ond">Dashboard OND (sin login)</router-link>
           </div>
           <div>
             <h4>Redes</h4>
@@ -123,6 +139,12 @@
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useSinbAuthStore } from '../sinb/stores/auth'
+import { useRepoAuthStore } from '../repositorio_nacional/stores/auth'
+import CifrasBand from '../components/landing/CifrasBand.vue'
+import SeccionEdan from '../components/landing/SeccionEdan.vue'
+import SeccionCenso from '../components/landing/SeccionCenso.vue'
+import SeccionDocumentos from '../components/landing/SeccionDocumentos.vue'
+import SeccionMotoria from '../components/landing/SeccionMotoria.vue'
 
 const auth = useAuthStore()
 const isAuthed = computed(() => auth.isAuthenticated)
@@ -131,6 +153,11 @@ const isAuthed = computed(() => auth.isAuthenticated)
 const sinbAuth = useSinbAuthStore()
 sinbAuth.asegurarCargado()
 const isSinbAuthed = computed(() => sinbAuth.isAuthenticated)
+
+/* Sesión Repositorio Nacional independiente (repo_token/repo_user). */
+const repoAuth = useRepoAuthStore()
+repoAuth.asegurarCargado()
+const isRepoAuthed = computed(() => repoAuth.isAuthenticated)
 
 const mobileOpen = ref(false)
 
@@ -211,6 +238,32 @@ const cards = [
   color: #fff;
 }
 
+/* Botón de acceso al Repositorio Nacional (identidad teal #16A085/#0D9488). */
+.btn-repo {
+  background: var(--repo, #16A085);
+  border-color: var(--repo, #16A085);
+  color: #fff;
+}
+.btn-repo:hover:not(:disabled) {
+  background: var(--repo-dark, #134E4A);
+  border-color: var(--repo-dark, #134E4A);
+  color: #fff;
+}
+
+/* Botón del dashboard OND (sin autenticación): identidad ámbar "afectaciones",
+   la línea gráfica de reportes del Viceministerio (naranja tenue). Público:
+   nunca cambia de texto según sesión. */
+.btn-ond {
+  background: #D97706;
+  border-color: #D97706;
+  color: #fff;
+}
+.btn-ond:hover:not(:disabled) {
+  background: #B45309;
+  border-color: #B45309;
+  color: #fff;
+}
+
 * { box-sizing: border-box; }
 .landing { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color: var(--secondary); min-height: 100vh; display: flex; flex-direction: column; }
 
@@ -236,7 +289,7 @@ const cards = [
 .mobile-menu { display: none; flex-direction: column; gap: 4px; padding: 8px 24px 16px; border-top: 1px solid var(--gray-200); background: white; }
 .mobile-menu a { padding: 8px 0; font-size: 14px; color: var(--gray-700); text-decoration: none; }
 
-.hero { background: var(--primary); color: white; padding: 64px 24px; text-align: center; }
+.hero { background: var(--primary); color: white; padding: 64px 24px 100px; text-align: center; }
 .hero-inner { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .hero-logo { width: 96px; height: 96px; object-fit: contain; background: white; border-radius: 20px; padding: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.25); }
 .hero h1 { font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
@@ -282,6 +335,14 @@ summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--prima
 .footer a:hover { color: var(--primary-light); }
 .footer strong { color: var(--primary-200); }
 .footer-bottom { border-top: 1px solid var(--secondary); padding-top: 14px; font-size: 11px; text-align: center; }
+
+/* Con los 4 accesos (EDAN-RIDA, SIN-B, Repositorio y OND) el navbar ya no
+   cabe a 900 px: colapsar al menú móvil un poco antes. */
+@media (max-width: 980px) {
+  .menu { display: none; }
+  .burger { display: flex; }
+  .mobile-menu { display: flex; }
+}
 
 @media (max-width: 640px) {
   .menu { display: none; }

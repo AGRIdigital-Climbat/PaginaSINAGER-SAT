@@ -148,6 +148,22 @@
       </button>
     </div>
 
+    <!-- ═══════ MODAL RECHAZO (motivo obligatorio: observacion_estado) ═══════ -->
+    <div v-if="rechazarTarget" class="rechazo-overlay" @click.self="rechazarTarget = null">
+      <div class="rechazo-modal">
+        <h3 class="rechazo-titulo">Rechazar localidad {{ nombreLoc(rechazarTarget) }}</h3>
+        <p class="rechazo-nota">La observación es obligatoria: queda registrada como motivo del rechazo para quien reportó la localidad.</p>
+        <textarea v-model="rechazoTexto" class="rechazo-textarea" rows="4" maxlength="1000" placeholder="Ej.: Falta la sección de daños en vivienda"></textarea>
+        <p v-if="rechazoTexto.trim().length < 10" class="rechazo-hint">Mínimo 10 caracteres — lleva {{ rechazoTexto.trim().length }}</p>
+        <div class="rechazo-acciones">
+          <button type="button" class="btn-acc" @click="rechazarTarget = null">Cancelar</button>
+          <button type="button" class="btn-acc btn-rechazar" :disabled="rechazoTexto.trim().length < 10 || store.procesando" @click="confirmarRechazo">
+            {{ store.procesando ? 'Rechazando...' : 'Rechazar localidad' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- ═══════ CARGA / VACÍO ═══════ -->
     <div v-if="loading" class="cp-loading">
       <div class="loading-spinner" style="width:34px;height:34px"></div>
@@ -185,7 +201,7 @@
             <div class="tl-top">
               <div class="tl-ident">
                 <span class="tl-id">#{{ idLoc(l) }}</span>
-                <span v-if="tipoLocalidad(l)" class="tl-tag">{{ tipoLocalidad(l) }}</span>
+                <span v-if="tipoEvento(l) && tipoEvento(l) !== 'Sin tipo'" class="tl-badge-evento" :style="estiloEvento(l)">{{ tipoEvento(l) }}</span>
               </div>
               <div class="tl-badges">
                 <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
@@ -195,7 +211,10 @@
                 <span class="tl-badge" :style="badgeStyle(l)">{{ labelEstado(l) }}</span>
               </div>
             </div>
-            <h4 class="tl-nombre">{{ nombreLoc(l) }}</h4>
+            <h4 class="tl-nombre">
+              <span v-if="tipoLocalidad(l)" class="tl-tag">{{ tipoLocalidad(l) }}</span>
+              {{ nombreLoc(l) }}
+            </h4>
             <div class="tl-meta">
               <span class="tl-meta-item">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -211,6 +230,7 @@
               <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><b>{{ num(l.totalPoblacionAfectada) }}</b> personas</span>
               <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><b>{{ num(l.totalFamiliasAfectadas) }}</b> familias</span>
               <span v-if="num(l.totalFamiliasDamnificadas) > 0" class="tl-stat tl-stat-warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg><b>{{ num(l.totalFamiliasDamnificadas) }}</b> damnificadas</span>
+              <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg><b>{{ numFotos(l) }}</b> fotos</span>
             </div>
             <div v-if="impactos(l).length" class="tl-impactos">
               <span v-for="imp in impactos(l)" :key="imp" class="imp-tag">{{ imp }}</span>
@@ -221,7 +241,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 Revise la información y proceda a aprobar o rechazar para consolidar.
               </p>
-              <div v-if="esRevisable(l) && auth.idRol !== 1 && ![2, 3, 4, 9].includes(auth.idRol ?? -1)" class="tl-acciones" @click.stop>
+              <div v-if="esRevisable(l) && auth.idRol === 6" class="tl-acciones" @click.stop>
                 <button type="button" class="btn-acc btn-rechazar" :disabled="store.procesando" @click="rechazar(l)">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   Rechazar
@@ -241,7 +261,7 @@
     <!-- ═══════ MODO CONSOLIDACIÓN ═══════ -->
     <div v-else class="cp-timeline">
       <div v-for="grupo in gruposPorTipoEvento" :key="grupo.tipo" class="tl-group">
-        <div class="tl-label tl-label-consol">
+        <div class="tl-label tl-label-consol" :style="{ '--ev-color': colorEvento(grupo.items[0]) }">
           <span>{{ grupo.tipo }}</span>
           <span class="tl-label-count">{{ grupo.items.length }}</span>
           <button type="button" class="tl-label-btn" @click="seleccionarTodos(grupo)">
@@ -252,19 +272,24 @@
           v-for="l in grupo.items"
           :key="idLoc(l)"
           class="tl-card tl-card-selectable"
-          :class="{ 'tl-card-selected': seleccionadas.has(idLoc(l)), 'tl-card-disabled': consolidada(l) }"
+          :class="{
+            'tl-card-selected': seleccionadas.has(idLoc(l)),
+            'tl-card-disabled': consolidada(l),
+            'tl-card-bloqueada': bloqueadaPorTipo(l)
+          }"
         >
           <input
             type="checkbox"
             class="tl-checkbox"
             :checked="seleccionadas.has(idLoc(l))"
-            :disabled="consolidada(l)"
+            :disabled="consolidada(l) || bloqueadaPorTipo(l)"
             @change="toggle(idLoc(l))"
           />
           <span class="tl-dot" :style="{ background: colorEstado(l) }"></span>
           <div class="tl-body">
             <div class="tl-top">
               <span class="tl-codigo-inline">#{{ idLoc(l) }} · {{ nombreLoc(l) }}</span>
+              <span v-if="tipoEvento(l) && tipoEvento(l) !== 'Sin tipo'" class="tl-badge-evento" :style="estiloEvento(l)">{{ tipoEvento(l) }}</span>
               <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
                 Consolidada
@@ -284,6 +309,7 @@
             <div class="tl-stats">
               <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><b>{{ num(l.totalPoblacionAfectada) }}</b> personas</span>
               <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><b>{{ num(l.totalFamiliasAfectadas) }}</b> familias</span>
+              <span class="tl-stat"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg><b>{{ numFotos(l) }}</b> fotos</span>
             </div>
           </div>
         </label>
@@ -298,9 +324,11 @@ import { useRouter } from 'vue-router'
 import { useUgrStore, ESTADOS_LOCALIDAD } from '../stores/ugr'
 import { useAuthStore } from '../stores/auth'
 import { getAlcanceGeo } from '../utils/roles'
+import { rangoUltimoAnio, fechaEdan, fechaEdanTS, fechaEdanBruta, aFechaISO } from '../utils/fechas'
 import { useCatalogosStore } from '../stores/catalogos'
 import { usePermiso } from '../composables/usePermiso'
 import { edanV2Service } from '../api/edanV2'
+import { listarFotos } from '../api/fotosEdan'
 
 const router = useRouter()
 const store = useUgrStore()
@@ -317,10 +345,39 @@ const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
 const filtroTipoEvento = ref<number | null>(null)
-const filtroDesde = ref('')
-const filtroHasta = ref('')
+const filtroDesde = ref(rangoUltimoAnio().desde)
+const filtroHasta = ref(rangoUltimoAnio().hasta)
 const modoConsolidacion = ref(false)
 const seleccionadas = ref<Set<number>>(new Set())
+
+/** Conteo de fotos por localidad (`id_edan_localidad` → nº de fotos). */
+const fotoCounts = ref<Record<string, number>>({})
+
+/** Carga el conteo de fotos de todo el alcance en una sola consulta paginada. */
+async function cargarConteosFotos() {
+  const counts: Record<string, number> = {}
+  let skip = 0
+  const limit = 1000
+  for (let page = 0; page < 10; page++) {
+    try {
+      const { items, total } = await listarFotos({}, skip, limit)
+      for (const f of items) {
+        const idLoc = String(f.idEdanLocalidad ?? f.id_edan_localidad ?? '')
+        if (!idLoc) continue
+        counts[idLoc] = (counts[idLoc] || 0) + 1
+      }
+      skip += limit
+      if (total == null || skip >= total || !items.length) break
+    } catch {
+      break
+    }
+  }
+  fotoCounts.value = counts
+}
+
+function numFotos(l: any): number {
+  return fotoCounts.value[String(l.idEdanLocalidad ?? l.id_edan_localidad ?? l.idLocalidad ?? '')] || 0
+}
 
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
@@ -332,6 +389,7 @@ onMounted(() => {
     catalogos.fetchProvincias(auth.idDepartamento)
   }
   store.cargar()
+  cargarConteosFotos().catch(() => { /* tolerante: el conteo es opcional */ })
   if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
   if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
   edanV2Service.getLocalidadesEstados()
@@ -355,6 +413,51 @@ function nombreLoc(l: any): string {
 
 function tipoEvento(l: any): string {
   return l.tipoEvento?.nombre || l.tipoEventoNombre || 'Sin tipo'
+}
+
+/* ── Badge de tipo de evento: color por `grupo` del catálogo ── */
+
+const COLOR_POR_GRUPO: Record<string, string> = {
+  hidrologico: '#2563eb',
+  geologico: '#c2410c',
+  meteorologico: '#7c3aed',
+  'cambio climatico': '#d97706',
+  'antropico y tecnologico': '#dc2626',
+  biologico: '#16a34a',
+  otro: '#6b7280'
+}
+
+function normTexto(s: unknown): string {
+  return String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+}
+
+function colorPorTipo(idTipo: number | null, nombre: string): string {
+  const gris = COLOR_POR_GRUPO.otro
+  if (!nombre || nombre === 'Sin tipo') return gris
+  const cat = catalogos.tiposEvento as any[]
+  const porId = idTipo ? cat.find((t: any) => Number(t.id_tipo_evento) === idTipo) : undefined
+  const porNombre = porId || cat.find((t: any) => normTexto(t.nombre) === normTexto(nombre))
+  if (porNombre?.grupo) {
+    const c = COLOR_POR_GRUPO[normTexto(porNombre.grupo)]
+    if (c) return c
+  }
+  const n = normTexto(nombre)
+  if (/inund|riada|anegam|turbion|desborde/.test(n)) return COLOR_POR_GRUPO.hidrologico
+  if (/desliz|sismo|terremot|temblor|lava|ceniza|volcan|lodo|hundim|derrumb|mazamorra/.test(n)) return COLOR_POR_GRUPO.geologico
+  if (/sequi|derretim/.test(n)) return COLOR_POR_GRUPO['cambio climatico']
+  if (/incendi|explosi|transporte|colapso|radiacion|contamin|escasez/.test(n)) return COLOR_POR_GRUPO['antropico y tecnologico']
+  if (/plaga/.test(n)) return COLOR_POR_GRUPO.biologico
+  if (/helad|graniz|torment|viento|tornado|lluvia|nevada|frio|calor|arena/.test(n)) return COLOR_POR_GRUPO.meteorologico
+  return gris
+}
+
+function colorEvento(l: any): string {
+  return colorPorTipo(tipoDe(l) || null, tipoEvento(l))
+}
+
+function estiloEvento(l: any): Record<string, string> {
+  const c = colorEvento(l)
+  return { backgroundColor: `${c}1f`, color: c, borderColor: `${c}59` }
 }
 
 function tipoLocalidad(l: any): string {
@@ -423,20 +526,18 @@ function impactos(l: any): string[] {
 function num(v: any): number { return Number(v) || 0 }
 
 function fecha(l: any): string {
-  const raw = l.fechaModificacion || l.fechaLlenado || l.fechaEvento || ''
+  const raw = fechaEdanBruta(l)
   if (!raw) return ''
-  try {
-    const dt = new Date(raw)
-    if (isNaN(dt.getTime())) return raw
-    const f = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`
-    const hora = l.horaEvento || ''
-    if (hora) {
-      const t = String(hora).trim()
-      const h = /^\d{1,2}:\d{2}/.test(t) ? t.slice(0, 5) : t
-      return `${f} ${h}`
-    }
-    return f
-  } catch { return raw }
+  const dt = fechaEdan(l)
+  if (!dt) return raw
+  const f = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`
+  const hora = l.horaEvento || ''
+  if (hora) {
+    const t = String(hora).trim()
+    const h = /^\d{1,2}:\d{2}/.test(t) ? t.slice(0, 5) : t
+    return `${f} ${h}`
+  }
+  return f
 }
 
 /* ── Filtros (geo/tipo → servidor, fechas → cliente) ── */
@@ -498,24 +599,25 @@ function limpiarFiltros() {
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
-  filtroDesde.value = ''
-  filtroHasta.value = ''
+  // "Limpiar" restaura el rango por defecto (1 enero del año actual → hoy),
+  // igual que en la lista EDAN consolidado.
+  filtroDesde.value = rangoUltimoAnio().desde
+  filtroHasta.value = rangoUltimoAnio().hasta
   programarRefetch()
 }
 
 function matchFiltros(l: any): boolean {
   if (!filtroDesde.value && !filtroHasta.value) return true
   const fe = fechaTSDe(l)
-  if (!fe) return false
+  // Localidades sin fecha no se pueden evaluar contra el rango: se muestran.
+  if (!fe) return true
   if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
   if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
   return true
 }
 
 function fechaTSDe(l: any): number {
-  const raw = l.fechaEvento ?? l.fecha_evento ?? l.fechaModificacion ?? l.fecha_modificacion ?? l.fechaLlenado ?? l.fecha_llenado ?? ''
-  const t = raw ? new Date(raw).getTime() : 0
-  return Number.isFinite(t) ? t : 0
+  return fechaEdanTS(l)
 }
 
 /* ── Datos ── */
@@ -539,11 +641,7 @@ const consolidadoras = computed(() => {
       municipio(l).toLowerCase().includes(q)
     )
   }
-  return [...lista].sort((a, b) => {
-    const fa = String(a.fechaModificacion || a.fechaLlenado || a.fechaEvento || '')
-    const fb = String(b.fechaModificacion || b.fechaLlenado || b.fechaEvento || '')
-    return fb.localeCompare(fa)
-  })
+  return [...lista].sort((a, b) => fechaEdanTS(b) - fechaEdanTS(a))
 })
 
 const pendientesRevision = computed(() =>
@@ -593,11 +691,7 @@ const filtradas = computed(() => {
       municipio(l).toLowerCase().includes(q)
     )
   }
-  return lista.sort((a, b) => {
-    const fa = String(a.fechaModificacion || a.fechaLlenado || a.fechaEvento || '')
-    const fb = String(b.fechaModificacion || b.fechaLlenado || b.fechaEvento || '')
-    return fb.localeCompare(fa)
-  })
+  return lista.sort((a, b) => fechaEdanTS(b) - fechaEdanTS(a))
 })
 
 /* ── Agrupación por fecha ── */
@@ -610,24 +704,21 @@ function agruparPorFecha(items: any[]): GrupoFecha[] {
   const map = new Map<string, GrupoFecha>()
 
   for (const l of items) {
-    const raw = l.fechaModificacion || l.fechaLlenado || l.fechaEvento || ''
+    // Fecha de negocio (evento > llenado > modificación): los EDANs históricos
+    // cargados hace poco no deben caer en "Hoy" solo por su updated_at.
+    const dt = fechaEdan(l)
     let key: string, label: string
 
-    if (!raw) {
+    if (!dt) {
       key = 'sin-fecha'; label = 'Sin fecha'
+    } else if (dt.toDateString() === hoy.toDateString()) {
+      key = 'hoy'; label = 'Hoy'
+    } else if (dt.toDateString() === ayer.toDateString()) {
+      key = 'ayer'; label = 'Ayer'
     } else {
-      const dt = new Date(raw)
-      if (isNaN(dt.getTime())) {
-        key = 'sin-fecha'; label = 'Sin fecha'
-      } else if (dt.toDateString() === hoy.toDateString()) {
-        key = 'hoy'; label = 'Hoy'
-      } else if (dt.toDateString() === ayer.toDateString()) {
-        key = 'ayer'; label = 'Ayer'
-      } else {
-        key = dt.toISOString().slice(0, 10)
-        label = dt.toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' })
-        label = label.charAt(0).toUpperCase() + label.slice(1)
-      }
+      key = aFechaISO(dt)
+      label = dt.toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      label = label.charAt(0).toUpperCase() + label.slice(1)
     }
 
     if (!map.has(key)) map.set(key, { key, label, items: [] })
@@ -674,9 +765,21 @@ async function aprobar(l: any) {
   await store.cambiarEstado(l, 3)
 }
 
-async function rechazar(l: any) {
-  if (!confirm(`¿Rechazar la localidad "${nombreLoc(l)}"?`)) return
-  await store.cambiarEstado(l, 4)
+/* El rechazo EXIGE motivo: el backend responde 422 si falta observacion_estado.
+   Se abre un modal con textarea obligatorio (mín. 10 caracteres). */
+const rechazarTarget = ref<any | null>(null)
+const rechazoTexto = ref('')
+
+function rechazar(l: any) {
+  rechazarTarget.value = l
+  rechazoTexto.value = ''
+}
+
+async function confirmarRechazo() {
+  const texto = rechazoTexto.value.trim()
+  if (!rechazarTarget.value || texto.length < 10) return
+  const ok = await store.cambiarEstado(rechazarTarget.value, 4, texto)
+  if (ok) rechazarTarget.value = null
 }
 
 /* ── Consolidación ── */
@@ -695,9 +798,49 @@ function cancelarConsolidacion() {
   seleccionadas.value = new Set()
 }
 
+function tipoDe(l: any): number {
+  return Number(l?.idTipoEvento ?? l?.id_tipo_evento ?? 0) || 0
+}
+
+function avisarTipoEvento(texto: string) {
+  store.mensaje = texto
+  store.mensajeTipo = 'error'
+}
+
+/** Tipo de evento de la localidad actualmente seleccionada (null si no hay selección). */
+function tipoSelActual(): number | null {
+  for (const l of consolidadoras.value) {
+    if (!seleccionadas.value.has(idLoc(l))) continue
+    const t = tipoDe(l)
+    if (t > 0) return t
+  }
+  return null
+}
+
+/** En modo consolidación, con una selección activa, las localidades de otro
+ *  tipo de evento quedan deshabilitadas (check no clicable). */
+function bloqueadaPorTipo(l: any): boolean {
+  if (!modoConsolidacion.value || consolidada(l)) return false
+  const sel = tipoSelActual()
+  const t = tipoDe(l)
+  return sel != null && t > 0 && t !== sel
+}
+
 function toggle(id: number) {
   const s = new Set(seleccionadas.value)
-  if (s.has(id)) s.delete(id); else s.add(id)
+  if (s.has(id)) {
+    s.delete(id)
+    seleccionadas.value = s
+    return
+  }
+  const fila = consolidadoras.value.find(l => idLoc(l) === id)
+  if (fila && bloqueadaPorTipo(fila)) {
+    avisarTipoEvento('Solo puede consolidar localidades del mismo tipo de evento')
+    // Reasignar el Set fuerza re-render y desmarca el checkbox visual.
+    seleccionadas.value = new Set(s)
+    return
+  }
+  s.add(id)
   seleccionadas.value = s
 }
 
@@ -705,9 +848,29 @@ function seleccionarTodos(grupo: GrupoTipo) {
   const s = new Set(seleccionadas.value)
   const ids = grupo.items.map(l => idLoc(l))
   const allSelected = ids.every(id => s.has(id))
-  if (allSelected) ids.forEach(id => s.delete(id))
-  else ids.forEach(id => s.add(id))
+  if (allSelected) {
+    ids.forEach(id => s.delete(id))
+    seleccionadas.value = s
+    return
+  }
+  const tipoGrupo = grupo.items.length ? tipoDe(grupo.items[0]) : 0
+  let reemplazado = false
+  if (s.size > 0) {
+    for (const sel of consolidadoras.value) {
+      if (!s.has(idLoc(sel))) continue
+      const tipoSel = tipoDe(sel)
+      if (tipoSel && tipoGrupo && tipoSel !== tipoGrupo) {
+        s.clear()
+        reemplazado = true
+        break
+      }
+    }
+  }
+  ids.forEach(id => s.add(id))
   seleccionadas.value = s
+  if (reemplazado) {
+    avisarTipoEvento('Selección limitada: solo puede consolidar un tipo de evento a la vez')
+  }
 }
 
 function todosSeleccionados(grupo: GrupoTipo): boolean {
@@ -716,6 +879,12 @@ function todosSeleccionados(grupo: GrupoTipo): boolean {
 
 function vistaPreviaConsolidacion() {
   if (seleccionadas.value.size === 0) return
+  const lista = consolidadoras.value.filter(l => seleccionadas.value.has(idLoc(l)))
+  const tipos = new Set(lista.map(tipoDe).filter(n => n > 0))
+  if (tipos.size > 1) {
+    avisarTipoEvento('Solo puede consolidar localidades del mismo tipo de evento')
+    return
+  }
   store.modoConsolidacion = true
   store.idsSeleccionados = new Set(seleccionadas.value)
   router.push({ name: 'edanmunicipal-consolidado-preview' })
@@ -976,7 +1145,7 @@ function vistaPreviaConsolidacion() {
   padding-left: 4px; display: flex; align-items: center; gap: 6px;
 }
 .tl-label svg { opacity: 0.6; }
-.tl-label-consol { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--gray-700); }
+.tl-label-consol { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--gray-700); border-left: 3px solid var(--ev-color, var(--gray-300)); padding-left: 8px; }
 .tl-label-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 20px; padding: 0 6px;
@@ -1010,6 +1179,10 @@ function vistaPreviaConsolidacion() {
 .tl-card-disabled { opacity: 0.55; cursor: not-allowed; }
 .tl-card-disabled:hover { transform: none; box-shadow: none; }
 .tl-card-disabled.tl-card-selected { border-color: var(--gray-200); background: var(--white); }
+/* Bloqueada por tipo de evento distinto al seleccionado (modo consolidación). */
+.tl-card-bloqueada { opacity: 0.45; cursor: not-allowed; }
+.tl-card-bloqueada:hover { transform: none; box-shadow: none; }
+.tl-card-bloqueada .tl-checkbox { cursor: not-allowed; }
 
 /* Card pendiente de revisión (enviado UGR / en revisión UGR) */
 .tl-card-pending {
@@ -1045,7 +1218,18 @@ function vistaPreviaConsolidacion() {
   background: var(--gray-100); border-radius: 6px;
   font-size: 11px; font-weight: 600; color: var(--gray-600);
 }
-.tl-nombre { font-size: 14px; font-weight: 600; color: var(--gray-900); margin: 4px 0 0; }
+.tl-badge-evento {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid;
+  font-size: 11px; font-weight: 700; line-height: 1.4;
+  white-space: nowrap; flex-shrink: 0; max-width: 220px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.tl-badge-evento::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; opacity: 0.85; flex-shrink: 0;
+}
+.tl-nombre { font-size: 14px; font-weight: 600; color: var(--gray-900); margin: 4px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tl-codigo-inline { font-size: 13px; font-weight: 600; color: var(--gray-800); }
 
 .tl-badge {
@@ -1106,6 +1290,14 @@ function vistaPreviaConsolidacion() {
 }
 .btn-rechazar { background: #fef2f2; color: #dc2626; }
 .btn-rechazar:hover { background: #fee2e2; }
+/* Modal de rechazo: motivo obligatorio (observacion_estado) */
+.rechazo-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+.rechazo-modal { background: #fff; border-radius: 12px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 18px 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
+.rechazo-titulo { font-size: 15px; font-weight: 800; color: #1E293B; margin: 0; }
+.rechazo-nota { font-size: 12.5px; color: #64748B; line-height: 1.5; margin: 0; }
+.rechazo-textarea { width: 100%; min-height: 88px; resize: vertical; font-size: 13px; font-family: inherit; padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 8px; box-sizing: border-box; }
+.rechazo-hint { font-size: 11px; color: #B91C1C; margin: 0; }
+.rechazo-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .btn-aprobar { background: #ecfdf5; color: #059669; }
 .btn-aprobar:hover { background: #d1fae5; }
 .btn-acc:disabled { opacity: 0.5; cursor: not-allowed; }

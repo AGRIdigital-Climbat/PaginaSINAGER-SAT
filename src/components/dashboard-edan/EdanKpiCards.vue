@@ -56,14 +56,14 @@ const IconDoc = () => h('svg', { width: 24, height: 24, viewBox: '0 0 24 24', fi
 ])
 
 const kpis = computed(() => {
-  const t = store.totalesDashboard
+  const t = store.kpisDashboard
   return [
     { id: 'evaluaciones' as const, label: 'Evaluaciones reportadas', value: t.evaluaciones, icon: IconEdan, color: '#1A365D', bgColor: '#EFF6FF', onClick: () => store.abrirKpi('evaluaciones') },
     { id: 'items' as const, label: 'Ítems de daño', value: t.items, icon: IconDoc, color: '#0F766E', bgColor: '#F0FDFA', onClick: () => store.abrirKpi('items') },
     { id: 'poblacion' as const, label: 'Población Afectada', value: t.poblacion, icon: IconPeople, color: '#B45309', bgColor: '#FFFBEB', onClick: () => store.abrirKpi('poblacion') },
     { id: 'familiasAfectadas' as const, label: 'Familias Afectadas', value: t.familiasAfectadas, icon: IconFamily, color: '#7C3AED', bgColor: '#F5F3FF', onClick: () => store.abrirKpi('familiasAfectadas') },
     { id: 'familiasDamnificadas' as const, label: 'Familias Damnificadas', value: t.familiasDamnificadas, icon: IconAlert, color: '#DC2626', bgColor: '#FEF2F2', onClick: () => store.abrirKpi('familiasDamnificadas') },
-    { id: 'fotos' as const, label: 'Fotos Evidencia', value: store.fotosTotales, icon: IconCamera, color: '#0369A1', bgColor: '#F0F9FF', onClick: () => store.abrirKpi('fotos') }
+    { id: 'fotos' as const, label: 'Fotos Evidencia', value: t.fotos, icon: IconCamera, color: '#0369A1', bgColor: '#F0F9FF', onClick: () => store.abrirKpi('fotos') }
   ]
 })
 

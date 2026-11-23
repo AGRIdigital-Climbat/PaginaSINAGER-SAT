@@ -73,12 +73,12 @@
     <div class="datos-strip">
       <span v-if="mostrando === total" class="strip-chip strip-all">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        Todos los datos cargados — {{ total }} EDANs
+        Todos los datos cargados — {{ total }} localidades EDAN
       </span>
       <template v-else>
         <span class="strip-chip strip-partial">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>
-          Mostrando {{ mostrando }} de {{ total }} EDANs
+          Mostrando {{ mostrando }} de {{ total }} localidades EDAN
         </span>
         <span v-for="chip in filtrosActivos" :key="chip" class="strip-chip strip-filter">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
@@ -94,6 +94,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useDashboardEdanStore } from '../../stores/dashboardEdan'
 import { useCatalogosStore } from '../../stores/catalogos'
 import { useAuthStore } from '../../stores/auth'
+import { edanV2Service } from '../../api/edanV2'
+import { rangoUltimoAnio } from '../../utils/fechas'
 
 const emit = defineEmits<{ export: [] }>()
 
@@ -101,23 +103,28 @@ const store = useDashboardEdanStore()
 const catalogos = useCatalogosStore()
 const auth = useAuthStore()
 
+/** Regla de negocio: 1 enero del año actual → hoy (pre-marcado y en "Limpiar"). */
+const rangoDefecto = rangoUltimoAnio()
+
 const localDepto = ref<number | null>(store.filters.id_departamento ?? null)
 const localProv = ref<number | null>(store.filters.id_provincia ?? null)
 const localMun = ref<number | null>(store.filters.id_municipio ?? null)
 const localTipoEvento = ref<number | null>(store.filters.id_tipo_evento ?? null)
 const localEstado = ref<number | null>(store.filters.id_estado ?? null)
-const localDesde = ref<string>(store.filters.fecha_evento_desde ?? '')
-const localHasta = ref<string>(store.filters.fecha_evento_hasta ?? '')
+const localDesde = ref<string>(store.filters.fecha_evento_desde ?? rangoDefecto.desde)
+const localHasta = ref<string>(store.filters.fecha_evento_hasta ?? rangoDefecto.hasta)
 
-const edanEstados = [
+/** Catálogo de estados de localidad desde /edan/localidades-estado (mismo id que el filtro del server). */
+const edanEstados = ref<Array<{ id: number; nombre: string }>>([
   { id: 1, nombre: 'Borrador' },
   { id: 2, nombre: 'Enviado' },
   { id: 3, nombre: 'Aprobado' },
   { id: 4, nombre: 'Rechazado' },
   { id: 5, nombre: 'Cerrado' }
-]
+])
 
-const total = computed(() => store.localidadDocs.length)
+/** Total de registros del server (contadores) con respaldo local. */
+const total = computed(() => store.totalRegistros)
 const mostrando = computed(() => store.docsFiltrados.length)
 
 const filtrosActivos = computed<string[]>(() => {
@@ -128,15 +135,29 @@ const filtrosActivos = computed<string[]>(() => {
     if (localMun.value != null) chips.push('Municipio: ' + (catalogos.municipios.find(m => m.id === localMun.value)?.nombre ?? localMun.value))
   }
   if (localTipoEvento.value != null) chips.push('Evento: ' + (catalogos.tiposEvento.find(t => t.id_tipo_evento === localTipoEvento.value)?.nombre ?? localTipoEvento.value))
-  if (localEstado.value != null) chips.push('Estado: ' + (edanEstados.find(e => e.id === localEstado.value)?.nombre ?? localEstado.value))
-  if (localDesde.value) chips.push('Desde: ' + localDesde.value)
-  if (localHasta.value) chips.push('Hasta: ' + localHasta.value)
+  if (localEstado.value != null) chips.push('Estado: ' + (edanEstados.value.find(e => e.id === localEstado.value)?.nombre ?? localEstado.value))
+  if (localDesde.value && localDesde.value !== rangoDefecto.desde) chips.push('Desde: ' + localDesde.value)
+  if (localHasta.value && localHasta.value !== rangoDefecto.hasta) chips.push('Hasta: ' + localHasta.value)
   return chips
 })
 
 onMounted(async () => {
   if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
   if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
+  edanV2Service.getLocalidadesEstados()
+    .then((d: any[]) => {
+      const lista = (d || [])
+        .map((e: any) => ({
+          id: Number(e?.idEdanLocalidadEstado ?? e?.id_edan_localidad_estado ?? e?.id ?? 0),
+          nombre: String(e?.nombre ?? ''),
+          orden: Number(e?.orden ?? 0)
+        }))
+        .filter(e => e.id && e.nombre)
+        .sort((a, b) => a.orden - b.orden)
+        .map(({ id, nombre }) => ({ id, nombre }))
+      if (lista.length) edanEstados.value = lista
+    })
+    .catch(() => {})
 })
 
 async function onDeptoChange() {
@@ -169,7 +190,7 @@ function applyFilters() {
       fecha_evento_desde: localDesde.value || null,
       fecha_evento_hasta: localHasta.value || null
     }
-    store.fetchTabData()
+    store.aplicarFiltrosDashboard()
   }, 300)
 }
 
@@ -179,10 +200,10 @@ function clearAll() {
   localMun.value = store.isLockedByRole ? auth.idMunicipio : null
   localTipoEvento.value = null
   localEstado.value = null
-  localDesde.value = ''
-  localHasta.value = ''
+  localDesde.value = rangoDefecto.desde
+  localHasta.value = rangoDefecto.hasta
   store.clearFilters()
-  store.fetchTabData()
+  store.aplicarFiltrosDashboard()
 }
 </script>
 

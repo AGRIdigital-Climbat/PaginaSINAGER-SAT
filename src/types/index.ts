@@ -61,6 +61,10 @@ export interface ResumenPoblacion {
   unidades_censales: number
   poblacion: number
   viviendas: number
+  hogares?: number | null
+  personas_por_hogar?: number | null
+  unidades_con_hogares?: number | null
+  hogares_ine?: number | null
 }
 
 export interface TokenResponse {

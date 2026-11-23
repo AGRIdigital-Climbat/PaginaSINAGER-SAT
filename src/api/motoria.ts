@@ -82,7 +82,7 @@ export const motoriaApi = {
     if (desde) p.set('desde', desde)
     if (hasta) p.set('hasta', hasta)
     const q = p.toString()
-    return request(`/llm/uso/resumen${q ? `?${q}` : ''}`)
+    return request(`/llm/uso/resumen${q ? `?${q}` : ''}`, { headers: authJsonHeaders() })
   }
 }
 

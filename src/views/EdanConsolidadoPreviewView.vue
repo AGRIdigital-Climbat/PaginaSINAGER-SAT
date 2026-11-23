@@ -576,9 +576,12 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUgrStore } from '../stores/ugr'
+import { useCatalogosStore } from '../stores/catalogos'
 import { edanV2Service } from '../api/edanV2'
-import { edanLocalidadesService } from '../api/edanLocalidades'
-import { downloadUrl } from '../api/config'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
+import { filtrarFotosDeItem, coordsDeFoto } from '../utils/fotoItems'
+import { toCamelCase } from '../utils/camelCase'
+import { parseFechaLocal } from '../utils/fechas'
 
 interface PhotoEntry {
   url: string
@@ -597,29 +600,20 @@ interface VisorState {
 const router = useRouter()
 const auth = useAuthStore()
 const ugr = useUgrStore()
+const catalogos = useCatalogosStore()
 
 const localidades = ref<any[]>([])
 const consolidando = ref(false)
 
-const bySection = ref<Record<string, any[]>>({})
-const blobCache = new Map<string, string>()
+/** Fotos por localidad: metadata v2 (`GET /edan/fotografias` o `completo.fotos`). */
+const fotosPorLocalidad = ref<Record<string, any[]>>({})
+/** objectURL por uuid de fotografía (descarga v2 con Bearer + caché). */
+const fotoUrlPorUuid = ref<Record<string, string>>({})
 const activa = ref<VisorState | null>(null)
 
 const localidadesExpanded = ref(false)
 const expandedLocales = ref<Set<string>>(new Set())
 const localidadSeleccionada = ref<any>(null)
-
-const SECTION_SLUGS: Record<string, string> = {
-  establecimientosSalud: 'salud-establecimientos',
-  danosViales: 'danos-viales',
-  danosInfraPublica: 'danos-infra-publica',
-  serviciosBasicos: 'servicios-basicos',
-  unidadesEducativas: 'unidades-educativas',
-  danosVivienda: 'danos-vivienda',
-  danosAgricultura: 'danos-agricultura',
-  danosPecuarios: 'danos-pecuarios',
-  infraProductiva: 'infra-productiva'
-}
 
 const SECTION_LABELS: Record<string, string> = {
   establecimientosSalud: 'Salud',
@@ -666,18 +660,20 @@ const respCargo = computed(() => String(auth.cargo || '') || '-')
 const respFono = computed(() => String(auth.celular || '') || '-')
 const respCorreo = computed(() => String(auth.correo || '') || '-')
 
-/* Mapeo wizard/pageview -> flags imp_* (espejo de SECCION_FLAGS en edanDocumento.ts).
-   Una localidad pertenece a la sección si cualquiera de estos flags está en true. */
+/* Mapeo wizard/pageview -> flags (espejo de SECCION_FLAGS en edanDocumento.ts).
+   Se usan los 9 `grup_*` (grupo sectorial revisado) Y los 14 `imp_*`
+   (impacto detallado) de la cabecera: una localidad pertenece a la sección
+   si cualquiera de estos flags está en true. */
 const FLAGS_POR_SECCION: Record<string, string[]> = {
-  s03: ['impPoblacion', 'impImpactoPoblacion', 'impPrimeraRespuesta'],
-  s04: ['impSalud', 'impSaludEstablecimientos', 'impNecesidadSalud'],
-  s05: ['impInfraestructura', 'impDanosViales', 'impDanosInfraPublica'],
-  s06: ['impServicios', 'impServiciosBasicos'],
-  s07: ['impEducacion', 'impUnidadesEducativas'],
-  s08: ['impVivienda', 'impDanosVivienda'],
-  s09: ['impAgropecuario', 'impDanosAgricultura', 'impDanosPecuarios', 'impInfraProductiva'],
-  s10: ['impProteccion'],
-  s11: ['impNecesidadHumanitaria', 'impNecesidades']
+  s03: ['grupPoblacion', 'impPoblacion', 'impImpactoPoblacion', 'impPrimeraRespuesta'],
+  s04: ['grupSalud', 'impSalud', 'impSaludEstablecimientos', 'impNecesidadSalud'],
+  s05: ['grupInfraestructura', 'impInfraestructura', 'impDanosViales', 'impDanosInfraPublica'],
+  s06: ['grupServicios', 'impServicios', 'impServiciosBasicos'],
+  s07: ['grupEducacion', 'impEducacion', 'impUnidadesEducativas'],
+  s08: ['grupVivienda', 'impVivienda', 'impDanosVivienda'],
+  s09: ['grupAgropecuario', 'impAgropecuario', 'impDanosAgricultura', 'impDanosPecuarios', 'impInfraProductiva'],
+  s10: ['grupProteccion', 'impProteccion'],
+  s11: ['grupNecesidades', 'impNecesidadHumanitaria', 'impNecesidades']
 }
 
 function tieneFlagSeccion(l: any, keys: string[]): boolean {
@@ -794,100 +790,85 @@ function claveLocalidad(l: any): string {
   return String(l?.idEdanLocalidad ?? l?.id_edan_localidad ?? l?.idLocalidad ?? l?.id ?? l?.id_localidad ?? l?.idLocal ?? '')
 }
 
-function locId(l: any): number | null {
-  const v = l?.idEdanLocalidad ?? l?.id_edan_localidad ?? l?.idLocalidad ?? l?.id_localidad ?? l?.id ?? l?.id_reporte ?? l?.id_reporte_localidad
-  const num = Number(v)
-  return (v != null && !isNaN(num) && isFinite(num)) ? num : null
+/* ── Fotos (v2 por uuid: metadata + /edan/fotografias/{uuid}/descargar) ── */
+
+function fotosDeLocalidad(l: any): any[] {
+  return fotosPorLocalidad.value[claveLocalidad(l)] || []
 }
 
-function collectPaths(item: any, set: Set<string>) {
-  if (!item) return
-  if (item.fotografia && typeof item.fotografia === 'string') set.add(item.fotografia)
-  if (Array.isArray(item.fotos)) {
-    item.fotos.forEach((f: any) => {
-      const path = typeof f === 'string' ? f : (f?.ruta || '')
-      if (path && !path.startsWith('data:')) set.add(path)
-    })
-  }
-}
-
-async function loadRutaBlob(ruta: string) {
-  if (blobCache.has(ruta) || /^(data:|http)/i.test(ruta)) return
-  try {
-    const resp = await edanApiGetBlob(ruta)
-    blobCache.set(ruta, URL.createObjectURL(resp))
-  } catch {
-    blobCache.set(ruta, ruta)
-  }
-}
-
-async function ensureSection(l: any, section: string) {
-  const idLoc = locId(l)
-  const key = `${idLoc}|${section}`
-  if (bySection.value[key] || !idLoc) return
-  try {
-    const items = await edanLocalidadesService.getSection(idLoc, SECTION_SLUGS[section])
-    bySection.value[key] = items
-    const rutaSet = new Set<string>()
-    items.forEach((it: any) => collectPaths(it, rutaSet))
-    await Promise.all(Array.from(rutaSet).map(loadRutaBlob))
-  } catch {
-    bySection.value[key] = []
-  }
-}
-
-async function loadFotos() {
-  const tasks: Promise<any>[] = []
-  const rutaSet = new Set<string>()
-  localidades.value.forEach((l: any) => {
-    Object.keys(SECTION_SLUGS).forEach(section => {
-      const arr = l[section]
-      if (!Array.isArray(arr) || arr.length === 0) return
-      const hasEmbedded = arr.some((it: any) =>
-        (Array.isArray(it?.fotos) && it.fotos.length > 0) || typeof it?.fotografia === 'string')
-      if (hasEmbedded) {
-        arr.forEach((it: any) => collectPaths(it, rutaSet))
-      } else {
-        tasks.push(ensureSection(l, section))
-      }
-    })
-  })
-  await Promise.all(tasks)
-  await Promise.all(Array.from(rutaSet).map(loadRutaBlob))
-}
-
+/**
+ * Fotos de un ítem: se enlazan por el uuid de su fila DUEÑA, que puede ser
+ * una hija 1:N del ítem (la foto de una vivienda se registra con
+ * `tipo_entidad='vivienda'` y el uuid de `viviendas[j]`, nunca el del padre)
+ * o por la `ruta_archivo` espejada en esa fila.
+ */
 function fotoDe(l: any, section: string, index: unknown): PhotoEntry[] {
   const idx = Number(index) || 0
-  const idLoc = locId(l)
-  const meta = idLoc ? bySection.value[`${idLoc}|${section}`] : undefined
-  const arr = (meta && meta.length) ? meta : (l?.[section] || [])
-  const item = arr[idx]
+  const arr = l?.[section]
+  const item = Array.isArray(arr) ? arr[idx] : undefined
   if (!item) return []
-  const out: Array<{ path: string; lat: number; lon: number; precision: number }> = []
-  const seen = new Set<string>()
-  const addPath = (path: string, p?: any) => {
-    if (typeof path !== 'string' || !path || seen.has(path)) return
-    seen.add(path)
-    out.push({
-      path,
-      lat: coordsToNum(p?.latitud ?? p?.coordenadaLat ?? item.coordenadaLat ?? item.coordenada_lat),
-      lon: coordsToNum(p?.longitud ?? p?.coordenadaLon ?? item.coordenadaLon ?? item.coordenada_lon),
-      precision: coordsToNum(p?.precision)
-    })
+  const out: PhotoEntry[] = []
+  for (const f of filtrarFotosDeItem(item, fotosDeLocalidad(l))) {
+    const uuid = String(f?.uuidFotografia ?? f?.uuid_fotografia ?? '')
+    const url = uuid ? (fotoUrlPorUuid.value[uuid] || '') : ''
+    if (!url) continue
+    const c = coordsDeFoto(item, f)
+    out.push({ url, lat: c.lat, lon: c.lon, precision: 0 })
   }
-  if (Array.isArray(item.fotos)) {
-    item.fotos.forEach((f: any) => {
-      if (f && typeof f === 'object') {
-        if (typeof f.ruta === 'string') addPath(f.ruta, f)
-      } else if (typeof f === 'string') {
-        addPath(f)
+  return out
+}
+
+/**
+ * Carga la metadata de fotos por localidad (`completo.fotos`; si no trae,
+ * fallback `GET /edan/fotografias?id_edan_localidad={uuid|id}`) y descarga
+ * los blobs por uuid con la cola/caché de `api/fotosEdan.ts`.
+ */
+async function loadFotos() {
+  await Promise.all(localidades.value.map(async (l: any) => {
+    const clave = claveLocalidad(l)
+    let filas = Array.isArray(l?.fotos) ? l.fotos : []
+    if (!filas.length) {
+      const uuidLoc = String(l?.uuidEdanLocalidad || l?.uuid_edan_localidad || '')
+      const idLoc = Number(l?.idEdanLocalidad || l?.id_edan_localidad) || undefined
+      if (uuidLoc || idLoc) {
+        try {
+          const { items } = await listarFotos({ id_edan_localidad: uuidLoc || idLoc })
+          filas = items
+        } catch {
+          filas = []
+        }
       }
-    })
+    }
+    fotosPorLocalidad.value = { ...fotosPorLocalidad.value, [clave]: filas }
+  }))
+  const filasUnicas = new Map<string, any>()
+  Object.values(fotosPorLocalidad.value).forEach((filas) => {
+    for (const f of filas || []) {
+      const u = String(f?.uuidFotografia || f?.uuid_fotografia || '')
+      if (u && !filasUnicas.has(u)) filasUnicas.set(u, f)
+    }
+  })
+  await Promise.all(Array.from(filasUnicas.values()).map(async (f) => {
+    const uuid = String(f.uuidFotografia || f.uuid_fotografia)
+    const url = await descargarFotoBlob(urlDescargaFoto(f))
+    if (url) fotoUrlPorUuid.value = { ...fotoUrlPorUuid.value, [uuid]: url }
+  }))
+}
+
+/** Enriquece `impactoPoblacion` con `rango` desde el catálogo `GET /edan/grupo-etario`. */
+function enriquecerGruposEtarios() {
+  const mapa = new Map<string, string>()
+  for (const c of catalogos.gruposEtarios as any[]) {
+    mapa.set(String(c?.idGrupoEtario ?? c?.id_grupo_etario), String(c?.nombre ?? ''))
   }
-  if (item.fotografia && typeof item.fotografia === 'string') addPath(item.fotografia)
-  return out.map(({ path, lat, lon, precision }) => ({
-    url: /^(data:|http)/i.test(path) ? path : (blobCache.get(path) || downloadUrl(path, 2)),
-    lat, lon, precision
+  localidades.value = localidades.value.map((l: any) => ({
+    ...l,
+    impactoPoblacion: Array.isArray(l?.impactoPoblacion)
+      ? l.impactoPoblacion.map((it: any) => ({
+          ...it,
+          rango: it?.rango || it?.grupoEtario || mapa.get(String(it?.idGrupoEtario ?? it?.id_grupo_etario)) || ''
+        }))
+      : l?.impactoPoblacion
   }))
 }
 
@@ -962,11 +943,6 @@ function tipoLocalidadNombre(l: any): string {
 
 /* ── Helpers ── */
 
-function coordsToNum(v: any): number {
-  const num = Number(v)
-  return (!isNaN(num) && isFinite(num)) ? num : 0
-}
-
 function inc1(v: unknown): number {
   return (Number(v) || 0) + 1
 }
@@ -992,7 +968,7 @@ function formatoKm(v: any) {
 function formatDate(d?: string) {
   if (!d) return '-'
   try {
-    const dt = new Date(d)
+    const dt = parseFechaLocal(d)
     if (isNaN(dt.getTime())) return '-'
     return dt.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' })
   } catch {
@@ -1035,11 +1011,15 @@ async function confirmarConsolidacion() {
   showConfirmModal.value = false
   consolidando.value = true
   try {
-    const idMunicipio = auth.idMunicipio || Number(localidades.value[0]?.idMunicipio ?? 0)
-    const ids = localidades.value
-      .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
-      .filter(Boolean)
-    await edanV2Service.consolidar(idMunicipio, idTipoEvento.value as number, ids)
+    const items = localidades.value.map(l => ({
+      id: Number(l?.idEdanLocalidad ?? l?.id_edan_localidad ?? l?.id) || undefined,
+      uuid: String(l?.uuidEdanLocalidad || l?.uuid_edan_localidad || '') || undefined,
+    }))
+    const ref0: any = localidades.value[0]
+    await edanV2Service.consolidar(items, {
+      idMunicipio: Number(ref0?.idMunicipio ?? ref0?.id_municipio) || undefined,
+      idTipoEvento: idTipoEvento.value ?? undefined,
+    })
     sessionStorage.removeItem('edan_consolidar_preview')
     ugr.salir()
     router.replace('/sinagersat/edanmunicipal/consolidado')
@@ -1050,14 +1030,30 @@ async function confirmarConsolidacion() {
   }
 }
 
-function edanApiGetBlob(ruta: string): Promise<Blob> {
-  return import('../api/config').then(m => {
-    const api = m.default
-    return api.get(`/upload/descargar/${encodeURIComponent(ruta)}`, { responseType: 'blob' }).then(r => r.data)
-  })
+/**
+ * Normaliza la respuesta de `GET /edan/formularios/{ref}/completo`
+ * (estructura nueva: `{ cabecera, secciones snake_case, fotos }`) a la
+ * forma plana camelCase que consume esta vista: cabecera camelCase
+ * (incluye `uuidEdanLocalidad`, `grup*` e `imp*`) + secciones camelCase.
+ */
+function normalizarFormulario(doc: any): any {
+  const out: any = toCamelCase(doc?.cabecera ?? {})
+  for (const [k, v] of Object.entries(doc ?? {})) {
+    if (k === 'cabecera' || v == null) continue
+    const camel = Object.keys(toCamelCase({ [k]: null }))[0]
+    // CamelCase profundo: los items de las secciones y las filas de `fotos`
+    // llegan snake_case (`nombre_establecimiento`, `dano_parcial`, …) y el
+    // template lee claves camel (`nombreEstablecimiento`, `danoParcial`, …).
+    out[camel] = toCamelCase(v)
+  }
+  return out
 }
 
 onMounted(async () => {
+  // Catálogo de grupos etarios (para `rango` en impacto de población).
+  if (!catalogos.gruposEtarios.length) {
+    catalogos.fetchGruposEtarios().catch(() => { /* tolerante */ })
+  }
   const raw = sessionStorage.getItem('edan_consolidar_preview')
   if (raw) {
     try {
@@ -1082,10 +1078,14 @@ onMounted(async () => {
     .filter(Boolean)
   if (idsLoc.length) {
     try {
-      const docs = await edanLocalidadesService.getByIds(idsLoc)
-      if (docs.length) {
-        const byId = new Map<number, any>()
-        idsLoc.forEach((id, i) => { if (docs[i]) byId.set(id, docs[i]) })
+      const docs = await Promise.allSettled(idsLoc.map(id => edanV2Service.getFormularioCompleto(id)))
+      const byId = new Map<number, any>()
+      docs.forEach((r, i) => {
+        if (r.status === 'fulfilled' && r.value) {
+          byId.set(idsLoc[i], normalizarFormulario(r.value))
+        }
+      })
+      if (byId.size) {
         localidades.value = localidades.value.map(l => {
           const id = Number(l.idEdanLocalidad || l.id_edan_localidad || l.idLocalidad || l.id_localidad)
           return byId.get(id) || l
@@ -1095,6 +1095,7 @@ onMounted(async () => {
       /* conservar los datos ya cargados */
     }
   }
+  enriquecerGruposEtarios()
   window.addEventListener('keydown', onKeydown)
   try {
     await loadFotos()
@@ -1105,7 +1106,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
-  blobCache.forEach(url => URL.revokeObjectURL(url))
+  limpiarFotoCache()
 })
 </script>
 

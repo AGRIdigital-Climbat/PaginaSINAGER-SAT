@@ -25,6 +25,9 @@ const archivo = computed(() => {
   return n.toLowerCase().endsWith('.pdf') ? n : `${n}.pdf`
 })
 const esRida = computed(() => props.origen === 'rida')
+const esDocPrecedente = computed(() => props.origen === 'doc_precedente' || props.origen === 'doc-precedente')
+const origenClase = computed(() => (esRida.value ? 'es-rida' : esDocPrecedente.value ? 'es-doc' : 'es-edan'))
+const origenTexto = computed(() => (esRida.value ? 'RIDA' : esDocPrecedente.value ? 'EDAN PRECEDENTE' : 'EDAN'))
 const firmado = computed(() => props.firma?.clase === 'sig-ok')
 
 function close() { emit('close') }
@@ -37,8 +40,8 @@ function close() { emit('close') }
         <header class="rpdf-headwrap">
           <div class="rpdf-head">
             <div class="rpdf-id">
-              <span v-if="origen" class="rpdf-chip" :class="esRida ? 'es-rida' : 'es-edan'">
-                {{ esRida ? 'RIDA' : 'EDAN' }}
+              <span v-if="origen" class="rpdf-chip" :class="origenClase">
+                {{ origenTexto }}
               </span>
               <h3 class="rpdf-titulo" :title="titulo">{{ titulo }}</h3>
             </div>
@@ -188,6 +191,7 @@ function close() { emit('close') }
 }
 .rpdf-chip.es-rida { background: #EAF3FB; color: #2980B9; border-color: #BFDCF2; }
 .rpdf-chip.es-edan { background: #FFF3E9; color: #E67E22; border-color: #F6CFA9; }
+.rpdf-chip.es-doc { background: #F0FDFA; color: #0D9488; border-color: #99F6E4; }
 .rpdf-firma.sig-ok { background: #F0FDF4; color: #15803D; border-color: #BBF7D0; }
 .rpdf-firma.sig-none { background: #F1F5F9; color: var(--gray-500); border-color: var(--gray-200); }
 

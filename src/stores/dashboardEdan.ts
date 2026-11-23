@@ -12,7 +12,10 @@ import type {
   SeccionRow,
   LocalidadPlana
 } from '../types/dashboardEdan'
-import { scopeParamsPorRol } from '../utils/scope'
+import { alcanceResumen } from '../utils/scope'
+import { rangoUltimoAnio, parseFechaLocal } from '../utils/fechas'
+import { contadoresFormularios, graficasFormularios } from '../api/resumenEdan'
+import type { ContadoresFormularios, GraficaServidor } from '../api/resumenEdan'
 
 export type DashboardTab = 'resumen' | 'impactos' | 'datos'
 
@@ -208,6 +211,61 @@ export const SECCIONES_IMPACTO: SeccionImpacto[] = [
   }
 ]
 
+/**
+ * Orden de las gráficas del tab Resumen (`GET /edan/resumen/formularios/graficas`).
+ * Las 6 clásicas primero; después todas las afines que ofrece la API.
+ * Si el server agrega gráficas nuevas, aparecen automáticamente al final
+ * (ver `graficasResumen`).
+ */
+export const GRAFICAS_RESUMEN: string[] = [
+  // Clásicas del resumen
+  'estado_localidad', 'tipo_evento', 'localidades_por_departamento',
+  'serie_llenado', 'localidades_por_municipio', 'vivienda_danos',
+  // Estados y sincronización
+  'estado_por_departamento', 'estado_por_municipio', 'estado_localidad_poblacion',
+  'huerfanas_vs_consolidadas', 'sincronizacion', 'procedencia',
+  // Eventos
+  'grupo_evento', 'categoria_evento', 'tipo_localidad', 'tipo_evento_por_departamento',
+  // Geografía y población
+  'localidades_por_provincia', 'poblacion_afectada_por_departamento', 'poblacion_por_provincia',
+  'familias_afectadas_por_municipio', 'familias_damnificadas_por_municipio',
+  'top_localidades_poblacion', 'top_localidades_familias',
+  // Serie temporal
+  'serie_evento', 'serie_modificacion', 'mes_llenado', 'mes_evento',
+  // Secciones y fotos
+  'grupos_activos', 'secciones_activas',
+  'fotos_cobertura', 'serie_fotos', 'fotos_por_municipio',
+  // Usuarios
+  'formularios_por_usuario'
+]
+
+/**
+ * Gráficas server por píldora del tab Impactos (subset `incluir=…`).
+ * La mayoría ya viene cacheada del fetch inicial de resumen; `fetchGraficas`
+ * solo pide las que falten.
+ */
+export const GRAFICAS_POR_PILL: Record<string, string[]> = {
+  poblacion: ['impacto_poblacion_total', 'impacto_por_grupo_etario', 'top_localidades_poblacion', 'apoyo_psicologico', 'reposicion_documentos'],
+  salud: ['salud_por_nivel', 'salud_personal_afectado', 'salud_necesidades'],
+  infraestructura: ['danos_viales_km', 'danos_viales_estado', 'infra_publica_por_tipo'],
+  servicios: ['servicios_basicos'],
+  educacion: ['unidades_educativas_dano', 'unidades_educativas_personas', 'unidades_educativas_impacto'],
+  vivienda: ['vivienda_danos', 'vivienda_por_municipio', 'viviendas_por_tipo', 'viviendas_con_coordenadas', 'top_localidades_viviendas'],
+  agropecuario: ['agricultura_totales', 'agricultura_por_cultivo', 'agricultura_por_grupo', 'pecuario_totales', 'pecuario_por_especie', 'pecuario_por_grupo', 'infra_productiva_por_tipo'],
+  proteccion: ['proteccion_por_grupo_vulnerable'],
+  necesidades: ['necesidades_humanitarias', 'primera_respuesta']
+}
+
+/** Números de las 6 tarjetas del dashboard (server con respaldo local). */
+export interface KpisDashboard {
+  evaluaciones: number
+  items: number
+  poblacion: number
+  familiasAfectadas: number
+  familiasDamnificadas: number
+  fotos: number
+}
+
 export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
   const auth = useAuthStore()
 
@@ -222,22 +280,70 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
   const isLoadingSecciones = ref(false)
   const error = ref<string | null>(null)
 
+  // ─── Resumen v2: contadores + gráficas del server ───────────────────────
+  const contadores = ref<ContadoresFormularios | null>(null)
+  const graficas = ref<Record<string, GraficaServidor>>({})
+  const isLoadingResumen = ref(false)
+  const isLoadingGraficas = ref(false)
+  /** true cuando contadores/gráficas fallan → el dashboard usa el cálculo local. */
+  const usandoFallback = ref(false)
+
   let controllerSecciones: AbortController | null = null
 
-  const isLockedByRole = computed(() => auth.idRol === 5 || auth.idRol === 6 || auth.idRol === 8 || auth.idRol === 9)
+  /** Geo bloqueada por rol (niveles con alcance fijo): 5/9 depto · 6/7/8 municipio. */
+  const isLockedByRole = computed(() => auth.idRol === 5 || auth.idRol === 6 || auth.idRol === 7 || auth.idRol === 8 || auth.idRol === 9)
 
-  /** Parámetros de alcance según el rol (frontend decide la geografía). */
-  function scopeParams(): Record<string, any> {
-    return scopeParamsPorRol()
-  }
-
+  /**
+   * Filtros iniciales: alcance geográfico del rol (vacío para nacional;
+   * rol 7 = municipio propio desde 2026-10-21) + rango de fechas por defecto
+   * (1 de enero del año actual → hoy; regla de negocio acordada).
+   */
   function initFilters() {
-    const p = scopeParams()
+    const p = alcanceResumen()
+    const r = rangoUltimoAnio()
     filters.value = {
       id_departamento: p.id_departamento ?? null,
       id_provincia: p.id_provincia ?? null,
-      id_municipio: p.id_municipio ?? null
+      id_municipio: p.id_municipio ?? null,
+      id_tipo_evento: null,
+      id_estado: null,
+      fecha_evento_desde: r.desde,
+      fecha_evento_hasta: r.hasta
     }
+  }
+
+  /**
+   * Parámetros AND comunes a contadores/gráficas/filtrar:
+   * alcance server-offline (1-4 `{}` · 5/9 `id_departamento` · 6/8/7 municipio;
+   * rol 7 pasó de `id_usuario` a municipal el 2026-10-21) + filtros UI
+   * (narrowing) con fechas `YYYY-MM-DD` puro.
+   */
+  function paramsFiltros(): Record<string, any> {
+    const p: Record<string, any> = { ...alcanceResumen() }
+    const f = filters.value
+    if (f.id_departamento != null) p.id_departamento = f.id_departamento
+    if (f.id_provincia != null) p.id_provincia = f.id_provincia
+    if (f.id_municipio != null) p.id_municipio = f.id_municipio
+    if (f.id_tipo_evento != null) p.id_tipo_evento = f.id_tipo_evento
+    if (f.id_estado != null) p.id_estado = f.id_estado
+    if (f.fecha_evento_desde) p.fecha_evento_desde = f.fecha_evento_desde
+    if (f.fecha_evento_hasta) p.fecha_evento_hasta = f.fecha_evento_hasta
+    return p
+  }
+
+  /** `paramsFiltros` adaptados a `/edan/resumen/formularios/*`. */
+  function paramsResumen(): Record<string, any> {
+    const p = paramsFiltros()
+    if (p.id_estado != null) {
+      p.id_edan_localidad_estado = p.id_estado
+      delete p.id_estado
+    }
+    const rol = Number(auth.idRol)
+    p.nivel = rol === 5 || rol === 9 ? 'departamental' : rol >= 6 ? 'municipal' : 'nacional'
+    p.granularidad = 'mes'
+    p.rellenar_vacios = true
+    p.top = 15
+    return p
   }
 
   function clearFilters() {
@@ -250,8 +356,9 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
   }
 
   /**
-   * Única fuente del dashboard: `GET /api/v2/edan/localidades/filtrar`.
-   * El alcance (usuario/municipio/departamento/nacional) lo decide el rol.
+   * Documentos completos de `GET /api/v2/edan/localidades/filtrar` (lazy: solo
+   * tabs Datos/Impactos y export). Filtros, fechas (`YYYY-MM-DD`) y alcance
+   * (rol 7 → `id_usuario`) YA van al server.
    */
   async function fetchSecciones(force = false) {
     if (localidadDocs.value.length && !force) return
@@ -259,11 +366,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     isLoadingSecciones.value = true
     error.value = null
     try {
-      const params: Record<string, any> = {}
-      Object.entries({ ...filters.value, ...scopeParams() }).forEach(([k, v]) => {
-        if (k.startsWith('fecha_')) return
-        if (v != null && v !== '') params[k] = v
-      })
+      const params = paramsFiltros()
       const docs = await dashboardEdanService.filtrarLocalidades(params, controllerSecciones.signal)
       localidadDocs.value = docs ?? []
     } catch (e: any) {
@@ -276,31 +379,20 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     }
   }
 
-  // ─── Filtros client-side sobre localidadDocs ─────────────────────────────
-  const ESTADO_ID_MATCH: Record<string, number[]> = {
-    borrador: [1],
-    enviado: [2],
-    enviado_ugr: [2],
-    aprobado: [3],
-    aprobado_con_ajustes: [3],
-    aprobado_ajuste_ugr: [3],
-    rechazado: [4],
-    rechazado_ugr: [4],
-    cerrado: [5]
-  }
-
+  /**
+   * Geo/tipo/estado/fechas YA van al server para lo que el endpoint acepta
+   * (`/edan/formularios`: depto/prov/municipio/fechas); `id_tipo_evento` e
+   * `id_estado` NO son parámetros de ese endpoint, así que el re-chequeo aquí
+   * es el filtro real para esos dos.
+   */
   function estadoNombreDe(doc: LocalidadDocumento): string {
     const s = doc.estadoLocalidad ?? doc.estado
     return typeof s === 'object' ? s?.nombre || '' : String(s || '')
   }
 
-  function matchEstado(doc: LocalidadDocumento, idEstado: number): boolean {
-    const nombre = estadoNombreDe(doc).toLowerCase()
-    if (!nombre) return false
-    return (ESTADO_ID_MATCH[nombre] || []).includes(idEstado)
-  }
-
   function filtrarDocumentos(docs: LocalidadDocumento[], f: DashboardFilters): LocalidadDocumento[] {
+    const d1 = f.fecha_evento_desde ? parseFechaLocal(f.fecha_evento_desde).getTime() : 0
+    const d2 = f.fecha_evento_hasta ? parseFechaLocal(f.fecha_evento_hasta).getTime() + 86399999 : 0
     return docs.filter(doc => {
       if (doc.pendienteEliminacion) return false
       if (f.id_municipio != null && f.id_municipio > 0) {
@@ -318,15 +410,14 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         if (t !== f.id_tipo_evento) return false
       }
       if (f.id_estado != null && f.id_estado > 0) {
-        if (!matchEstado(doc, f.id_estado)) return false
+        const est = doc.estadoLocalidad as any
+        const e = est?.idEdanLocalidadEstado ?? est?.id ?? doc.idEdanLocalidadEstado
+        if (e !== f.id_estado) return false
       }
-      if (f.fecha_evento_desde) {
-        const fe = doc.fechaEvento ? new Date(doc.fechaEvento).getTime() : 0
-        if (!fe || fe < new Date(f.fecha_evento_desde).getTime()) return false
-      }
-      if (f.fecha_evento_hasta) {
-        const fe = doc.fechaEvento ? new Date(doc.fechaEvento).getTime() : 0
-        if (fe && fe > new Date(`${f.fecha_evento_hasta}T23:59:59`).getTime()) return false
+      if (d1 || d2) {
+        const fe = doc.fechaEvento ? parseFechaLocal(doc.fechaEvento).getTime() : 0
+        if (d1 && (!fe || fe < d1)) return false
+        if (d2 && fe > d2) return false
       }
       return true
     })
@@ -363,6 +454,31 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     return (Array.isArray(it?.fotos) ? it.fotos.length : 0) + (it?.fotografia ? 1 : 0)
   }
 
+  function snakeKey(k: string): string {
+    return k.replace(/[A-Z]/g, l => `_${l.toLowerCase()}`)
+  }
+
+  /**
+   * Fotos de una sección. En la familia nueva `GET /formularios` viven en el
+   * arreglo top-level `doc.fotos[]` (enlazadas por `tipo_entidad` = nombre
+   * snake de la sección); fallback al conteo legacy por ítem (`fotografia`).
+   */
+  function fotosDeGranule(doc: LocalidadDocumento, g: Granule): number {
+    const arr = Array.isArray((doc as any).fotos) ? (doc as any).fotos : []
+    const n = arr.filter((f: any) => f?.tipoEntidad === snakeKey(g.key)).length
+    if (n) return n
+    return granuleItems(doc, g).reduce((s, it) => s + fotosDeItem(it), 0)
+  }
+
+  /** Fotos de un ítem: por `uuid_registro` en `doc.fotos[]`; si no, campo legacy. */
+  function fotosDeItemEn(doc: LocalidadDocumento, it: any): number {
+    const n = fotosDeItem(it)
+    if (n) return n
+    const arr = Array.isArray((doc as any).fotos) ? (doc as any).fotos : []
+    const uuidReg = it?.uuidRegistro
+    return uuidReg ? arr.filter((f: any) => f?.uuidRegistro === uuidReg).length : 0
+  }
+
   /** Filas por píldora (agrega todas sus sub-secciones). */
   const secciones = computed<SeccionRow[]>(() => {
     return SECCIONES_IMPACTO.map(pill => {
@@ -374,7 +490,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         pill.secciones.forEach(g => {
           const gi = granuleItems(doc, g)
           items += gi.length
-          gi.forEach(it => { fotos += fotosDeItem(it) })
+          fotos += fotosDeGranule(doc, g)
           pillItems = pillItems.concat(gi)
         })
         if (pillItems.length) locs += 1
@@ -396,7 +512,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
           if (!gi.length) return
           locs += 1
           items += gi.length
-          gi.forEach(it => { fotos += fotosDeItem(it) })
+          fotos += fotosDeGranule(doc, g)
         })
         out.push({ pillId: pill.id, key: g.key, label: g.label, color: pill.color, localidades: locs, items, fotos })
       })
@@ -418,6 +534,133 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
       items: secciones.value.reduce((s, r) => s + r.items, 0)
     }
   })
+
+  // ─── Resumen v2: contadores + gráficas server ─────────────────────────────
+  /** Total de registros del tab Datos (server) con respaldo local. */
+  const totalRegistros = computed(() => {
+    const t = contadores.value?.totales?.total
+    if (!usandoFallback.value && t !== undefined && t !== null) return Number(t) || 0
+    return docsFiltrados.value.length
+  })
+
+  /** Tarjetas del dashboard: server (contadores + sumas de gráficas KPI). */
+  const kpisDashboard = computed<KpisDashboard>(() => {
+    const base: KpisDashboard = { ...totalesDashboard.value, fotos: fotosTotales.value }
+    const c = contadores.value
+    if (!c || usandoFallback.value) return base
+    const suma = (id: string): number | null => {
+      const g = graficas.value[id]
+      if (!g) return null
+      if (g.suma != null) return g.suma
+      if (g.items?.length) return g.items.reduce((s, i) => s + i.value, 0)
+      if (g.series.length) return g.series.reduce((acc, s) => acc + s.datos.reduce((a, b) => a + b, 0), 0)
+      return null
+    }
+    const n = (v: unknown, fb: number): number => {
+      if (v === undefined || v === null) return fb
+      const x = Number(v)
+      return Number.isFinite(x) ? x : fb
+    }
+    return {
+      evaluaciones: n(c.totales.total, base.evaluaciones),
+      items: suma('secciones_activas') ?? base.items,
+      poblacion: n(c.totales.poblacion_afectada, base.poblacion),
+      familiasAfectadas: n(c.totales.familias_afectadas, base.familiasAfectadas),
+      familiasDamnificadas: n(c.totales.familias_damnificadas, base.familiasDamnificadas),
+      fotos: suma('serie_fotos') ?? base.fotos
+    }
+  })
+
+  /** Píldoras del tab Impactos: conteo server `por_grupo` con respaldo local. */
+  const pilas = computed<SeccionRow[]>(() => {
+    const server = new Map<string, number>()
+    contadores.value?.por_grupo?.forEach(g => {
+      const clave = String(g.label ?? '').replace(/^grup_/, '')
+      if (clave) server.set(clave, g.value)
+    })
+    return SECCIONES_IMPACTO.map(p => ({
+      key: p.id,
+      label: p.label,
+      color: p.color,
+      localidades: 0,
+      items: server.get(p.id) ?? (secciones.value.find(s => s.key === p.id)?.items ?? 0),
+      fotos: 0
+    }))
+  })
+
+  /** Gráficas del tab Resumen: orden curado + nuevas que agregue el server. */
+  const graficasResumen = computed<GraficaServidor[]>(() => {
+    const enPills = new Set(Object.values(GRAFICAS_POR_PILL).flat())
+    const orden = [...GRAFICAS_RESUMEN]
+    Object.keys(graficas.value).forEach(id => {
+      if (!orden.includes(id) && !enPills.has(id)) orden.push(id)
+    })
+    return orden.map(id => graficas.value[id]).filter((g): g is GraficaServidor => !!g)
+  })
+
+  function mergeGraficas(lista: GraficaServidor[]) {
+    if (!lista.length) return
+    const next: Record<string, GraficaServidor> = { ...graficas.value }
+    lista.forEach(g => { next[g.id] = g })
+    graficas.value = next
+  }
+
+  /**
+   * `GET /edan/resumen/formularios/contadores` + `.../graficas` (TODAS las que
+   * ofrece la API, con `top=15`). Si fallan → `usandoFallback` y el dashboard
+   * usa el cálculo local sobre los documentos.
+   */
+  async function fetchResumen(force = false) {
+    if (contadores.value && !force) return
+    isLoadingResumen.value = true
+    try {
+      const base = paramsResumen()
+      const [c, g] = await Promise.all([
+        contadoresFormularios(base),
+        graficasFormularios(base)
+      ])
+      contadores.value = c
+      mergeGraficas(g)
+      usandoFallback.value = false
+      if (error.value === 'Resumen no disponible; mostrando cálculo local') error.value = null
+    } catch (e: any) {
+      if (e?.name !== 'AbortError' && e?.code !== 'ERR_CANCELED') {
+        usandoFallback.value = true
+        error.value = 'Resumen no disponible; mostrando cálculo local'
+        await fetchSecciones()
+      }
+    } finally {
+      isLoadingResumen.value = false
+    }
+  }
+
+  /** Pide solo las gráficas de una píldora que aún no estén cacheadas. */
+  async function fetchGraficas(ids: string[]) {
+    const faltan = ids.filter(id => !graficas.value[id])
+    if (!faltan.length) return
+    isLoadingGraficas.value = true
+    try {
+      const g = await graficasFormularios({ ...paramsResumen(), incluir: faltan.join(',') })
+      mergeGraficas(g)
+    } catch {
+      // se muestra lo disponible en el grid
+    } finally {
+      isLoadingGraficas.value = false
+    }
+  }
+
+  /** Carga perezosa de los documentos completos (tabs Datos/Impactos/export). */
+  async function ensureDocs() {
+    if (!localidadDocs.value.length) await fetchSecciones()
+    return localidadDocs.value
+  }
+
+  /** Cambio de filtros UI: refresca el resumen y los docs (cargados o si el tab los necesita). */
+  async function aplicarFiltrosDashboard() {
+    await fetchResumen(true)
+    if (localidadDocs.value.length) await fetchSecciones(true)
+    else await fetchTabData()
+  }
 
   const seccionActual = computed(() => SECCIONES_IMPACTO.find(s => s.id === selectedPill.value) ?? SECCIONES_IMPACTO[0])
   const granuleActual = computed(() => seccionActual.value.secciones.find(g => g.key === selectedGranule.value) ?? seccionActual.value.secciones[0])
@@ -519,19 +762,18 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     return docsFiltrados.value.map(doc => {
       const get = (key: string): any[] => (Array.isArray((doc as any)[key]) ? (doc as any)[key] : [])
       const items = SECCIONES_IMPACTO.reduce((acc, p) => acc + p.secciones.reduce((a, g) => a + granuleItems(doc, g).length, 0), 0)
-      let fotos = 0
-      SECCIONES_IMPACTO.forEach(p => {
-        p.secciones.forEach(g => {
-          granuleItems(doc, g).forEach(it => { fotos += fotosDeItem(it) })
-        })
-      })
+      const arrFotos = Array.isArray((doc as any).fotos) ? (doc as any).fotos : null
+      const fotos = arrFotos
+        ? arrFotos.length
+        : SECCIONES_IMPACTO.reduce((acc, p) => acc + p.secciones.reduce((a, g) => a + fotosDeGranule(doc, g), 0), 0)
       const nec1 = doc.necesidadPrimeraRespuesta
       const nec2 = doc.necesidadSalud
       const nec3 = doc.necesidadHumanitaria
+      const g = (doc.grupos ?? {}) as Record<string, boolean>
       return {
         id: doc.idEdanLocalidad ?? doc.idLocalidad ?? '',
         idEdan: doc.idEdan ?? '',
-        idLocal: doc.idLocal ?? '',
+        uuid: doc.uuidEdanLocalidad ?? doc.idLocal ?? '',
         localidad: doc.localidad ?? '',
         tipoLocalidad: name(doc.tipoLocalidad),
         departamento: name(doc.departamento),
@@ -563,6 +805,15 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         animalesMuertos: sumMetrica(get('danosPecuarios'), 'animalesMuertos'),
         infraProductiva: get('infraProductiva').length,
         gruposVulnerables: get('proteccion').length,
+        grupPoblacion: !!(g.grupPoblacion ?? doc.impPoblacion),
+        grupSalud: !!(g.grupSalud ?? doc.impSalud),
+        grupInfraestructura: !!(g.grupInfraestructura ?? doc.impInfraestructura),
+        grupServicios: !!(g.grupServicios ?? doc.impServicios),
+        grupEducacion: !!(g.grupEducacion ?? doc.impEducacion),
+        grupVivienda: !!(g.grupVivienda ?? doc.impVivienda),
+        grupAgropecuario: !!(g.grupAgropecuario ?? doc.impAgropecuario),
+        grupProteccion: !!(g.grupProteccion ?? doc.impProteccion),
+        grupNecesidades: !!(g.grupNecesidades ?? doc.impNecesidades),
         impPoblacion: !!doc.impImpactoPoblacion,
         impSalud: !!doc.impSaludEstablecimientos,
         impVias: !!doc.impDanosViales,
@@ -573,6 +824,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
         impAgricultura: !!doc.impDanosAgricultura,
         impPecuario: !!doc.impDanosPecuarios,
         impInfraProductiva: !!doc.impInfraProductiva,
+        impProteccion: !!doc.impProteccion,
         impPrimeraRespuesta: !!doc.impPrimeraRespuesta,
         impNecesidadSalud: !!doc.impNecesidadSalud,
         impNecesidadHumanitaria: !!doc.impNecesidadHumanitaria,
@@ -596,7 +848,7 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
               pillLabel: pill.label,
               seccionLabel: g.label,
               detalle: detalleTexto(it, g.detalleField),
-              fotos: fotosDeItem(it)
+              fotos: fotosDeItemEn(doc, it)
             })
           })
         })
@@ -605,8 +857,11 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     return out
   })
 
+  /** Los docs completos solo se piden si el tab activo (o el fallback) los necesita. */
   async function fetchTabData() {
-    await fetchSecciones()
+    const docsNecesarios =
+      activeTab.value === 'datos' || activeTab.value === 'impactos' || usandoFallback.value
+    if (docsNecesarios || localidadDocs.value.length) await fetchSecciones()
   }
 
   function setTab(tab: DashboardTab) {
@@ -620,6 +875,8 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     if (!pill) return
     selectedPill.value = pill.id
     selectedGranule.value = pill.secciones[0].key
+    const ids = GRAFICAS_POR_PILL[pill.id] ?? []
+    if (ids.length && !usandoFallback.value) fetchGraficas(ids)
   }
 
   function setGranule(key: string) {
@@ -636,12 +893,18 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     activeKpi.value = null
   }
 
+  /** Sincronizar: refresca resumen y documentos completos. */
   async function refreshAll() {
-    await fetchSecciones(true)
+    await Promise.all([fetchResumen(true), fetchSecciones(true)])
   }
 
   function $reset() {
     localidadDocs.value = []
+    contadores.value = null
+    graficas.value = {}
+    usandoFallback.value = false
+    isLoadingResumen.value = false
+    isLoadingGraficas.value = false
     error.value = null
     initFilters()
   }
@@ -669,11 +932,24 @@ export const useDashboardEdanStore = defineStore('dashboardEdan', () => {
     agricultura,
     pecuario,
     isLoadingSecciones,
+    isLoadingResumen,
+    isLoadingGraficas,
     isLockedByRole,
+    usandoFallback,
+    contadores,
+    graficas,
+    graficasResumen,
+    kpisDashboard,
+    pilas,
+    totalRegistros,
     error,
     initFilters,
     clearFilters,
     fetchSecciones,
+    fetchResumen,
+    fetchGraficas,
+    ensureDocs,
+    aplicarFiltrosDashboard,
     fetchTabData,
     setTab,
     setSeccion,

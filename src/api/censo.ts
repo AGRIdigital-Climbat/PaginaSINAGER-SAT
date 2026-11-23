@@ -16,6 +16,8 @@ export interface UnidadCenso {
   id_provincia?: number | null
   personas?: number
   viviendas?: number
+  hogares?: number | null
+  personas_por_hogar?: number | null
   lat?: number | null
   lon?: number | null
   area_oficial?: string | null
@@ -28,6 +30,8 @@ export interface ResumenPoblacionUnidad {
   nombre: string
   poblacion: number
   viviendas: number
+  hogares?: number | null
+  personas_por_hogar?: number | null
 }
 
 function extraer<T>(resp: any): T {
@@ -111,6 +115,31 @@ export const censoService = {
   async poblacionManzano(codigoIne: string): Promise<ResumenPoblacionUnidad> {
     const { data } = await api.get(`/shared/manzanos/${codigoIne}/poblacion`)
     return extraer<ResumenPoblacionUnidad>(data)
+  },
+
+  /**
+   * Manzanos del municipio AGRUPADOS POR NOMBRE — es la llamada que usa la app
+   * para el selector de lugar urbano (`getManzanosPorMunicipio`, sin `q`:
+   * se baja el municipio completo y la búsqueda es local).
+   */
+  async manzanosPorMunicipio(idMunicipio: number): Promise<UnidadCenso[]> {
+    const { data } = await api.get('/shared/censo/manzanos/por-nombre', {
+      params: { id_municipio: idMunicipio },
+      timeout: TIMEOUT_PESADO
+    })
+    return extraer<UnidadCenso[]>(data)
+  },
+
+  /**
+   * Comunidades del municipio (lista completa, `limit=500`, como
+   * `getComunidadesPorMunicipio` de la app).
+   */
+  async comunidadesPorMunicipio(idMunicipio: number): Promise<UnidadCenso[]> {
+    const { data } = await api.get('/shared/comunidades', {
+      params: { id_municipio: idMunicipio, limit: 500 },
+      timeout: TIMEOUT_PESADO
+    })
+    return extraer<UnidadCenso[]>(data)
   },
 
   async comunidadesGeoJson(idMunicipio?: number, onProgress?: ProgresoDescarga): Promise<any> {

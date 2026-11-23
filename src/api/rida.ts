@@ -1,6 +1,8 @@
 import { apiV2 } from './config'
 import { toCamelCase, toSnakeCase } from '../utils/camelCase'
 import type {
+  EmpadronamientoSyncIn,
+  EmpadronamientoSyncResultado,
   Familia,
   FamiliaCreate,
   FormularioRida,
@@ -16,6 +18,28 @@ import type {
 } from '../types/rida'
 
 const BASE = '/rida/empadronamiento'
+
+/**
+ * Identidad dual (v2.68): `uuid_*` (clave de sync, inmutable) + `*_off`
+ * (código visible). En un **PUT** la identidad ya está en la ruta, así que
+ * nunca se envían: el servidor no los actualiza y enviarlos sólo puede
+ * confundir el upsert. En un **POST** sí se envían (el uuid lo genera el
+ * cliente una sola vez, antes del alta).
+ */
+function sinIdentidad(payload: Record<string, any>): Record<string, any> {
+  const {
+    uuidFamilia: _uf,
+    uuidIntegrante: _ui,
+    uuidUbicacion: _uu,
+    uuidNecesidad: _un,
+    idFamiliaOff: _fo,
+    idIntegranteOff: _io,
+    idUbicacionOff: _uo,
+    idNecesidadOff: _no,
+    ...resto
+  } = payload
+  return resto
+}
 
 function unwrap<T>(raw: any): T {
   return (raw?.data ?? raw) as T
@@ -80,12 +104,34 @@ export const ridaService = {
     await apiV2.delete(`${BASE}/formularios/${idFormulario}`)
   },
 
+  /**
+   * Batch idempotente (§3.1): formularios → familias → integrantes →
+   * ubicaciones. Nunca falla completo; cada ítem trae `aplicado` + mapeo
+   * `uuid/off → id` y los rechazos van en `errores[]`. Reintentar un UUID
+   * ya aplicado **no duplica**.
+   */
+  async syncEmpadronamiento(payload: EmpadronamientoSyncIn): Promise<EmpadronamientoSyncResultado> {
+    const { data } = await apiV2.post(`${BASE}/sync`, toSnakeCase(payload))
+    const body = toCamelCase(unwrap<any>(data)) ?? {}
+    return {
+      formularios: body.formularios ?? [],
+      familias: body.familias ?? [],
+      integrantes: body.integrantes ?? [],
+      ubicaciones: body.ubicaciones ?? [],
+      errores: body.errores ?? []
+    } as EmpadronamientoSyncResultado
+  },
+
   /* ═══════ Familias ═══════ */
   async listarFamilias(idFormulario: number): Promise<Familia[]> {
     const { data } = await apiV2.get(`${BASE}/formularios/${idFormulario}/familias`)
     return unwrapList<Familia>(data)
   },
 
+  /**
+   * Alta idempotente por `uuid_familia` (preferido) o `id_familia_off` (compat).
+   * El uuid lo genera el cliente antes de llamar y no se regenera en reintentos.
+   */
   async crearFamilia(idFormulario: number, payload: FamiliaCreate): Promise<Familia> {
     const { data } = await apiV2.post(
       `${BASE}/formularios/${idFormulario}/familias`,
@@ -100,7 +146,7 @@ export const ridaService = {
   },
 
   async actualizarFamilia(idFamilia: number, payload: Partial<FamiliaCreate>): Promise<Familia> {
-    const { data } = await apiV2.put(`${BASE}/familias/${idFamilia}`, toSnakeCase(payload))
+    const { data } = await apiV2.put(`${BASE}/familias/${idFamilia}`, toSnakeCase(sinIdentidad(payload)))
     return toCamelCase(unwrap<any>(data)) as Familia
   },
 
@@ -114,6 +160,11 @@ export const ridaService = {
     return unwrapList<Integrante>(data)
   },
 
+  /**
+   * Alta idempotente por `uuid_integrante` (preferido) o `id_integrante_off`.
+   * Ojo: el backend puede rechazar con 400 por `idx_integrante_unico_persona`
+   * si es la **misma persona** con otro UUID (regla distinta de la de sync).
+   */
   async crearIntegrante(idFamilia: number, payload: IntegranteCreate): Promise<Integrante> {
     const { data } = await apiV2.post(
       `${BASE}/familias/${idFamilia}/integrantes`,
@@ -128,7 +179,7 @@ export const ridaService = {
   },
 
   async actualizarIntegrante(idIntegrante: number, payload: Partial<IntegranteCreate>): Promise<Integrante> {
-    const { data } = await apiV2.put(`${BASE}/integrantes/${idIntegrante}`, toSnakeCase(payload))
+    const { data } = await apiV2.put(`${BASE}/integrantes/${idIntegrante}`, toSnakeCase(sinIdentidad(payload)))
     return toCamelCase(unwrap<any>(data)) as Integrante
   },
 
@@ -142,6 +193,7 @@ export const ridaService = {
     return unwrapList<UbicacionFamilia>(data)
   },
 
+  /** Alta idempotente por `uuid_ubicacion` (preferido) o `id_ubicacion_off`. */
   async crearUbicacion(idFamilia: number, payload: UbicacionFamiliaCreate): Promise<UbicacionFamilia> {
     const { data } = await apiV2.post(
       `${BASE}/familias/${idFamilia}/ubicaciones`,
@@ -151,7 +203,7 @@ export const ridaService = {
   },
 
   async actualizarUbicacion(idUbicacion: number, payload: Partial<UbicacionFamiliaCreate>): Promise<UbicacionFamilia> {
-    const { data } = await apiV2.put(`${BASE}/ubicaciones/${idUbicacion}`, toSnakeCase(payload))
+    const { data } = await apiV2.put(`${BASE}/ubicaciones/${idUbicacion}`, toSnakeCase(sinIdentidad(payload)))
     return toCamelCase(unwrap<any>(data)) as UbicacionFamilia
   },
 

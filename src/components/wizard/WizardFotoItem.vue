@@ -18,19 +18,19 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>
       </span>
       <span class="wfi-trigger-text">
-        <strong>{{ uploading ? 'Subiendo…' : 'Agregar foto' }}</strong>
-        <small>{{ seccion }}</small>
+        <strong>{{ uploading ? 'Subiendo…' : 'Sin foto — es importante sacar una foto' }}</strong>
+        <small>Tocar para capturar coordenadas y tomar la foto</small>
       </span>
     </button>
 
     <div v-else class="wfi-listo" @click="openSheet">
       <img :src="photoSrc" alt="Foto" class="wfi-listo-img" />
       <span class="wfi-listo-check">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 6 9 17l-5-5" /></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>
       </span>
       <span class="wfi-listo-text">
         <strong>Foto OK</strong>
-        <small>Coordenadas · {{ coordsTexto }}</small>
+        <small>{{ coordsTexto }}</small>
       </span>
     </div>
 
@@ -121,8 +121,12 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { edanV2Service } from '../../api/edanV2'
 import { API_HOST } from '../../api/config'
+import {
+  registrarFotoPendiente,
+  descartarFotoPendiente,
+  esFotoPendiente
+} from '../../utils/fotoV2'
 
 const props = withDefaults(
   defineProps<{
@@ -152,10 +156,12 @@ const errorCoord = ref('')
 
 const photoSrc = computed(() => {
   if (localPreview.value) return localPreview.value
-  if (!props.path) return undefined
-  if (props.path.startsWith('http')) return props.path
-  if (props.path.startsWith('/')) return `${API_HOST}${props.path}`
-  return props.path
+  const p = props.path
+  // Un token pendiente aún no tiene URL: solo se ve el preview local.
+  if (!p || esFotoPendiente(p)) return undefined
+  if (p.startsWith('http')) return p
+  if (p.startsWith('/')) return `${API_HOST}${p}`
+  return p
 })
 
 const coordsOk = computed(() => {
@@ -170,7 +176,9 @@ const coordsTexto = computed(() => {
   const lat = Number(latInput.value)
   const lon = Number(lonInput.value)
   if (Number.isFinite(lat) && Number.isFinite(lon)) return `${lat.toFixed(6)}, ${lon.toFixed(6)}`
-  return 'pendiente'
+  // Literal de la app (`edan_item_card.dart:237`): con foto pero sin
+  // coordenadas dice exactamente "Coordenadas: pendiente".
+  return 'Coordenadas: pendiente'
 })
 
 function openSheet() {
@@ -185,10 +193,19 @@ function closeSheet() {
 }
 
 function quitarFoto() {
+  const actual = String(props.path ?? '')
+  if (esFotoPendiente(actual)) descartarFotoPendiente(actual)
+  if (localPreview.value) URL.revokeObjectURL(localPreview.value)
   localPreview.value = null
   emit('update:path', null)
 }
 
+/**
+ * Selección de imagen: ya NO sube al servidor. Registra el binario y deja un
+ * token `pend:<uuid_fotografia>` en la fila; la vista lo sube por
+ * `POST /edan/fotografias` después de confirmar el documento (orden de la app:
+ * la foto solo viaja cuando su fila dueña existe en el servidor).
+ */
 function onFile(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -198,23 +215,14 @@ function onFile(e: Event) {
     input.value = ''
     return
   }
-  uploading.value = true
+  if (localPreview.value) URL.revokeObjectURL(localPreview.value)
   localPreview.value = URL.createObjectURL(file)
-  edanV2Service
-    .subirFoto(file, props.idEdanLocalidad)
-    .then((path) => {
-      emit('update:path', path)
-      emit('update:lat', Number(latInput.value))
-      emit('update:lon', Number(lonInput.value))
-    })
-    .catch(() => {
-      emit('update:path', null)
-      localPreview.value = null
-    })
-    .finally(() => {
-      uploading.value = false
-      if (fileInput.value) fileInput.value.value = ''
-    })
+  const anterior = String(props.path ?? '')
+  if (esFotoPendiente(anterior)) descartarFotoPendiente(anterior)
+  emit('update:path', registrarFotoPendiente(file))
+  emit('update:lat', Number(latInput.value))
+  emit('update:lon', Number(lonInput.value))
+  if (fileInput.value) fileInput.value.value = ''
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -231,55 +239,75 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   display: none;
 }
 
+/*
+ * Banner de estado de foto. En la app (`_bannerFoto` + `_banner`,
+ * `edan_item_card.dart:226-307`) es SIEMPRE visible y a lo ancho de la tarjeta:
+ *   sin foto → ámbar  AppColors.pending #FFA000 (fondo 8 %, borde 40 %)
+ *              título `Sin foto — es importante sacar una foto`
+ *              subtítulo `Tocar para capturar coordenadas y tomar la foto`
+ *   con foto → verde  AppColors.completed #4CAF50 (fondo 8 %, borde 40 %)
+ *              título `Foto OK`, subtítulo coords o `Coordenadas: pendiente`
+ *   título 12/w700 en el color; subtítulo 11 italic secundario; icono 20 suelto.
+ */
 .wfi-trigger {
-  display: inline-flex;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border: 1.5px dashed var(--gray-300);
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 160, 0, 0.4);
   border-radius: 10px;
-  background: var(--white);
+  background: rgba(255, 160, 0, 0.08);
   cursor: pointer;
   transition: var(--transition);
+  text-align: left;
 }
 .wfi-trigger:hover {
-  border-color: var(--primary-200);
-  background: var(--primary-50);
+  border-color: rgba(255, 160, 0, 0.7);
+  background: rgba(255, 160, 0, 0.14);
 }
 .wfi-trigger-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--primary-50);
-  color: var(--primary);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #FFA000;
 }
+.wfi-trigger-icon :deep(svg) { width: 20px; height: 20px; }
 .wfi-trigger-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
   text-align: left;
 }
 .wfi-trigger-text strong {
   font-size: 12px;
   font-weight: 700;
-  color: var(--gray-700);
+  color: #FFA000;
 }
 .wfi-trigger-text small {
   font-size: 11px;
-  color: var(--gray-400);
+  font-style: italic;
+  color: var(--gray-500);
 }
 
+/* Con foto: verde AppColors.completed #4CAF50 (fondo 8 %, borde 40 %). */
 .wfi-listo {
-  display: inline-flex;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 10px 12px;
   border-radius: 10px;
-  background: #ECFDF5;
-  border: 1px solid #A7F3D0;
+  background: rgba(76, 175, 80, 0.08);
+  border: 1px solid rgba(76, 175, 80, 0.4);
   cursor: pointer;
 }
 .wfi-listo-img {
@@ -293,25 +321,29 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--success);
-  color: #fff;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #4CAF50;
 }
+.wfi-listo-check :deep(svg) { width: 20px; height: 20px; }
 .wfi-listo-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
   text-align: left;
 }
 .wfi-listo-text strong {
   font-size: 12px;
   font-weight: 700;
-  color: var(--success);
+  color: #4CAF50;
 }
 .wfi-listo-text small {
   font-size: 11px;
+  font-style: italic;
   color: var(--gray-500);
 }
 

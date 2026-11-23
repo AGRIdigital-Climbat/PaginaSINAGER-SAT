@@ -2,7 +2,7 @@
   <div class="censo-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Censo 2024 — Población y Vivienda</h1>
+        <h1 class="page-title">Censo 2024 — Población, Vivienda y Hogares</h1>
         <p class="page-subtitle">Datos de respaldo del Censo 2024 para la toma de decisiones</p>
       </div>
       <div class="search-wrap">
@@ -181,6 +181,10 @@
         </div>
       </div>
       <!-- ═══════ KPIS ═══════ -->
+      <div class="kpi-context">
+        <span class="kpi-context-badge">{{ resumenCtx.etiqueta }}</span>
+        <span v-if="resumenCtx.nombre" class="kpi-context-name">{{ resumenCtx.nombre }}</span>
+      </div>
       <div class="kpi-grid">
         <div v-for="kpi in kpis" :key="kpi.label" class="kpi-card">
           <div class="kpi-icon" :style="{ background: kpi.bgColor, color: kpi.color }">
@@ -206,6 +210,8 @@
         <div class="unidad-stats" v-if="unidadDetalle">
           <div class="unidad-stat"><b>{{ formatNumber(unidadDetalle.poblacion) }}</b><span>Población</span></div>
           <div class="unidad-stat"><b>{{ formatNumber(unidadDetalle.viviendas) }}</b><span>Viviendas</span></div>
+          <div class="unidad-stat"><b>{{ fmtOrNull(unidadDetalle.hogares) }}</b><span>Hogares</span></div>
+          <div class="unidad-stat"><b>{{ fmtOrNull(unidadDetalle.personas_por_hogar) }}</b><span>Personas por hogar</span></div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" @click="limpiarUnidad">Quitar</button>
       </div>
@@ -215,7 +221,7 @@
         <div class="chart-card">
           <div class="card-head">
             <div>
-              <h3>Población y Viviendas — {{ chartTitulo }}</h3>
+              <h3>Población, Viviendas y Hogares — {{ chartTitulo }}</h3>
               <div class="chart-note">
                 <em>Mostrando {{ topRows.length }} de {{ totalGrafico }}</em>
               </div>
@@ -254,6 +260,8 @@
           <div class="unit-switch" role="tablist" aria-label="Métrica del mapa">
             <button type="button" :class="{ active: mapaMetrica === 'poblacion' }" @click="mapaMetrica = 'poblacion'">Población</button>
             <button type="button" :class="{ active: mapaMetrica === 'viviendas' }" @click="mapaMetrica = 'viviendas'">Viviendas</button>
+            <button type="button" :class="{ active: mapaMetrica === 'hogares' }" @click="mapaMetrica = 'hogares'">Hogares</button>
+            <button type="button" :class="{ active: mapaMetrica === 'pph' }" @click="mapaMetrica = 'pph'">Personas/hog.</button>
           </div>
         </div>
         <div ref="mapaWrap" class="mapa-wrap">
@@ -357,7 +365,7 @@
                     <span class="txt-flag">{{ r.area_oficial || '—' }}</span>
                   </template>
                   <template v-else>
-                    <span class="txt-num" :class="{ 'txt-pob': col.field === 'poblacion', 'txt-viv': col.field === 'viviendas' }">{{ formatCell(col.field, r) }}</span>
+                    <span class="txt-num" :class="{ 'txt-pob': col.field === 'poblacion', 'txt-viv': col.field === 'viviendas', 'txt-hog': col.field === 'hogares', 'txt-dudoso': col.field === 'personas_por_hogar' && esPphDudoso(r.personas_por_hogar) }">{{ formatCell(col.field, r) }}</span>
                   </template>
                 </td>
               </tr>
@@ -442,6 +450,16 @@ function formatNumber(n: number): string {
   return (n ?? 0).toLocaleString('es-BO')
 }
 
+/** Formatea promedios/valores que pueden venir nulos del backend (mostrables con '—'). */
+function fmtOrNull(x?: number | null): string {
+  return x == null ? '—' : formatNumber(x)
+}
+
+/** Promedio personas/hogar por encima del umbral: población colectiva, dato dudoso. */
+function esPphDudoso(v?: number | null): boolean {
+  return typeof v === 'number' && v >= pphUmbralDudoso.value
+}
+
 function tipoCorto(tipo: string): string {
   const t: Record<string, string> = { departamento: 'DEP', provincia: 'PRO', municipio: 'MUN', comunidad: 'COM', manzano: 'MAN' }
   return t[tipo] || tipo.slice(0, 3).toUpperCase()
@@ -457,10 +475,12 @@ function tipoLargo(tipo: string): string {
 
 const kpis = computed(() => {
   const r = resumen.value
-  const v = (x?: number) => x ?? 0
+  const v = (x?: number | null) => x ?? 0
   return [
     { label: 'Población', value: v(r?.poblacion), color: '#B45309', bgColor: '#FFFBEB', icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
     { label: 'Viviendas', value: v(r?.viviendas), color: '#0F766E', bgColor: '#F0FDFA', icon: '<path d="M3 10.5V21h18v-10.5L12 3z"/><path d="M9 21v-6h6v6"/>' },
+    { label: 'Hogares', value: v(r?.hogares), color: '#BE185D', bgColor: '#FDF2F8', icon: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 12v9h14v-9"/><circle cx="12" cy="15.5" r="1.8"/><path d="M9.2 21a2.8 2.8 0 0 1 5.6 0"/>' },
+    { label: 'Personas por Hogar', value: v(r?.personas_por_hogar), color: '#4338CA', bgColor: '#EEF2FF', icon: '<path d="M4 20 20 4"/><circle cx="7.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="7.5" r="2.5"/>' },
     { label: 'Manzanos', value: v(r?.manzanos), color: '#0369A1', bgColor: '#F0F9FF', icon: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' },
     { label: 'Comunidades', value: v(r?.comunidades), color: '#7C3AED', bgColor: '#F5F3FF', icon: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M10 21v-5h4v5"/>' },
     { label: 'Unidades Censales', value: v(r?.unidades_censales), color: '#DC2626', bgColor: '#FEF2F2', icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>' }
@@ -645,6 +665,8 @@ interface FilaView {
   unidades_censales?: number
   poblacion?: number
   viviendas?: number
+  hogares?: number | null
+  personas_por_hogar?: number | null
   area_oficial?: string | null
 }
 
@@ -678,6 +700,27 @@ function nivelDe(f: ResumenPoblacion): string {
   if (f.id_provincia) return 'provincia'
   return 'departamento'
 }
+
+/** Etiqueta legible del ámbito del resumen: normaliza el nivel (inglés del API o derivado por IDs). */
+function etiquetaNivelResumen(r: ResumenPoblacion): string {
+  const n = (r.nivel || '').toLowerCase()
+  if (n === 'national') return 'Nacional'
+  if (n === 'department') return 'Departamental'
+  if (n === 'province') return 'Provincial'
+  if (n === 'municipality') return 'Municipal'
+  const derivado = nivelDe(r)
+  if (derivado === 'departamento') return 'Departamental'
+  if (derivado === 'provincia') return 'Provincial'
+  if (derivado === 'municipio') return 'Municipal'
+  return 'Nacional'
+}
+
+/** Contexto de las tarjetas KPI: nivel + nombre del área que resumen representan. */
+const resumenCtx = computed(() => {
+  const r = resumen.value
+  if (!r) return { etiqueta: 'Nacional', nombre: '' }
+  return { etiqueta: etiquetaNivelResumen(r), nombre: r.nombre || '' }
+})
 
 function datosDepto(id?: number | null): { n: string; i: string } | null {
   const d = catalogos.departamentos.find(x => x.id === id)
@@ -718,6 +761,8 @@ const filasResumen = computed<FilaView[]>(() => rows.value.map(r => {
     unidades_censales: r.unidades_censales,
     poblacion: r.poblacion,
     viviendas: r.viviendas,
+    hogares: r.hogares ?? null,
+    personas_por_hogar: r.personas_por_hogar ?? null,
     area_oficial: null
   }
 }))
@@ -738,6 +783,8 @@ const filasUnidades = computed<FilaView[]>(() =>
       munTxt: m ? `${m.n}\n${m.i}` : '',
       poblacion: u.personas,
       viviendas: u.viviendas,
+      hogares: u.hogares ?? null,
+      personas_por_hogar: u.personas_por_hogar ?? null,
       area_oficial: u.area_oficial || null
     }
   })
@@ -761,7 +808,9 @@ const columnas = computed<Columna[]>(() => {
   }
   base.push(
     { key: 'pob', label: tablaModo.value === 'resumen' ? 'Población' : 'Personas', field: 'poblacion' },
-    { key: 'viv', label: 'Viviendas', field: 'viviendas' }
+    { key: 'viv', label: 'Viviendas', field: 'viviendas' },
+    { key: 'hog', label: 'Hogares', field: 'hogares' },
+    { key: 'pph', label: 'Personas/hog.', field: 'personas_por_hogar' }
   )
   if (tablaModo.value !== 'resumen') {
     base.push({ key: 'area', label: 'Área', field: 'area_oficial', left: true })
@@ -785,6 +834,8 @@ const filaUnidad = computed<FilaView | null>(() => {
     munTxt: m ? `${m.n}\n${m.i}` : '',
     poblacion: unidadDetalle.value?.poblacion,
     viviendas: unidadDetalle.value?.viviendas,
+    hogares: unidadDetalle.value?.hogares ?? null,
+    personas_por_hogar: unidadDetalle.value?.personas_por_hogar ?? null,
     area_oficial: null
   }
 })
@@ -841,7 +892,7 @@ const chBar = ref<HTMLElement | null>(null)
 const chPie = ref<HTMLElement | null>(null)
 let resizeObserver: ResizeObserver | null = null
 
-interface FilaGrafico { nombre: string; poblacion: number; viviendas: number }
+interface FilaGrafico { nombre: string; poblacion: number; viviendas: number; hogares: number }
 
 const chartTitulo = computed(() => {
   if (unidadSel.value?.tipo === 'manzano') return `Manzanos del municipio de ${munNombre.value || '—'}`
@@ -870,10 +921,10 @@ const chartFuente = computed<FilaGrafico[]>(() => {
       : null
   if (unidades && unidades.length) {
     return unidades
-      .map(u => ({ nombre: u.nombre, poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0 }))
+      .map(u => ({ nombre: u.nombre, poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0, hogares: u.hogares ?? 0 }))
       .sort((a, b) => b.poblacion - a.poblacion)
   }
-  return rows.value.map(r => ({ nombre: r.nombre, poblacion: r.poblacion ?? 0, viviendas: r.viviendas ?? 0 }))
+  return rows.value.map(r => ({ nombre: r.nombre, poblacion: r.poblacion ?? 0, viviendas: r.viviendas ?? 0, hogares: r.hogares ?? 0 }))
 })
 
 const topRows = computed(() => chartFuente.value.slice(0, 12))
@@ -896,28 +947,36 @@ const mapaNivel = computed<NivelMapa>(() => {
 })
 
 const mapaDatos = computed(() => {
-  const datos = new Map<string | number, { poblacion: number; viviendas: number }>()
+  const datos = new Map<string | number, { poblacion: number; viviendas: number; hogares: number | null; personas_por_hogar: number | null }>()
   const nivel = mapaNivel.value
   if (nivel === 'comunidades') {
-    for (const u of filasComunidades.value) datos.set(u.codigo_ine, { poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0 })
+    for (const u of filasComunidades.value) datos.set(u.codigo_ine, { poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0, hogares: u.hogares ?? null, personas_por_hogar: u.personas_por_hogar ?? null })
   } else if (nivel === 'manzanos') {
-    for (const u of filasManzanos.value) datos.set(u.codigo_ine, { poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0 })
+    for (const u of filasManzanos.value) datos.set(u.codigo_ine, { poblacion: u.personas ?? 0, viviendas: u.viviendas ?? 0, hogares: u.hogares ?? null, personas_por_hogar: u.personas_por_hogar ?? null })
   } else {
     for (const r of rows.value) {
       const id = nivel === 'departamentos' ? r.id_departamento : (nivel === 'provincias' ? r.id_provincia : r.id_municipio)
-      if (id != null) datos.set(Number(id), { poblacion: r.poblacion ?? 0, viviendas: r.viviendas ?? 0 })
+      if (id != null) datos.set(Number(id), { poblacion: r.poblacion ?? 0, viviendas: r.viviendas ?? 0, hogares: r.hogares ?? null, personas_por_hogar: r.personas_por_hogar ?? null })
     }
   }
   return datos
 })
 
-/** Métrica pintada en la coropleta: población o viviendas. */
-const mapaMetrica = ref<'poblacion' | 'viviendas'>('poblacion')
-const etiquetaMetricaMapa = computed(() => (mapaMetrica.value === 'viviendas' ? 'Viviendas' : 'Población'))
+/** Métrica pintada en la coropleta: población, viviendas, hogares o promedio de personas por hogar. */
+const mapaMetrica = ref<'poblacion' | 'viviendas' | 'hogares' | 'pph'>('poblacion')
+const etiquetaMetricaMapa = computed(() => (
+  mapaMetrica.value === 'viviendas' ? 'Viviendas'
+    : mapaMetrica.value === 'hogares' ? 'Hogares'
+      : mapaMetrica.value === 'pph' ? 'Personas por hogar'
+        : 'Población'
+))
 
-function valorMapa(d: { poblacion?: number; viviendas?: number } | null | undefined): number {
+function valorMapa(d: { poblacion?: number; viviendas?: number; hogares?: number | null; personas_por_hogar?: number | null } | null | undefined): number {
   if (!d) return 0
-  return mapaMetrica.value === 'viviendas' ? (d.viviendas ?? 0) : (d.poblacion ?? 0)
+  if (mapaMetrica.value === 'viviendas') return d.viviendas ?? 0
+  if (mapaMetrica.value === 'hogares') return d.hogares ?? 0
+  if (mapaMetrica.value === 'pph') return d.personas_por_hogar ?? 0
+  return d.poblacion ?? 0
 }
 
 /** Redondea un valor de corte al número "bonito" más cercano de la escalera 1…10×10ᵏ. */
@@ -940,22 +999,59 @@ function calcularCortesMapa(counts: number[]): number[] {
     return vals[lo] + (vals[hi] - vals[lo]) * (pos - lo)
   }
   /* 7 cortes (octavos) → hasta 8 clases de color. */
-  const cortes = [1, 2, 3, 4, 5, 6, 7].map(k => q(k / 8))
+  let cortes = [...new Set([1, 2, 3, 4, 5, 6, 7].map(k => q(k / 8))
     .map(v => Math.max(1, Math.round(v)))
     .map(corteRedondo)
-    .filter(c => c > 1 && c < max)
-  return [...new Set(cortes)].sort((a, b) => a - b)
+    .filter(c => c > 1 && c < max))].sort((a, b) => a - b)
+  /* Si el último corte queda muy lejos del máximo (outliers: ej. casi todo el
+   * municipio en 3–6 personas/hogar pero uno en 77), los cuantiles colapsan por
+   * el redondeo y la última clase queda tipo "6 – 77", pintando igual un valor
+   * moderado que el outlier. Partimos ese hueco con pasos geométricos
+   (√(prev·max) redondeado a número bonito) hasta rellenar las 7 clases. */
+  while (cortes.length > 0 && cortes.length < 7) {
+    const prev = cortes[cortes.length - 1]
+    if (max / prev < 2) break
+    const siguiente = Math.max(prev + 1, corteRedondo(Math.sqrt(prev * max)))
+    if (siguiente >= max) break
+    cortes.push(siguiente)
+    cortes = [...new Set(cortes)].sort((a, b) => a - b)
+  }
+  return cortes
 }
 
-/* Paleta por métrica: azules para población, verdes agua para viviendas (índice 0 = sin datos). */
-const PALETAS_MAPA: Record<'poblacion' | 'viviendas', string[]> = {
+/* Paleta por métrica: azules para población, verdes agua para viviendas, rosa para hogares, violeta para personas/hogar (índice 0 = sin datos). */
+const PALETAS_MAPA: Record<'poblacion' | 'viviendas' | 'hogares' | 'pph', string[]> = {
   poblacion: ['#E5E7EB', '#DBEAFE', '#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8', '#1E3A8A'],
-  viviendas: ['#E5E7EB', '#CCFBF1', '#99F6E4', '#5EEAD4', '#2DD4BF', '#14B8A6', '#0D9488', '#0F766E', '#134E4A']
+  viviendas: ['#E5E7EB', '#CCFBF1', '#99F6E4', '#5EEAD4', '#2DD4BF', '#14B8A6', '#0D9488', '#0F766E', '#134E4A'],
+  hogares: ['#E5E7EB', '#FCE7F3', '#FBCFE8', '#F9A8D4', '#F472B6', '#EC4899', '#DB2777', '#BE185D', '#9D174D'],
+  pph: ['#E5E7EB', '#EDE9FE', '#DDD6FE', '#C4B5FD', '#A78BFA', '#8B5CF6', '#7C3AED', '#6D28D9', '#5B21B6']
 }
 
 const paletaMapa = computed(() => PALETAS_MAPA[mapaMetrica.value])
 
+/* ——— Escala del promedio personas/hogar: centrada en el promedio general ———
+ * Los cuantiles fallan aquí: ~99% de las unidades vale 2–6 y los edificios con
+ * población colectiva (hoteles, hospitales, internados: promedio 17–77) se comen
+ * la cola de la escala. Las clases se generan alrededor del promedio general del
+ * resumen actual (el de las tarjetas KPI): la clase CENTRAL equivale al promedio
+ * del ámbito y el mapa es comparable entre municipios. Valores >= umbral (2x el
+ * promedio, piso 10) NO son hogares reales: se marcan en rojo como dudosos. */
+const pphCentro = computed(() => {
+  const r = resumen.value?.personas_por_hogar
+  if (r != null && r > 0) return r
+  let sum = 0, n = 0
+  mapaDatos.value.forEach(d => { const v = d.personas_por_hogar; if (v != null && v > 0) { sum += v; n++ } })
+  return n ? Math.max(1, Math.round(sum / n)) : 4
+})
+const pphUmbralDudoso = computed(() => Math.max(10, pphCentro.value * 2))
+const pphCortes = computed(() => {
+  const c = Math.min(8, Math.max(2, pphCentro.value))
+  const umb = pphUmbralDudoso.value
+  return [...new Set([c - 2, c - 1, c, c + 1, umb - 1])].filter(x => x >= 1).sort((a, b) => a - b)
+})
+
 const mapaCortes = computed(() => {
+  if (mapaMetrica.value === 'pph') return pphCortes.value
   const vals: number[] = []
   mapaDatos.value.forEach(d => { const v = valorMapa(d); if (v > 0) vals.push(v) })
   return calcularCortesMapa(vals)
@@ -964,6 +1060,7 @@ const mapaCortes = computed(() => {
 function colorMapa(valor: number): string {
   const paleta = paletaMapa.value
   if (!valor || valor <= 0) return paleta[0]
+  if (mapaMetrica.value === 'pph' && valor >= pphUmbralDudoso.value) return '#DC2626'
   const cortes = mapaCortes.value
   if (!cortes.length) return paleta[3]
   let clase = 0
@@ -987,6 +1084,25 @@ const mapaLeyenda = computed(() => {
   const leyenda: Array<{ color: string; etiqueta: string }> = [
     { color: paleta[0], etiqueta: 'Sin datos' }
   ]
+  /* Promedio personas/hogar: leyenda fija centrada en el promedio general,
+   * con la clase dudosa en rojo al final. */
+  if (mapaMetrica.value === 'pph') {
+    const centro = pphCentro.value
+    const umb = pphUmbralDudoso.value
+    const limitesPph = [0, ...cortes]
+    for (let i = 0; i < limitesPph.length - 1; i++) {
+      const desde = i === 0 ? 1 : limitesPph[i] + 1
+      const hasta = limitesPph[i + 1]
+      if (desde > hasta) continue
+      const texto = desde === hasta ? `${formatNumber(desde)}` : `${formatNumber(desde)} – ${formatNumber(hasta)}`
+      leyenda.push({
+        color: paleta[Math.min(1 + i, paleta.length - 1)],
+        etiqueta: desde <= centro && centro <= hasta ? `${texto} · promedio` : texto
+      })
+    }
+    leyenda.push({ color: '#DC2626', etiqueta: `${formatNumber(umb)} o más · dudoso` })
+    return leyenda
+  }
   if (!cortes.length) {
     if (max > 0) leyenda.push({ color: paleta[3], etiqueta: max === 1 ? '1' : `1 – ${formatNumber(max)}` })
     return leyenda
@@ -1040,12 +1156,15 @@ const mapaNivelActual = ref<NivelMapa | null>(null)
 
 const mapaTotalGeo = computed(() => (mapaGeo && Array.isArray(mapaGeo.features)) ? mapaGeo.features.length : 0)
 
+/** Con datos = unidades con valor > 0 para la métrica ACTIVA (no solo presentes en el mapa). */
 const mapaConDatos = computed(() => {
   let n = 0
   if (!mapaGeo) return 0
   for (const f of mapaGeo.features) {
     const k = claveFeature(f)
-    if (k != null && mapaDatos.value.has(k)) n++
+    if (k == null) continue
+    const d = mapaDatos.value.get(k)
+    if (d && valorMapa(d) > 0) n++
   }
   return n
 })
@@ -1067,9 +1186,16 @@ function estiloMapa(feature: any) {
   const d = k != null ? mapaDatos.value.get(k) : null
   const count = valorMapa(d)
   const sel = unidadSel.value ? (feature?.properties?.codigo_ine === unidadSel.value.codigo_ine) : false
+  /* En niveles de puntos (comunidades/manzanos) usar borde negro delgado para
+   * que el marcador no se pierda sobre el fondo; los polígonos mantienen borde blanco. */
+  const esPunto = String(feature?.geometry?.type || '').toLowerCase() === 'point'
   return {
-    color: sel ? '#DC2626' : '#ffffff',
-    weight: sel ? 3 : 1,
+    // Selección: casi negro + borde discontinuo. El rojo #DC2626 queda reservado
+    // para la clase "dudoso" de la escala pph (líneas de colorMapa/leyenda), así
+    // el orlo del punto seleccionado no se lee como una clase de dato.
+    color: sel ? '#0F172A' : (esPunto ? '#000000' : '#ffffff'),
+    weight: sel ? 3.5 : (esPunto ? 1 : 1),
+    dashArray: sel ? '6 4' : undefined,
     opacity: 0.95,
     fillColor: colorMapa(count),
     fillOpacity: count > 0 ? 0.78 : 0.32
@@ -1082,14 +1208,17 @@ function tooltipMapa(feature: any) {
   const pr = feature?.properties || {}
   const nombre = escHtml(pr.nombre || '')
   const ine = pr.codigo_ine ? `<br>Código INE: <b>${escHtml(String(pr.codigo_ine))}</b>` : ''
-  return `<b>${nombre}</b>${ine}<br>${metricaHtml('poblacion', 'Población', d?.poblacion)}<br>${metricaHtml('viviendas', 'Viviendas', d?.viviendas)}`
+  return `<b>${nombre}</b>${ine}<br>${metricaHtml('poblacion', 'Población', d?.poblacion)}<br>${metricaHtml('viviendas', 'Viviendas', d?.viviendas)}<br>${metricaHtml('hogares', 'Hogares', d?.hogares)}<br>${metricaHtml('pph', 'Personas/hog', d?.personas_por_hogar)}`
 }
 
-/** Etiqueta "Población/Viviendas: n" resaltando la métrica activa del mapa. */
-function metricaHtml(m: 'poblacion' | 'viviendas', label: string, valor?: number | null): string {
+/** Etiqueta "Población/Viviendas/Hogares: n" resaltando la métrica activa del mapa; '—' si no hay dato. */
+function metricaHtml(m: 'poblacion' | 'viviendas' | 'hogares' | 'pph', label: string, valor?: number | null): string {
   const activa = mapaMetrica.value === m
-  const estilo = activa ? 'font-weight:800;color:#0F172A' : 'font-weight:500;color:#94A3B8'
-  return `<span style="${estilo}">${label}: ${formatNumber(valor ?? 0)}</span>`
+  const dudoso = m === 'pph' && valor != null && valor >= pphUmbralDudoso.value
+  const estilo = dudoso
+    ? 'font-weight:800;color:#DC2626'
+    : activa ? 'font-weight:800;color:#0F172A' : 'font-weight:500;color:#94A3B8'
+  return `<span style="${estilo}">${label}: ${valor == null ? '—' : formatNumber(valor)}${dudoso ? ' ⚠' : ''}</span>`
 }
 
 function actualizarEstilosMapa() {
@@ -1234,6 +1363,10 @@ async function initMapa() {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true }).addTo(map)
   capaMapa = L.geoJSON(null, {
     style: (f: any) => estiloMapa(f),
+    /* Puntos (comunidades/manzanos): círculo coloreado por la escala de la métrica
+     * activa, con borde negro delgado. circleMarker acepta setStyle(), así que
+     * actualizarEstilosMapa() repinta el color al cambiar de métrica o de datos. */
+    pointToLayer: (f: any, latlng: any) => L.circleMarker(latlng, { radius: 6, ...estiloMapa(f) }),
     onEachFeature: (feature: any, layer: any) => {
       layer.bindTooltip(() => tooltipMapa(feature), { direction: 'top', offset: [0, -6], opacity: 0.92, sticky: true })
       layer.bindPopup(() => {
@@ -1257,7 +1390,7 @@ async function initMapa() {
         return `<div class="mapa-popup"><b>${nombre}</b>` +
           `<span class="mapa-popup-sub">${tipoLargo(etiquetaNivelMapa[mapaNivelActual.value ?? 'departamentos'])}</span>` +
           (jer.length ? `<span class="mapa-popup-ine-line">${jer.join(' · ')}</span>` : '') +
-          `<div class="mapa-popup-count">${metricaHtml('poblacion', 'Población', d?.poblacion)} · ${metricaHtml('viviendas', 'Viviendas', d?.viviendas)}</div>` +
+          `<div class="mapa-popup-count">${metricaHtml('poblacion', 'Población', d?.poblacion)} · ${metricaHtml('viviendas', 'Viviendas', d?.viviendas)} · ${metricaHtml('hogares', 'Hogares', d?.hogares)} · ${metricaHtml('pph', 'Personas/hog', d?.personas_por_hogar)}</div>` +
           (d ? '' : `<span class="mapa-popup-sub">Sin datos censados</span>`) +
           `<span class="mapa-popup-hint">Haz clic para profundizar</span></div>`
       }, { maxWidth: 300 })
@@ -1323,15 +1456,22 @@ function updateBar() {
         name: 'Población',
         type: 'bar',
         data: data.map(r => r.poblacion ?? 0).reverse(),
-        barWidth: '38%',
+        barWidth: '26%',
         itemStyle: { color: '#3B82F6', borderRadius: [0, 4, 4, 0] }
       },
       {
         name: 'Viviendas',
         type: 'bar',
         data: data.map(r => r.viviendas ?? 0).reverse(),
-        barWidth: '38%',
+        barWidth: '26%',
         itemStyle: { color: '#0F766E', borderRadius: [0, 4, 4, 0] }
+      },
+      {
+        name: 'Hogares',
+        type: 'bar',
+        data: data.map(r => r.hogares ?? 0).reverse(),
+        barWidth: '26%',
+        itemStyle: { color: '#DB2777', borderRadius: [0, 4, 4, 0] }
       }
     ]
   }, true)
@@ -1759,12 +1899,12 @@ onBeforeUnmount(() => {
 
 .filtro-unit-switch { flex: 0 1 auto; min-width: 180px; }
 .unit-switch {
-  display: inline-flex; gap: 2px; background: var(--gray-100);
+  display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--gray-100);
   border-radius: 9px; padding: 3px; border: 1px solid var(--gray-200);
   align-self: flex-start;
 }
 .unit-switch button {
-  border: none; background: none; padding: 6px 14px; border-radius: 7px;
+  border: none; background: none; padding: 6px 10px; border-radius: 7px;
   font-size: 12px; font-weight: 600; color: var(--gray-500); cursor: pointer;
   transition: background 0.2s, color 0.2s, box-shadow 0.2s; white-space: nowrap;
 }
@@ -1800,8 +1940,14 @@ onBeforeUnmount(() => {
 .loading-initial-text span { font-size: 13px; color: var(--gray-500); }
 
 /* KPIs */
+.kpi-context { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.kpi-context-badge {
+  font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 999px; background: #EFF6FF; color: #0369A1; border: 1px solid #BFDBFE;
+}
+.kpi-context-name { font-size: 13px; font-weight: 600; color: var(--gray-700, #334155); }
 .kpi-grid {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 20px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 20px;
 }
 .kpi-card {
   background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-lg);
@@ -2025,6 +2171,8 @@ onBeforeUnmount(() => {
 .txt-num { font-size: 14px; color: var(--gray-800); }
 .txt-pob { color: var(--primary); font-weight: 600; }
 .txt-viv { color: var(--success); font-weight: 600; }
+.txt-hog { color: #DB2777; font-weight: 600; }
+.txt-dudoso { color: #DC2626; font-weight: 700; }
 .txt-flag {
   display: inline-block; font-size: 11px; padding: 3px 10px; border-radius: 999px;
   background: var(--gray-50); border: 1px solid var(--gray-200); color: var(--gray-600); text-transform: capitalize;

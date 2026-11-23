@@ -59,15 +59,14 @@
       <header class="topbar mobile-only">
         <div class="topbar-left">
           <Transition name="back-fade">
-            <button v-if="showBack" class="btn-back-mobile" @click="goBack">
+            <button v-if="showBack" class="btn-topbar" @click="goBack" aria-label="Volver">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"/>
                 <polyline points="12 19 5 12 12 5"/>
               </svg>
-              <span>Volver</span>
             </button>
           </Transition>
-          <button class="btn-ghost btn-icon" @click="mobileOpen = !mobileOpen">
+          <button v-if="!showBack" class="btn-topbar" @click="mobileOpen = !mobileOpen" aria-label="Abrir menú">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <line x1="3" y1="6" x2="21" y2="6"/>
               <line x1="3" y1="12" x2="21" y2="12"/>
@@ -75,24 +74,61 @@
             </svg>
           </button>
         </div>
-         <div class="topbar-title">{{ mobileTitle }}</div>
+        <div class="topbar-title">{{ mobileTitle }}</div>
         <div class="topbar-actions">
-          <router-link to="/" class="btn-ghost btn-icon" title="Página principal">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <router-link to="/" class="btn-topbar" title="Página principal" aria-label="Página principal">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
               <polyline points="9 22 9 12 15 12 15 22"/>
             </svg>
           </router-link>
-          <button class="btn-ghost btn-icon" @click="handleSync" :disabled="reportes.isSyncing" title="Sincronizar">
-            <svg class="sync-icon" :class="{ spinning: reportes.isSyncing }" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <polyline points="23 4 23 10 17 10"/>
-              <polyline points="1 20 1 14 7 14"/>
-              <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+          <button class="btn-topbar btn-topbar--danger" @click="handleLogout" title="Cerrar sesión" aria-label="Cerrar sesión">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
             </svg>
           </button>
-          <span class="connection-dot online"></span>
+          <button
+            class="topbar-avatar-chip"
+            @click.stop="profileMenuOpen = !profileMenuOpen"
+            :title="auth.nombre || 'Mi cuenta'"
+            aria-label="Menú de cuenta"
+          >
+            <span class="topbar-avatar">{{ userInitials }}</span>
+            <span class="avatar-dot online"></span>
+          </button>
+          <Transition name="menu-fade">
+            <div v-if="profileMenuOpen" class="profile-menu" @click.stop>
+              <button class="profile-menu-item" @click="handleSync" :disabled="reportes.isSyncing">
+                <svg class="sync-icon" :class="{ spinning: reportes.isSyncing }" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <polyline points="23 4 23 10 17 10"/>
+                  <polyline points="1 20 1 14 7 14"/>
+                  <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                </svg>
+                <span>{{ reportes.isSyncing ? 'Sincronizando…' : 'Sincronizar' }}</span>
+              </button>
+              <router-link to="/sinagersat/perfil" class="profile-menu-item" @click="profileMenuOpen = false">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span>Mi perfil</span>
+              </router-link>
+            </div>
+          </Transition>
         </div>
       </header>
+
+      <div class="menu-overlay" v-if="profileMenuOpen" @click="profileMenuOpen = false"></div>
+
+      <Transition name="toast-fade">
+        <div v-if="syncFeedback" class="sync-toast" :class="`sync-toast--${syncFeedback.type}`" role="status">
+          <svg v-if="syncFeedback.type === 'success'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>{{ syncFeedback.message }}</span>
+        </div>
+      </Transition>
 
       <header class="content-header desktop-only">
         <div class="content-header-left">
@@ -175,6 +211,7 @@ const router = useRouter()
 
 const sidebarCollapsed = ref(false)
 const mobileOpen = ref(false)
+const profileMenuOpen = ref(false)
 const syncFeedback = ref<{ type: 'success' | 'error'; message: string } | null>(null)
 const welcomeMsg = ref<string | null>(null)
 let welcomeTimer: ReturnType<typeof setTimeout> | null = null
@@ -243,9 +280,11 @@ const pageCrumbs = computed<Crumb[]>(() => {
 })
 
 /** Título para el topbar móvil: si la vista no define título, usa el último nivel de la miga. */
-const mobileTitle = computed(
-  () => pageTitle.value || pageCrumbs.value[pageCrumbs.value.length - 1] || 'SINAGER-SAT'
-)
+const mobileTitle = computed(() => {
+  if (pageTitle.value) return pageTitle.value
+  const lastCrumb = pageCrumbs.value[pageCrumbs.value.length - 1]
+  return lastCrumb?.label || 'SINAGER-SAT'
+})
 
 const pageTitle = computed(() => {
   const path = route.path
@@ -380,7 +419,7 @@ const menuSections = computed(() => {
       items: [
         {
           to: '/sinagersat/edanmunicipal/consolidar',
-          label: 'Consolidar',
+          label: 'Revisar y consolidar',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
@@ -406,8 +445,9 @@ const menuSections = computed(() => {
       ]
     },
     {
+      /* El rol 7 (Responsable Local) no debe ver nada del grupo RIDA. */
       title: 'RIDA',
-      visible: canRida || canSolicitudes || perfilBandeja(rol) != null,
+      visible: rol !== 7 && (canRida || canSolicitudes || perfilBandeja(rol) != null),
       items: [
         {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
@@ -534,7 +574,11 @@ function handleLogout() {
 
 watch(() => route.path, () => {
   mobileOpen.value = false
+  profileMenuOpen.value = false
 })
+
+/* Al terminar la sincronización se cierra el menú y sale el toast de feedback. */
+watch(syncFeedback, (v) => { if (v) profileMenuOpen.value = false })
 
 function dismissWelcome() {
   welcomeMsg.value = null
@@ -920,25 +964,31 @@ onMounted(() => {
   gap: 8px;
 }
 
-.btn-back-mobile {
+.btn-topbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--gray-200);
-  background: var(--white);
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: var(--gray-50);
   color: var(--gray-600);
   cursor: pointer;
   transition: var(--transition);
+  flex-shrink: 0;
+  text-decoration: none;
 }
-.btn-back-mobile span {
-  font-size: 13px;
-  font-weight: 600;
-}
-.btn-back-mobile:hover {
-  background: var(--gray-50);
+.btn-topbar:hover {
+  background: var(--gray-100);
   color: var(--primary);
+}
+.btn-topbar--danger {
+  color: var(--danger, #dc2626);
+}
+.btn-topbar--danger:hover {
+  background: #fef2f2;
+  color: var(--danger, #dc2626);
 }
 
 .back-fade-enter-active,
@@ -1046,22 +1096,121 @@ onMounted(() => {
 }
 
 .topbar-actions {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.connection-dot {
+.topbar-avatar-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 10px;
+  transition: var(--transition);
+}
+.topbar-avatar-chip:hover { background: var(--gray-50); }
+
+.topbar-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.avatar-dot {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  display: inline-block;
+  border: 2px solid var(--white);
+}
+.avatar-dot.online {
+  background: var(--success);
 }
 
-.connection-dot.online {
-  background: var(--success);
-  box-shadow: 0 0 6px rgba(22, 163, 74, 0.4);
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 210px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg, 0 10px 25px rgba(0,0,0,0.12));
+  padding: 6px;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
+
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  color: var(--gray-700);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.profile-menu-item:hover:not(:disabled) {
+  background: var(--gray-50);
+  color: var(--primary);
+}
+.profile-menu-item:disabled { opacity: 0.6; cursor: wait; }
+.profile-menu-item.danger { color: var(--danger, #dc2626); }
+.profile-menu-item.danger:hover { background: #fef2f2; color: var(--danger, #dc2626); }
+
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+}
+
+.menu-fade-enter-active, .menu-fade-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
+.menu-fade-enter-from, .menu-fade-leave-to { opacity: 0; transform: translateY(-4px); }
+
+.sync-toast {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+.sync-toast--success { background: #ecfdf5; color: #065f46; }
+.sync-toast--error { background: #fef2f2; color: #991b1b; }
 
 .sync-icon {
   flex-shrink: 0;

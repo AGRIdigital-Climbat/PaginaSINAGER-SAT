@@ -85,7 +85,7 @@
         </h3>
         <p class="confirm-text">
           EDAN <strong>#{{ idEdan }}</strong>.
-          <template v-if="confirmacion.aprobado">Se marcará como aprobado.</template>
+          <template v-if="confirmacion.aprobado">Se marcará como aprobado y quedarán invalidados los niveles siguientes.</template>
           <template v-else>Se devolverá al nivel anterior para corrección.</template>
         </p>
 
@@ -124,6 +124,7 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   edanV2Service,
+  nivelAprobVacio,
   type AprobacionesEdan,
   type EstadoNivel,
   type PasoAprobacion
@@ -138,7 +139,7 @@ const props = defineProps<{
   edanIdMunicipio?: number | null
 }>()
 
-type AlcancePaso = 'municipio' | 'departamento'
+type AlcancePaso = 'municipio' | 'departamento' | 'nacional'
 type TipoPaso = 'turno' | 'correccion' | 'aprobado' | 'bloqueado'
 
 interface PasoDef {
@@ -147,20 +148,23 @@ interface PasoDef {
   alcance: AlcancePaso
 }
 
+/* Cadena actual de la API v2: ugr → videci → alcalde → dgr. */
 const pasos: PasoDef[] = [
   { key: 'ugr', label: 'UGR', alcance: 'municipio' },
+  { key: 'videci', label: 'VIDECI', alcance: 'nacional' },
   { key: 'alcalde', label: 'Alcalde', alcance: 'municipio' },
-  { key: 'dgr', label: 'DGR', alcance: 'departamento' },
-  { key: 'videcid', label: 'Videcid', alcance: 'departamento' }
+  { key: 'dgr', label: 'DGR', alcance: 'departamento' }
 ]
 
-const orden: PasoAprobacion[] = ['ugr', 'alcalde', 'dgr', 'videcid']
+const orden: PasoAprobacion[] = ['ugr', 'videci', 'alcalde', 'dgr']
 
+/* Fallback por si el catálogo de roles no carga. VIDECI = Superadmin(1)/Admin(2),
+ * ya no VIDECI Departamental(9) (antes con alcance departamental). */
 const FALLBACK_ROLES: Record<PasoAprobacion, number[]> = {
   ugr: [4, 6],
+  videci: [1, 2],
   alcalde: [8],
-  dgr: [5],
-  videcid: [9]
+  dgr: [5]
 }
 
 const auth = useAuthStore()
@@ -168,10 +172,10 @@ const aprob = ref<AprobacionesEdan>({
   idEdan: null,
   estadoGlobal: '',
   aprobaciones: {
-    ugr: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
-    alcalde: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
-    dgr: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null },
-    videcid: { estado: 'pendiente', observacion: null, por: null, fecha: null, usuarioAprobacion: null, fechaAprobacion: null, usuarioDevolucion: null, fechaDevolucion: null, rolAprobador: null }
+    ugr: nivelAprobVacio(),
+    videci: nivelAprobVacio(),
+    alcalde: nivelAprobVacio(),
+    dgr: nivelAprobVacio()
   }
 })
 const roles = ref<Rol[]>([])
@@ -193,19 +197,31 @@ function matchRoles(paso: PasoAprobacion): number[] {
     .filter((r) => {
       const n = norm(String(r.nombre || ''))
       if (paso === 'ugr') return n === 'ugr' || n.startsWith('ugr ')
+      // VIDECI ahora lo ejercen Superadmin/Admin (antes VIDECI Departamental).
+      if (paso === 'videci') return n === 'superadmin' || n === 'superadministrador' || n === 'admin' || n === 'administrador'
       if (paso === 'alcalde') return n.includes('alcalde')
-      if (paso === 'dgr') return n.includes('dgr') || n.includes('gobernaci')
-      return (n.includes('videci') || n.includes('videcid')) && n.includes('departamental')
+      return n.includes('dgr') || n.includes('gobernaci')
     })
     .map((r) => r.id_rol)
   return hits.length ? [...new Set(hits)] : FALLBACK_ROLES[paso]
 }
 
-const rolesPorPaso = computed(() => ({
-  ugr: matchRoles('ugr'),
-  alcalde: matchRoles('alcalde'),
-  dgr: matchRoles('dgr'),
-  videcid: matchRoles('videcid')
+/**
+ * Roles del nivel: primero los que embebe la API en `rol_aprobador` (fuente
+ * autorizada: el servidor ya no restringe por rol, solo informa cuál corresponde);
+ * si el nivel no trae roles, se resuelve contra el catálogo con fallback fijo.
+ */
+function rolesDelPaso(paso: PasoAprobacion): number[] {
+  const api = aprob.value.aprobaciones[paso]?.rolAprobador ?? []
+  const ids = [...new Set(api.map((r) => Number(r.idRol)).filter((n) => n > 0))]
+  return ids.length ? ids : matchRoles(paso)
+}
+
+const rolesPorPaso = computed<Record<PasoAprobacion, number[]>>(() => ({
+  ugr: rolesDelPaso('ugr'),
+  videci: rolesDelPaso('videci'),
+  alcalde: rolesDelPaso('alcalde'),
+  dgr: rolesDelPaso('dgr')
 }))
 
 function rolPerteneceAlPaso(paso: PasoAprobacion): boolean {
@@ -217,6 +233,8 @@ function rolPerteneceAlPaso(paso: PasoAprobacion): boolean {
 function geoCoincide(paso: PasoAprobacion): boolean {
   const def = pasos.find((p) => p.key === paso)
   if (!def) return false
+  // VIDECI es de alcance nacional (Superadmin/Admin): sin verificación de territorio.
+  if (def.alcance === 'nacional') return true
   if (def.alcance === 'municipio') {
     const userMun = auth.idMunicipio
     const edanMun = props.edanIdMunicipio

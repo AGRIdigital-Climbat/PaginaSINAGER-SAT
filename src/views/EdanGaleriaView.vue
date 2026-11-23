@@ -8,7 +8,7 @@
     </div>
 
     <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
-    <div class="filtros-card" v-if="!store.isLoadingSecciones">
+    <div class="filtros-card" v-if="!cargando">
       <div class="filtros-row">
         <template v-if="!isLockedGeo">
           <div class="filtro-group">
@@ -39,18 +39,18 @@
         </div>
         <div class="filtro-group">
           <label>Tipo Evento</label>
-          <select v-model="filtroTipoEvento" @change="onTipoEventoChange" class="input">
+          <select v-model="filtroTipoEvento" class="input">
             <option :value="null">Todos</option>
             <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
           </select>
         </div>
         <div class="filtro-group">
-          <label>Desde</label>
-          <input type="date" v-model="filtroDesde" @change="aplicarFiltros" class="input" />
+          <label>Desde (carga)</label>
+          <input type="date" v-model="filtroDesde" @change="onFechasChange" class="input" />
         </div>
         <div class="filtro-group">
-          <label>Hasta</label>
-          <input type="date" v-model="filtroHasta" @change="aplicarFiltros" class="input" />
+          <label>Hasta (carga)</label>
+          <input type="date" v-model="filtroHasta" @change="onFechasChange" class="input" />
         </div>
         <div class="filtros-actions">
           <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
@@ -58,7 +58,7 @@
       </div>
     </div>
 
-    <div class="galeria-toolbar" v-if="!store.isLoadingSecciones">
+    <div class="galeria-toolbar" v-if="!cargando">
       <div class="galeria-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="text" v-model="busqueda" class="input" placeholder="Buscar localidad, municipio o detalle..." />
@@ -67,49 +67,68 @@
         <option value="">Todas las secciones</option>
         <option v-for="p in SECCIONES_IMPACTO" :key="p.id" :value="p.id">{{ p.label }}</option>
       </select>
+      <select v-model.number="pageSize" @change="onPageSizeChange" class="galeria-select galeria-select-sm" title="Fotos por página">
+        <option :value="24">24 por página</option>
+        <option :value="48">48 por página</option>
+      </select>
       <span class="galeria-contador">
-        <b>{{ fotosFiltradas.length }}</b> fotos · <b>{{ localidadesCount }}</b> localidades
+        <b>{{ filasFiltradas.length }}</b> fotos<template v-if="totalServer !== null && filasFiltradas.length < totalServer"> (cargadas {{ fotosServer.length }}/{{ totalServer }})</template> · <b>{{ localidadesCount }}</b> localidades
       </span>
     </div>
 
-    <div class="galeria-loading" v-if="store.isLoadingSecciones || fotosCargando">
+    <div class="galeria-loading" v-if="cargando">
       <div class="loading-spinner"></div>
-      <span>{{ store.isLoadingSecciones ? 'Cargando evaluaciones...' : 'Descargando evidencias...' }}</span>
+      <span>Cargando evidencias…</span>
     </div>
 
-    <div class="galeria-vacio" v-else-if="!fotosFiltradas.length">
+    <div class="galeria-vacio" v-else-if="hayError">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <p>{{ mensajeError }}</p>
+      <button type="button" class="btn btn-primary btn-sm" @click="reintentar">Reintentar</button>
+    </div>
+
+    <div class="galeria-vacio" v-else-if="!filasFiltradas.length">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-      <p>{{ prefetchEnCurso ? 'Cargando...' : 'Sin fotografías para los filtros actuales.' }}</p>
+      <p>{{ vacioTexto }}</p>
     </div>
 
-    <div class="galeria-locales" v-else>
-      <div v-for="p in paneles" :key="p.id" class="g-panel">
-        <div class="g-panel-head">
-          <div class="g-panel-head-col">
-            <div class="g-panel-title">{{ p.localidad }}</div>
-            <div class="g-panel-sub">{{ p.tipoEvento }}<template v-if="p.fecha"> · {{ fechaCorta(p.fecha) }}</template></div>
-            <div class="g-panel-loc" v-if="p.ubicacion">{{ p.ubicacion }}</div>
+    <template v-else>
+      <div class="galeria-locales">
+        <div v-for="p in paneles" :key="p.id" class="g-panel">
+          <div class="g-panel-head">
+            <div class="g-panel-head-col">
+              <div class="g-panel-title">{{ p.localidad }}</div>
+              <div class="g-panel-sub">{{ p.tipoEvento }}<template v-if="p.fecha"> · {{ fechaCorta(p.fecha) }}</template></div>
+              <div class="g-panel-loc" v-if="p.ubicacion">{{ p.ubicacion }}</div>
+            </div>
+            <span class="g-panel-fotos">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <b>{{ p.fotos.length }}</b> fotos
+            </span>
           </div>
-          <span class="g-panel-fotos">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-            <b>{{ p.fotos.length }}</b> fotos
-          </span>
-        </div>
-        <div class="g-thumbs">
-          <button
-            v-for="f in p.fotos"
-            :key="f.id"
-            class="g-thumb"
-            :title="`${f.pillLabel} · ${f.seccionLabel}${f.detalle ? ' · ' + f.detalle : ''}`"
-            @click="abrir(f.idx)"
-          >
-            <img :src="f.url" :alt="`${f.localidad} ${f.seccionLabel}`" loading="lazy" @error="(e: any) => onImgError(e)" />
-            <span class="g-thumb-tag">{{ f.pillLabel }}</span>
-            <span class="g-thumb-badge">{{ f.localIdx }}/{{ p.fotos.length }}</span>
-          </button>
+          <div class="g-thumbs">
+            <button
+              v-for="f in p.fotos"
+              :key="f.uuid"
+              class="g-thumb"
+              :title="`${f.pillLabel} · ${f.seccionLabel}${f.detalle ? ' · ' + f.detalle : ''}`"
+              @click="abrir(f.idx)"
+            >
+              <img :src="srcDe(f)" :alt="`${f.localidad} ${f.seccionLabel}`" loading="lazy" @error="(e: any) => onImgError(e)" />
+              <span class="g-thumb-tag">{{ f.pillLabel }}</span>
+              <span class="g-thumb-badge">{{ f.localIdx }}/{{ p.fotos.length }}</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <div class="galeria-more" v-if="hayMas">
+        <button type="button" class="btn btn-ghost" :disabled="cargandoMas" @click="cargarPagina()">
+          <span v-if="cargandoMas" class="loading-spinner loading-spinner-sm"></span>
+          {{ cargandoMas ? 'Cargando…' : `Cargar más (quedan ${fotosRestantes})` }}
+        </button>
+      </div>
+    </template>
 
     <Teleport to="body">
       <div
@@ -143,7 +162,7 @@
           @dblclick.prevent="onDblClick"
         >
           <img
-            :src="activaFotos.url"
+            :src="srcDe(activaFotos)"
             :alt="activaFotos.localidad"
             :style="{ transform: `translate(${panX}px, ${panY}px) scale(${zoom})`, transition: isPanning ? 'none' : 'transform 0.2s ease' }"
             draggable="false"
@@ -155,22 +174,28 @@
         </div>
         <div class="lb-bottom">
           <div class="lb-bottom-left">
-            <span>{{ activaIdx + 1 }} / {{ fotosFiltradas.length }} — {{ activaFotos.localidad }} · {{ activaFotos.detalle || activaFotos.seccionLabel }}</span>
+            <span>{{ activaIdx + 1 }} / {{ filasFiltradas.length }} — {{ activaFotos.localidad }} · {{ activaFotos.detalle || activaFotos.seccionLabel }}</span>
             <span v-if="activaFotos.lat && activaFotos.lon" class="lb-coords">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
               {{ activaFotos.lat.toFixed(5) }}, {{ activaFotos.lon.toFixed(5) }}
             </span>
           </div>
-          <a
-            v-if="activaFotos.lat && activaFotos.lon"
-            :href="`https://www.google.com/maps?q=${activaFotos.lat},${activaFotos.lon}`"
-            target="_blank"
-            rel="noopener"
-            class="lb-mapa"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            Ver en mapa
-          </a>
+          <div class="lb-bottom-actions">
+            <button type="button" class="lb-mapa" @click="verReporte(activaFotos)" title="Ver reporte en el historial">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              Ver reporte
+            </button>
+            <a
+              v-if="activaFotos.lat && activaFotos.lon"
+              :href="`https://www.google.com/maps?q=${activaFotos.lat},${activaFotos.lon}`"
+              target="_blank"
+              rel="noopener"
+              class="lb-mapa"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              Ver en mapa
+            </a>
+          </div>
         </div>
       </div>
     </Teleport>
@@ -179,104 +204,81 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useDashboardEdanStore, SECCIONES_IMPACTO } from '../stores/dashboardEdan'
+import { useRouter } from 'vue-router'
+import { SECCIONES_IMPACTO } from '../stores/dashboardEdan'
 import { useAuthStore } from '../stores/auth'
 import { getAlcanceGeo } from '../utils/roles'
+import { alcanceResumen } from '../utils/scope'
 import { useCatalogosStore } from '../stores/catalogos'
-import { fotoUrlV2 } from '../api/edanV2'
-import { API_BASE_URL } from '../api/config'
+import { dashboardEdanService } from '../api/dashboardEdan'
+import { parseFechaLocal } from '../utils/fechas'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
 
-interface FotoEntry {
-  id: string
-  url: string
-  localidadId: string
-  localidad: string
-  municipio: string
-  provincia: string
-  departamento: string
-  tipoEvento: string
-  fecha: string
-  pillId: string
-  pillLabel: string
-  seccionLabel: string
-  detalle: string
-  lat: number
-  lon: number
-  idx: number
-  localIdx: number
-}
+/* ═══════════════════════════════════════════════════════════════════
+   Fuente: GET /edan/fotografias (v2). El backend NO escopea por rol
+   (solo token): el cliente manda el alcance + una defensa fail-closed
+   por localidades permitidas (catálogo /edan/formularios, server-
+   scoped). Sin fallback v1.
+   ═══════════════════════════════════════════════════════════════════ */
 
-interface PanelLocalidad {
-  id: string
-  localidad: string
-  ubicacion: string
-  tipoEvento: string
-  fecha: string
-  fotos: FotoEntry[]
-}
-
-const store = useDashboardEdanStore()
+const router = useRouter()
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
 
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
-const filtroDepto = ref<number | null>(store.filters.id_departamento ?? null)
-const filtroProv = ref<number | null>(store.filters.id_provincia ?? null)
-const filtroMun = ref<number | null>(store.filters.id_municipio ?? null)
-const filtroTipoEvento = ref<number | null>(store.filters.id_tipo_evento ?? null)
-const filtroDesde = ref<string>(store.filters.fecha_evento_desde ?? '')
-const filtroHasta = ref<string>(store.filters.fecha_evento_hasta ?? '')
+/* ── Mapeo tipo_entidad (tabla canónica) → píldora/sección ── */
 
-let debounceFiltros: ReturnType<typeof setTimeout> | null = null
-
-function aplicarFiltros() {
-  if (debounceFiltros) clearTimeout(debounceFiltros)
-  debounceFiltros = setTimeout(() => {
-    store.filters = {
-      ...store.filters,
-      id_departamento: filtroDepto.value,
-      id_provincia: filtroProv.value,
-      id_municipio: filtroMun.value,
-      id_tipo_evento: filtroTipoEvento.value,
-      fecha_evento_desde: filtroDesde.value || null,
-      fecha_evento_hasta: filtroHasta.value || null
-    }
-    store.fetchTabData()
-  }, 350)
+function snakeKey(k: string): string {
+  return k.replace(/[A-Z]/g, c => '_' + c.toLowerCase())
 }
 
-async function onDeptoChange() {
-  filtroProv.value = null
-  filtroMun.value = null
-  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
-  aplicarFiltros()
+/** Tablas cuyo nombre difiere del snake del key del granule. */
+const ALIAS_TIPO_ENTIDAD: Record<string, string> = {
+  salud_establecimientos: 'establecimientos_salud',
+  primera_respuesta: 'necesidad_primera_respuesta',
+  proteccion_por_grupo_vulnerable: 'proteccion',
+  necesidades_humanitarias: 'necesidad_humanitaria',
+  vivienda: 'danos_vivienda'
 }
 
-async function onProvChange() {
-  filtroMun.value = null
-  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
-  aplicarFiltros()
+interface InfoTipo { pillId: string; pillLabel: string; seccionLabel: string }
+
+const infoPorTipo = new Map<string, InfoTipo>()
+SECCIONES_IMPACTO.forEach(p => p.secciones.forEach(g => {
+  infoPorTipo.set(snakeKey(g.key), { pillId: p.id, pillLabel: p.label, seccionLabel: g.label })
+}))
+
+function infoDeTipo(tipoEntidad: string): InfoTipo {
+  const key = ALIAS_TIPO_ENTIDAD[tipoEntidad] ?? tipoEntidad
+  return infoPorTipo.get(key) ?? { pillId: '', pillLabel: tipoEntidad || '—', seccionLabel: tipoEntidad || '—' }
 }
 
-function onMunChange() {
-  aplicarFiltros()
-}
+/* ── Estado ── */
 
-function onTipoEventoChange() {
-  aplicarFiltros()
-}
+const docsCatalogo = ref<any[]>([])
+const catalogoListo = ref(false)
+const catalogoError = ref(false)
 
-function clearFiltros() {
-  filtroDepto.value = null
-  filtroProv.value = null
-  filtroMun.value = null
-  filtroTipoEvento.value = null
-  filtroDesde.value = ''
-  filtroHasta.value = ''
-  aplicarFiltros()
+const fotosServer = ref<any[]>([])
+const totalServer = ref<number | null>(null)
+const pageSize = ref(24)
+const cargandoFotos = ref(false)
+const cargandoMas = ref(false)
+const fotosError = ref(false)
+
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroTipoEvento = ref<number | null>(null)
+
+function hoyISO(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+const filtroDesde = ref<string>(`${new Date().getFullYear()}-01-01`)
+const filtroHasta = ref<string>(hoyISO())
 
 const busqueda = ref('')
 const pillSeleccionada = ref('')
@@ -286,17 +288,52 @@ const panX = ref(0)
 const panY = ref(0)
 const isPanning = ref(false)
 
-const fotoCache = new Map<string, string>()
-const fotoCacheReady = ref(0)
-const fotosCargando = ref(false)
-let prefetchEnCurso = false
-
 let lastX = 0
 let lastY = 0
 
-function nombreDe(o: any): string {
-  return typeof o === 'object' && o ? (o.nombre ?? '') : ''
+const blobUrls = ref<Record<string, string>>({})
+
+/* ── Alcance por rol (params server) ── */
+
+/**
+ * `GET /edan/fotografias` acepta `id_municipio` e `id_usuario` pero NO
+ * `id_departamento`: los roles 5/9 se resuelven con la defensa client-side
+ * (catálogo de localidades server-scopado a su departamento).
+ */
+function alcanceFotosParams(): Record<string, any> {
+  const rol = Number(auth.idRol)
+  if (rol === 7) return auth.userId ? { id_usuario: auth.userId } : {}
+  if (rol === 6 || rol === 8) return auth.idMunicipio ? { id_municipio: auth.idMunicipio } : {}
+  return {}
 }
+
+function paramsFechas(): Record<string, any> {
+  const p: Record<string, any> = {}
+  if (filtroDesde.value) p.fecha_creacion_desde = filtroDesde.value
+  if (filtroHasta.value) p.fecha_creacion_hasta = filtroHasta.value
+  return p
+}
+
+/* ── Defensa fail-closed: localidades permitidas ── */
+
+const esNacional = computed(() => alcanceGeo.value === 'nacional')
+
+const idsPermitidos = computed<Set<string> | null>(() => {
+  if (esNacional.value) return null
+  const rol = Number(auth.idRol)
+  const set = new Set<string>()
+  docsCatalogo.value.forEach((doc: any) => {
+    if (rol === 7) {
+      const dueno = Number(doc?.idUsuario ?? doc?.usuario?.idUsuario ?? NaN)
+      if (dueno !== Number(auth.userId)) return
+    }
+    const id = String(doc?.idEdanLocalidad ?? '')
+    if (id) set.add(id)
+  })
+  return set
+})
+
+/* ── Índice: uuid_registro → { doc, it } (detalle + coordenadas) ── */
 
 function itemsDe(doc: any, g: any): any[] {
   const v = doc?.[g.key]
@@ -318,12 +355,264 @@ function detalleDe(it: any, field?: string): string {
   return String(v ?? '')
 }
 
-function fechaCorta(iso?: string): string {
-  if (!iso) return '-'
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+const docsPorId = computed(() => {
+  const m = new Map<string, any>()
+  docsCatalogo.value.forEach((d: any) => {
+    const id = String(d?.idEdanLocalidad ?? '')
+    if (id) m.set(id, d)
+  })
+  return m
+})
+
+const indiceItems = computed(() => {
+  const m = new Map<string, any>()
+  docsCatalogo.value.forEach((doc: any) => {
+    SECCIONES_IMPACTO.forEach(p => p.secciones.forEach(g => {
+      itemsDe(doc, g).forEach((it: any) => {
+        const u = it?.uuidRegistro ?? it?.uuid_registro
+        if (u) m.set(String(u), { doc, it, granule: g })
+      })
+    }))
+  })
+  return m
+})
+
+/* ── Modelo de fila ── */
+
+interface FotoRow {
+  uuid: string
+  idLocalidad: string
+  localidad: string
+  municipio: string
+  provincia: string
+  departamento: string
+  tipoEvento: string
+  tipoEventoId: number | null
+  deptoId: number | null
+  provId: number | null
+  munId: number | null
+  fecha: string
+  pillId: string
+  pillLabel: string
+  seccionLabel: string
+  detalle: string
+  lat: number
+  lon: number
+  idx: number
+  localIdx: number
 }
+
+function nombreDe(o: any): string {
+  return typeof o === 'object' && o ? (o.nombre ?? '') : ''
+}
+
+function numOrNull(v: any): number | null {
+  const n = Number(v)
+  return v == null || v === '' || Number.isNaN(n) ? null : n
+}
+
+const filasFiltradas = computed<FotoRow[]>(() => {
+  const q = busqueda.value.trim().toLowerCase()
+  const permitidos = idsPermitidos.value
+  const out: FotoRow[] = []
+  fotosServer.value.forEach((f: any) => {
+    const idLoc = String(f?.idEdanLocalidad ?? '')
+    if (permitidos && !permitidos.has(idLoc)) return
+    const info = infoDeTipo(String(f?.tipoEntidad ?? ''))
+    const doc = docsPorId.value.get(idLoc)
+    if (filtroDepto.value != null && numOrNull(doc?.departamento?.id ?? doc?.municipio?.idDepartamento) !== filtroDepto.value) return
+    if (filtroProv.value != null && numOrNull(doc?.provincia?.id ?? doc?.provincia?.idProvincia) !== filtroProv.value) return
+    if (filtroMun.value != null && numOrNull(doc?.municipio?.id ?? doc?.municipio?.idMunicipio) !== filtroMun.value) return
+    if (filtroTipoEvento.value != null && numOrNull(doc?.tipoEvento?.id ?? doc?.tipoEvento?.idTipoEvento) !== filtroTipoEvento.value) return
+    if (pillSeleccionada.value && info.pillId !== pillSeleccionada.value) return
+    const join = indiceItems.value.get(String(f?.uuidRegistro ?? ''))
+    const detalle = join ? detalleDe(join.it, join.granule.detalleField) : ''
+    if (q) {
+      const nombre = String(doc?.localidad ?? '').toLowerCase()
+      const mun = nombreDe(doc?.municipio).toLowerCase()
+      if (!nombre.includes(q) && !mun.includes(q) && !detalle.toLowerCase().includes(q)) return
+    }
+    const lat = join ? Number(join.it?.coordenadaLat || 0) : 0
+    const lon = join ? Number(join.it?.coordenadaLon || 0) : 0
+    out.push({
+      uuid: String(f?.uuidFotografia ?? ''),
+      idLocalidad: idLoc,
+      localidad: String(doc?.localidad ?? (idLoc ? `Localidad #${idLoc}` : '—')),
+      municipio: nombreDe(doc?.municipio),
+      provincia: nombreDe(doc?.provincia),
+      departamento: nombreDe(doc?.departamento),
+      tipoEvento: nombreDe(doc?.tipoEvento),
+      tipoEventoId: numOrNull(doc?.tipoEvento?.id ?? doc?.tipoEvento?.idTipoEvento),
+      deptoId: numOrNull(doc?.departamento?.id ?? doc?.municipio?.idDepartamento),
+      provId: numOrNull(doc?.provincia?.id ?? doc?.provincia?.idProvincia),
+      munId: numOrNull(doc?.municipio?.id ?? doc?.municipio?.idMunicipio),
+      fecha: String(f?.fechaCreacion ?? ''),
+      pillId: info.pillId,
+      pillLabel: info.pillLabel,
+      seccionLabel: info.seccionLabel,
+      detalle,
+      lat: Number.isFinite(lat) ? lat : 0,
+      lon: Number.isFinite(lon) ? lon : 0,
+      idx: 0,
+      localIdx: 0
+    })
+  })
+  return out.map((fr, i) => ({ ...fr, idx: i }))
+})
+
+const localidadesCount = computed(() => new Set(filasFiltradas.value.map(f => f.idLocalidad)).size)
+
+interface PanelLocalidad {
+  id: string
+  localidad: string
+  ubicacion: string
+  tipoEvento: string
+  fecha: string
+  fotos: FotoRow[]
+}
+
+const paneles = computed<PanelLocalidad[]>(() => {
+  const map = new Map<string, PanelLocalidad>()
+  filasFiltradas.value.forEach(f => {
+    let p = map.get(f.idLocalidad)
+    if (!p) {
+      p = {
+        id: f.idLocalidad,
+        localidad: f.localidad,
+        ubicacion: [f.municipio, f.provincia, f.departamento].filter(Boolean).join(' · '),
+        tipoEvento: f.tipoEvento,
+        fecha: f.fecha,
+        fotos: []
+      }
+      map.set(f.idLocalidad, p)
+    }
+    p.fotos.push(f)
+  })
+  const lista = [...map.values()]
+  lista.forEach(p => p.fotos.forEach((f, i) => { f.localIdx = i + 1 }))
+  return lista
+})
+
+/* ── Estados ── */
+
+const cargando = computed(() => !catalogoListo.value || (cargandoFotos.value && !fotosServer.value.length))
+
+const hayError = computed(() => catalogoError.value || fotosError.value)
+
+const mensajeError = computed(() => {
+  if (catalogoError.value) return 'Error cargando el catálogo de localidades.'
+  return 'Error cargando las fotografías.'
+})
+
+const vacioTexto = computed(() => {
+  if (!esNacional.value && !docsCatalogo.value.length) {
+    return 'No hay localidades en su alcance.'
+  }
+  if (busqueda.value.trim() || pillSeleccionada.value || filtroTipoEvento.value != null || filtroDepto.value != null) {
+    return 'Sin fotografías para los filtros actuales.'
+  }
+  return 'Sin fotografías para el rango de fechas seleccionado.'
+})
+
+const hayMas = computed(() => totalServer.value !== null && fotosServer.value.length < totalServer.value)
+const fotosRestantes = computed(() => Math.max(0, (totalServer.value ?? 0) - fotosServer.value.length))
+
+/* ── Carga ── */
+
+async function cargarCatalogo() {
+  catalogoError.value = false
+  try {
+    docsCatalogo.value = await dashboardEdanService.filtrarLocalidades({ ...alcanceResumen() })
+  } catch {
+    docsCatalogo.value = []
+    catalogoError.value = true
+  } finally {
+    catalogoListo.value = true
+  }
+}
+
+async function prefetchBlobs(items: any[]) {
+  await Promise.allSettled(items.map(async (it: any) => {
+    const uuid = String(it?.uuidFotografia ?? '')
+    if (!uuid || blobUrls.value[uuid]) return
+    const url = await descargarFotoBlob(urlDescargaFoto(it))
+    if (url) blobUrls.value = { ...blobUrls.value, [uuid]: url }
+  }))
+}
+
+async function cargarPagina() {
+  if (cargandoMas.value || cargandoFotos.value) return
+  if (fotosServer.value.length === 0) cargandoFotos.value = true
+  else cargandoMas.value = true
+  fotosError.value = false
+  try {
+    const params = { ...alcanceFotosParams(), ...paramsFechas() }
+    const { items, total } = await listarFotos(params, fotosServer.value.length, pageSize.value)
+    totalServer.value = total
+    fotosServer.value = [...fotosServer.value, ...items]
+    prefetchBlobs(items)
+  } catch {
+    fotosError.value = true
+  } finally {
+    cargandoFotos.value = false
+    cargandoMas.value = false
+  }
+}
+
+async function recargar() {
+  fotosServer.value = []
+  totalServer.value = null
+  await cargarPagina()
+}
+
+function reintentar() {
+  if (catalogoError.value) {
+    catalogoListo.value = false
+    cargarCatalogo().then(() => recargar())
+  } else {
+    recargar()
+  }
+}
+
+/* ── Filtros UI ── */
+
+let debounceFechas: ReturnType<typeof setTimeout> | null = null
+
+function onFechasChange() {
+  if (debounceFechas) clearTimeout(debounceFechas)
+  debounceFechas = setTimeout(() => { recargar() }, 350)
+}
+
+async function onDeptoChange() {
+  filtroProv.value = null
+  filtroMun.value = null
+  if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value)
+}
+
+async function onProvChange() {
+  filtroMun.value = null
+  if (filtroProv.value && filtroDepto.value) await catalogos.fetchMunicipios(filtroProv.value, filtroDepto.value)
+}
+
+function onMunChange() { /* client-side vía filasFiltradas */ }
+
+function onPageSizeChange() {
+  recargar()
+}
+
+function clearFiltros() {
+  filtroDepto.value = null
+  filtroProv.value = null
+  filtroMun.value = null
+  filtroTipoEvento.value = null
+  filtroDesde.value = `${new Date().getFullYear()}-01-01`
+  filtroHasta.value = hoyISO()
+  busqueda.value = ''
+  pillSeleccionada.value = ''
+  recargar()
+}
+
+/* ── Blobs / imágenes ── */
 
 const IMG_FALLBACK = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1 1%22><rect fill=%22%23332f3d%22 width=%221%22 height=%221%22/></svg>'
 
@@ -331,153 +620,26 @@ function onImgError(e: any) {
   e.target.src = IMG_FALLBACK
 }
 
-function srcDe(ruta: string): string {
-  if (!ruta) return ''
-  if (ruta.startsWith('http') || ruta.startsWith('data:')) return ruta
-  return fotoCache.get(ruta) || ''
+function srcDe(f: { uuid: string }): string {
+  return blobUrls.value[f.uuid] || IMG_FALLBACK
 }
 
-async function prefetchFotos() {
-  if (prefetchEnCurso) return
-  prefetchEnCurso = true
-  fotosCargando.value = true
-  const rutas = new Set<string>()
-  store.docsFiltrados.forEach(doc => {
-    SECCIONES_IMPACTO.forEach(pill =>
-      pill.secciones.forEach(g =>
-        itemsDe(doc, g).forEach(it => {
-          if (it?.fotografia) rutas.add(it.fotografia)
-          ;(Array.isArray(it?.fotos) ? it.fotos : []).forEach((r: string) => rutas.add(r))
-        })
-      )
-    )
-  })
-
-  const token = localStorage.getItem('rea_token')
-  const V1_FOTOS = `${API_BASE_URL}/upload/descargar`
-  const fetchOne = async (ruta: string) => {
-    if (fotoCache.has(ruta)) return
-    try {
-      if (ruta.startsWith('data:')) { fotoCache.set(ruta, ruta); return }
-      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
-      if (ruta.startsWith('http')) {
-        try {
-          const resp = await fetch(ruta, { headers })
-          if (resp.ok) { fotoCache.set(ruta, URL.createObjectURL(await resp.blob())); return }
-        } catch { /* acceso directo */ }
-        fotoCache.set(ruta, ruta)
-        return
-      }
-      const urls = [fotoUrlV2(ruta), `${V1_FOTOS}/${encodeURIComponent(ruta)}`]
-      for (const url of urls) {
-        try {
-          const resp = await fetch(url, { headers })
-          if (!resp.ok) throw new Error(String(resp.status))
-          fotoCache.set(ruta, URL.createObjectURL(await resp.blob()))
-          return
-        } catch { /* intentar siguiente */ }
-      }
-      fotoCache.set(ruta, '')
-    } catch {
-      fotoCache.set(ruta, '')
-    }
-  }
-
-  await Promise.allSettled(Array.from(rutas).map(fetchOne))
-  prefetchEnCurso = false
-  fotosCargando.value = false
-  fotoCacheReady.value++
+function fechaCorta(iso?: string): string {
+  if (!iso) return '-'
+  const d = parseFechaLocal(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-const fotos = computed<FotoEntry[]>(() => {
-  fotoCacheReady.value
-  const out: FotoEntry[] = []
-  const seen = new Set<string>()
-  store.docsFiltrados.forEach(doc => {
-    const localidadId = String(doc.idEdanLocalidad ?? doc.idLocalidad ?? doc.localidad ?? '')
-    SECCIONES_IMPACTO.forEach(pill => {
-      pill.secciones.forEach(g => {
-        itemsDe(doc, g).forEach(it => {
-          const coordLat = Number(it?.coordenadaLat || it?.coordenada_lat || 0)
-          const coordLon = Number(it?.coordenadaLon || it?.coordenada_lon || 0)
-          const push = (ruta: string) => {
-            if (!ruta) return
-            const k = `${localidadId}|${ruta}`
-            if (seen.has(k)) return
-            seen.add(k)
-            out.push({
-              id: k,
-              url: srcDe(ruta),
-              localidadId,
-              localidad: doc.localidad ?? '',
-              municipio: nombreDe(doc.municipio),
-              provincia: nombreDe(doc.provincia),
-              departamento: nombreDe(doc.departamento),
-              tipoEvento: doc.tipoEvento?.nombre || '',
-              fecha: doc.fechaEvento ?? '',
-              pillId: pill.id,
-              pillLabel: pill.label,
-              seccionLabel: g.label,
-              detalle: detalleDe(it, g.detalleField),
-              lat: coordLat,
-              lon: coordLon,
-              idx: 0,
-              localIdx: 0
-            })
-          }
-          if (it?.fotografia) push(it.fotografia)
-          ;(Array.isArray(it?.fotos) ? it.fotos : []).forEach(push)
-        })
-      })
-    })
-  })
-  return out.filter(f => f.url).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || a.localidad.localeCompare(b.localidad))
-})
+/* ── Lightbox ── */
 
-const fotosFiltradas = computed<FotoEntry[]>(() => {
-  const q = busqueda.value.trim().toLowerCase()
-  return fotos.value
-    .filter(f => {
-      if (pillSeleccionada.value && f.pillId !== pillSeleccionada.value) return false
-      if (!q) return true
-      return f.localidad.toLowerCase().includes(q) ||
-        f.municipio.toLowerCase().includes(q) ||
-        f.detalle.toLowerCase().includes(q)
-    })
-    .map((f, i) => ({ ...f, idx: i }))
-})
-
-const localidadesCount = computed(() => new Set(fotosFiltradas.value.map(f => f.localidadId)).size)
-
-const paneles = computed<PanelLocalidad[]>(() => {
-  const map = new Map<string, PanelLocalidad>()
-  fotosFiltradas.value.forEach(f => {
-    let p = map.get(f.localidadId)
-    if (!p) {
-      p = {
-        id: f.localidadId,
-        localidad: f.localidad,
-        ubicacion: [f.municipio, f.provincia, f.departamento].filter(Boolean).join(' · '),
-        tipoEvento: f.tipoEvento,
-        fecha: f.fecha,
-        fotos: []
-      }
-      map.set(f.localidadId, p)
-    }
-    p.fotos.push(f)
-  })
-  const lista = [...map.values()].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || a.localidad.localeCompare(b.localidad))
-  lista.forEach(p => p.fotos.forEach((f, i) => { f.localIdx = i + 1 }))
-  return lista
-})
-
-const activaFotos = computed(() => (activa.value === null ? null : fotosFiltradas.value[activa.value] ?? null))
+const activaFotos = computed(() => (activa.value === null ? null : filasFiltradas.value[activa.value] ?? null))
 const activaIdx = computed(() => activa.value ?? -1)
 
 watch(activa, () => { zoom.value = 1; panX.value = 0; panY.value = 0 })
-watch(fotosFiltradas, () => {
-  if (activa.value !== null && activa.value >= fotosFiltradas.value.length) {
-    activa.value = fotosFiltradas.value.length ? fotosFiltradas.value.length - 1 : null
+watch(filasFiltradas, () => {
+  if (activa.value !== null && activa.value >= filasFiltradas.value.length) {
+    activa.value = filasFiltradas.value.length ? filasFiltradas.value.length - 1 : null
   }
 })
 
@@ -491,12 +653,17 @@ function cerrar() {
   panY.value = 0
 }
 function prev() {
-  if (activa.value === null || !fotosFiltradas.value.length) return
-  activa.value = (activa.value - 1 + fotosFiltradas.value.length) % fotosFiltradas.value.length
+  if (activa.value === null || !filasFiltradas.value.length) return
+  activa.value = (activa.value - 1 + filasFiltradas.value.length) % filasFiltradas.value.length
 }
 function next() {
-  if (activa.value === null || !fotosFiltradas.value.length) return
-  activa.value = (activa.value + 1) % fotosFiltradas.value.length
+  if (activa.value === null || !filasFiltradas.value.length) return
+  activa.value = (activa.value + 1) % filasFiltradas.value.length
+}
+
+function verReporte(f: FotoRow) {
+  if (!f?.idLocalidad) return
+  router.push({ name: 'edanlocal-historial', query: { id_edan_localidad: f.idLocalidad } })
 }
 
 function onZoomWheel(e: WheelEvent) {
@@ -548,21 +715,15 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
-  const cargarCatalogos = async () => {
-    if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
-    if (!catalogos.tiposEvento.length) await catalogos.fetchCatalogs()
-  }
-  cargarCatalogos()
-  if (!store.localidadDocs.length) store.fetchSecciones()
-  else prefetchFotos()
+  if (!catalogos.departamentos.length) catalogos.fetchDepartamentos()
+  if (!catalogos.tiposEvento.length) catalogos.fetchCatalogs()
+  cargarCatalogo().then(() => recargar())
 })
-
-watch(() => store.docsFiltrados, () => prefetchFotos(), { deep: true })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
-  fotoCache.forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) })
-  fotoCache.clear()
+  limpiarFotoCache()
+  blobUrls.value = {}
 })
 </script>
 
@@ -683,6 +844,7 @@ onBeforeUnmount(() => {
   color: var(--gray-900);
   max-width: 280px;
 }
+.galeria-select-sm { max-width: 150px; }
 .galeria-contador {
   font-size: 13px;
   color: var(--gray-500);
@@ -713,6 +875,24 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 20px;
 }
+.galeria-more {
+  display: flex;
+  justify-content: center;
+  padding: 20px 0 8px;
+}
+.galeria-more .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  justify-content: center;
+}
+.loading-spinner-sm {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
 .g-panel {
   background: var(--bg-card);
   border: 1px solid var(--gray-200);
@@ -900,12 +1080,20 @@ onBeforeUnmount(() => {
   color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
   font-weight: 500;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 .lb-bottom-left {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
+}
+.lb-bottom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .lb-coords {
   display: inline-flex;
@@ -929,6 +1117,7 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(255, 255, 255, 0.15);
   flex-shrink: 0;
   transition: background 0.2s;
+  cursor: pointer;
 }
 .lb-mapa:hover { background: rgba(255, 255, 255, 0.2); }
 </style>

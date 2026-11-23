@@ -44,14 +44,15 @@ interface PasoDef {
   sigla: string
 }
 
+/* Cadena actual de la API v2: ugr → videci → alcalde → dgr. */
 const pasos: PasoDef[] = [
   { key: 'ugr', label: 'UGR', sigla: 'UGR' },
+  { key: 'videci', label: 'VIDECI', sigla: 'Vid' },
   { key: 'alcalde', label: 'Alcalde', sigla: 'Alc' },
-  { key: 'dgr', label: 'DGR', sigla: 'DGR' },
-  { key: 'videcid', label: 'Videcid', sigla: 'Vid' }
+  { key: 'dgr', label: 'DGR', sigla: 'DGR' }
 ]
 
-const orden: PasoAprobacion[] = ['ugr', 'alcalde', 'dgr', 'videcid']
+const orden: PasoAprobacion[] = ['ugr', 'videci', 'alcalde', 'dgr']
 
 const aprob = ref<AprobacionesEdan | null>(props.data ?? null)
 const cargando = ref(!props.data)

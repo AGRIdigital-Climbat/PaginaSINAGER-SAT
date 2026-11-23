@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { useSinbAuthStore } from './stores/auth'
 import { useAuthStore } from '../stores/auth'
+import { useRepoAuthStore } from '../repositorio_nacional/stores/auth'
 import { rutaInicio } from './utils/roles'
 
 /* ────────────────────────────────────────────────────────────────────────
@@ -19,9 +20,12 @@ function requiereSesionSinb(to: any, _from: any, next: any) {
     next({ path: '/sinb/login', query: { redirect: to.fullPath } })
     return
   }
-  /* Dentro de SIN-B se cierra la sesión EDAN-RIDA (rea_*). */
+  /* Dentro de SIN-B se cierran las sesiones EDAN-RIDA (rea_*) y Repositorio (repo_*). */
   const edan = useAuthStore()
   if (edan.isAuthenticated) edan.logout()
+  const repo = useRepoAuthStore()
+  repo.asegurarCargado()
+  if (repo.isAuthenticated) repo.logout()
   next()
 }
 

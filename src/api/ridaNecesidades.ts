@@ -3,6 +3,8 @@ import { toCamelCase, toSnakeCase } from '../utils/camelCase'
 import type {
   Necesidad,
   NecesidadCreate,
+  NecesidadSyncIn,
+  NecesidadSyncResultado,
   NecesidadUpdate,
   RidaArticulo,
   RidaCategoriaAyuda
@@ -12,6 +14,15 @@ const BASE = '/rida/necesidades'
 
 function unwrap<T>(raw: any): T {
   return (raw?.data ?? raw) as T
+}
+
+/**
+ * Identidad dual (v2.68): en un PUT la identidad ya está en la ruta, así que
+ * nunca se envían `uuid_necesidad` ni `id_necesidad_off` (inmutables).
+ */
+function sinIdentidad(payload: Record<string, any>): Record<string, any> {
+  const { uuidNecesidad: _un, idNecesidadOff: _no, ...resto } = payload
+  return resto
 }
 
 function unwrapList<T>(raw: any): T[] {
@@ -79,6 +90,10 @@ export const ridaNecesidadesService = {
     return { rows: rows as Necesidad[], total }
   },
 
+  /**
+   * Alta idempotente por `uuid_necesidad` (preferido) o `id_necesidad_off`.
+   * El uuid lo genera el cliente antes del alta y no se regenera al reintentar.
+   */
   async crearParaFamilia(idFamilia: number, payload: NecesidadCreate): Promise<Necesidad> {
     const { data } = await apiV2.post(
       `${BASE}/familias/${idFamilia}/necesidades`,
@@ -101,8 +116,23 @@ export const ridaNecesidadesService = {
   },
 
   async actualizar(idNecesidad: number, payload: NecesidadUpdate): Promise<Necesidad> {
-    const { data } = await apiV2.put(`${BASE}/necesidades/${idNecesidad}`, toSnakeCase(payload))
+    const { data } = await apiV2.put(`${BASE}/necesidades/${idNecesidad}`, toSnakeCase(sinIdentidad(payload)))
     return toCamelCase(unwrap<any>(data)) as Necesidad
+  },
+
+  /**
+   * Batch idempotente (§3.2): nunca falla completo. Cada ítem responde
+   * `{uuidNecesidad, idNecesidadOff, idNecesidad, aplicado, operacion}` y los
+   * rechazos van en `errores[]`. La familia se resuelve por `uuidFamilia`
+   * (preferido) → `idFamiliaOff` → `idFamilia`.
+   */
+  async syncNecesidades(payload: NecesidadSyncIn): Promise<NecesidadSyncResultado> {
+    const { data } = await apiV2.post(`${BASE}/sync`, toSnakeCase(payload))
+    const body = toCamelCase(unwrap<any>(data)) ?? {}
+    return {
+      necesidades: body.necesidades ?? [],
+      errores: body.errores ?? []
+    } as NecesidadSyncResultado
   },
 
   async eliminar(idNecesidad: number): Promise<void> {

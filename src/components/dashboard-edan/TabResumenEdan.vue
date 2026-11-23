@@ -1,71 +1,110 @@
-<template>
+﻿<template>
   <div class="tab-resumen">
-    <div class="resumen-row">
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Distribución por Estado</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('estado')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
-        </div>
-        <div ref="chEstado" class="chart-container"></div>
-      </div>
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>EDANs por Tipo de Evento</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('evento')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
-        </div>
-        <div ref="chEvento" class="chart-container"></div>
-      </div>
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Localidades por Departamento</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('depto')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
-        </div>
-        <div ref="chDepto" class="chart-container"></div>
-      </div>
+    <div v-if="store.usandoFallback" class="resumen-aviso">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      Resumen del servidor no disponible — mostrando cálculo local.
     </div>
 
-    <div class="chart-card full-width">
-      <div class="card-head">
-        <h3>Evolución Mensual — Localidades e Ítems de daño ({{ anioActual }})</h3>
-        <button class="dl-btn" title="Descargar PNG" @click="descargar('tendencia')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-        </button>
+    <!-- Modo server: gráficas de /edan/resumen/formularios/graficas (todas las que ofrece la API) -->
+    <template v-if="!store.usandoFallback">
+      <div v-if="store.isLoadingResumen && !store.graficasResumen.length" class="chart-vacio">
+        Cargando gráficas…
       </div>
-      <div ref="chTendencia" class="chart-container-wide"></div>
-    </div>
+      <div v-else-if="!store.graficasResumen.length" class="chart-vacio">
+        Sin gráficas para los filtros actuales.
+      </div>
+      <div v-else class="graf-grid">
+        <div
+          v-for="g in store.graficasResumen"
+          :key="g.id"
+          class="chart-card"
+          :class="{ 'full-width': esAnchaGrafica(g) }"
+        >
+          <div class="card-head">
+            <h3>{{ g.titulo }}</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar(g.id)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div
+            :ref="(el) => setContenedor(g.id, el)"
+            class="chart-container"
+            :class="{ 'chart-container-wide': esAnchaGrafica(g) }"
+          ></div>
+        </div>
+      </div>
+    </template>
 
-    <div class="resumen-row">
-      <div class="chart-card">
+    <!-- Fallback local (mismo layout clásico, agregado sobre los documentos) -->
+    <template v-else>
+      <div class="resumen-row">
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Distribución por Estado</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('estado')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chEstado" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Localidades EDAN por Tipo de Evento</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('evento')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chEvento" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Localidades por Departamento</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('depto')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chDepto" class="chart-container"></div>
+        </div>
+      </div>
+
+      <div class="chart-card full-width">
         <div class="card-head">
-          <h3>Top 10 Municipios con más Daños</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('mun')">
+          <h3>Evolución Mensual — Localidades e Ítems de daño ({{ anioActual }})</h3>
+          <button class="dl-btn" title="Descargar PNG" @click="descargar('tendencia')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           </button>
         </div>
-        <div ref="chMun" class="chart-container"></div>
+        <div ref="chTendencia" class="chart-container-wide"></div>
       </div>
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Viviendas Dañadas por Mes ({{ anioActual }})</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('viviendas')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
+
+      <div class="resumen-row">
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Top 10 Municipios con más Daños</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('mun')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chMun" class="chart-container"></div>
         </div>
-        <div ref="chViviendas" class="chart-container"></div>
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Viviendas Dañadas por Mes ({{ anioActual }})</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('viviendas')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chViviendas" class="chart-container"></div>
+        </div>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useDashboardEdanStore } from '../../stores/dashboardEdan'
+import { opcionGraficaServer, esAnchaGrafica, COLORES_GRAFICAS } from '../../utils/graficasServer'
 
 const store = useDashboardEdanStore()
 
@@ -78,9 +117,11 @@ const chViviendas = ref<HTMLElement | null>(null)
 
 const anioActual = new Date().getFullYear()
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+const COLORS = COLORES_GRAFICAS
 
 let echarts: any = null
 const instancias = new Map<string, any>()
+const contenedores = new Map<string, HTMLElement>()
 const montajes: Array<[string, () => HTMLElement | null]> = [
   ['estado', () => chEstado.value],
   ['evento', () => chEvento.value],
@@ -91,27 +132,45 @@ const montajes: Array<[string, () => HTMLElement | null]> = [
 ]
 let resizeObserver: ResizeObserver | null = null
 
-async function initCharts() {
+async function ensureEcharts() {
+  if (echarts) return
   echarts = await import('echarts/core')
   const { PieChart, BarChart, LineChart } = await import('echarts/charts')
   const { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent } = await import('echarts/components')
   const { CanvasRenderer } = await import('echarts/renderers')
   echarts.use([PieChart, BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer])
-
-  montajes.forEach(([key, getEl]) => {
-    const el = getEl()
-    if (!el) return
-    const c = echarts.init(el)
-    instancias.set(key, c)
-  })
   resizeObserver = new ResizeObserver(() => {
-    instancias.forEach(c => c.resize())
+    instancias.forEach(c => { try { c.resize() } catch { /* chart disposed */ } })
   })
-  montajes.forEach(([, getEl]) => {
-    const el = getEl()
-    if (el) resizeObserver!.observe(el)
-  })
-  refreshCharts()
+}
+
+function getOrCreate(key: string, el: HTMLElement) {
+  let c = instancias.get(key)
+  if (!c) {
+    c = echarts.init(el)
+    instancias.set(key, c)
+    resizeObserver?.observe(el)
+  }
+  return c
+}
+
+function setContenedor(id: string, el: any) {
+  if (el) {
+    contenedores.set(id, el as HTMLElement)
+    if (echarts && !store.usandoFallback) {
+      const g = store.graficas[id]
+      const c = getOrCreate(id, el as HTMLElement)
+      const opt = g ? optionDe(g) : null
+      if (opt) c.setOption(opt, true)
+    }
+  } else {
+    contenedores.delete(id)
+    const c = instancias.get(id)
+    if (c) {
+      c.dispose()
+      instancias.delete(id)
+    }
+  }
 }
 
 function descargar(key: string) {
@@ -126,8 +185,22 @@ function descargar(key: string) {
   document.body.removeChild(a)
 }
 
-const COLORS = ['#94A3B8', '#3B82F6', '#16A34A', '#DC2626', '#0F172A', '#f59e0b', '#8b5cf6', '#ec4899']
+// ─── Renderizador genérico (compartido) ──────────────────────────────────
+const optionDe = opcionGraficaServer
 
+function renderServidor() {
+  if (store.usandoFallback || !echarts) return
+  store.graficasResumen.forEach(g => {
+    const el = contenedores.get(g.id)
+    if (!el) return
+    const c = getOrCreate(g.id, el)
+    const opt = optionDe(g)
+    if (opt) c.setOption(opt, true)
+    else c.clear()
+  })
+}
+
+// ─── Fallback local (agregación client-side, layout clásico) ────────────────
 function nombreDepartamento(doc: any): string {
   const d = doc.departamento
   return typeof d === 'object' && d ? d.nombre : ''
@@ -353,7 +426,7 @@ function updateViviendas() {
   }, true)
 }
 
-function refreshCharts() {
+function refreshLegacy() {
   updateEstado()
   updateEvento()
   updateDepto()
@@ -362,16 +435,42 @@ function refreshCharts() {
   updateViviendas()
 }
 
-watch(() => store.resumen, () => { updateEstado(); updateEvento() }, { deep: true })
-watch(() => store.docsFiltrados, () => { updateEstado(); updateEvento(); updateDepto(); updateTendencia(); updateMun(); updateViviendas() }, { deep: true })
+function montarLegacy() {
+  if (!echarts || !store.usandoFallback) return
+  montajes.forEach(([key, getEl]) => {
+    const el = getEl()
+    if (el) getOrCreate(key, el)
+  })
+  refreshLegacy()
+}
 
-onMounted(() => { initCharts() })
+async function init() {
+  await ensureEcharts()
+  await nextTick()
+  renderServidor()
+  montarLegacy()
+}
+
+watch(() => store.graficasResumen, async () => {
+  await nextTick()
+  renderServidor()
+})
+watch(() => store.usandoFallback, async () => {
+  await nextTick()
+  if (store.usandoFallback) montarLegacy()
+  else renderServidor()
+})
+watch(() => store.resumen, () => { if (store.usandoFallback) { updateEstado(); updateEvento() } }, { deep: true })
+watch(() => store.docsFiltrados, () => { if (store.usandoFallback) refreshLegacy() }, { deep: true })
+
+onMounted(init)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   instancias.forEach(c => c.dispose())
   instancias.clear()
-  ;(echarts as any) = null
+  contenedores.clear()
+  echarts = null
 })
 </script>
 
@@ -379,6 +478,24 @@ onBeforeUnmount(() => {
 .tab-resumen {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+}
+.resumen-aviso {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 7px 14px;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+.graf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 20px;
 }
 .resumen-row {
@@ -431,7 +548,17 @@ onBeforeUnmount(() => {
 .chart-container-wide {
   height: 320px;
 }
+.chart-vacio {
+  padding: 40px;
+  text-align: center;
+  color: var(--gray-500);
+  font-size: 14px;
+  background: var(--bg-card);
+  border: 1px dashed var(--gray-200);
+  border-radius: var(--radius-lg);
+}
 @media (max-width: 1100px) {
+  .graf-grid,
   .resumen-row { grid-template-columns: 1fr; }
 }
 </style>

@@ -77,7 +77,31 @@ export const TIPO_DOCUMENTO_OPCIONES = [
   { value: 'CERTIFICADO', label: 'Certificado de nacimiento' }
 ] as const
 
-export function validarIntegrante(i: IntegranteCreate): ValidacionIntegrante {
+/**
+ * Id del parentesco "Jefe/a de hogar" del catálogo vigente.
+ *
+ * Es el ÚNICO parentesco que convive con el rol `es_jefe`: en la UI ya no se
+ * ofrece como elección libre, se deriva del toggle "Jefe/a de familia"
+ * (ver `RidaIntegranteForm`). Detección por `codigo` (`JEFE_HOGAR`) → nombre
+ * normalizado → respaldo `id === 1` (catálogo del backend y lista provisional).
+ */
+export function idParentescoJefe(parentescos?: RidaCatalogoItem[] | null): number | null {
+  if (!parentescos || !parentescos.length) return null
+  const norm = (v: unknown) =>
+    String(v ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim()
+  const porCodigo = parentescos.find((p) => norm(p.codigo) === 'jefe_hogar')
+  if (porCodigo) return porCodigo.id
+  const porNombre = parentescos.find((p) => norm(p.nombre).startsWith('jefe'))
+  if (porNombre) return porNombre.id
+  const respaldo = parentescos.find((p) => p.id === 1)
+  return respaldo ? respaldo.id : null
+}
+
+export function validarIntegrante(i: IntegranteCreate, idJefe?: number | null): ValidacionIntegrante {
   const errores: string[] = []
   if (!i.nombre || !String(i.nombre).trim()) errores.push('El nombre es obligatorio')
   if (!i.apellido || !String(i.apellido).trim()) errores.push('El apellido es obligatorio')
@@ -92,14 +116,29 @@ export function validarIntegrante(i: IntegranteCreate): ValidacionIntegrante {
     if (edad === null) errores.push('La fecha de nacimiento no es válida')
     else if (edad > 120) errores.push('La fecha de nacimiento no es válida')
   }
-  if (i.gestanteSemanas != null && (i.gestanteSemanas < 1 || i.gestanteSemanas > 42)) {
-    errores.push('Las semanas de gestación deben estar entre 1 y 42')
+  // Rangos alineados al backend: `gestante_semanas 0..45`, `lactante_meses 0..36`.
+  if (i.gestanteSemanas != null && (i.gestanteSemanas < 0 || i.gestanteSemanas > 45)) {
+    errores.push('Las semanas de gestación deben estar entre 0 y 45')
   }
-  if (i.lactanteMeses != null && (i.lactanteMeses < 0 || i.lactanteMeses > 60)) {
-    errores.push('Los meses de lactancia deben estar entre 0 y 60')
+  if (i.lactanteMeses != null && (i.lactanteMeses < 0 || i.lactanteMeses > 36)) {
+    errores.push('Los meses de lactancia deben estar entre 0 y 36')
   }
   if (i.gestanteSemanas != null && i.sexo && i.sexo !== 'F') {
     errores.push('Solo se puede marcar gestación en sexo femenino')
+  }
+  /*
+   * Coherencia jefatura ↔ parentesco (solo si el catálogo define el parentesco
+   * de jefe). En la UI el toggle manda y el parentesco se deriva, así que aquí
+   * solo queda como red de seguridad contra datos externos o catálogos raros.
+   */
+  if (idJefe != null) {
+    const parentescoEsJefe = i.idParentesco === idJefe
+    if (i.esJefe && !parentescoEsJefe) {
+      errores.push('Si es jefe/a de familia, el parentesco debe ser Jefe/a de hogar')
+    }
+    if (!i.esJefe && parentescoEsJefe) {
+      errores.push('El parentesco Jefe/a de hogar solo corresponde a quien es jefe/a de familia')
+    }
   }
   return { valido: errores.length === 0, errores }
 }

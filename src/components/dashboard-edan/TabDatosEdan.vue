@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="tab-datos">
     <div class="datos-header">
       <div class="datos-search">
@@ -6,7 +6,7 @@
         <input type="text" v-model="search" :placeholder="searchPlaceholder" class="input" />
       </div>
       <div class="datos-info">
-        <span>{{ sorted.length }} de {{ baseRows.length }} {{ mode === 'items' ? 'ítems' : 'registros' }}</span>
+        <span>{{ sorted.length }} de {{ mode === 'full' ? store.totalRegistros : baseRows.length }} {{ mode === 'items' ? 'ítems' : 'registros' }}</span>
         <div v-if="mode === 'full'" class="cols-wrap">
           <button class="btn btn-ghost btn-sm" :class="{ 'btn-active': columnasAbierta }" @click="columnasAbierta = !columnasAbierta" title="Personalizar columnas">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
@@ -102,6 +102,7 @@ import { ref, computed, watch } from 'vue'
 import { useDashboardEdanStore } from '../../stores/dashboardEdan'
 import { ESTADO_BADGE } from '../../utils/estados'
 import { LOCALIDADES_COLS } from '../../utils/columnasEdan'
+import { parseFechaLocal } from '../../utils/fechas'
 import * as XLSX from 'xlsx'
 import { exportDashboardToExcel, exportarCsv } from '../../utils/exportExcelEdan'
 
@@ -140,16 +141,28 @@ const ITEM_COLS: Col[] = [
 ]
 
 const TOT_COLS = ['items', 'poblacion', 'familiasAfectadas', 'familiasDamnificadas', 'fotos']
-const IMP_KEYS = ['impPoblacion', 'impSalud', 'impVias', 'impInfraPublica', 'impServicios', 'impEducacion', 'impVivienda', 'impAgricultura', 'impPecuario', 'impInfraProductiva', 'impPrimeraRespuesta', 'impNecesidadSalud', 'impNecesidadHumanitaria']
+// 9 grupos (`grup_*`) + 14 flags de sección (`imp_*`), en orden grupo → sus imps.
+const GRUPOS_IMPACTO: { label: string; keys: string[] }[] = [
+  { label: 'Impacto — Población', keys: ['grupPoblacion', 'impPoblacion', 'impPrimeraRespuesta'] },
+  { label: 'Impacto — Salud', keys: ['grupSalud', 'impSalud', 'impNecesidadSalud'] },
+  { label: 'Impacto — Infraestructura', keys: ['grupInfraestructura', 'impVias', 'impInfraPublica'] },
+  { label: 'Impacto — Servicios', keys: ['grupServicios', 'impServicios'] },
+  { label: 'Impacto — Educación', keys: ['grupEducacion', 'impEducacion'] },
+  { label: 'Impacto — Vivienda', keys: ['grupVivienda', 'impVivienda'] },
+  { label: 'Impacto — Agropecuario', keys: ['grupAgropecuario', 'impAgricultura', 'impPecuario', 'impInfraProductiva'] },
+  { label: 'Impacto — Protección', keys: ['grupProteccion', 'impProteccion'] },
+  { label: 'Impacto — Necesidades', keys: ['grupNecesidades', 'impNecesidadHumanitaria'] }
+]
+const IMP_KEYS = GRUPOS_IMPACTO.flatMap(g => g.keys)
 const METRIC_KEYS = ['saludEstablecimientos', 'viasKm', 'infraPublica', 'educacion', 'serviciosBasicos', 'viviendasParcial', 'viviendasTotal', 'hectareasAfectadas', 'hectareasPerdidas', 'animalesAfectados', 'animalesMuertos', 'infraProductiva', 'gruposVulnerables', 'primeraRespuesta', 'necesidadSalud', 'necesidadHumanitaria']
-const IDENT_KEYS = ['localidad', 'idEdan', 'idLocal', 'departamento', 'codigoIneDepartamento', 'provincia', 'codigoIneProvincia', 'municipio', 'codigoIneMunicipio', 'tipoLocalidad']
+const IDENT_KEYS = ['localidad', 'idEdan', 'uuid', 'departamento', 'codigoIneDepartamento', 'provincia', 'codigoIneProvincia', 'municipio', 'codigoIneMunicipio', 'tipoLocalidad']
 const GEN_KEYS = ['tipoEvento', 'fechaEvento', 'fechaLlenado', 'estado', 'usuario']
 
 const GRUPOS: { label: string; keys: string[] }[] = [
   { label: 'Identificación', keys: IDENT_KEYS },
   { label: 'Información general', keys: GEN_KEYS },
   { label: 'Totales', keys: TOT_COLS },
-  { label: 'Impactos detectados', keys: IMP_KEYS },
+  ...GRUPOS_IMPACTO,
   { label: 'Métricas y respuestas', keys: METRIC_KEYS }
 ]
 
@@ -161,6 +174,9 @@ const PRESETS: { label: string; keys: string[] }[] = [
 
 const COL_SC_KEY = 'edan-datos-columnas-full'
 const GEO_INE_KEYS = ['codigoIneMunicipio', 'codigoIneDepartamento', 'codigoIneProvincia']
+// Claves nuevas en v3 (uuid EDAN local + los 9 grup_*): se añaden a sets guardados
+// por versiones anteriores, que nunca las ofrecieron.
+const NUEVAS_KEYS_V3 = ['uuid', 'grupPoblacion', 'grupSalud', 'grupInfraestructura', 'grupServicios', 'grupEducacion', 'grupVivienda', 'grupAgropecuario', 'grupProteccion', 'grupNecesidades']
 
 function cargarSetCols(): Set<string> {
   try {
@@ -169,13 +185,19 @@ function cargarSetCols(): Set<string> {
       const parsed = JSON.parse(raw)
       // Formato v1: array plano de claves (set guardado antes de agregar columnas INE).
       if (Array.isArray(parsed) && parsed.length) {
-        const set = new Set(parsed.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+        const set = new Set<string>(parsed.filter((k: string) => FULL_COLS.some(c => c.key === k)))
         GEO_INE_KEYS.forEach(k => { if (FULL_COLS.some(c => c.key === k)) set.add(k) })
+        NUEVAS_KEYS_V3.forEach(k => { if (FULL_COLS.some(c => c.key === k)) set.add(k) })
         return set
       }
-      // Formato v2: { v, keys } — respeta lo que el usuario ocultó.
+      // Formato v2/v3: { v, keys } — respeta lo que el usuario ocultó; v3 agrega
+      // las claves nuevas (el usuario nunca pudo ocultarlas porque no existían).
       if (parsed && Array.isArray(parsed.keys)) {
-        return new Set(parsed.keys.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+        const set = new Set<string>(parsed.keys.filter((k: string) => FULL_COLS.some(c => c.key === k)))
+        if (Number(parsed.v ?? 2) < 3) {
+          NUEVAS_KEYS_V3.forEach(k => { if (FULL_COLS.some(c => c.key === k)) set.add(k) })
+        }
+        return set
       }
     }
   } catch { /* ignore */ }
@@ -186,7 +208,7 @@ const columnasAbierta = ref(false)
 const colSet = ref<Set<string>>(cargarSetCols())
 
 function guardarSetCols() {
-  try { localStorage.setItem(COL_SC_KEY, JSON.stringify({ v: 2, keys: [...colSet.value] })) } catch { /* ignore */ }
+  try { localStorage.setItem(COL_SC_KEY, JSON.stringify({ v: 3, keys: [...colSet.value] })) } catch { /* ignore */ }
 }
 
 function toggleCol(key: string) {
@@ -241,14 +263,14 @@ const searchPlaceholder = computed(() => {
 })
 
 const kpiInfo = computed(() => {
-  const t = store.totalesDashboard
+  const t = store.kpisDashboard
   switch (store.activeKpi) {
     case 'evaluaciones': return { titulo: 'Evaluaciones reportadas', col: null as string | null, num: t.evaluaciones, filtro: null as ((r: any) => boolean) | null }
     case 'items': return { titulo: 'Ítems de daño', col: null, num: t.items, filtro: null }
     case 'poblacion': return { titulo: 'Población afectada', col: 'poblacion', num: t.poblacion, filtro: (r: any) => r.poblacion > 0 }
     case 'familiasAfectadas': return { titulo: 'Familias afectadas', col: 'familiasAfectadas', num: t.familiasAfectadas, filtro: (r: any) => r.familiasAfectadas > 0 }
     case 'familiasDamnificadas': return { titulo: 'Familias damnificadas', col: 'familiasDamnificadas', num: t.familiasDamnificadas, filtro: (r: any) => r.familiasDamnificadas > 0 }
-    case 'fotos': return { titulo: 'Fotos evidencia', col: 'fotos', num: store.fotosTotales, filtro: (r: any) => r.fotos > 0 }
+    case 'fotos': return { titulo: 'Fotos evidencia', col: 'fotos', num: t.fotos, filtro: (r: any) => r.fotos > 0 }
     default: return null
   }
 })
@@ -335,7 +357,7 @@ function badgeClass(key: string, val: any): string {
 
 function formatDate(d: string): string {
   if (!d) return '-'
-  const date = new Date(d)
+  const date = parseFechaLocal(d)
   if (Number.isNaN(date.getTime())) return d
   return date.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }

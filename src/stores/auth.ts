@@ -47,10 +47,12 @@ export const useAuthStore = defineStore('auth', () => {
           return
         }
         token.value = storedToken
-        userId.value = userData.userId
+        userId.value = userData.userId ?? userData.user_id ?? null
         usuario.value = userData.usuario
         nombre.value = userData.nombre
-        idRol.value = userData.idRol
+        /* camelCase es el formato que guarda saveToStorage; snake se acepta por
+           tolerancia (sesiones escritas a mano o por herramientas externas). */
+        idRol.value = userData.idRol ?? userData.id_rol ?? null
         rol.value = userData.rol
         celular.value = userData.celular
         carnet.value = userData.carnet
@@ -124,10 +126,12 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading.value = true
     error.value = null
     /* Token SIEMPRE nuevo: se descarta lo que haya en cache (storage + memoria)
-       antes de pedir credenciales, y se cierra la sesión SIN-B (exclusivas). */
+       antes de pedir credenciales, y se cierran SIN-B y Repositorio (exclusivas). */
     logout()
     localStorage.removeItem('sinb_token')
     localStorage.removeItem('sinb_user')
+    localStorage.removeItem('repo_token')
+    localStorage.removeItem('repo_user')
     try {
       const data = await authService.login(usuarioStr, contrasena)
       if (esRolBloqueado(data.id_rol) || esRolNombreBloqueado(data.rol)) {
@@ -176,6 +180,8 @@ export const useAuthStore = defineStore('auth', () => {
     logout()
     localStorage.removeItem('sinb_token')
     localStorage.removeItem('sinb_user')
+    localStorage.removeItem('repo_token')
+    localStorage.removeItem('repo_user')
     try {
       await authService.register(payload)
       const loginData = await authService.login(payload.usuario, payload.contrasena)

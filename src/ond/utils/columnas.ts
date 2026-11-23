@@ -1,0 +1,247 @@
+import type { OndFilaDinamica } from '../types'
+
+/* ═══════════════════════════════════════════════════════════════════
+   Definición única de columnas por tabla OND.
+   La MISMA definición alimenta: la tabla en pantalla, el .xlsx y el
+   portapapeles TSV — así las tres salidas siempre coinciden.
+   ═══════════════════════════════════════════════════════════════════ */
+
+export type TipoCelda = 'num' | 'texto' | 'fecha' | 'pct' | 'riesgo' | 'etapa'
+
+export interface ColDef<T = any> {
+  key: string
+  label: string
+  tipo?: TipoCelda
+  /** Extrae el valor de la fila (por defecto row[key]). */
+  get?: (row: T) => any
+  /** Ancho de columna Excel (caracteres). */
+  wch?: number
+}
+
+/* ── Formateadores ─────────────────────────────────────────────── */
+export function fmtNum(v: any): string {
+  if (v === null || v === undefined || v === '') return ''
+  const n = Number(v)
+  return isNaN(n) ? String(v) : n.toLocaleString('es-BO')
+}
+
+export function fmtPct(v: any): string {
+  if (v === null || v === undefined || v === '') return ''
+  const n = Number(v)
+  return isNaN(n) ? String(v) : `${n.toLocaleString('es-BO', { maximumFractionDigits: 1 })} %`
+}
+
+export function fmtFecha(v: any): string {
+  if (!v) return ''
+  const s = String(v)
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s)
+  if (!m) return s
+  /* 2026-11-22 → 22-11-2026 (solo fecha, sin desfase UTC) */
+  return `${m[3]}-${m[2]}-${m[1]}`
+}
+
+/** Fecha corta DD-MMM-AA para títulos de archivo/reporte (regla del requerimiento). */
+export function fechaMMM(f?: Date): string {
+  const meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
+  const d = f || new Date()
+  return `${String(d.getDate()).padStart(2, '0')}-${meses[d.getMonth()]}-${String(d.getFullYear()).slice(2)}`
+}
+
+/** '2026-11-22 21:01:37...' → '22-11-2026 21:01' */
+export function fmtFechaHora(v: any): string {
+  if (!v) return ''
+  const s = String(v)
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s)
+  if (!m) return fmtFecha(s)
+  return `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}`
+}
+
+/** Nombre legible de un objeto geo/evento anidado ({ nombre } | string | null). */
+export function geoNombre(v: any): string {
+  if (!v) return ''
+  if (typeof v === 'string') return v
+  return String(v.nombre ?? v.codigo_ine ?? '')
+}
+
+/* ── Bloque KPI común (afectadas ≠ damnificadas; afectadas ≠ perdidas) ── */
+const kpiCols: ColDef[] = [
+  { key: 'municipios', label: 'Municipios', tipo: 'num' },
+  { key: 'comunidades', label: 'Comunidades', tipo: 'num' },
+  { key: 'familias_afectadas', label: 'Familias afectadas', tipo: 'num' },
+  { key: 'familias_damnificadas', label: 'Familias damnificadas', tipo: 'num' },
+  { key: 'viviendas_afectadas', label: 'Viviendas afectadas', tipo: 'num' },
+  { key: 'viviendas_destruidas', label: 'Viviendas destruidas', tipo: 'num' },
+  { key: 'has_afectadas', label: 'Ha. afectadas', tipo: 'num' },
+  { key: 'has_perdidas', label: 'Ha. perdidas', tipo: 'num' },
+  { key: 'ganado_afectadas', label: 'Ganado afectado', tipo: 'num' },
+  { key: 'ganado_perdido', label: 'Ganado perdido', tipo: 'num' },
+  { key: 'fallecidos', label: 'Fallecidos', tipo: 'num' },
+  { key: 'desaparecidos', label: 'Desaparecidos', tipo: 'num' },
+  { key: 'evacuados', label: 'Evacuados', tipo: 'num' }
+]
+
+export const colsIndicadores: ColDef[] = [
+  { key: 'departamentos_con_afectacion', label: 'Deptos c/afectación', tipo: 'num' },
+  { key: 'desastre_departamental', label: 'Desastres dptales', tipo: 'num' },
+  { key: 'emergencia_departamental', label: 'Emergencias dptales', tipo: 'num' },
+  { key: 'desastre_municipal', label: 'Desastres municipales', tipo: 'num' },
+  { key: 'emergencia_municipal', label: 'Emergencias municipales', tipo: 'num' },
+  ...kpiCols
+]
+
+export const colsPorDepartamento: ColDef[] = [
+  { key: 'depto', label: 'Cód. INE', get: r => r.departamento?.codigo_ine ?? '', wch: 9 },
+  { key: 'departamento', label: 'Departamento', get: r => geoNombre(r.departamento), wch: 20 },
+  ...kpiCols
+]
+
+export const colsPorEvento: ColDef[] = [
+  { key: 'evento', label: 'Evento adverso', get: r => geoNombre(r.evento) || 'Sin clasificar', wch: 28 },
+  ...kpiCols
+]
+
+export const colsPorMunicipio: ColDef[] = [
+  { key: 'codigo_ine', label: 'Cód. INE', wch: 10 },
+  { key: 'municipio', label: 'Municipio', get: r => geoNombre(r.municipio), wch: 24 },
+  { key: 'departamento', label: 'Departamento', get: r => geoNombre(r.departamento), wch: 16 },
+  { key: 'localidad', label: 'Comunidad', get: r => r.localidad, wch: 22 },
+  { key: 'tipo_evento', label: 'Evento adverso', get: r => geoNombre(r.tipo_evento), wch: 26 },
+  { key: 'fecha_evento', label: 'Fecha evento', tipo: 'fecha' },
+  { key: 'fecha_registro', label: 'Fecha registro', tipo: 'fecha' },
+  { key: 'familias_afectadas', label: 'Fam. afectadas', tipo: 'num' },
+  { key: 'familias_damnificadas', label: 'Fam. damnificadas', tipo: 'num' },
+  { key: 'viviendas_afectadas', label: 'Viv. afectadas', tipo: 'num' },
+  { key: 'viviendas_destruidas', label: 'Viv. destruidas', tipo: 'num' },
+  { key: 'has_afectadas', label: 'Ha. afectadas', tipo: 'num' },
+  { key: 'has_perdidas', label: 'Ha. perdidas', tipo: 'num' },
+  { key: 'ganado_afectadas', label: 'Ganado afectado', tipo: 'num' },
+  { key: 'ganado_perdido', label: 'Ganado perdido', tipo: 'num' },
+  { key: 'fallecidos', label: 'Fallecidos', tipo: 'num' },
+  { key: 'desaparecidos', label: 'Desaparecidos', tipo: 'num' },
+  { key: 'evacuados', label: 'Evacuados', tipo: 'num' }
+]
+
+export const colsSolicitudes: ColDef[] = [
+  { key: 'id_solicitud', label: 'N°', tipo: 'num', wch: 6 },
+  { key: 'depto', label: 'Cód. INE', get: r => r.departamento_codigo_ine },
+  { key: 'departamento_nombre', label: 'Departamento', wch: 16 },
+  { key: 'muni', label: 'Cód. INE', get: r => r.municipio_codigo_ine },
+  { key: 'municipio_nombre', label: 'Municipio', wch: 26 },
+  { key: 'etapa', label: 'Etapa', tipo: 'etapa' },
+  { key: 'familias_damnificadas', label: 'Fam. damnificadas', tipo: 'num' },
+  { key: 'comunidades', label: 'Comunidades', tipo: 'num' }
+]
+
+export const colsTrazabilidad: ColDef[] = [
+  { key: 'depto', label: 'Cód. INE', get: r => r.departamento_codigo_ine },
+  { key: 'departamento_nombre', label: 'Departamento', wch: 16 },
+  { key: 'muni', label: 'Cód. INE', get: r => r.municipio_codigo_ine },
+  { key: 'municipio_nombre', label: 'Municipio', wch: 26 },
+  { key: 'amenaza_nombre', label: 'Amenaza', wch: 24 },
+  { key: 'familias_registradas', label: 'Fam. damnificadas registradas', tipo: 'num' },
+  { key: 'familias_atendidas', label: 'Fam. damnificadas atendidas', tipo: 'num' },
+  { key: 'porcentaje_cobertura', label: 'Cobertura', tipo: 'pct' }
+]
+
+export const colsProyeccion: ColDef[] = [
+  { key: 'depto', label: 'Cód. INE', get: r => r.departamento_codigo_ine },
+  { key: 'departamento_nombre', label: 'Departamento', wch: 16 },
+  { key: 'muni', label: 'Cód. INE', get: r => r.municipio_codigo_ine },
+  { key: 'municipio_nombre', label: 'Municipio', wch: 26 },
+  { key: 'recurrencia_eventos', label: 'Recurrencia de eventos', tipo: 'num' },
+  { key: 'nivel_riesgo', label: 'Nivel de riesgo', tipo: 'riesgo' }
+]
+
+export const colsInconsistentes: ColDef[] = [
+  { key: 'id_edan_localidad', label: 'ID EDAN localidad', tipo: 'num', wch: 14 },
+  { key: 'motivo', label: 'Motivo', wch: 55 },
+  { key: 'fuente', label: 'Fila de origen', wch: 35 }
+]
+
+/* ── Columnas dinámicas para endpoints sin esquema publicado
+      (declaratorias, entregas, atenciones, cortes): se descubren de
+      las filas — cuando el backend empiece a devolver datos, la tabla,
+      el Excel y el portapapeles los muestran sin tocar código. ──────── */
+const TITULOS_CAMPO: Record<string, string> = {
+  id: 'ID', id_declaratoria: 'ID', id_entrega: 'ID', id_corte: 'ID',
+  nivel: 'Nivel', tipo: 'Tipo', numero: 'N°', numero_norma: 'N° Ley/Decreto',
+  norma: 'Norma', ley: 'Ley/Decreto', codigo: 'Código',
+  fecha_promulgacion: 'Fecha promulgación', fecha_publicacion: 'Fecha publicación',
+  fecha: 'Fecha', fecha_corte: 'Fecha de corte', fecha_registro: 'Fecha registro',
+  departamento: 'Departamento', provincia: 'Provincia', municipio: 'Municipio',
+  id_departamento: 'ID dpto', id_municipio: 'ID muni', id_tipo_evento: 'ID evento',
+  evento: 'Evento', eventos: 'Eventos', eventos_multiples: 'Multievento', multievento: 'Multievento',
+  nota: 'Nota', documento: 'Documento', url_documento: 'Documento',
+  direccion: 'Dirección', entregas: 'Entregas', toneladas: 'Toneladas',
+  monto: 'Monto (Bs)', familias_atendidas: 'Fam. damnificadas atendidas',
+  municipios_atendidos: 'Municipios atendidos', municipios: 'Municipios',
+  familias_damnificadas: 'Fam. damnificadas', familias_afectadas: 'Fam. afectadas',
+  recursos: 'Recursos movilizados', etapa: 'Etapa', estado: 'Estado',
+  procedencia: 'Procedencia', fuente: 'Fuente', total_registros: 'Total registros'
+}
+
+function tituloCampo(k: string): string {
+  return TITULOS_CAMPO[k] || k.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase())
+}
+
+function valorCelula(v: any): any {
+  if (v === null || v === undefined) return ''
+  if (typeof v === 'boolean') return v ? 'Sí' : 'No'
+  if (typeof v === 'number') return v
+  if (typeof v === 'string') return v
+  if (Array.isArray(v)) return v.map(x => valorCelula(x)).filter(s => s !== '').join('; ')
+  if (typeof v === 'object') {
+    const nom = v.nombre ?? v.codigo_ine ?? v.apellido_paterno ?? ''
+    return String(nom || JSON.stringify(v))
+  }
+  return String(v)
+}
+
+export function columnasDinamicas(rows: OndFilaDinamica[]): ColDef[] {
+  const keys: string[] = []
+  const vistos = new Set<string>()
+  for (const r of rows.slice(0, 200)) {
+    for (const k of Object.keys(r)) {
+      if (!vistos.has(k)) { vistos.add(k); keys.push(k) }
+    }
+  }
+  return keys.map(k => ({
+    key: k,
+    label: tituloCampo(k),
+    get: (r: any) => valorCelula(r[k]),
+    wch: Math.min(34, Math.max(10, tituloCampo(k).length + 4))
+  }))
+}
+
+/* ── Matriz común (cabeceras + filas ya formateadas) ─────────────── */
+export function valorDe(col: ColDef, row: any): any {
+  const v = col.get ? col.get(row) : row[col.key]
+  return v
+}
+
+/** Cabeceras de la tabla. */
+export function encabezados(cols: ColDef[]): string[] {
+  return cols.map(c => c.label)
+}
+
+/**
+ * Celda "cruda" para Excel/TSV (números como número, fechas como texto
+ * dd-mm-yyyy). `paraVista=false` no aplica HTML — es texto plano.
+ */
+export function celdaExportable(col: ColDef, row: any): string | number {
+  const v = valorDe(col, row)
+  if (v === null || v === undefined || v === '') return ''
+  if (col.tipo === 'num' || col.tipo === 'pct') {
+    const n = Number(v)
+    if (!isNaN(n)) return n
+  }
+  if (col.tipo === 'fecha') return fmtFecha(v)
+  return String(v)
+}
+
+export function matriz(cols: ColDef[], rows: any[]): { headers: string[]; filas: (string | number)[][] } {
+  return {
+    headers: encabezados(cols),
+    filas: rows.map(r => cols.map(c => celdaExportable(c, r)))
+  }
+}

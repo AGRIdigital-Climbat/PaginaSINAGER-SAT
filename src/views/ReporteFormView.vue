@@ -13,7 +13,7 @@
           <template v-else-if="saveState === 'error'">Error al guardar</template>
         </span>
         <button type="button" class="btn btn-ghost" :disabled="saving" @click="onCancelar">Salir</button>
-        <button type="button" class="btn btn-secondary" :disabled="saving" @click="guardarBorrador">Guardar borrador</button>
+        <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar" @click="guardarBorrador">Guardar borrador</button>
         <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving" @click="abrirEnviar">Enviar</button>
       </div>
     </div>
@@ -45,9 +45,14 @@
                   gravedad, ubicación y extensión de los daños provocados por un evento adverso.
                 </p>
                 <p class="intro-text">
-                  Complete cada sección según corresponda al evento. Presione "Siguiente" para
-                  avanzar entre secciones.
+                  Complete cada sección según corresponda al evento. Presione "SIGUIENTE" para
+                  avanzar entre secciones; presione el botón de guardar en la parte superior para
+                  salvar la información.
                 </p>
+                <div class="intro-caja">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  <span>Si crea el EDAN y no lo completa, guárdelo presionando el ícono de guardar en la parte superior.</span>
+                </div>
                 <div class="intro-aviso">
                   Para enviar, complete todas las secciones y presione "Enviar" desde el resumen final.
                 </div>
@@ -56,8 +61,7 @@
 
             <!-- ═══════════ 01 DATOS GENERALES ═══════════ -->
             <template v-else-if="currentKey === 'datos'">
-              <WizardSectionInstruction numero="01" titulo="Datos generales" instruccion="Registre la localidad afectada y marque los impactos. Los impactos marcados determinan las secciones del formulario." :completada="esCompleta('datos')" estado-etiqueta="Completada" />
-              <EdanAviso texto="Marca las casillas de las categorías afectadas por el evento. Más adelante completa los detalles." />
+              <WizardSectionInstruction pagina="datos" :icono="ICONO_PASO.datos" titulo="Datos generales" instruccion="Registre la localidad afectada y marque los impactos. Los impactos marcados determinan las secciones del formulario." :completada="esCompleta('datos')" />
 
               <div class="fl-section-title">Ubicación:</div>
               <div class="geo-box">
@@ -70,42 +74,130 @@
               <div class="fl-divider"></div>
 
               <div class="fl-section-title">Afectación:</div>
+
+              <!-- OT: la app filtra por departamento y ofrece el toggle -->
+              <div class="ot-toggle-row">
+                <button type="button" class="ot-toggle" @click="mostrarTodosTipos = !mostrarTodosTipos">
+                  {{ mostrarTodosTipos ? 'Mostrar solo los de mi departamento' : 'Mostrar todos los tipos' }}
+                </button>
+              </div>
               <div class="fl-field">
                 <label class="fl-label required">Organización territorial *</label>
+                <CatalogoAviso
+                  clave="tiposLocalidad"
+                  titulo="Organización territorial"
+                  :lista="tiposLocalidadVisibles"
+                />
                 <select v-model="form.idTipoLocalidad" class="input">
-                  <option :value="0">Seleccione</option>
-                  <option v-for="t in catalogos.tiposLocalidad" :key="t.id_tipo_localidad" :value="t.id_tipo_localidad">{{ t.nombre }}</option>
+                  <option :value="0" disabled>Seleccione</option>
+                  <option v-for="t in tiposLocalidadVisibles" :key="t.id_tipo_localidad" :value="t.id_tipo_localidad">{{ t.nombre }}</option>
                 </select>
               </div>
+
+              <!-- Ámbito + buscador de lugares del municipio -->
               <div class="fl-field">
+                <div class="ambito-row">
+                  <span class="ambito-label">Ámbito:</span>
+                  <button type="button" class="ambito-chip" :class="{ active: form.ambitoLugar === 'urbano' }" @click="cambiarAmbito('urbano')">Urbano</button>
+                  <button type="button" class="ambito-chip" :class="{ active: form.ambitoLugar === 'rural' }" @click="cambiarAmbito('rural')">Rural</button>
+                </div>
                 <label class="fl-label required">Nombre de lugar *</label>
-                <input v-model="form.localidad.nombre" type="text" class="input" placeholder="Ej: Las Lomas, San Bernardo" />
+                <div class="lugar-box">
+                  <input
+                    v-model="form.localidad.nombre"
+                    type="text"
+                    class="input"
+                    :placeholder="form.ambitoLugar === 'urbano'
+                      ? 'Buscar manzano o seleccionar de la lista'
+                      : 'Buscar comunidad o seleccionar de la lista'"
+                    @focus="alEnfocarLugar"
+                    @input="onNombreEditado"
+                  />
+                  <button type="button" class="lugar-caret" :aria-expanded="mostrarLugares" @click="toggleLugares">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path :d="mostrarLugares ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6'" /></svg>
+                  </button>
+                </div>
+                <div v-if="mostrarLugares" class="lugar-panel">
+                  <div v-if="cargandoLugares && lugaresVisibles.length === 0" class="lugar-loading"><span class="loading-spinner sm"></span></div>
+                  <button v-for="l in lugaresVisibles" :key="String(l.codigo_ine ?? l.nombre)" type="button" class="lugar-item" @click="seleccionarLugar(l)">
+                    {{ l.nombre }}
+                  </button>
+                  <p v-if="totalFiltrados > lugaresVisibles.length" class="lugar-hint">
+                    Mostrando {{ lugaresVisibles.length }} de {{ totalFiltrados }}. Escribe para filtrar…
+                  </p>
+                  <!--
+                    `razonLugaresVacios` solo es no-vacío cuando el listado
+                    completo está vacío, así que siempre gana a "Sin
+                    coincidencias" (que es el texto de la app para el caso de
+                    escribir un filtro que no matchea nada).
+                  -->
+                  <p v-else-if="razonLugaresVacios" class="lugar-hint">{{ razonLugaresVacios }}</p>
+                  <p v-else-if="totalFiltrados === 0" class="lugar-hint">
+                    Sin coincidencias: usa «Otro» abajo para confirmar.
+                  </p>
+                  <button type="button" class="lugar-item lugar-otro" @click="confirmarOtro">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                    {{ form.localidad.nombre.trim()
+                      ? `Otro: usar «${form.localidad.nombre.trim()}»`
+                      : 'Otro (escribe el nombre en el campo)' }}
+                  </button>
+                </div>
+                <p v-if="resumenCensoLugar" class="lugar-censo">{{ resumenCensoLugar }}</p>
               </div>
+
+              <!-- Evento extremo: con grupo "MÁS FRECUENTES" cuando hay historial de uso -->
               <div class="fl-field">
                 <label class="fl-label required">Evento extremo *</label>
-                <select v-model="form.id_tipo_evento" class="input">
-                  <option :value="0">Seleccione el tipo de evento</option>
-                  <option v-for="t in catalogos.tiposEvento" :key="t.id_tipo_evento" :value="t.id_tipo_evento">{{ t.nombre }}</option>
+                <CatalogoAviso
+                  clave="tiposEvento"
+                  titulo="Tipos de evento"
+                  :lista="eventosAlfabetico"
+                />
+                <select class="input" :value="form.id_tipo_evento || ''" @change="onEventoChange">
+                  <option value="" disabled>Seleccione el tipo de evento</option>
+                  <template v-if="eventosTop.length">
+                    <option disabled>──── MÁS FRECUENTES ────</option>
+                    <option v-for="e in eventosTop" :key="'f' + e.id_tipo_evento" :value="e.id_tipo_evento">{{ e.nombre }}</option>
+                    <option disabled>──── OTROS EVENTOS ────</option>
+                    <option v-for="e in eventosOtros" :key="'o' + e.id_tipo_evento" :value="e.id_tipo_evento">{{ e.nombre }}</option>
+                  </template>
+                  <template v-else>
+                    <option v-for="e in eventosAlfabetico" :key="e.id_tipo_evento" :value="e.id_tipo_evento">{{ e.nombre }}</option>
+                  </template>
+                  <!--
+                    Borrador reabierto con un id que ya no está en el catálogo:
+                    la app agrega el item para que el dropdown no quede roto
+                    (`edan_page01.dart:1017-1022`).
+                  -->
+                  <option v-if="eventoHuerfano" :value="eventoHuerfano.id">{{ eventoHuerfano.nombre }}</option>
                 </select>
               </div>
+
               <div class="fl-field">
                 <label class="fl-label required">Fecha de ocurrencia *</label>
-                <input v-model="form.fecha_evento" type="date" class="input" :max="today" />
+                <input v-model="form.fecha_evento" type="date" class="input" :min="fechaMin" :max="today" />
               </div>
+
               <div class="fl-field">
                 <label class="fl-label required">Hora de ocurrencia *</label>
                 <div class="fl-hora">
                   <select v-model="hour12" class="input fl-hora-select">
+                    <option value="" disabled>Seleccione</option>
                     <option v-for="h in hours12" :key="h" :value="h">{{ h }}:00</option>
                   </select>
                   <button type="button" class="ampm-btn" :class="{ active: ampm === 'AM' }" @click="ampm = 'AM'">AM</button>
                   <button type="button" class="ampm-btn" :class="{ active: ampm === 'PM' }" @click="ampm = 'PM'">PM</button>
+                </div>
+                <div v-if="!ampm" class="aviso-amber">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" /></svg>
+                  <span>Seleccione si es AM o PM</span>
                 </div>
               </div>
 
               <div class="fl-divider"></div>
 
               <div class="fl-section-title">Afectaciones y necesidades:</div>
+              <EdanAviso texto="Marca las casillas de las categorías afectadas por el evento. Más adelante completa los detalles." />
               <div class="fl-checks">
                 <label
                   v-for="imp in IMPACTOS"
@@ -126,73 +218,151 @@
               </div>
             </template>
 
-            <!-- ═══════════ 02 POBLACIÓN ═══════════ -->
+            <!--
+              ═══ 02 POBLACIÓN ═══
+              Orden de `edan_page02.dart`: Población → Familias afectadas →
+              Damnificadas. Familias afectadas se autocalcula con
+              ⌈población ÷ pph⌉ (pph del sector > del municipio > nacional 5) y
+              se anota la fuente debajo. Si la población supera el censo 2024
+              del lugar elegido, el campo se pinta en rojo (NO bloquea).
+            -->
             <template v-else-if="currentKey === 'poblacion'">
-              <WizardSectionInstruction numero="02" titulo="Población damnificada y afectada" instruccion="Ingrese los totales estimados de población afectada y familias damnificadas." :completada="esCompleta('poblacion')" estado-etiqueta="Completada" />
-              <div class="fl-grid fl-grid-3">
-                <div class="fl-field">
-                  <label class="fl-label required">N° Total de familias damnificadas *</label>
-                  <input v-model.number="form.totalFamiliasDamnificadas" type="number" min="0" class="input" placeholder="0" />
-                </div>
-                <div class="fl-field">
-                  <label class="fl-label required">N° Total de familias afectadas *</label>
-                  <input v-model.number="form.totalFamiliasAfectadas" type="number" min="0" class="input" placeholder="0" />
-                </div>
-                <div class="fl-field">
-                  <label class="fl-label required">N° Población total afectada *</label>
-                  <input v-model.number="form.totalPoblacionAfectada" type="number" min="0" class="input" placeholder="0" />
+              <WizardSectionInstruction pagina="poblacion" :icono="ICONO_PASO.poblacion" titulo="Población damnificada y afectada" instruccion="Ingrese los totales estimados de población afectada y familias damnificadas." :completada="esCompleta('poblacion')" />
+
+              <div class="fl-field">
+                <label class="fl-label required">N° Población total afectada *</label>
+                <input
+                  type="text" inputmode="numeric" class="input" placeholder="Ej: 75"
+                  :class="{ 'is-error': superaCenso }"
+                  :value="form.totalPoblacionAfectada || ''"
+                  @input="onPoblacionInput"
+                />
+                <p v-if="superaCenso" class="field-error">{{ avisoSuperaCenso }}</p>
+              </div>
+
+              <div class="fl-field">
+                <label class="fl-label required">N° Total de familias afectadas *</label>
+                <input
+                  type="text" inputmode="numeric" class="input" placeholder="Ej: 15"
+                  :value="form.totalFamiliasAfectadas || ''"
+                  @input="onFamiliasInput"
+                />
+                <p v-if="textoFuentePph" class="pph-fuente">{{ textoFuentePph }}</p>
+              </div>
+
+              <div class="fl-field">
+                <label class="fl-label required">N° Total de familias damnificadas *</label>
+                <input
+                  type="text" inputmode="numeric" class="input" placeholder="Ej: 10"
+                  :value="form.totalFamiliasDamnificadas || ''"
+                  @input="onDamnificadasInput"
+                />
+              </div>
+
+              <div class="def-expander">
+                <button type="button" class="def-head" @click="defAbiertas = !defAbiertas">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  <span>Haz click para conocer las definiciones</span>
+                  <span class="def-caret">{{ defAbiertas ? '—' : '+' }}</span>
+                </button>
+                <div v-if="defAbiertas" class="def-body">
+                  <!-- `_DefinicionFila`: concepto en negrita + cuerpo (edan_page02.dart:293-298) -->
+                  <div v-for="d in DEFINICIONES_PAGE02" :key="d.titulo" class="def-row">
+                    <strong>{{ d.titulo }}: </strong>{{ d.texto }}
+                  </div>
                 </div>
               </div>
             </template>
 
-            <!-- ═══════════ 03 IMPACTO EN LA POBLACIÓN ═══════════ -->
+            <!--
+              ═══ 03 IMPACTO EN LA POBLACIÓN ═══
+              Orden de la app: Heridos, Fallecidos, Desaparecidos
+              (`edan_page03.dart:318-354`), y desmarcar un grupo **limpia sus
+              números y su observación** (`aplicarToggleGrupoEtario`). La caja
+              de totales no se pinta aquí: vive en el resumen.
+            -->
             <template v-else-if="currentKey === 'impacto-poblacion'">
-              <WizardSectionInstruction numero="03" titulo="Impacto en la población" instruccion="Registre el impacto por grupo etario y las necesidades de primera respuesta." :completada="esCompleta('impacto-poblacion')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="impacto-poblacion" :icono="ICONO_PASO['impacto-poblacion']" titulo="Impacto en la población" instruccion="Registre el impacto por grupo etario y las necesidades de primera respuesta. Cada grupo tiene su propio ID." :completada="esCompleta('impacto-poblacion')" />
 
-              <div class="fl-section-title">Impacto en la población por grupo etario:</div>
-              <div v-for="(g, i) in form.impactoPoblacion" :key="g.id_seccion || i" class="fl-check" :class="{ active: g.marcado }">
+              <!--
+                ═══ PAGE03 PARTE 1 — grupos etarios (edan_page03.dart:144-161) ═══
+                Cada grupo es una Card (#F8FAFC, borde #E2E8F0, radio 10) con el
+                nombre en 13/w700; al desmarcar se limpian números y observación
+                (`:293-303`). Los 3 campos numéricos llevan icono y color propios.
+              -->
+              <div class="fl-block-titulo">Impacto en la población por grupo etario</div>
+              <p class="fl-block-desc p03-desc">Marque los grupos etarios afectados y registre el número de individuos según las categorías.</p>
+
+              <div v-for="(g, i) in form.impactoPoblacion" :key="g.id_seccion || i" class="ge-card" :class="{ active: g.marcado }">
                 <label class="fl-check-row">
-                  <input type="checkbox" class="hidden-check" v-model="g.marcado" />
+                  <input
+                    type="checkbox"
+                    class="hidden-check"
+                    :checked="!!g.marcado"
+                    @change="aplicarToggleGrupoEtario(g, ($event.target as HTMLInputElement).checked)"
+                  />
                   <span class="fl-check-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
                   <span class="fl-check-icon" v-html="ICONOS.users"></span>
-                  <span class="fl-check-label">{{ g.grupoEtario }}</span>
+                  <span class="fl-check-label">{{ g.grupoEtario || 'Grupo etario' }}</span>
                 </label>
                 <div v-if="g.marcado" class="fl-expand">
-                  <div class="fl-grid fl-grid-3">
-                    <div class="fl-field"><label class="fl-label">Fallecidos</label><input v-model.number="g.fallecidos" type="number" min="0" class="input" placeholder="0" /></div>
-                    <div class="fl-field"><label class="fl-label">Heridos</label><input v-model.number="g.heridos" type="number" min="0" class="input" placeholder="0" /></div>
-                    <div class="fl-field"><label class="fl-label">Desaparecidos</label><input v-model.number="g.desaparecidos" type="number" min="0" class="input" placeholder="0" /></div>
+                  <div v-for="c in CAMPOS_GRUPO_ETARIO" :key="c.key" class="fl-field">
+                    <span class="p03-label" :style="{ color: c.color }">
+                      <span class="p03-label-icon" v-html="c.icon"></span>
+                      <span>{{ c.label }}</span>
+                    </span>
+                    <input
+                      type="text" inputmode="numeric" class="input" :placeholder="c.hint"
+                      :value="g[c.key] || ''"
+                      @input="onEnteroInput(g, c.key, $event)"
+                    />
                   </div>
-                  <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="g.observaciones" class="input" rows="2"></textarea></div>
+                  <div class="fl-field">
+                    <span class="p03-label" style="color:#334155"><span>Observaciones</span></span>
+                    <textarea v-model="g.observaciones" class="input" rows="2" placeholder="Ej: Menores trasladados"></textarea>
+                  </div>
                 </div>
               </div>
 
-              <div class="totales-caja">
-                <div class="total-item"><div class="total-label">Fallecidos</div><div class="total-value" style="color:var(--danger)">{{ totalFallecidos }}</div></div>
-                <div class="total-divider"></div>
-                <div class="total-item"><div class="total-label">Heridos</div><div class="total-value" style="color:var(--warning)">{{ totalHeridos }}</div></div>
-                <div class="total-divider"></div>
-                <div class="total-item"><div class="total-label">Desaparecidos</div><div class="total-value" style="color:var(--primary)">{{ totalDesaparecidos }}</div></div>
-              </div>
+              <!--
+                El aviso de suma va DESPUÉS de las tarjetas y antes del título de
+                la parte 2, igual que en la app (`edan_page03.dart:161-166`).
+                Texto idéntico al literal de `:397-398`.
+              -->
+              <p v-if="avisoCoherenciaGrupos" class="aviso-amber">{{ avisoCoherenciaGrupos }}</p>
 
-              <div class="fl-block">
-                <div class="fl-section-title">Necesidades en primera respuesta:</div>
-                <div class="fl-checks">
-                  <label v-for="pr in PRIMERA_RESPUESTA" :key="pr.key" class="fl-check" :class="{ active: form.necesidadPrimeraRespuesta[pr.key] }">
-                    <input type="checkbox" class="hidden-check" :checked="form.necesidadPrimeraRespuesta[pr.key]" @change="form.necesidadPrimeraRespuesta[pr.key] = ($event.target as HTMLInputElement).checked" />
-                    <span class="fl-check-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
-                    <span class="fl-check-icon" v-html="pr.icon"></span>
-                    <span class="fl-check-label">{{ pr.label }}</span>
-                  </label>
-                </div>
-                <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="form.necesidadPrimeraRespuesta.observaciones" class="input" rows="2" placeholder="Observaciones sobre necesidades de primera respuesta..."></textarea></div>
+              <!--
+                ═══ PAGE03 PARTE 2 — primera respuesta (edan_page03.dart:168-205) ═══
+                Encabezado plano 15/w700 SIN dos puntos (la web decía
+                "Necesidades en primera respuesta:" con barra azul) y casillas con
+                color e icono propios, sin tarjeta contenedora (la app no la usa).
+              -->
+              <div class="fl-block-titulo">Necesidades de primera respuesta</div>
+              <div class="fl-checks">
+                <label
+                  v-for="pr in PRIMERA_RESPUESTA"
+                  :key="pr.key"
+                  class="fl-check is-tinted"
+                  :class="{ active: form.necesidadPrimeraRespuesta[pr.key] }"
+                  :style="{ '--chk-color': pr.color }"
+                >
+                  <input type="checkbox" class="hidden-check" :checked="form.necesidadPrimeraRespuesta[pr.key]" @change="form.necesidadPrimeraRespuesta[pr.key] = ($event.target as HTMLInputElement).checked" />
+                  <span class="fl-check-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                  <span class="fl-check-icon" v-html="pr.icon"></span>
+                  <span class="fl-check-label">{{ pr.label }}</span>
+                </label>
+              </div>
+              <div class="fl-field">
+                <span class="p03-label" style="color:#334155"><span>Observaciones</span></span>
+                <textarea v-model="form.necesidadPrimeraRespuesta.observaciones" class="input" rows="2" placeholder="Ej: Recursos solicitados a la UGR"></textarea>
               </div>
             </template>
 
             <!-- ═══════════ 04 SALUD ═══════════ -->
             <template v-else-if="currentKey === 'salud'">
-              <WizardSectionInstruction numero="04" titulo="Impacto en la salud" instruccion="Registre los establecimientos de salud afectados y las necesidades de salud." :completada="esCompleta('salud')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="salud" :icono="ICONO_PASO.salud" titulo="Impacto en la salud" instruccion="Registre los establecimientos de salud afectados y las necesidades de salud. Puede agregar varios establecimientos." :completada="esCompleta('salud')" />
               <EdanAviso texto="Presiona en agregar para registrar la afectación en un establecimiento de salud. Puedes agregar más de uno." />
+              <p v-if="avisoCoherenciaSalud" class="aviso-amber">{{ avisoCoherenciaSalud }}</p>
               <WizardSectionHeader titulo="Establecimientos de salud" :icono="ICONOS.hospital" :item-count="form.establecimientosSalud.length" @agregar="abrirEditor('salud', -1)" />
               <div v-for="(s, i) in (form.establecimientosSalud as any[])" :key="s.id_seccion" class="el-card">
                 <div class="el-icon" v-html="ICONOS.hospital"></div>
@@ -207,28 +377,39 @@
                 </div>
               </div>
 
-              <div class="fl-block">
-                <div class="fl-block-titulo">Necesidad de salud</div>
-                <div class="fl-block-sub">Botiquín</div>
-                <p class="fl-block-desc">Número de personas que requieren atención inmediata</p>
-                <div class="fl-field">
-                  <label class="fl-label">N° Personas</label>
-                  <input v-model.number="form.necesidadSalud.numeroPersonas" type="number" min="0" class="input" placeholder="0" />
-                </div>
-                <div class="fl-field">
-                  <label class="fl-label">Otras necesidades</label>
-                  <textarea v-model="form.necesidadSalud.otrasNecesidades" class="input" rows="2" placeholder="Escribe otras necesidades"></textarea>
-                </div>
-                <div class="fl-field">
-                  <label class="fl-label">Observaciones</label>
-                  <textarea v-model="form.necesidadSalud.observaciones" class="input" rows="2" placeholder="Escribe observaciones"></textarea>
-                </div>
+              <!--
+                ═══ 04 parte 2 — necesidad de salud (1:1) ═══
+                La app pinta estos elementos SUELTO en la columna de la página
+                (`edan_page04.dart:358-467`), sin tarjeta contenedora; antes la
+                web los metía en un `.fl-block` gris.
+                `Botiquín` no es una casilla: es un rótulo. El valor real se
+                deriva de N° Personas (`ns.botiquines = n > 0`, `:65`), regla que
+                aquí mantiene el watch de `numeroPersonas`.
+              -->
+              <div class="fl-block-titulo">Necesidad de salud</div>
+              <div class="fl-block-sub">Botiquín</div>
+              <p class="fl-block-desc">Número de personas que requieren atención inmediata</p>
+              <div class="fl-field">
+                <label class="fl-label p04-label">N° Personas</label>
+                <input
+                  :value="form.necesidadSalud.numeroPersonas || ''"
+                  type="text" inputmode="numeric" class="input" placeholder="0"
+                  @input="onEnteroInput(form.necesidadSalud, 'numeroPersonas', $event)"
+                />
+              </div>
+              <div class="fl-field">
+                <label class="fl-label p04-label">Otras necesidades</label>
+                <textarea v-model="form.necesidadSalud.otrasNecesidades" class="input" rows="2" placeholder="Escribe otras necesidades"></textarea>
+              </div>
+              <div class="fl-field">
+                <label class="fl-label p04-label">Observaciones</label>
+                <textarea v-model="form.necesidadSalud.observaciones" class="input" rows="2" placeholder="Escribe observaciones"></textarea>
               </div>
             </template>
 
             <!-- ═══════════ 05 INFRAESTRUCTURA ═══════════ -->
             <template v-else-if="currentKey === 'infraestructura'">
-              <WizardSectionInstruction numero="05" titulo="Impacto en infraestructuras" instruccion="Registre daños en vías, puentes e infraestructura pública." :completada="esCompleta('infraestructura')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="infraestructura" :icono="ICONO_PASO.infraestructura" titulo="Impacto en infraestructuras" instruccion="Registre daños en vías, puentes e infraestructura pública." :completada="esCompleta('infraestructura')" />
               <WizardSectionHeader titulo="Vías y puentes" :icono="ICONOS.via" :item-count="form.danosViales.length" @agregar="abrirEditor('via', -1)" />
               <div v-for="(d, i) in (form.danosViales as any[])" :key="d.id_seccion" class="el-card">
                 <div class="el-icon" v-html="ICONOS.via"></div>
@@ -262,7 +443,7 @@
 
             <!-- ═══════════ 06 SERVICIOS BÁSICOS ═══════════ -->
             <template v-else-if="currentKey === 'servicios'">
-              <WizardSectionInstruction numero="06" titulo="Impacto en servicios básicos" instruccion="Marca el servicio afectado y completa la magnitud del daño, necesidades y respaldo." :completada="esCompleta('servicios')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="servicios" :icono="ICONO_PASO.servicios" titulo="Impacto en servicios básicos" instruccion="Indique el estado de los servicios básicos (agua, luz, alcantarillado, gas, telecomunicaciones)." :completada="esCompleta('servicios')" />
               <div v-for="s in form.serviciosBasicos" :key="s.id_seccion" class="sv-card">
                 <label class="sv-row" :class="{ active: s.afectado }">
                   <input type="checkbox" class="hidden-check" :checked="s.afectado" @change="onToggleServicio(s, ($event.target as HTMLInputElement).checked)" />
@@ -282,8 +463,9 @@
 
             <!-- ═══════════ 07 EDUCACIÓN ═══════════ -->
             <template v-else-if="currentKey === 'educacion'">
-              <WizardSectionInstruction numero="07" titulo="Impacto en educación" instruccion="Registre unidades educativas afectadas, suspensión de clases y personal." :completada="esCompleta('educacion')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="educacion" :icono="ICONO_PASO.educacion" titulo="Impacto en educación" instruccion="Registre unidades educativas afectadas, suspensión de clases y personal." :completada="esCompleta('educacion')" />
               <EdanAviso texto="Presiona en agregar para registrar una unidad educativa afectada. Puedes agregar más de una." />
+              <p v-if="avisoCoherenciaEducacion" class="aviso-amber">{{ avisoCoherenciaEducacion }}</p>
               <WizardSectionHeader titulo="Unidades educativas" :icono="ICONOS.educacion" :item-count="form.unidadesEducativas.length" @agregar="abrirEditor('unidad', -1)" />
               <div v-for="(u, i) in (form.unidadesEducativas as any[])" :key="u.id_seccion" class="el-card">
                 <div class="el-icon" v-html="ICONOS.educacion"></div>
@@ -299,27 +481,73 @@
               </div>
             </template>
 
-            <!-- ═══════════ 08 VIVIENDAS ═══════════ -->
+            <!--
+              ═══ 08 VIVIENDAS ═══
+              Modelo de la app (`edan_page08.dart:14-23`): UN único padre por
+              localidad (comunidad, necesidades, observaciones) y el detalle 1:N
+              de viviendas HIJAS, cada una con tipo de daño TOTAL/PARCIAL,
+              coordenadas y FOTO propia (`tipo_entidad='vivienda'`).
+              Los contadores son DERIVADOS y de solo lectura, y el bloqueo del
+              "Siguiente" exige al menos una hija (no los contadores legacy).
+            -->
             <template v-else-if="currentKey === 'vivienda'">
-              <WizardSectionInstruction numero="08" titulo="Impacto en viviendas" instruccion="Registre el número de viviendas dañadas por comunidad." :completada="esCompleta('vivienda')" estado-etiqueta="Completada" />
-              <WizardSectionHeader titulo="Viviendas afectadas" :icono="ICONOS.vivienda" :item-count="form.danosVivienda.length" @agregar="abrirEditor('vivienda', -1)" />
-              <div v-for="(v, i) in (form.danosVivienda as any[])" :key="v.id_seccion" class="el-card">
-                <div class="el-icon" v-html="ICONOS.vivienda"></div>
-                <div class="el-body">
-                  <div class="el-titulo">{{ v.comunidad || 'Vivienda' }}</div>
-                  <div class="el-sub">{{ cardSubVivienda(v) }}</div>
-                  <div class="el-acciones">
-                    <button type="button" class="el-btn" @click="abrirEditor('vivienda', i)">Editar</button>
-                    <button type="button" class="el-btn is-danger" @click="pedirEliminar('vivienda', i)">Eliminar</button>
-                    <WizardFotoItem :path="v.fotografia" :lat="v.coordenadaLat" :lon="v.coordenadaLon" seccion="Viviendas" :id-edan-localidad="form.id_edan_localidad" @update:path="v.fotografia = $event" @update:lat="v.coordenadaLat = $event" @update:lon="v.coordenadaLon = $event" />
+              <WizardSectionInstruction pagina="vivienda" :icono="ICONO_PASO.vivienda" titulo="Impacto en viviendas" instruccion="Registre viviendas con daño parcial y total." :completada="esCompleta('vivienda')" />
+
+              <div class="viv-head">
+                <span class="viv-head-icon" v-html="ICONOS.vivienda"></span>
+                <span class="viv-head-titulo">Daños en viviendas</span>
+              </div>
+
+              <div class="viv-card">
+                <div class="fl-field">
+                  <label class="fl-label">Localidad</label>
+                  <input type="text" class="input" :value="vivPadre ? vivPadre.comunidad : form.localidad.nombre" :placeholder="form.localidad.nombre" @input="onVivCampo('comunidad', $event)" />
+                </div>
+                <div class="fl-field">
+                  <label class="fl-label">Necesidades inmediatas</label>
+                  <textarea class="input" rows="2" :value="vivPadre?.necesidadesInmediatas ?? ''" @input="onVivCampo('necesidadesInmediatas', $event)"></textarea>
+                </div>
+                <div class="fl-field">
+                  <label class="fl-label">Observaciones</label>
+                  <textarea class="input" rows="2" :value="vivPadre?.observaciones ?? ''" @input="onVivCampo('observaciones', $event)"></textarea>
+                </div>
+
+                <div class="viv-contadores">
+                  <div class="viv-contador is-total">
+                    <span class="viv-contador-label">Total viviendas con daño total</span>
+                    <span class="viv-contador-valor">{{ contadoresVivienda.total }}</span>
+                  </div>
+                  <div class="viv-contador is-parcial">
+                    <span class="viv-contador-label">Total viviendas con daño parcial</span>
+                    <span class="viv-contador-valor">{{ contadoresVivienda.parcial }}</span>
                   </div>
                 </div>
+
+                <p v-if="!viviendasLista.length" class="viv-vacio">Sin viviendas registradas. Agrega una para registrar su daño.</p>
+                <div v-for="(h, i) in viviendasLista" :key="h.uuid_registro || h.id_seccion || i" class="viv-hija">
+                  <span class="viv-mini" :class="{ 'sin-foto': !tieneFotoVivienda(h) }">
+                    <img v-if="fotoUrl(h.fotografia)" :src="fotoUrl(h.fotografia)" alt="Vivienda" />
+                    <span v-else class="viv-mini-icon" v-html="ICONOS.vivienda"></span>
+                  </span>
+                  <span class="viv-hija-cuerpo">
+                    <strong class="viv-hija-tipo" :class="h.tipoDano === 'total' ? 'is-total' : 'is-parcial'">{{ String(h.tipoDano || 'parcial').toUpperCase() }}</strong>
+                    <span class="viv-hija-coords">{{ coordsVivienda(h) }}</span>
+                    <span v-if="!tieneFotoVivienda(h)" class="viv-hija-sinfoto">{{ h.fotografia ? 'Foto seleccionada — se subirá al guardar' : 'Sin foto — tocar para capturar' }}</span>
+                  </span>
+                  <span class="viv-hija-acciones">
+                    <button type="button" class="el-btn" @click="abrirVivienda(i)">Editar</button>
+                    <button type="button" class="el-btn is-danger" @click="pedirEliminarVivienda(i)">Eliminar</button>
+                  </span>
+                </div>
+
+                <EdanAviso texto="Presiona en agregar para registrar la afectación en una vivienda. Puedes agregar más de una." />
+                <button type="button" class="btn btn-success viv-agregar" @click="abrirVivienda(-1)">+ Agregar vivienda</button>
               </div>
             </template>
 
             <!-- ═══════════ 09 AGROPECUARIO ═══════════ -->
             <template v-else-if="currentKey === 'agropecuario'">
-              <WizardSectionInstruction numero="09" titulo="Impacto agropecuario" instruccion="Registre cultivos, especies pecuarias e infraestructura productiva afectados." :completada="esCompleta('agropecuario')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="agropecuario" :icono="ICONO_PASO.agropecuario" titulo="Impacto agropecuario" instruccion="Registre daños en cultivos, pecuarios e infraestructura productiva. Cada ítem tiene su propio ID." :completada="esCompleta('agropecuario')" />
               <WizardSectionHeader titulo="Cultivos afectados" :icono="ICONOS.agro" :item-count="form.danosAgricultura.length" @agregar="abrirEditor('agro', -1)" />
               <div v-for="(a, i) in (form.danosAgricultura as any[])" :key="a.id_seccion" class="el-card">
                 <div class="el-icon" v-html="ICONOS.agro"></div>
@@ -367,76 +595,124 @@
               </div>
             </template>
 
-            <!-- ═══════════ 10 PROTECCIÓN ═══════════ -->
+            <!--
+              ═══ 10 PROTECCIÓN ═══
+              La app usa 8 slots FIJOS que se expanden al marcar y se VACÍAN al
+              desmarcar (`edan_page10.dart:145-156`), con `Total` de solo lectura
+              y radios en tri-estado (null / Sí / No).
+            -->
             <template v-else-if="currentKey === 'proteccion'">
-              <WizardSectionInstruction numero="10" titulo="Necesidades de protección" instruccion="Registre la población vulnerable afectada por grupo." :completada="esCompleta('proteccion')" estado-etiqueta="Completada" />
-              <div v-for="v in form.proteccion.vulnerables" :key="v.id_seccion" class="vul-card">
-                <div class="vul-titulo">{{ v.nombre }}</div>
-                <div class="fl-grid fl-grid-2">
-                  <div class="fl-field"><label class="fl-label">Mujeres</label><input v-model.number="v.mujeres" type="number" min="0" class="input" placeholder="0" /></div>
-                  <div v-if="!esGrupoSoloMujeres(v.nombre)" class="fl-field"><label class="fl-label">Hombres</label><input v-model.number="v.hombres" type="number" min="0" class="input" placeholder="0" /></div>
+              <WizardSectionInstruction pagina="proteccion" :icono="ICONO_PASO.proteccion" titulo="Necesidades de protección" instruccion="Registre la población vulnerable por sexo y la necesidad de apoyo psicológico." :completada="esCompleta('proteccion')" />
+
+              <div class="fl-block-titulo">Población vulnerable por grupo y sexo</div>
+              <p class="fl-block-desc">Marque los grupos vulnerables afectados y registre el número de personas según las categorías.</p>
+
+              <p v-if="avisoCoherenciaProteccion" class="aviso-amber">{{ avisoCoherenciaProteccion }}</p>
+
+              <div v-for="v in form.proteccion.vulnerables" :key="v.id_seccion" class="vul-card" :class="{ active: vulnerableVisible(v) }">
+                <label class="fl-check-row vul-check">
+                  <input
+                    type="checkbox"
+                    class="hidden-check"
+                    :checked="vulnerableVisible(v)"
+                    @change="aplicarToggleVulnerable(v, ($event.target as HTMLInputElement).checked); v._expandido = ($event.target as HTMLInputElement).checked"
+                  />
+                  <span class="fl-check-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                  <span class="fl-check-label">{{ v.nombre || 'Grupo vulnerable' }}</span>
+                </label>
+
+                <div v-if="vulnerableVisible(v)" class="fl-expand">
+                  <div class="fl-grid fl-grid-2">
+                    <div class="fl-field"><label class="fl-label">N° Mujeres</label><input v-model.number="v.mujeres" type="number" min="0" class="input" placeholder="Ej: 15" /></div>
+                    <!-- La app oculta Hombres solo si el nombre contiene "mujeres" -->
+                    <div v-if="!esGrupoSoloMujeres(v.nombre)" class="fl-field"><label class="fl-label">N° Hombres</label><input v-model.number="v.hombres" type="number" min="0" class="input" placeholder="Ej: 10" /></div>
+                  </div>
+                  <div class="fl-field">
+                    <label class="fl-label">Total</label>
+                    <input :value="(v.mujeres || 0) + (v.hombres || 0)" type="text" class="input" readonly placeholder="Ej: 25" />
+                  </div>
+                  <div class="vul-radio">
+                    <span class="vul-radio-titulo">¿Requiere apoyo psicosocial?</span>
+                    <WizardRadioGroup :name="'apo-' + v.id_seccion" direction="row" :model-value="v.apoyoPsicologico" :options="OPCIONES_SINO" @update:model-value="v.apoyoPsicologico = $event" />
+                  </div>
+                  <div class="vul-radio">
+                    <span class="vul-radio-titulo">¿Requiere reposición de documento de identidad?</span>
+                    <WizardRadioGroup :name="'rep-' + v.id_seccion" direction="row" :model-value="v.reposicionDocumentos" :options="OPCIONES_SINO" @update:model-value="v.reposicionDocumentos = $event" />
+                  </div>
+                  <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="v.observaciones" class="input" rows="2" placeholder="Ej: Necesita acompañamiento"></textarea></div>
                 </div>
-                <div class="vul-radio">
-                  <span class="vul-radio-titulo">Apoyo psicológico</span>
-                  <WizardRadioGroup :name="'apo-' + v.id_seccion" direction="row" :model-value="v.apoyoPsicologico" :options="OPCIONES_SINO" @update:model-value="v.apoyoPsicologico = $event" />
-                </div>
-                <div class="vul-radio">
-                  <span class="vul-radio-titulo">Reposición de documentos</span>
-                  <WizardRadioGroup :name="'rep-' + v.id_seccion" direction="row" :model-value="v.reposicionDocumentos" :options="OPCIONES_SINO" @update:model-value="v.reposicionDocumentos = $event" />
-                </div>
-                <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="v.observaciones" class="input" rows="2"></textarea></div>
               </div>
             </template>
 
-            <!-- ═══════════ 11 NECESIDADES HUMANITARIAS ═══════════ -->
+            <!--
+              ═══ 11 NECESIDADES HUMANITARIAS ═══
+              Cada necesidad lleva SU observación inline, que se limpia al
+              desmarcar (`edan_page11.dart:76-82`).
+            -->
             <template v-else-if="currentKey === 'necesidades'">
-              <WizardSectionInstruction numero="11" titulo="Necesidades humanitarias" instruccion="Marque las necesidades de ayuda humanitaria que requiere la población afectada." :completada="esCompleta('necesidades')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="necesidades" :icono="ICONO_PASO.necesidades" titulo="Necesidades humanitarias" instruccion="Marque las necesidades humanitarias de la localidad." :completada="esCompleta('necesidades')" />
               <div class="fl-block-titulo">Ayuda humanitaria requerida</div>
               <p class="fl-block-desc">Marque las necesidades de ayuda humanitaria que requiere la población afectada.</p>
-              <div class="fl-checks">
-                <label v-for="n in NECESIDADES_HUMANITARIAS" :key="n.key" class="fl-check" :class="{ active: form.necesidadHumanitaria[n.key] }">
-                  <input type="checkbox" class="hidden-check" :checked="form.necesidadHumanitaria[n.key]" @change="form.necesidadHumanitaria[n.key] = ($event.target as HTMLInputElement).checked" />
+
+              <div
+                v-for="n in NECESIDADES_HUMANITARIAS"
+                :key="n.key"
+                class="hu-card"
+                :class="{ active: form.necesidadHumanitaria[n.key] }"
+              >
+                <label class="fl-check-row">
+                  <input
+                    type="checkbox"
+                    class="hidden-check"
+                    :checked="form.necesidadHumanitaria[n.key]"
+                    @change="aplicarToggleHumanitario(form.necesidadHumanitaria, n.key, n.obs, ($event.target as HTMLInputElement).checked)"
+                  />
                   <span class="fl-check-indicator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
                   <span class="fl-check-icon" v-html="n.icon"></span>
                   <span class="fl-check-label">{{ n.label }}</span>
                 </label>
-              </div>
-              <div class="fl-divider"></div>
-              <div class="fl-section-title">Observaciones por necesidad:</div>
-              <div class="fl-grid fl-grid-2">
-                <div v-for="n in NECESIDADES_HUMANITARIAS" :key="n.key" class="fl-field">
-                  <label class="fl-label">{{ n.label }}</label>
-                  <textarea v-model="form.necesidadHumanitaria[n.obs]" class="input" rows="2"></textarea>
+                <div v-if="form.necesidadHumanitaria[n.key]" class="fl-expand">
+                  <label class="hu-obs-titulo">Observaciones</label>
+                  <textarea v-model="form.necesidadHumanitaria[n.obs]" class="input" rows="2" :placeholder="HINT_HU[n.key]"></textarea>
                 </div>
               </div>
             </template>
 
             <!-- ═══════════ 13 RESPONSABLE ═══════════ -->
             <template v-else-if="currentKey === 'responsable'">
-              <WizardSectionInstruction numero="13" titulo="Responsable del formulario" instruccion="Datos de la persona responsable que registra la información." :completada="esCompleta('responsable')" estado-etiqueta="Completada" />
+              <WizardSectionInstruction pagina="responsable" :icono="ICONO_PASO.responsable" titulo="Responsable del formulario" instruccion="Datos del responsable. Se completan automáticamente con los datos del usuario." :completada="esCompleta('responsable')" />
               <div class="resp-card">
-                <div class="resp-head">
-                  <span class="resp-icon" v-html="ICONOS.user"></span>
-                  <div>
-                    <div class="resp-nombre">{{ auth.nombre || '—' }}</div>
-                    <div class="resp-cargo">{{ auth.cargo || auth.rol || '' }}</div>
-                  </div>
-                </div>
+                <div class="resp-titulo">Datos del usuario registrado</div>
                 <div class="resp-rows">
-                  <div v-for="fila in responsableFilas" :key="fila.label" class="resp-row">
+                  <!-- Como en la app: las filas vacías NO se pintan (`edan_page13.dart:28`). -->
+                  <div v-for="fila in responsableFilas.filter((f: any) => String(f.value || '').trim())" :key="fila.label" class="resp-row">
                     <span class="resp-label">{{ fila.label }}</span>
-                    <span class="resp-value">{{ fila.value || '—' }}</span>
+                    <span class="resp-value">{{ fila.value }}</span>
                   </div>
                 </div>
               </div>
-              <EdanAviso texto="Los datos del responsable se toman del usuario autenticado y se guardan junto al envío." />
+              <p class="resp-nota">La información del responsable se completa automáticamente con los datos del usuario que registra el formulario.</p>
             </template>
 
             <!-- ═══════════ RESUMEN ═══════════ -->
             <template v-else-if="esResumen">
+              <!--
+                Flutter pinta la tarjeta de instrucción en TODAS las páginas
+                menos en `intro` (`edan_form_wizard.dart:1382`), así que el
+                resumen también lleva su botón `Ayuda` (3 consejos,
+                `edan_form_wizard.dart:543-548`). Sin esto, esa guía era
+                inalcanzable en la web.
+              -->
+              <WizardSectionInstruction
+                pagina="resumen"
+                :icono="ICONO_PASO.resumen"
+                titulo="Resumen y envío"
+                instruccion="Revise el resumen de la información. Solo aquí puede enviar el formulario a &quot;Enviado UGR&quot;."
+                :completada="formularioCompleto"
+              />
               <div class="resumen-titulo-block">
-                <h2 class="resumen-titulo">Resumen y envío</h2>
-                <p class="resumen-sub">Revise la información antes de enviar el formulario.</p>
+                <h2 class="resumen-titulo">Vista previa de la evaluación</h2>
+                <p class="resumen-sub">Solo lectura. Revise la información antes de enviar; puede volver a las secciones para modificar.</p>
               </div>
               <div v-for="sec in resumenSections" :key="sec.id" class="resumen-card" :style="{ borderLeftColor: sec.color }">
                 <button type="button" class="resumen-head" @click="toggleResumen(sec.id)">
@@ -448,9 +724,10 @@
                 </button>
                 <div v-if="resumenAbiertas.includes(sec.id)" class="resumen-body">
                   <div v-for="(l, li) in sec.lineas" :key="li" class="resumen-linea" v-html="l"></div>
-                  <div v-if="!sec.lineas.length" class="resumen-vacio">Sin datos registrados.</div>
+                  <div v-if="!sec.lineas.length" class="resumen-vacio">Sección no marcada, actualmente sin datos, solo marque si es necesario.</div>
                 </div>
               </div>
+              <p v-if="formularioCompleto" class="resumen-pie">Al presionar "Enviar", el formulario cambiará a estado "Enviado UGR".</p>
             </template>
 
           </div>
@@ -459,11 +736,59 @@
 
       <div v-else class="wizard-loading"><div class="loading-spinner"></div><span>Cargando formulario...</span></div>
 
-      <div v-if="!loading && !esIntro" class="wizard-nav">
-        <button type="button" class="btn btn-ghost" :disabled="currentStep === 0" @click="anterior">← Anterior</button>
+      <!--
+        La app Flutter muestra la barra también en la intro: allí solo oculta
+        "Anterior" (`showBack` = índice > 0) y deja visible "Siguiente".
+      -->
+      <div v-if="!loading" class="wizard-nav">
+        <button
+          v-if="!esIntro"
+          type="button"
+          class="btn btn-ghost"
+          :disabled="currentStep === 0"
+          @click="anterior"
+        >← Anterior</button>
+        <span v-else class="spacer"></span>
         <span class="spacer"></span>
-        <button v-if="currentKey !== 'resumen'" type="button" class="btn btn-primary" @click="siguiente">Siguiente →</button>
-        <button v-else type="button" class="btn btn-success" :disabled="!formularioCompleto || saving" @click="abrirEnviar">Enviar formulario</button>
+        <!--
+          GATE DE LA APP (`edan_form_wizard.dart:1409-1414`): con bloqueos el
+          boton "Siguiente" se APAGA y su tooltip dice el motivo (el unico
+          mensaje, o 'Faltan datos por completar en esta pagina' si son varios).
+          Anadido propio de la web: el motivo tambien se pinta como linea, porque
+          en pantallas tacticas el tooltip no se ve.
+        -->
+        <button
+          v-if="currentKey !== 'resumen'"
+          type="button"
+          class="btn btn-primary"
+          :class="{ 'is-blocked': bloqueosPasoActual.length > 0 }"
+          :disabled="bloqueosPasoActual.length > 0 || saving"
+          :title="tooltipSiguiente || ''"
+          @click="siguiente"
+        >Siguiente →</button>
+        <button
+          v-else
+          type="button"
+          class="btn btn-success"
+          :disabled="!formularioCompleto || saving"
+          :title="formularioCompleto ? '' : TEXTOS.faltanSecciones"
+          @click="abrirEnviar"
+        >Enviar formulario</button>
+      </div>
+
+      <p v-if="!loading && bloqueosPasoActual.length" class="nav-bloqueo">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" /></svg>
+        <span>{{ bloqueosPasoActual[0] }}<template v-if="bloqueosPasoActual.length > 1"> · faltan {{ bloqueosPasoActual.length - 1 }} dato(s) más en esta página</template></span>
+      </p>
+
+      <!-- Aviso de incoherencia (ambar, NO bloqueante) + motivo de devolucion -->
+      <p v-if="!loading && avisoPaso" class="nav-aviso">{{ avisoPaso }}</p>
+      <div v-if="!loading && motivoDevolucion" class="motivo-devolucion">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6M9 9l6 6" /></svg>
+        <span><strong>Motivo de la devolución:</strong> {{ motivoDevolucion }}</span>
+      </div>
+      <div v-if="!loading && !puedeEditar" class="solo-lectura">
+        {{ TEXTOS.soloLectura }}
       </div>
     </div>
 
@@ -478,8 +803,8 @@
     >
       <!-- salud -->
       <template v-if="editor.tipo === 'salud'">
-        <div class="fl-field"><label class="fl-label required">Localidad</label><input v-model="editor.item.comunidad" type="text" class="input" placeholder="Ej: Las Lomas" /></div>
-        <div class="fl-field"><label class="fl-label required">Nombre del establecimiento</label><input v-model="editor.item.nombreEstablecimiento" type="text" class="input" /></div>
+        <div class="fl-field"><label class="fl-label">Localidad</label><input v-model="editor.item.comunidad" type="text" class="input" placeholder="Ej: Las Lomas" /></div>
+        <div class="fl-field"><label class="fl-label">Nombre del establecimiento</label><input v-model="editor.item.nombreEstablecimiento" type="text" class="input" /></div>
         <div class="fl-field"><label class="fl-label">Nivel de atención</label><WizardRadioGroup v-model="editor.item.nivelAtencion" :name="'nivel-' + editor.item.id_seccion" :options="NIVELES" /></div>
         <div class="fl-field">
           <label class="fl-label">Nivel de daño en la infraestructura</label>
@@ -493,10 +818,10 @@
         </label>
         <template v-if="editor.item.personal">
           <div class="fl-grid fl-grid-2">
-            <div class="fl-field"><label class="fl-label">N° Médicos afectados</label><input v-model.number="editor.item.medicosAfectados" type="number" min="0" class="input" /></div>
-            <div class="fl-field"><label class="fl-label">N° Enfermeras afectadas</label><input v-model.number="editor.item.enfermerasAfectados" type="number" min="0" class="input" /></div>
+            <div class="fl-field"><label class="fl-label">N° Médicos afectados</label><input :value="editor.item.medicosAfectados || ''" type="text" inputmode="numeric" class="input" @input="onEnteroInput(editor.item, 'medicosAfectados', $event)" /></div>
+            <div class="fl-field"><label class="fl-label">N° Enfermeras afectadas</label><input :value="editor.item.enfermerasAfectados || ''" type="text" inputmode="numeric" class="input" @input="onEnteroInput(editor.item, 'enfermerasAfectados', $event)" /></div>
           </div>
-          <div class="fl-field"><label class="fl-label">N° Otros afectados</label><input v-model.number="editor.item.otrosAfectados" type="number" min="0" class="input" /></div>
+          <div class="fl-field"><label class="fl-label">N° Otros afectados</label><input :value="editor.item.otrosAfectados || ''" type="text" inputmode="numeric" class="input" @input="onEnteroInput(editor.item, 'otrosAfectados', $event)" /></div>
         </template>
       </template>
 
@@ -548,16 +873,7 @@
         <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="editor.item.observaciones" class="input" rows="2"></textarea></div>
       </template>
 
-      <!-- vivienda -->
-      <template v-else-if="editor.tipo === 'vivienda'">
-        <div class="fl-field"><label class="fl-label required">Comunidad</label><input v-model="editor.item.comunidad" type="text" class="input" placeholder="Ej: Las Lomas" /></div>
-        <div class="fl-grid fl-grid-2">
-          <div class="fl-field"><label class="fl-label">Viviendas con daño parcial</label><input v-model.number="editor.item.danoParcial" type="number" min="0" class="input" /></div>
-          <div class="fl-field"><label class="fl-label">Viviendas con daño total</label><input v-model.number="editor.item.danoTotal" type="number" min="0" class="input" /></div>
-        </div>
-        <div class="fl-field"><label class="fl-label">Necesidades inmediatas</label><textarea v-model="editor.item.necesidadesInmediatas" class="input" rows="2"></textarea></div>
-        <div class="fl-field"><label class="fl-label">Observaciones</label><textarea v-model="editor.item.observaciones" class="input" rows="2"></textarea></div>
-      </template>
+      <!-- vivienda ya no se edita aquí: pasó al modal de hijas (page08) -->
 
       <!-- cultivo -->
       <template v-else-if="editor.tipo === 'agro'">
@@ -603,6 +919,57 @@
       </template>
     </WizardModal>
 
+    <!--
+      ═══ MODAL VIVIENDA HIJA ═══
+      Equivalente web de `EdanViviendaSheet` (bottom sheet de la app): tipo de
+      daño SIN preselección al crear, coordenadas manuales (la app usa GPS en
+      móvil y campos manuales en escritorio; la web es escritorio) y foto
+      obligatoria. Los textos de validación son literales:
+      'Completá latitud y longitud válidas.' y 'Completá: <faltantes>.'
+    -->
+    <WizardModal
+      :visible="vivEditor.open"
+      titulo="Vivienda"
+      submit-label="Guardar"
+      @close="cerrarVivienda"
+      @submit="guardarVivienda"
+    >
+      <template v-if="vivEditor.item">
+        <div class="fl-field">
+          <label class="fl-label required">Tipo de daño</label>
+          <WizardRadioGroup
+            :model-value="vivEditor.item.tipoDano"
+            name="viv-tipo-dano"
+            direction="col"
+            :options="OPCIONES_TIPO_VIVIENDA"
+            @update:model-value="vivEditor.item.tipoDano = $event"
+          />
+        </div>
+        <div class="fl-grid fl-grid-2">
+          <div class="fl-field">
+            <label class="fl-label required">Latitud</label>
+            <input v-model="vivEditor.item.coordenadaLat" type="number" step="any" class="input" placeholder="-16.500000" />
+          </div>
+          <div class="fl-field">
+            <label class="fl-label required">Longitud</label>
+            <input v-model="vivEditor.item.coordenadaLon" type="number" step="any" class="input" placeholder="-68.120000" />
+          </div>
+        </div>
+        <p class="viv-hint-coords">Rango: latitud −90 a 90 · longitud −180 a 180</p>
+        <WizardFotoItem
+          :path="vivEditor.item.fotografia"
+          :lat="vivEditor.item.coordenadaLat"
+          :lon="vivEditor.item.coordenadaLon"
+          seccion="Vivienda"
+          :id-edan-localidad="form.id_edan_localidad"
+          @update:path="vivEditor.item.fotografia = $event"
+          @update:lat="vivEditor.item.coordenadaLat = $event"
+          @update:lon="vivEditor.item.coordenadaLon = $event"
+        />
+        <p v-if="vivEditor.error" class="field-error">{{ vivEditor.error }}</p>
+      </template>
+    </WizardModal>
+
     <!-- ═══════════ MODAL CONFIRMACIÓN ═══════════ -->
     <div v-if="confirm.open" class="modal-overlay" @click.self="confirm.open = false">
       <div class="modal-card">
@@ -637,15 +1004,48 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
 import { useReportesStore } from '../stores/reportes'
-import { edanV2Service } from '../api/edanV2'
+import { censoService, type UnidadCenso } from '../api/censo'
+import { edanFormulariosService, detalleError } from '../api/edanFormularios'
+import { API_HOST } from '../api/config'
 import {
-  construirDocumento,
-  parseDocumento,
+  construirPayloadV2,
+  parsearCompleto,
+  sanearPor400,
+  type FilaConocida
+} from '../utils/edanPayloadV2'
+import {
+  bloqueosPaso,
+  seccionCompleta,
+  tooltipBloqueo,
+  avisoCoherencia,
+  puedeEnviar,
+  limpiarSeccionesDeGrupo,
+  aplicarToggleGrupoEtario,
+  aplicarToggleVulnerable,
+  aplicarToggleServicio,
+  aplicarToggleHumanitario,
+  esGrupoSoloMujeres,
+  resolverPph,
+  calcularFamiliasAfectadas,
+  DEFINICIONES_PAGE02,
+  SERVICIOS_CANONICOS,
+  TEXTOS,
+  ESTADOS_EDITABLES,
+  motivoNoEditable
+} from '../utils/edanWizardRules'
+import {
   generarUUID,
   hoyLocalISO,
   nuevaSeccion,
   seccionTieneDatos
 } from '../utils/edanDocumento'
+import {
+  optimizarFoto,
+  sha256Blob,
+  obtenerFotoPendiente,
+  descartarFotoPendiente,
+  esFotoPendiente
+} from '../utils/fotoV2'
 import WizardStepIndicator from '../components/wizard/WizardStepIndicator.vue'
 import WizardSectionInstruction from '../components/wizard/WizardSectionInstruction.vue'
 import WizardSectionHeader from '../components/wizard/WizardSectionHeader.vue'
@@ -653,6 +1053,15 @@ import WizardRadioGroup from '../components/wizard/WizardRadioGroup.vue'
 import WizardModal from '../components/wizard/WizardModal.vue'
 import WizardFotoItem from '../components/wizard/WizardFotoItem.vue'
 import EdanAviso from '../components/wizard/EdanAviso.vue'
+import CatalogoAviso from '../components/wizard/CatalogoAviso.vue'
+import {
+  cargarFrecuenciaEventos,
+  guardarFrecuenciaEventos,
+  eventosFrecuentes as topFrecuentes,
+  type FrecuenciaEventos
+} from '../utils/eventoFrecuencia'
+import { mensajeError } from '../utils/solicitudes'
+import { getCensoMunicipio } from '../utils/censoMunicipioCache'
 
 /* ══════════════ ESTADO BASE ══════════════ */
 
@@ -665,8 +1074,13 @@ const route = useRoute()
 const isEditing = computed(() => !!route.query.editar)
 const today = hoyLocalISO()
 const hours12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']
-const hour12 = ref('08')
-const ampm = ref('AM')
+/*
+ * La app arranca SIN hora y SIN AM/PM, y solo escribe `hora_evento` cuando el
+ * usuario eligió ambos (`edan_page01.dart:544-557`). Con defaults '08'/'AM' el
+ * bloqueo "Página 1: indique la hora…" no podría existir nunca.
+ */
+const hour12 = ref('')
+const ampm = ref('')
 
 const loading = ref(true)
 const currentStep = ref(0)
@@ -674,6 +1088,32 @@ const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 const lastSaveTime = ref<Date | null>(null)
 const saving = ref(false)
 const errorMsg = ref('')
+
+/* ══════════════ ESTADO DE LA MIGRACIÓN V2 (uuid) ══════════════ */
+
+/** Identidad V2 de la localidad: la genera el cliente antes de crear. */
+const uuidLocalidad = ref<string>(generarUUID())
+/**
+ * Estado real en el servidor. `puedeEditar` = dueño + borrador(1)/rechazado(4),
+ * la regla de la app (`edan_form_wizard.dart:1415-1422`).
+ */
+const estadoServidor = ref<number>(1)
+const esDueno = ref(true)
+/** `id_usuario` del documento (dueño real según el server) para el mensaje de bloqueo. */
+const duenoId = ref<number | null>(null)
+/** Motivo de devolución (`observacion_estado`), solo legible. */
+const motivoDevolucion = ref('')
+/** Filas que existen en el servidor: base para encolar DELETE. */
+let filasServidor: FilaConocida[] = []
+/** Borrar: hay que decirlo al server porque `/completo` no borra. */
+const pendientesEliminar: FilaConocida[] = []
+/* Fotos pendientes: el binario vive en el registro de `fotoV2` y la fila guarda
+   el token `pend:<uuid_fotografia>`. Se materializan aquí, DESPUÉS de confirmar
+   el documento (la app solo sube fotos cuya fila dueña está confirmada). */
+/** uuid_registro → uuid_fotografia ya subido (para el DELETE al quitar). */
+const fotosConocidas = new Map<string, string>()
+
+const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
 
 const confirm = reactive<{ open: boolean; titulo: string; mensaje: string; accion: 'enviar' | 'salir' | 'eliminar' | null; tipo: string; index: number }>({
   open: false,
@@ -732,14 +1172,75 @@ const IMPACTOS = [
 ]
 
 const PRIMERA_RESPUESTA = [
-  { key: 'busqueda', label: 'Búsqueda y rescate', icon: S('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>') },
-  { key: 'salvamento', label: 'Salvamento', icon: ICONOS.necesidades },
-  { key: 'evacuacion', label: 'Evacuación', icon: S('<path d="M9 20H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><polyline points="9 20 9 12 15 12 15 20"/><line x1="12" y1="4" x2="12" y2="12"/>') }
+  /* Colores e iconos por ítem, como `_checkPrimeraRespuesta` de la app
+     (edan_page03.dart:177-197): cada casilla tiene SU color y SU icono. */
+  {
+    key: 'busqueda',
+    label: 'Búsqueda y rescate',
+    color: '#2563EB',
+    icon: S('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>')
+  },
+  {
+    key: 'salvamento',
+    label: 'Salvamento',
+    color: '#059669',
+    icon: S('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v6M9 11h6"/>')
+  },
+  {
+    key: 'evacuacion',
+    label: 'Evacuación',
+    color: '#EA580C',
+    icon: S('<circle cx="15" cy="4" r="2"/><path d="m13.5 8-2.5 3 3 2 1 7"/><path d="m11 11-4 2-1 5"/><path d="M14 13h4"/>')
+  }
 ]
+
+/**
+ * Campos numéricos de un grupo etario (page03, parte 1). En la app cada label
+ * lleva SU icono (16) y SU color (`_camposGrupo`, `edan_page03.dart:322-338`):
+ * heridos azul, fallecidos rojo, desaparecidos violeta; `Observaciones` usa el
+ * color por defecto `#334155` y va sin icono (`_campoTitulo`, `:426`).
+ */
+const CAMPOS_GRUPO_ETARIO = [
+  {
+    key: 'heridos',
+    label: 'N° Heridos',
+    hint: 'Ej: 18',
+    color: '#2563EB',
+    icon: S('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M12 11v5M9.5 13.5h5"/>')
+  },
+  {
+    key: 'fallecidos',
+    label: 'N° Fallecidos',
+    hint: 'Ej: 6',
+    color: '#C0392B',
+    icon: S('<circle cx="10" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h2.5"/><path d="m16 16 5 5M21 16l-5 5"/>')
+  },
+  {
+    key: 'desaparecidos',
+    label: 'N° Desaparecidos',
+    hint: 'Ej: 2',
+    color: '#8B5CF6',
+    icon: S('<circle cx="10" cy="7" r="4"/><path d="M4 21v-2a4 4 0 0 1 4-4h2"/><circle cx="17.5" cy="17.5" r="2.5"/><path d="m20 20 1.5 1.5"/>')
+  }
+] as const
+
+/* Hints textuales de page11, copiados de `edan_page11.dart` (cada checkbox
+   despliega SU observación con este placeholder). */
+const HINT_HU: Record<string, string> = {
+  alimentos: 'Ej: víveres, agua potable',
+  refugioVivienda: 'Ej: carpas, techo provisional',
+  ropaCama: 'Ej: colchones, frazadas',
+  articulosHigiene: 'Ej: jabón, papel, pasta dental',
+  articulosCocina: 'Ej: ollas, vajilla, garrafa',
+  prendasVestir: 'Ej: ropa por talla y edad',
+  herramientas: 'Ej: palas, picos, carretillas',
+  almacenamientoAgua: 'Ej: tanques, bidones',
+  banos: 'Ej: baños portátiles, letrinas'
+}
 
 const NECESIDADES_HUMANITARIAS = [
   { key: 'alimentos', label: 'Alimentos', obs: 'obsAlimentos', icon: S('<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>') },
-  { key: 'refugioVivienda', label: 'Refugio y vivienda', obs: 'obsRefugioVivienda', icon: ICONOS.vivienda },
+  { key: 'refugioVivienda', label: 'Refugio / vivienda', obs: 'obsRefugioVivienda', icon: ICONOS.vivienda },
   { key: 'ropaCama', label: 'Ropa de cama', obs: 'obsRopaCama', icon: S('<path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5H2Z"/><path d="M2 13h20v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/><path d="M7 6v3M12 6v3M17 6v3"/>') },
   { key: 'articulosHigiene', label: 'Artículos de higiene', obs: 'obsArticulosHigiene', icon: S('<path d="M5 2h14v2H5z"/><path d="M6 6l1 15a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-15"/><path d="M9 11h6M10 16h4"/>') },
   { key: 'articulosCocina', label: 'Artículos de cocina', obs: 'obsArticulosCocina', icon: S('<path d="M10 3v10a4 4 0 0 1-8 0V3"/><path d="M6 3v7"/><path d="M14 3v14c0 2 2 4 4 4s4-2 4-4V3"/>') },
@@ -776,7 +1277,8 @@ const tiposEstructuraOptions = computed(() => [
   { label: 'Otros', value: 'Otros' }
 ])
 
-const SERVICIOS_DEF = ['energia_electrica', 'agua_potable', 'alcantarillado', 'gas_domiciliario', 'telecomunicaciones']
+/* La lista canónica de servicios vive en edanWizardRules (SERVICIOS_CANONICOS),
+   que es la que respeta el orden y la re-siembra de la app. */
 const SERVICIOS_INFO: Record<string, { etiqueta: string; icon: string }> = {
   energia_electrica: { etiqueta: 'Energía eléctrica', icon: S('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>') },
   agua_potable: { etiqueta: 'Agua potable', icon: S('<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>') },
@@ -788,15 +1290,38 @@ const SERVICIOS_INFO: Record<string, { etiqueta: string; icon: string }> = {
 /* ══════════════ FORM ══════════════ */
 
 const form = reactive<any>({
+  /* Identidad V2: `uuid_edan_localidad` la genera el cliente ANTES de crear
+     (igual que la app). `id_local` queda solo como legado de lectura. */
+  uuid_edan_localidad: uuidLocalidad.value,
   id_local: generarUUID(),
   id_edan_localidad: null,
   id_edan_localidad_estado: 1,
   id_usuario: auth.userId,
   id_tipo_evento: 0,
+  /*
+   * Nombre legible del evento elegido. Es LOCAL (el payload manda
+   * `id_tipo_evento`): sirve para el grupo "MÁS FRECUENTES" y para los
+   * borradores reabiertos cuyo id ya no está en el catálogo, igual que
+   * `tipoEventoNombre` en la app (`edan_page01.dart:1042`).
+   */
+  tipo_evento_nombre: '',
   idTipoLocalidad: 0,
   tipo_localidad: '',
-  fecha_evento: today,
+  /* La app arranca sin fecha y la exige en el bloqueo de página 1. */
+  fecha_evento: '',
   fecha_llenado: today,
+  /*
+   * Ámbito y censo del lugar: son SOLO control local (en la app están en
+   * `EdanLocalidad` como transitorios y NUNCA viajan al payload).
+   */
+  ambitoLugar: 'rural',
+  viviendasCenso: 0,
+  poblacionCenso: 0,
+  hogaresCenso: 0,
+  personasPorHogarCenso: null as number | null,
+  codigoIneCenso: null as string | null,
+  pphMunicipioCenso: null as number | null,
+  pphMunicipioNombre: null as string | null,
   localidad: {
     nombre: '',
     impactos: {
@@ -852,7 +1377,7 @@ function crearItem(tipo: string): any {
     case 'unidad':
       return { ...base, nombreEstablecimiento: '', comunidad: form.localidad.nombre, suspensionClases: false, perdidaMaterial: false, funcionaAlbergue: false, estudiantes: 0, profesores: 0, administrativos: 0 }
     case 'vivienda':
-      return { ...base, comunidad: form.localidad.nombre, danoParcial: 0, danoTotal: 0, necesidadesInmediatas: '' }
+      return { ...base, comunidad: form.localidad.nombre, danoParcial: 0, danoTotal: 0, necesidadesInmediatas: '', viviendas: [] as any[] }
     case 'agro':
       return { ...base, idCultivo: null, tipoCultivo: '', hectareasAfectadas: 0, hectareasPerdidas: 0, necesidadesInmediatas: '' }
     case 'pecuario':
@@ -868,8 +1393,16 @@ const totalFallecidos = computed(() => form.impactoPoblacion.reduce((sum: number
 const totalHeridos = computed(() => form.impactoPoblacion.reduce((sum: number, g: any) => sum + (g.heridos || 0), 0))
 const totalDesaparecidos = computed(() => form.impactoPoblacion.reduce((sum: number, g: any) => sum + (g.desaparecidos || 0), 0))
 
+/*
+ * Como en la app: solo con hora Y AM/PM elegidos se produce `hora_evento`
+ * (`edan_page01.dart:544-557`). Mientras falte alguno, el bloqueo
+ * 'Página 1: indique la hora de ocurrencia (hora y AM/PM)' sigue activo.
+ */
+const horaValida = computed(() => !!hour12.value && !!ampm.value)
+
 const horaEvento = computed(() => {
-  let h = parseInt(hour12.value)
+  if (!horaValida.value) return ''
+  let h = parseInt(hour12.value, 10)
   if (ampm.value === 'PM' && h !== 12) h += 12
   if (ampm.value === 'AM' && h === 12) h = 0
   return `${String(h).padStart(2, '0')}:00`
@@ -891,6 +1424,493 @@ const responsableFilas = computed(() => [
   { label: 'Provincia', value: auth.provinciaNombre || '' },
   { label: 'Municipio', value: auth.municipioNombre || '' }
 ])
+
+/* ══════════════ LUGAR DEL EDAN (ámbito + censo) ══════════════
+ *
+ * Réplica de `edan_page01.dart` (rama feat/ajustes-finales-2026-11-15):
+ *  - Ámbito Urbano/Rural, default RURAL, transitorio (no viaja al payload).
+ *  - Urbana → `censo/manzanos/por-nombre?id_municipio` (clave `poblacion`)
+ *    Rural → `comunidades?id_municipio&limit=500` (clave `personas`)
+ *    La app lee `personas ?? poblacion`; aquí igual, porque los dos listados
+ *    difieren en ese nombre (verificado en vivo el 2026-11-15).
+ *  - Se baja el municipio COMPLETO una vez y la búsqueda es local (tope de
+ *    pintado 50, `_kMaxItemsLista`).
+ *  - Elegir un lugar guarda su censo; editar el texto lo limpia.
+ *  - "Otro" no abre diálogo: el texto del campo es el nombre final.
+ */
+
+/** Tope SOLO de lo que se pinta (no de búsqueda) — `_kMaxItemsLista` de la app. */
+const MAX_LUGARES_PINTADOS = 50
+
+const mostrarLugares = ref(false)
+const cargandoLugares = ref(false)
+const lugares = ref<any[]>([])
+const nombreSeleccionado = ref<string | null>(null)
+const mostrarTodosTipos = ref(false)
+/** Motivo visible de un listado de lugares vacío (red / sin municipio). */
+const fallaLugares = ref('')
+const sinMunicipio = ref(false)
+/** Secuencia: invalida respuestas tardías al cambiar de ámbito (mezcla rural/urbano). */
+let cargaLugaresSeq = 0
+
+/** Tipos prioritarios por departamento (mapa literal de `edan_page01.dart:49-59`). */
+const TIPOS_PRIORITARIOS: Record<string, string[]> = {
+  'la paz': ['Ayllu', 'Comunidad', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  oruro: ['Ayllu', 'Comunidad', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  'potosí': ['Ayllu', 'Comunidad', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  cochabamba: ['Comunidad', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  chuquisaca: ['Comunidad', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  tarija: ['Comunidad', 'Capitanía', 'Territorio indígena', 'TIOC/TCO', 'OTB', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  'santa cruz': ['Capitanía', 'Territorio indígena', 'TIOC/TCO', 'Comunidad', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  beni: ['Capitanía', 'Territorio indígena', 'TIOC/TCO', 'Comunidad', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria'],
+  pando: ['Capitanía', 'Territorio indígena', 'TIOC/TCO', 'Comunidad', 'Barrio', 'Zona', 'Distrito', 'Localidad', 'Central agraria']
+}
+
+const tiposLocalidadVisibles = computed(() => {
+  const todos = catalogos.tiposLocalidad
+  if (mostrarTodosTipos.value) return todos
+  const dep = String(auth.departamentoNombre || '').toLowerCase()
+  const prioritarios = TIPOS_PRIORITARIOS[dep]
+  if (!prioritarios) return todos
+  const set = new Set(prioritarios.map((p) => p.toLowerCase()))
+  const filtrados = todos.filter((t) => set.has(String(t.nombre).toLowerCase()))
+  // La app solo aplica el filtro si queda algo (`filtrados.isNotEmpty`).
+  return filtrados.length ? filtrados : todos
+})
+
+/** Búsqueda local, idéntica a la app: minúsculas, `contains`, sin quitar tildes. */
+const lugaresFiltrados = computed(() => {
+  const texto = String(form.localidad.nombre || '').trim().toLowerCase()
+  if (!texto) return lugares.value
+  return lugares.value.filter(
+    (e) => String(e.nombre ?? '').toLowerCase().includes(texto)
+  )
+})
+const lugaresVisibles = computed(() => lugaresFiltrados.value.slice(0, MAX_LUGARES_PINTADOS))
+const totalFiltrados = computed(() => lugaresFiltrados.value.length)
+/** Resumen compacto bajo el campo: solo con selección real del listado. */
+const resumenCensoLugar = computed(() => {
+  if (!nombreSeleccionado.value) return ''
+  const partes: string[] = []
+  if ((form.poblacionCenso || 0) > 0) partes.push(`Población: ${form.poblacionCenso}`)
+  if ((form.hogaresCenso || 0) > 0) partes.push(`Hogares: ${form.hogaresCenso}`)
+  if ((form.personasPorHogarCenso || 0) > 0) partes.push(`Integrantes/hogar: ${form.personasPorHogarCenso}`)
+  return partes.join('  ·  ')
+})
+
+function limpiarCensoLugar() {
+  form.viviendasCenso = 0
+  form.poblacionCenso = 0
+  form.hogaresCenso = 0
+  form.personasPorHogarCenso = null
+  form.codigoIneCenso = null
+}
+
+/**
+ * El municipio de trabajo: el del borrador si viene, si no el del token
+ * (`edan_page01.dart:118-125` usa el token cuando falta).
+ */
+function municipioLugar(): number | null {
+  return Number(form.id_municipio ?? auth.idMunicipio) || null
+}
+
+async function cargarLugares() {
+  const idMun = municipioLugar()
+  if (!idMun) {
+    /*
+     * Sin municipio no hay nada que consultar. La app tampoco puede (toma el
+     * municipio del token, `edan_page01.dart:118-125`), pero aquí eso se DECÍA
+     * con un `return` mudo y el panel quedaba vacío sin explicación.
+     */
+    lugares.value = []
+    fallaLugares.value = ''
+    sinMunicipio.value = true
+    return
+  }
+  sinMunicipio.value = false
+  const seq = ++cargaLugaresSeq
+  const urbano = form.ambitoLugar === 'urbano'
+  cargandoLugares.value = true
+  try {
+    const data: UnidadCenso[] = urbano
+      ? await censoService.manzanosPorMunicipio(idMun)
+      : await censoService.comunidadesPorMunicipio(idMun)
+    if (seq !== cargaLugaresSeq) return
+    lugares.value = [...(data || [])].sort((a, b) =>
+      String(a?.nombre ?? '').localeCompare(String(b?.nombre ?? ''))
+    )
+    fallaLugares.value = ''
+  } catch (e: any) {
+    /*
+     * Sin red: el panel queda con "Sin coincidencias" + Otro, como en la app,
+     * pero ahora con el motivo a la vista (antes se tragaba en silencio).
+     */
+    if (seq === cargaLugaresSeq) {
+      lugares.value = []
+      fallaLugares.value = mensajeError(e)
+    }
+  } finally {
+    if (seq === cargaLugaresSeq) {
+      cargandoLugares.value = false
+      restaurarCensoDesdeCatalogo()
+    }
+  }
+}
+
+/** Por qué el panel de lugares está vacío (texto visible, no consola). */
+const razonLugaresVacios = computed(() => {
+  if (cargandoLugares.value || lugares.value.length) return ''
+  if (sinMunicipio.value)
+    return 'Su usuario no tiene municipio asignado: escriba el nombre del lugar y presione «Otro».'
+  if (fallaLugares.value)
+    return `No se pudo cargar el listado del municipio. ${fallaLugares.value}`
+  return 'El municipio no trae lugares en el censo: escriba el nombre y presione «Otro».'
+})
+
+/**
+ * Al cambiar de ámbito: limpia selección y censo, conserva el TEXTO (queda como
+ * "Otro") y recarga la lista (`_onAmbitoCambiado`).
+ */
+function cambiarAmbito(ambito: 'urbano' | 'rural') {
+  if (form.ambitoLugar === ambito) return
+  form.ambitoLugar = ambito
+  nombreSeleccionado.value = null
+  limpiarCensoLugar()
+  lugares.value = []
+  mostrarLugares.value = true
+  void cargarLugares()
+}
+
+/**
+ * La app abre el listado al tocar el campo (`onTap`, `edan_page01.dart:614`) y
+ * la lista ya viene descargada desde `initState`. Acá, además, si por cualquier
+ * motivo llega vacía se baja en ese momento: el usuario nunca debe ver un panel
+ * sin opciones sin saber por qué.
+ */
+function alEnfocarLugar() {
+  mostrarLugares.value = true
+  if (!lugares.value.length && !cargandoLugares.value) void cargarLugares()
+}
+
+/** Flecha del campo: abre/cierra el panel y, si está vacío, baja el listado. */
+function toggleLugares() {
+  mostrarLugares.value = !mostrarLugares.value
+  if (mostrarLugares.value && !lugares.value.length && !cargandoLugares.value) void cargarLugares()
+}
+
+function seleccionarLugar(item: any) {
+  const nombre = String(item?.nombre ?? '')
+  mostrarLugares.value = false
+  nombreSeleccionado.value = nombre
+  form.localidad.nombre = nombre
+  form.ambitoLugar = form.ambitoLugar === 'urbano' ? 'urbano' : 'rural'
+  form.viviendasCenso = Number(item?.viviendas) || 0
+  // MANZANOS: `poblacion` · COMUNIDADES: `personas` (la app hace lo mismo).
+  form.poblacionCenso = Number(item?.personas ?? item?.poblacion) || 0
+  form.hogaresCenso = Number(item?.hogares) || 0
+  // La app guarda el promedio como ENTERO (`?.toInt()`, edan_page01.dart:849-850):
+  // con 4.4 calcula familias sobre 4, y ese redondeo cambia el número que ve el
+  // usuario. Se trunca igual para no desviarse del cálculo de la app.
+  form.personasPorHogarCenso =
+    item?.personas_por_hogar == null ? null : Math.trunc(Number(item.personas_por_hogar)) || null
+  form.codigoIneCenso = form.ambitoLugar === 'rural' ? (item?.codigo_ine ? String(item.codigo_ine) : null) : null
+
+  // Rural con código INE: refinar el censo con el endpoint específico.
+  if (form.ambitoLugar === 'rural' && form.codigoIneCenso) void refrescarComunidad(form.codigoIneCenso)
+  // Sector sin promedio propio: dejar listo el del municipio para page02.
+  if ((form.personasPorHogarCenso || 0) <= 0) void asegurarPphMunicipio()
+}
+
+/** "Otro" sin diálogo: el texto del campo ES el nombre final. */
+function confirmarOtro() {
+  const texto = String(form.localidad.nombre || '').trim()
+  mostrarLugares.value = false
+  nombreSeleccionado.value = null
+  limpiarCensoLugar()
+  if (texto) form.localidad.nombre = texto
+  void asegurarPphMunicipio()
+}
+
+/** Editar el nombre tras seleccionar un lugar invalida el censo de ese lugar. */
+function onNombreEditado() {  mostrarLugares.value = true
+  const v = String(form.localidad.nombre || '')
+  if (nombreSeleccionado.value !== null && v !== nombreSeleccionado.value) {
+    nombreSeleccionado.value = null
+    limpiarCensoLugar()
+  }
+}
+
+async function refrescarComunidad(codigoIne: string) {
+  try {
+    const data: any = await censoService.poblacionComunidad(codigoIne)
+    if (!data) return
+    if (data.viviendas != null) form.viviendasCenso = Number(data.viviendas) || 0
+    if (data.poblacion != null) form.poblacionCenso = Number(data.poblacion) || 0
+    if (data.hogares != null) form.hogaresCenso = Number(data.hogares) || 0
+    // Entero, como `(data['personas_por_hogar'] as num?)?.toInt()` de la app.
+    if (data.personas_por_hogar != null) {
+      form.personasPorHogarCenso = Math.trunc(Number(data.personas_por_hogar)) || null
+    }
+  } catch { /* silencioso, como la app */ }
+}
+
+/**
+ * Promedio de personas por hogar del MUNICIPIO (respaldo de page02).
+ * Antes llamaba directo a la red sin caché, así que al recargar se perdía el
+ * promedio real y el cálculo caía al nacional (5). Ahora usa la misma cascada
+ * de la app: RAM → localStorage → API (`getCensoMunicipio`).
+ */
+async function asegurarPphMunicipio() {
+  const idMun = municipioLugar()
+  if (!idMun) return
+  if ((form.pphMunicipioCenso || 0) > 0) return
+  const m = await getCensoMunicipio(idMun)
+  if (!m) return
+  // Entero, como `(m['personas_por_hogar'] as num?)?.toInt()` (edan_page02.dart:86).
+  form.pphMunicipioCenso = m.personas_por_hogar != null ? Math.trunc(m.personas_por_hogar) : null
+  form.pphMunicipioNombre = m.nombre
+}
+
+/**
+ * Reabriendo un borrador el censo es transitorio y se perdió: se restaura por
+ * igualdad exacta de nombre contra la lista ya cargada (`_restaurarCensoDesdeCatalogo`).
+ */
+function restaurarCensoDesdeCatalogo() {
+  const nombre = String(form.localidad.nombre || '').trim()
+  if (!nombre || nombreSeleccionado.value !== null) return
+  const yaTieneCenso =
+    (form.viviendasCenso || 0) > 0 || (form.poblacionCenso || 0) > 0 ||
+    (form.hogaresCenso || 0) > 0 || (form.personasPorHogarCenso || 0) > 0
+  if (yaTieneCenso) return
+  const n = nombre.toLowerCase()
+  const hit = lugares.value.find((e) => String(e?.nombre ?? '').trim().toLowerCase() === n)
+  if (hit) seleccionarLugar(hit)
+}
+
+/**
+ * Inferencia de ámbito al reabrir (`_inferirAmbitoDesdeNombreGuardado`):
+ * urbano solo si el nombre está en manzanos y NO en comunidades. Sin catálogo
+ * local (aquí, sin lista cargada) no se toca nada → default rural.
+ */
+async function inferirAmbitoDesdeNombre() {
+  const nombre = String(form.localidad.nombre || '').trim().toLowerCase()
+  const idMun = municipioLugar()
+  if (!nombre || !idMun) return
+  try {
+    const manz = await censoService.manzanosPorMunicipio(idMun)
+    const esManzana = (manz || []).some((e) => String(e?.nombre ?? '').trim().toLowerCase() === nombre)
+    if (!esManzana) return
+    const com = await censoService.comunidadesPorMunicipio(idMun)
+    const esComunidad = (com || []).some((e) => String(e?.nombre ?? '').trim().toLowerCase() === nombre)
+    if (esComunidad) return // ambiguo: queda el default rural
+    form.ambitoLugar = 'urbano'
+    lugares.value = [...(manz || [])].sort((a, b) =>
+      String(a?.nombre ?? '').localeCompare(String(b?.nombre ?? ''))
+    )
+  } catch { /* silencioso */ }
+}
+
+/* ══════════════ EVENTO EXTREMO (recurrencia por usuario) ══════════════
+ *
+ * La app guarda la recurrencia en SharedPreferences por usuario
+ * (`_claveFrecuencia`, edan_page01.dart:882-915) y la recarga al entrar a la
+ * página (`_cargarFrecuenciaEventos`, línea 157). Acá vive en localStorage,
+ * clave `edan:evento_frecuencia:<userId>`, así que "MÁS FRECUENTES" sobrevive
+ * a recargar la pestaña.
+ */
+const freqEventos = ref<FrecuenciaEventos>({})
+
+/** `_cargarFrecuenciaEventos()` de la app. */
+function cargarFrecuencia() {
+  freqEventos.value = cargarFrecuenciaEventos(auth.userId)
+}
+
+const eventosAlfabetico = computed(() =>
+  [...catalogos.tiposEvento].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)))
+)
+/** Top 5 por cantidad con desempate alfabético (`edan_page01.dart:993-1001`). */
+const eventosTop = computed(() => topFrecuentes(eventosAlfabetico.value, freqEventos.value))
+const eventosOtros = computed(() => {
+  if (!eventosTop.value.length) return []
+  const top = new Set(eventosTop.value.map((e) => e.id_tipo_evento))
+  return eventosAlfabetico.value.filter((e) => !top.has(e.id_tipo_evento))
+})
+
+/**
+ * Valor huérfano: un borrador reabierto puede traer un `id_tipo_evento` que ya
+ * no está en el catálogo. La app agrega el item para que el dropdown no
+ * explote (`edan_page01.dart:1017-1022`); acá se pinta como option aparte.
+ */
+const eventoHuerfano = computed(() => {
+  const id = Number(form.id_tipo_evento)
+  if (!id) return null
+  if (catalogos.tiposEvento.some((e) => e.id_tipo_evento === id)) return null
+  return { id, nombre: form.tipo_evento_nombre || `Evento #${id}` }
+})
+
+function onEventoChange(e: Event) {
+  const id = Number((e.target as HTMLSelectElement).value)
+  if (!id) return
+  const hit = catalogos.tiposEvento.find((x) => x.id_tipo_evento === id)
+  if (!hit) return
+  form.id_tipo_evento = id
+  form.tipo_evento_nombre = hit.nombre
+  // Recurrencia local: esta elección sube al grupo "Más frecuentes"
+  // (edan_page01.dart:1036-1040).
+  freqEventos.value[id] = (freqEventos.value[id] || 0) + 1
+  guardarFrecuenciaEventos(auth.userId, freqEventos.value)
+}
+
+/** Rango mínimo de fecha: 2 años hacia atrás (`firstDate = now.year - 2`). */
+const fechaMin = computed(() => {
+  const d = new Date()
+  d.setFullYear(d.getFullYear() - 2)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+})
+
+/* ══════════════ PAGE02: aviso de censo y familias automáticas ══════════════
+ *
+ * Réplica de `edan_page02.dart`:
+ *  - `superaCenso = censo>0 && poblacion>censo` → rojo **no bloqueante**
+ *    ('La cantidad es mayor a la registrada en el censo 2024 (N)').
+ *  - Familias afectadas = ⌈población ÷ pph⌉, con pph sector > municipio > 5.
+ *  - Solo un valor DISTINTO del calculado pasa a manual (el mismo número
+ *    reescrito no desactiva el automático).
+ */
+
+const defAbiertas = ref(false)
+const familiasManual = ref(false)
+const textoFuentePph = ref('')
+let ultimoAutoFamilias = ''
+
+const pphActual = computed(() =>
+  resolverPph(
+    form.personasPorHogarCenso,
+    form.pphMunicipioCenso,
+    form.localidad?.nombre || '',
+    form.ambitoLugar === 'urbano' ? 'urbano' : 'rural',
+    form.pphMunicipioNombre
+  )
+)
+
+const superaCenso = computed(
+  () => (form.poblacionCenso || 0) > 0 && Number(form.totalPoblacionAfectada) > Number(form.poblacionCenso)
+)
+const avisoSuperaCenso = computed(
+  () => `La cantidad es mayor a la registrada en el censo 2024 (${form.poblacionCenso})`
+)
+
+/**
+ * `FilteringTextInputFormatter.digitsOnly` de los tres campos de page02
+ * (`edan_page02.dart:186,197,222`): el formateador de la app **elimina** el
+ * carácter no dígito, así que "1.5" termina siendo 15. Se replica igual.
+ */
+function soloDigitos(v: string): string {
+  return String(v ?? '').replace(/\D/g, '')
+}
+
+/**
+ * Entrada numérica entera para cualquier campo (page02 y page03): limpia el
+ * input y escribe en el modelo, igual que `digitsOnly` + `int.tryParse` de la
+ * app (`edan_page02.dart:186,197,222`; `edan_page03.dart:416,324`).
+ */
+function onEnteroInput(destino: Record<string, any>, clave: string, e: Event) {
+  const input = e.target as HTMLInputElement
+  const limpio = soloDigitos(input.value)
+  if (limpio !== input.value) input.value = limpio
+  destino[clave] = Number(limpio) || 0
+}
+
+function autosugerirFamilias(poblacion: number) {
+  if (familiasManual.value) return
+  const { pph, texto } = pphActual.value
+  const auto = calcularFamiliasAfectadas(poblacion, pph)
+  ultimoAutoFamilias = auto ? String(auto) : ''
+  textoFuentePph.value = poblacion > 0 ? texto : ''
+  /*
+   * `texto = poblacion <= 0 ? '' : …` y luego se escribe en el campo
+   * (`edan_page02.dart:141-145`), o sea: borrar la población LIMPIA las
+   * familias calculadas. Acá se hacía `if (poblacion > 0)` y el valor viejo
+   * se quedaba pegado.
+   */
+  form.totalFamiliasAfectadas = auto
+}
+
+function onPoblacionInput(e: Event) {
+  const input = e.target as HTMLInputElement
+  const limpio = soloDigitos(input.value)
+  if (limpio !== input.value) input.value = limpio
+  const v = Number(limpio) || 0
+  form.totalPoblacionAfectada = v
+  autosugerirFamilias(v)
+}
+
+function onFamiliasInput(e: Event) {
+  const input = e.target as HTMLInputElement
+  const limpio = soloDigitos(input.value)
+  if (limpio !== input.value) input.value = limpio
+  form.totalFamiliasAfectadas = Number(limpio) || 0
+  // "manual" solo si el número difiere del último cálculo automático.
+  familiasManual.value = limpio.trim() !== '' && limpio.trim() !== ultimoAutoFamilias
+  if (familiasManual.value) textoFuentePph.value = ''
+}
+
+/** Familias damnificadas: mismo control de entrada, sin autocálculo. */
+function onDamnificadasInput(e: Event) {
+  const input = e.target as HTMLInputElement
+  const limpio = soloDigitos(input.value)
+  if (limpio !== input.value) input.value = limpio
+  form.totalFamiliasDamnificadas = Number(limpio) || 0
+}
+
+/**
+ * Al entrar en page02 (`_asegurarYAutocalcular`, `edan_page02.dart:74-97`):
+ *  - traer el promedio del municipio si el sector no trajo el suyo;
+ *  - autocalcular **solo si el campo está vacío**: en un borrador reabierto con
+ *    familias ya guardadas la app NO lo pisa (`:92 _familiasAfectadas.text.isEmpty`);
+ *  - aun sin cálculo, pintar la fuente si ya había texto.
+ */
+watch(
+  () => currentKey.value,
+  (k) => {
+    if (k !== 'poblacion') return
+    const poblacion = Number(form.totalPoblacionAfectada) || 0
+    const necesitaMunicipio =
+      (form.personasPorHogarCenso || 0) <= 0 && (form.pphMunicipioCenso || 0) <= 0
+
+    /*
+     * `familiasVacias` se evalúa DESPUÉS de la espera, igual que la app
+     * (`_familiasAfectadas.text.isEmpty` se mira en `:91-93`, tras el `await`
+     * de `getCensoMunicipio`): así no se pisa un valor que el usuario escribió
+     * mientras bajaba el promedio.
+     */
+    const despues = () => {
+      const familiasVacias = !String(form.totalFamiliasAfectadas ?? '').trim() || Number(form.totalFamiliasAfectadas) <= 0
+      if (!familiasManual.value && poblacion > 0 && familiasVacias) {
+        autosugerirFamilias(poblacion)
+      }
+    }
+
+    if (necesitaMunicipio) void asegurarPphMunicipio().then(despues)
+    else despues()
+  }
+)
+
+/* ══════════════ Avisos de coherencia (ámbar, no bloqueantes) ══════════════ */
+
+const avisoCoherenciaGrupos = computed(() => avisoCoherencia('impacto-poblacion', form))
+const avisoCoherenciaSalud = computed(() => avisoCoherencia('salud', form))
+const avisoCoherenciaEducacion = computed(() => avisoCoherencia('educacion', form))
+const avisoCoherenciaProteccion = computed(() => avisoCoherencia('proteccion', form))
+
+/** Un grupo vulnerable se muestra abierto si está marcado o ya tiene datos. */
+function vulnerableVisible(v: any): boolean {
+  if (v?._expandido) return true
+  return !!v?.marcado || (Number(v?.mujeres) || 0) > 0 || (Number(v?.hombres) || 0) > 0 ||
+    v?.apoyoPsicologico === true || v?.reposicionDocumentos === true ||
+    !!String(v?.observaciones || '').trim()
+}
 
 /* ══════════════ SINCRONIZACIÓN DE CATÁLOGOS ══════════════ */
 
@@ -928,11 +1948,26 @@ function syncVulnerables() {
   form.proteccion.vulnerables = nuevo
 }
 
+/**
+ * Los 5 servicios canónicos SIEMPRE presentes y en orden, como re-siembra la
+ * app al abrir page06 (`edan_page06.dart:52-77`): se conservan las filas ya
+ * creadas (uuid / foto / coordenadas) y solo se generan las que falten.
+ */
 function asegurarServicios() {
-  if (form.localidad.impactos.servicios && !form.serviciosBasicos.length) {
-    form.serviciosBasicos = SERVICIOS_DEF.map((t) => ({
+  const porTipo = new Map<string, any>(
+    (form.serviciosBasicos || []).map((s: any) => [String(s.tipo), s])
+  )
+  const nuevo: any[] = []
+  for (const tipo of SERVICIOS_CANONICOS) {
+    const hit = porTipo.get(tipo)
+    if (hit) {
+      nuevo.push(hit)
+      porTipo.delete(tipo)
+      continue
+    }
+    nuevo.push({
       ...nuevaSeccion(),
-      tipo: t,
+      tipo,
       afectado: false,
       danoParcial: false,
       danoTotal: false,
@@ -940,24 +1975,45 @@ function asegurarServicios() {
       observaciones: '',
       coordenadaLat: null,
       coordenadaLon: null
-    }))
+    })
   }
+  // Tipos fuera del catálogo (documentos importados): al final, como en la app.
+  for (const extra of porTipo.values()) nuevo.push(extra)
+  form.serviciosBasicos = nuevo
 }
 
 function onToggleImpacto(key: string, value: boolean) {
+  const demografico = key === 'poblacion' || key === 'proteccion'
+
   form.localidad.impactos[key] = value
-  if (key === 'servicios' && value) asegurarServicios()
-  if (key === 'poblacion' && value) {
-    form.localidad.impactos.proteccion = true
-    syncGruposEtarios()
-    syncVulnerables()
-  } else if (key === 'proteccion' && value) {
-    form.localidad.impactos.poblacion = true
-    syncGruposEtarios()
-    syncVulnerables()
-  } else if ((key === 'poblacion' || key === 'proteccion') && !value) {
-    form.localidad.impactos.proteccion = false
-    form.localidad.impactos.poblacion = false
+  // «En población» y «Necesidades en protección» se marcan/desmarcan JUNTOS
+  // (`_toggleDemograficos` de la app, page01:1166-1181).
+  if (demografico) {
+    form.localidad.impactos.poblacion = value
+    form.localidad.impactos.proteccion = value
+  }
+
+  if (value) {
+    if (key === 'servicios') asegurarServicios()
+    if (demografico) {
+      syncGruposEtarios()
+      syncVulnerables()
+    }
+    return
+  }
+
+  /*
+   * Destildar DESTRUYE los datos del grupo: la app hace `vaciarSecciones` +
+   * `purgarSecciones`, porque el grupo manda (`grup_* false ⇒ sus filas no
+   * viajan`). Aquí se limpia el modelo y se encola el DELETE de lo que ya
+   * estaba sincronizado en el servidor.
+   */
+  const claves = demografico ? ['poblacion', 'proteccion'] : [key]
+  for (const k of claves) {
+    for (const borrada of limpiarSeccionesDeGrupo(form, k, filasServidor)) {
+      pendientesEliminar.push(borrada)
+      filasServidor = filasServidor.filter((f) => f.uuidRegistro !== borrada.uuidRegistro)
+    }
   }
 }
 
@@ -979,13 +2035,9 @@ function setMagnitudServicio(s: any, v: any) {
   s.danoTotal = v === 'total'
 }
 function onToggleServicio(s: any, v: boolean) {
-  s.afectado = v
-  if (!v) {
-    s.danoParcial = false
-    s.danoTotal = false
-    s.necesidadesInmediatas = ''
-    s.observaciones = ''
-  }
+  // Espejo de `edan_page06.dart:177-186`: limpia daño/necesidades/observaciones
+  // y NO toca foto ni coordenadas (una fila desmarcada con foto sigue contando).
+  aplicarToggleServicio(s, v)
 }
 
 /* ══════════════ EDITOR (MODAL 1:N) ══════════════ */
@@ -1021,6 +2073,19 @@ function editorArray(): any[] {
 
 function abrirEditor(tipo: string, index: number) {
   const item = index < 0 ? crearItem(tipo) : JSON.parse(JSON.stringify(editorArray()[index]))
+  /*
+   * `_personal = medicos>0 || enfermeras>0 || otros>0` (`edan_page04.dart:102-104`).
+   * La marca NO viaja al server (es solo control del diálogo), así que al
+   * reabrir un establecimiento guardado hay que deducirla otra vez: sin esto el
+   * switch aparecía apagado con los números cargados, y el cero de
+   * `commitEditor` (`.dart:200-203`) se los habría borrado al pulsar Guardar.
+   */
+  if (tipo === 'salud') {
+    item.personal =
+      Number(item.medicosAfectados) > 0 ||
+      Number(item.enfermerasAfectados) > 0 ||
+      Number(item.otrosAfectados) > 0
+  }
   editor.tipo = tipo
   editor.index = index
   editor.esNuevo = index < 0
@@ -1047,7 +2112,12 @@ const editorValido = computed(() => {
   const it = editor.item
   if (!it) return false
   switch (editor.tipo) {
-    case 'salud': return !!(it.nombreEstablecimiento?.trim())
+    /*
+     * Salud: el "Guardar" de la app nunca está apagado; la validación se hace al
+     * pulsar y avisa `No hay datos para guardar` cerrando el diálogo
+     * (`edan_page04.dart:175-188`). Ese camino está en `commitEditor`.
+     */
+    case 'salud': return true
     case 'via': return !!it.viaPuente || !!it.tramo?.trim()
     case 'infra': return !!(it.tipoEstructura?.trim())
     case 'unidad': return !!(it.nombreEstablecimiento?.trim())
@@ -1062,6 +2132,29 @@ const editorValido = computed(() => {
 function commitEditor() {
   const arr = editorArray()
   const item = { ...editor.item }
+
+  /*
+   * Salud, igual que el `onPressed` del diálogo (`edan_page04.dart:176-188`):
+   *  - sin nombre Y sin localidad → aviso `No hay datos para guardar` y el
+   *    diálogo se CIERRA sin guardar (`Navigator.pop(ctx, false)`);
+   *  - si `¿Existe personal de salud afectada?` está apagado, los tres conteos
+   *    se van a cero (`:200-203`) para que no queden números huérfanos.
+   */
+  if (editor.tipo === 'salud') {
+    const sinNombre = !String(item.nombreEstablecimiento || '').trim()
+    const sinLocalidad = !String(item.comunidad || '').trim()
+    if (sinNombre && sinLocalidad) {
+      toastShow('No hay datos para guardar', true)
+      cerrarEditor()
+      return
+    }
+    if (!item.personal) {
+      item.medicosAfectados = 0
+      item.enfermerasAfectados = 0
+      item.otrosAfectados = 0
+    }
+  }
+
   if (editor.tipo === 'infra' && item.tipoEstructura === 'Otros') {
     item.tipoEstructura = (editor.item.tipoOtros || '').trim() || 'Otros'
   }
@@ -1080,14 +2173,230 @@ function commitEditor() {
   cerrarEditor()
 }
 
+/**
+ * El "Siguiente" de esta página se bloquea con al menos una HIJA registrada,
+ * no con los contadores legacy (`edan_secciones_registry.dart:439-448`, el
+ * bug 2026-11-02). `bloqueosPaso` ya lo aplica.
+ */
+/* ══════════════════════════════════════════════════════════════════
+   PAGE08 — UN padre + N viviendas HIJAS (`edan_page08.dart` / `edan_vivienda_sheet.dart`)
+
+   El modelo del server es 1:1 en la cabecera (`danos_vivienda` objeto) con las
+   viviendas anidadas en `viviendas[]`, cada hija con su propio `uuid_registro`
+   y su foto (`tipo_entidad = 'vivienda'`). Los contadores parcial/total son
+   DERIVADOS de las hijas y de solo lectura; sin hijas se conservan los números
+   legacy del borrador viejo.
+   ══════════════════════════════════════════════════════════════════ */
+
+const OPCIONES_TIPO_VIVIENDA = [
+  { label: 'TOTAL', value: 'total' },
+  { label: 'PARCIAL', value: 'parcial' }
+]
+
+/** El padre es perezoso: no existe hasta que el usuario captura algo (`_fila = null`). */
+function asegurarFilaVivienda(): any {
+  if (!Array.isArray(form.danosVivienda) || !form.danosVivienda.length) {
+    form.danosVivienda = [crearItem('vivienda')]
+  }
+  return form.danosVivienda[0]
+}
+
+const vivPadre = computed<any | null>(() =>
+  Array.isArray(form.danosVivienda) && form.danosVivienda.length ? form.danosVivienda[0] : null
+)
+const viviendasLista = computed<any[]>(() => vivPadre.value?.viviendas || [])
+
+/** Contadores derivados de las hijas; sin hijas, los valores legacy manuales. */
+const contadoresVivienda = computed(() => {
+  const hijas = viviendasLista.value
+  if (hijas.length) {
+    return {
+      total: hijas.filter((h: any) => String(h.tipoDano) === 'total').length,
+      parcial: hijas.filter((h: any) => String(h.tipoDano) === 'parcial').length
+    }
+  }
+  return {
+    total: Number(vivPadre.value?.danoTotal) || 0,
+    parcial: Number(vivPadre.value?.danoParcial) || 0
+  }
+})
+
+/** El primer carácter materializa el padre (app: `onChanged: _asegurarFila().comunidad = v`). */
+function onVivCampo(campo: string, e: Event) {
+  const padre = asegurarFilaVivienda()
+  padre[campo] = (e.target as HTMLInputElement).value
+}
+
+const vivEditor = reactive<{ open: boolean; index: number; esNuevo: boolean; item: any; error: string }>({
+  open: false, index: -1, esNuevo: false, item: null, error: ''
+})
+
+function abrirVivienda(i: number) {
+  let item: any
+  if (i < 0) {
+    // `uuid_registro` nace ANTES de la foto, como en `_agregarVivienda`
+    // (el registro de la foto se asocia a ese uuid).
+    item = {
+      uuid_registro: generarUUID(),
+      id_seccion: '',
+      tipoDano: null,          // la hoja abre SIN tipo elegido (app: `_tipo = null`)
+      coordenadaLat: null,
+      coordenadaLon: null,
+      fotografia: null,
+      uuidFotografia: null
+    }
+  } else {
+    item = JSON.parse(JSON.stringify(viviendasLista.value[i] ?? {}))
+  }
+  vivEditor.item = item
+  vivEditor.index = i
+  vivEditor.esNuevo = i < 0
+  vivEditor.error = ''
+  vivEditor.open = true
+}
+
+function cerrarVivienda() {
+  // Cancelar descarta una foto que nunca llegó a guardarse.
+  const token = String(vivEditor.item?.fotografia ?? '')
+  if (esFotoPendiente(token)) descartarFotoPendiente(token)
+  vivEditor.open = false
+  vivEditor.item = null
+}
+
+function coordDentro(v: any, min: number, max: number): boolean {
+  const s = String(v ?? '').trim()
+  if (!s) return false
+  const n = Number(s.replace(',', '.'))
+  return Number.isFinite(n) && n >= min && n <= max
+}
+
+/** Validación con los textos literales de la hoja de la app (:319-346). */
+function guardarVivienda() {
+  const it = vivEditor.item
+  if (!it) return
+
+  const latOk = coordDentro(it.coordenadaLat, -90, 90)
+  const lonOk = coordDentro(it.coordenadaLon, -180, 180)
+  if (!latOk || !lonOk) {
+    vivEditor.error = 'Completá latitud y longitud válidas.'
+    return
+  }
+
+  const faltantes: string[] = []
+  if (!it.tipoDano) faltantes.push('tipo de daño')
+  if (!latOk || !lonOk) faltantes.push('coordenadas')
+  if (!String(it.fotografia ?? '').trim()) faltantes.push('foto')
+  if (faltantes.length) {
+    vivEditor.error = `Completá: ${faltantes.join(', ')}.`
+    return
+  }
+
+  const padre = asegurarFilaVivienda()
+  if (!Array.isArray(padre.viviendas)) padre.viviendas = []
+  it.coordenadaLat = Number(String(it.coordenadaLat).replace(',', '.'))
+  it.coordenadaLon = Number(String(it.coordenadaLon).replace(',', '.'))
+  it.id_seccion = it.uuid_registro
+
+  if (vivEditor.esNuevo) padre.viviendas.push(it)
+  else padre.viviendas[vivEditor.index] = it
+
+  vivEditor.open = false
+  vivEditor.item = null
+}
+
+function pedirEliminarVivienda(i: number) {
+  confirm.titulo = '¿Eliminar vivienda?'
+  confirm.mensaje = 'Se quitará esta vivienda del detalle.'
+  confirm.accion = 'eliminar'
+  confirm.tipo = 'vivienda-hija'
+  confirm.index = i
+  confirm.open = true
+}
+
+/** Tile: coordenadas con 5 decimales o 'Sin coordenadas' (app :399-405). */
+function coordsVivienda(h: any): string {
+  const lat = Number(h?.coordenadaLat)
+  const lon = Number(h?.coordenadaLon)
+  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    return `${lat.toFixed(5)}, ${lon.toFixed(5)}`
+  }
+  return 'Sin coordenadas'
+}
+
+/** Una foto pendiente (token) aún no es evidencia visible. */
+function tieneFotoVivienda(h: any): boolean {
+  const v = String(h?.fotografia ?? '').trim()
+  return !!v && !esFotoPendiente(v)
+}
+
+/** URL de una foto ya en el servidor (ruta relativa o absoluta). */
+function fotoUrl(v: any): string | undefined {
+  const p = String(v ?? '').trim()
+  if (!p || esFotoPendiente(p)) return undefined
+  if (p.startsWith('http')) return p
+  if (p.startsWith('/')) return `${API_HOST}${p}`
+  return p
+}
+
 function pedirEliminar(tipo: string, index: number) {
   confirm.tipo = tipo
   confirm.index = index
   confirm.accion = 'eliminar'
   const detalle = editorArray()[index]
-  const nombre = detalle?.nombreEstablecimiento || detalle?.comunidad || detalle?.tramo || detalle?.tipoEstructura || detalle?.tipoCultivo || detalle?.especie || detalle?.tipo || 'el registro'
-  confirm.titulo = '¿Eliminar registro?'
-  confirm.mensaje = `Se eliminará ${nombre}.`
+  /*
+   * Títulos y mensajes por tipo, copiados de los `confirmarEliminacion` de la
+   * app: page04:215, page05:343/360, page07:229, page09:640/657/674. Antes la
+   * web usaba un genérico "¿Eliminar registro?", que no dice QUÉ se borra.
+   */
+  const nombreEstab = String(detalle?.nombreEstablecimiento || '').trim()
+  switch (tipo) {
+    case 'salud':
+      confirm.titulo = '¿Eliminar establecimiento?'
+      confirm.mensaje = `Se eliminará el registro de salud "${nombreEstab}".`
+      break
+    case 'via':
+      confirm.titulo = '¿Eliminar vía o puente?'
+      confirm.mensaje = `Se eliminará el registro "${detalle?.viaPuente || detalle?.tramo || ''}".`
+      break
+    case 'infra':
+      confirm.titulo = '¿Eliminar infraestructura?'
+      confirm.mensaje = 'Se eliminará el registro de daño a infraestructura pública.'
+      break
+    case 'unidad':
+      confirm.titulo = '¿Eliminar unidad educativa?'
+      confirm.mensaje = `Se eliminará el registro "${nombreEstab}".`
+      break
+    case 'vivienda':
+      confirm.titulo = '¿Eliminar vivienda?'
+      confirm.mensaje = 'Se quitará esta vivienda del detalle.'
+      break
+    case 'agro':
+      confirm.titulo = '¿Eliminar cultivo?'
+      confirm.mensaje = `Se eliminará el registro de "${detalle?.tipoCultivo || ''}".`
+      break
+    case 'pecuario':
+      confirm.titulo = '¿Eliminar especie?'
+      confirm.mensaje = `Se eliminará el registro de "${detalle?.especie || ''}".`
+      break
+    case 'iprodu':
+      confirm.titulo = '¿Eliminar infraestructura?'
+      confirm.mensaje = `Se eliminará el registro de "${detalle?.tipo || ''}" infraestructura productiva.`
+      break
+    default: {
+      const nombre =
+        nombreEstab ||
+        detalle?.comunidad ||
+        detalle?.tramo ||
+        detalle?.tipoEstructura ||
+        detalle?.tipoCultivo ||
+        detalle?.especie ||
+        detalle?.tipo ||
+        'el registro'
+      confirm.titulo = '¿Eliminar registro?'
+      confirm.mensaje = `Se eliminará ${nombre}.`
+      break
+    }
+  }
   confirm.open = true
 }
 
@@ -1133,12 +2442,8 @@ function cardSubUnidad(u: any): string {
   const flags = [u.suspensionClases ? 'Suspensión de clases' : '', u.perdidaMaterial ? 'Pérdida de material' : '', u.funcionaAlbergue ? 'Albergue' : ''].filter(Boolean)
   return [u.comunidad, ...flags, u.danoParcial ? 'Daño parcial' : '', u.danoTotal ? 'Daño total' : ''].filter(Boolean).join(' · ') || '—'
 }
-function cardSubVivienda(v: any): string {
-  const partes: string[] = []
-  if ((v.danoParcial || 0) > 0) partes.push(`${v.danoParcial} daño parcial`)
-  if ((v.danoTotal || 0) > 0) partes.push(`${v.danoTotal} daño total`)
-  return partes.join(' · ') || '—'
-}
+/* page08 ya no usa subtítulo de tarjeta: el detalle vive en los tiles de
+   viviendas hijas (`coordsVivienda`, `contadoresVivienda`). */
 function cardSubAgro(a: any): string {
   return [(a.hectareasAfectadas || 0) > 0 ? `${a.hectareasAfectadas} ha afectadas` : '', (a.hectareasPerdidas || 0) > 0 ? `${a.hectareasPerdidas} ha perdidas` : ''].filter(Boolean).join(' · ') || '—'
 }
@@ -1152,10 +2457,8 @@ function cardSubIprodu(i: any): string {
   return partes.join(' · ') || '—'
 }
 
-function esGrupoSoloMujeres(nombre: string): boolean {
-  const n = (nombre || '').toLowerCase()
-  return n.includes('mujeres') || n.includes('embarazada')
-}
+/* `esGrupoSoloMujeres` viene de edanWizardRules (regla de la app: el nombre
+   contiene "mujeres", que cubre lactantes y embarazadas). */
 
 /* ══════════════ PASOS ══════════════ */
 
@@ -1205,42 +2508,25 @@ const ICONO_PASO: Record<string, string> = {
 
 const stepIconos = computed(() => steps.value.map((s) => ICONO_PASO[s.id] || ''))
 
+/*
+ * Enviar exige, como en la app, estado editable (dueño + borrador/rechazado)
+ * Y completitud real de todas las secciones activas
+ * (`edan_form_wizard.dart:1415-1422`).
+ */
 const formularioCompleto = computed(() =>
-  steps.value.every((s) => s.id === 'intro' || s.id === 'resumen' || esCompleta(s.id))
+  puedeEnviar(estadoServidor.value, steps.value.map((s) => s.id), form)
 )
 
+/** Bloqueos del paso actual: apagan "Siguiente" y alimentan su tooltip. */
+const bloqueosPasoActual = computed(() =>
+  bloqueosPaso(currentKey.value, form, { horaValida: horaValida.value })
+)
+const tooltipSiguiente = computed(() => tooltipBloqueo(bloqueosPasoActual.value))
+const avisoPaso = computed(() => avisoCoherencia(currentKey.value, form))
+
+/** Espejo de `EdanResumenPage.calcularSeccionesCompletas`. */
 function esCompleta(id: string): boolean {
-  switch (id) {
-    case 'datos':
-      return !!(form.localidad.nombre.trim()) && form.idTipoLocalidad > 0
-    case 'poblacion':
-      return form.totalPoblacionAfectada > 0 || form.totalFamiliasAfectadas > 0 || form.totalFamiliasDamnificadas > 0
-    case 'impacto-poblacion':
-      return seccionTieneDatos(form, 'impacto_poblacion') || seccionTieneDatos(form, 'primera_respuesta')
-    case 'salud':
-      return seccionTieneDatos(form, 'salud_establecimientos') || seccionTieneDatos(form, 'necesidad_salud')
-    case 'infraestructura':
-      return seccionTieneDatos(form, 'danos_viales') || seccionTieneDatos(form, 'danos_infra_publica')
-    case 'servicios':
-      return seccionTieneDatos(form, 'servicios_basicos')
-    case 'educacion':
-      return seccionTieneDatos(form, 'unidades_educativas')
-    case 'vivienda':
-      return seccionTieneDatos(form, 'danos_vivienda')
-    case 'agropecuario':
-      return seccionTieneDatos(form, 'danos_agricultura') || seccionTieneDatos(form, 'danos_pecuarios') || seccionTieneDatos(form, 'infra_productiva')
-    case 'proteccion':
-      return (form.proteccion?.vulnerables || []).some((g: any) =>
-        (g.mujeres || 0) > 0 || (g.hombres || 0) > 0 ||
-        g.apoyoPsicologico === true || g.reposicionDocumentos === true ||
-        !!(g.observaciones?.trim()))
-    case 'necesidades':
-      return seccionTieneDatos(form, 'necesidad_humanitaria')
-    case 'responsable':
-      return true
-    default:
-      return false
-  }
+  return seccionCompleta(id, form)
 }
 
 function irA(i: number) {
@@ -1248,6 +2534,9 @@ function irA(i: number) {
   currentStep.value = i
 }
 function siguiente() {
+  // Con bloqueos el avance no ocurre (en la app el botón está apagado y el
+  // swipe cerrado); el indicador superior conserva el salto libre.
+  if (bloqueosPasoActual.value.length) return
   irA(currentStep.value + 1)
 }
 function anterior() {
@@ -1288,7 +2577,17 @@ const resumenSections = computed(() => {
     secs.push({ id, numero, titulo, color: RESUMEN_COLORS[id] || '#334155', completada: esCompleta(id), lineas: lineas.filter(Boolean) })
   }
 
-  const tipoEvento = catalogos.getTipoEventoNombre(form.id_tipo_evento) || form.tipo_localidad || ''
+  /*
+   * Nombre del evento para la vista previa. `getTipoEventoNombre` devuelve
+   * 'Desconocido' cuando el id no está en el catálogo, y eso se colaba como
+   * texto del reporte; además el respaldo apuntaba a `tipo_localidad` (otro
+   * campo), así que nunca actuaba. Se resuelve con el catálogo y, si el id
+   * quedó huérfano, con el nombre guardado en el borrador.
+   */
+  const tipoEvento =
+    catalogos.tiposEvento.find((e) => e.id_tipo_evento === Number(form.id_tipo_evento))?.nombre ||
+    form.tipo_evento_nombre ||
+    ''
   const tipoLocalidad = catalogos.tiposLocalidad.find((t) => t.id_tipo_localidad === form.idTipoLocalidad)?.nombre || ''
 
   push('datos', '01', 'Datos generales', [
@@ -1355,13 +2654,21 @@ const resumenSections = computed(() => {
     push('educacion', '07', 'Impacto en educación', lineas)
   }
   if (imp.vivienda) {
-    const parcial = form.danosVivienda.reduce((s: number, v: any) => s + (v.danoParcial || 0), 0)
-    const total = form.danosVivienda.reduce((s: number, v: any) => s + (v.danoTotal || 0), 0)
-    push('vivienda', '08', 'Impacto en viviendas', [
+    // Contadores DERIVADOS de las hijas (si las hay), como `parcialDe/totalDe`
+    // del resumen de la app (`edan_resumen_page.dart:702-705`).
+    const { parcial, total } = contadoresVivienda.value
+    const lineas: string[] = [
       resumenLinea('Viviendas con daño parcial', numeroConPunto(parcial)),
       resumenLinea('Viviendas con daño total', numeroConPunto(total)),
-      resumenLinea('Comunidades registradas', `${form.danosVivienda.filter((v: any) => v.comunidad).length}`)
-    ])
+      resumenLinea('Total viviendas afectadas', numeroConPunto(parcial + total))
+    ]
+    // Detalle por vivienda: tipo + coordenadas (la app pinta sub-cards por hija).
+    viviendasLista.value.forEach((h: any, i: number) => {
+      const tipo = String(h.tipoDano || '').toUpperCase()
+      const foto = tieneFotoVivienda(h) ? ' · con foto' : ''
+      lineas.push(`<strong>VIVIENDA ${i + 1}</strong> · ${escapeHtml(tipo)} · ${escapeHtml(coordsVivienda(h))}${foto}`)
+    })
+    push('vivienda', '08', 'Impacto en viviendas', lineas)
   }
   if (imp.agropecuario) {
     const lineas: string[] = []
@@ -1428,6 +2735,23 @@ function escapeHtml(s: any): string {
 
 /* ══════════════ GUARDADO ══════════════ */
 
+/**
+ * `/completo` NO borra las filas ausentes: lo que el usuario quita hay que
+ * eliminarlo con `DELETE` por `uuid_registro` (espejo de `eliminarItemSeccion`
+ * de la app). Solo se encolan filas que ya existen en el servidor.
+ */
+function encolarBorrado(item: any) {
+  if (!item || !uuidLocalidad.value) return
+  const uuid = String(item.uuid_registro || item.id_seccion || '').trim().toLowerCase()
+  if (!uuid) return
+  const conocida = filasServidor.find((f) => String(f.uuidRegistro).toLowerCase() === uuid)
+  // Nunca llegó al servidor (fila recién creada): no hay nada que borrar.
+  if (!conocida) return
+  pendientesEliminar.push(conocida)
+  filasServidor = filasServidor.filter((f) => f !== conocida)
+  if (esFotoPendiente(String(item.fotografia ?? ''))) descartarFotoPendiente(String(item.fotografia))
+}
+
 function ctx() {
   return {
     idUsuario: auth.userId,
@@ -1458,26 +2782,167 @@ function formTieneDatos(): boolean {
     (g.mujeres || 0) > 0 || (g.hombres || 0) > 0 || g.apoyoPsicologico === true || g.reposicionDocumentos === true)
 }
 
-async function guardarDraft(estadoOverride?: number): Promise<boolean> {
+/**
+ * POST/PUT `/edan/formularios/completo` con las reglas del motor de la app:
+ *  - POST solo crea (409 → PUT); PUT solo edita (404 → POST).
+ *  - 400 "flag true sin filas" → se autocompone la bandera y se reintenta 1×.
+ *  - 200 con `errores > 0` NO es confirmación (push parcial).
+ *  - Sin confirmación el estado visible NO cambia ("no se miente").
+ * Después: DELETE de filas quitadas (`/completo` no borra) y subida de fotos.
+ */
+async function guardarDraft(estadoDestino?: number): Promise<boolean> {
   if (saving.value) return false
+
+  /*
+   * Regla única de edición (dueño + estado 1/4). Sin este guardado, abrir un
+   * EDAN ya enviado (o de otro usuario) desde el historial y tocar "Guardar
+   * borrador" haría PUT sobre el documento del server y lo sacaría de su
+   * estado real. El wizard ya muestra el banner de solo-lectura; acá se
+   * garantiza que tampoco escriba.
+   */
+  if (!puedeEditar.value) {
+    const motivo =
+      motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId) ??
+      TEXTOS.soloLectura
+    saveState.value = 'error'
+    errorMsg.value = motivo
+    toastShow(motivo, true)
+    return false
+  }
+
+  // Rechazo del EDAN vacío, con el texto literal de la app (wizard:1018-1023).
+  if (!String(form.localidad.nombre || '').trim() || !(Number(form.id_tipo_evento) > 0)) {
+    saveState.value = 'error'
+    errorMsg.value = TEXTOS.edanVacio
+    toastShow(TEXTOS.edanVacio, true)
+    return false
+  }
+
   saving.value = true
   saveState.value = 'saving'
-  if (estadoOverride !== undefined) form.id_edan_localidad_estado = estadoOverride
+  const destino = Number(estadoDestino ?? form.id_edan_localidad_estado) || 1
+
   try {
-    const doc = construirDocumento(form, ctx())
-    const res = await edanV2Service.crearDocumento(doc)
-    const id = Number(res?.id_edan_localidad ?? res?.idEdanLocalidad ?? form.id_edan_localidad)
-    if (id) form.id_edan_localidad = id
+    const { payload, filas } = await construirPayloadV2(form, ctx(), {
+      uuidLocalidad: uuidLocalidad.value,
+      estadoDestino: destino
+    })
+    const esNuevo = !Number(form.id_edan_localidad)
+
+    let res
+    try {
+      res = await edanFormulariosService.guardarCompleto(payload, esNuevo)
+    } catch (e: any) {
+      if (e?.response?.status !== 400) throw e
+      const f = sanearPor400(payload, detalleError(e))
+      if (!f.corregido) throw e
+      res = await edanFormulariosService.guardarCompleto(f.payload, esNuevo)
+    }
+
+    if (res.errores.length) {
+      const motivo = res.errores
+        .map((x: any) => (typeof x === 'string' ? x : x?.detail || x?.error || JSON.stringify(x)))
+        .slice(0, 2)
+        .join(' · ')
+      throw new Error(`Guardado parcial: ${motivo}`)
+    }
+
+    // Reconciliar el espejo del servidor (id servido, uuid, estado real).
+    const cab: any = res.formulario?.cabecera ?? res.formulario ?? {}
+    const idServido = Number(cab.id_edan_localidad ?? res.idEdanLocalidad ?? 0)
+    if (idServido) form.id_edan_localidad = idServido
+    const uuidEcho = String(cab.uuid_edan_localidad ?? '').trim()
+    if (uuidEcho) uuidLocalidad.value = uuidEcho
+    const estadoReal = Number(
+      cab.id_edan_localidad_estado ?? cab.estado_localidad?.id_edan_localidad_estado ?? destino
+    )
+    estadoServidor.value = estadoReal
+    form.id_edan_localidad_estado = estadoReal
+
     saveState.value = 'saved'
     lastSaveTime.value = new Date()
     errorMsg.value = ''
+    filasServidor = filas
+
+    await vaciarBorrados()
+    await vaciarFotos(filas)
     return true
   } catch (e: any) {
     saveState.value = 'error'
-    errorMsg.value = e?.response?.data?.detail || e?.message || 'Error al guardar'
+    errorMsg.value = e?.response?.data?.detail ? detalleError(e) : e?.message || 'Error al guardar'
     return false
   } finally {
     saving.value = false
+  }
+}
+
+/** Borrar filas que el usuario quitó: `/completo` no borra las ausentes. */
+async function vaciarBorrados() {
+  if (!pendientesEliminar.length || !uuidLocalidad.value) return
+  const cola = [...pendientesEliminar]
+  pendientesEliminar.length = 0
+  for (const f of cola) {
+    try {
+      if (f.rutaV2 === 'vivienda' && f.padreUuid) {
+        await edanFormulariosService.eliminarVivienda(uuidLocalidad.value, f.padreUuid, f.uuidRegistro)
+      } else {
+        await edanFormulariosService.eliminarFila(uuidLocalidad.value, f.rutaV2, f.uuidRegistro)
+      }
+    } catch {
+      // Se re-encola: el próximo guardado lo reintenta (como `cola_sincronización`).
+      pendientesEliminar.push(f)
+    }
+  }
+}
+
+/**
+ * Fotos V2 (`POST /edan/fotografias`): se suben DESPUÉS de confirmar el
+ * documento, con `tipo_entidad` = nombre de tabla y `uuid_registro` de la fila
+ * dueña. El binario se comprime igual que la app (1280/q75 → 1024/q65, tope
+ * ~300 KB, sin EXIF) y el `sha256` es del blob final.
+ */
+async function vaciarFotos(filas: FilaConocida[]) {
+  if (!uuidLocalidad.value) return
+
+  for (const fila of filas) {
+    const row = fila.row
+    const token = String(row?.fotografia ?? '')
+    if (!row || !esFotoPendiente(token)) continue
+    const pend = obtenerFotoPendiente(token)
+    if (!pend) continue
+    try {
+      const opt = await optimizarFoto(pend.file)
+      const sha = await sha256Blob(opt.blob)
+      const r = await edanFormulariosService.subirFoto({
+        file: opt.blob,
+        uuidFotografia: pend.uuidFotografia,
+        tipoEntidad: fila.tipoEntidad,
+        uuidRegistro: fila.uuidRegistro,
+        sha256: sha,
+        mime: opt.mime,
+        nombreArchivo: `${pend.uuidFotografia}.${opt.extension}`
+      })
+      // El servidor responde la ruta real; se espeja en la fila dueña.
+      if (r.rutaArchivo) {
+        row.fotografia = r.rutaArchivo
+        row.uuidFotografia = pend.uuidFotografia
+        fotosConocidas.set(String(fila.uuidRegistro).toLowerCase(), pend.uuidFotografia)
+        descartarFotoPendiente(token)
+      }
+    } catch {
+      // Queda pendiente: el próximo guardado la reintenta.
+    }
+  }
+
+  // Fotos quitadas: borrado lógico en el servidor.
+  for (const [uuidReg, uuidFoto] of [...fotosConocidas.entries()]) {
+    const fila = filas.find((f) => String(f.uuidRegistro).toLowerCase() === uuidReg)
+    if (fila && !String(fila.row?.fotografia ?? '')) {
+      try {
+        await edanFormulariosService.eliminarFoto(uuidFoto)
+        fotosConocidas.delete(uuidReg)
+      } catch { /* reintento en el próximo guardado */ }
+    }
   }
 }
 
@@ -1498,11 +2963,12 @@ async function salirPagina() {
 }
 
 function onCancelar() {
+  // Título y mensaje de `_confirmarSalir` (`edan_form_wizard.dart:1075-1122`).
   if (formTieneDatos()) {
-    confirm.titulo = 'Salir del formulario'
-    confirm.mensaje = 'Tiene cambios sin guardar. ¿Desea salir?'
+    confirm.titulo = '¿Salir del formulario?'
+    confirm.mensaje = 'Tiene cambios sin guardar.'
   } else {
-    confirm.titulo = 'Salir del formulario'
+    confirm.titulo = '¿Salir del formulario?'
     confirm.mensaje = 'No hay datos guardados. Salir sin guardar?'
   }
   confirm.accion = 'salir'
@@ -1532,7 +2998,23 @@ async function confirmarModal() {
   const accion = confirm.accion
   confirm.open = false
   if (accion === 'eliminar') {
-    editorArray().splice(confirm.index, 1)
+    if (confirm.tipo === 'vivienda-hija') {
+      const padre = vivPadre.value
+      const hija = padre?.viviendas?.[confirm.index]
+      if (padre && hija) {
+        padre.viviendas.splice(confirm.index, 1)
+        // `/completo` no borra: hay que decirlo al server (sub-recurso viviendas).
+        encolarBorrado(hija)
+      }
+      confirm.tipo = ''
+      confirm.index = -1
+      return
+    }
+    const arr = editorArray()
+    // Se captura ANTES de quitarla: hay que saber su uuid para encolar DELETE.
+    const itemQuitado = arr[confirm.index]
+    arr.splice(confirm.index, 1)
+    encolarBorrado(itemQuitado)
   } else if (accion === 'salir') {
     await salirPagina()
   } else if (accion === 'enviar') {
@@ -1589,6 +3071,18 @@ watch(() => catalogos.gruposVulnerables.length, () => {
 })
 
 onMounted(async () => {
+  /*
+   * Secuencia de `initState` de la app (`edan_page01.dart:147-168`):
+   *   1) recurrencia de eventos por usuario  → `_cargarFrecuenciaEventos()`
+   *   2) catálogos si faltan                 → `fetchAndCacheCatalogs()`
+   *   3) LISTA DE LUGARES del municipio      → `_cargarLista()`  (SIEMPRE)
+   *   4) pph del municipio si hace falta
+   * El paso 3 estaba atado solo a la rama de edición, así que en `/nuevo`
+   * "Nombre de lugar" no tenía opciones hasta que se tocaba Ámbito.
+   */
+  cargarFrecuencia()
+  if (!route.query.editar) void cargarLugares()
+
   catalogos.fetchCatalogs()
   await Promise.all([
     catalogos.fetchTiposLocalidad(),
@@ -1604,17 +3098,41 @@ onMounted(async () => {
   if (route.query.editar && editData) {
     try {
       const item = JSON.parse(editData)
-      const idBusqueda = item?.idLocal || item?.idEdanLocalidad || item?.id_reporte
-      if (idBusqueda) {
-        await edanV2Service
-          .obtenerDocumento(idBusqueda)
-          .then((doc) => {
-            const parsed = parseDocumento(doc)
-            applyParsedForm(parsed.form, parsed.idEdanLocalidad)
-          })
-          .catch(() => {
-            sessionStorage.removeItem('localidad_edit')
-          })
+      /*
+       * Identidad V2: se prefiere `uuid_edan_localidad`; el listado histórico a
+       * veces solo trae `id_local` o el id numérico, y
+       * `GET /edan/formularios/{ref}/completo` acepta uuid o id.
+       * Ya NO se usa `GET /localidades/{ref}/documento`: ese endpoint no
+       * devuelve `fotos`, así que editar por ahí perdía la evidencia.
+       */
+      const ref =
+        item?.uuidEdanLocalidad || item?.uuid_edan_localidad ||
+        item?.idEdanLocalidad || item?.id_edan_localidad ||
+        item?.idLocal || item?.id_reporte
+      if (ref) {
+        const doc = await edanFormulariosService.obtenerCompleto(ref)
+        const parsed = parsearCompleto(doc)
+
+        uuidLocalidad.value = parsed.uuidEdanLocalidad || generarUUID()
+        form.uuid_edan_localidad = uuidLocalidad.value
+        estadoServidor.value = Number(parsed.form.id_edan_localidad_estado) || 1
+        esDueno.value =
+          !parsed.form.id_usuario ||
+          Number(parsed.form.id_usuario) === Number(auth.userId)
+        duenoId.value = Number(parsed.form.id_usuario) || null
+        motivoDevolucion.value = parsed.observacionEstado
+        filasServidor = parsed.filasServidor
+        for (const [uid, f] of parsed.fotosPorRegistro.entries()) {
+          const uuidFoto = String(f?.uuid_fotografia || '')
+          if (uuidFoto) fotosConocidas.set(uid, uuidFoto)
+        }
+
+        applyParsedForm(parsed.form, parsed.idEdanLocalidad)
+
+        // El censo del lugar es transitorio: recuperar lista, ámbito y respaldo.
+        await inferirAmbitoDesdeNombre()
+        await cargarLugares()
+        if ((form.personasPorHogarCenso || 0) <= 0) await asegurarPphMunicipio()
       }
     } catch {
       sessionStorage.removeItem('localidad_edit')
@@ -1904,20 +3422,13 @@ onMounted(async () => {
   background: var(--white);
   overflow: hidden;
 }
-.resp-head {
-  display: flex; align-items: center; gap: 12px;
-  padding: 16px;
-  background: var(--primary-50);
-  border-bottom: 1px solid var(--gray-200);
+/* Título de la tarjeta (Flutter `edan_page13.dart:70`: 14/w700 textPrimary). */
+.resp-titulo {
+  padding: 14px 16px 4px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gray-800);
 }
-.resp-icon {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; border-radius: 12px;
-  background: var(--primary); color: #fff;
-}
-.resp-icon :deep(svg) { width: 24px; height: 24px; }
-.resp-nombre { font-size: 15px; font-weight: 800; color: var(--gray-800); }
-.resp-cargo { font-size: 12px; color: var(--gray-500); }
 .resp-rows { padding: 4px 16px; }
 .resp-row {
   display: flex; align-items: flex-start; gap: 8px;
@@ -1969,6 +3480,30 @@ onMounted(async () => {
 .resumen-linea { font-size: 12px; color: var(--gray-700); line-height: 1.5; }
 .resumen-vacio { font-size: 12px; color: var(--gray-400); font-style: italic; }
 
+/* Nota de envío: solo aparece cuando el formulario ya se puede enviar
+ * (`edan_resumen_page.dart:192`, `if (_puedeEnviar())`). */
+.resumen-pie {
+  margin: 12px 0 0 28px;
+  font-size: 12px;
+  color: var(--gray-500);
+}
+
+/* Label "Observaciones" sobre el textarea de cada necesidad (page11) */
+.hu-obs-titulo {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gray-800);
+}
+
+/* Nota bajo la tarjeta de responsable (page13) */
+.resp-nota {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--gray-500);
+}
+
 .totales-caja {
   display: flex; gap: 16px; justify-content: center; align-items: center;
   padding: 16px; background: var(--gray-50); border-radius: var(--radius);
@@ -1995,6 +3530,16 @@ onMounted(async () => {
   padding: 14px; background: var(--primary-50); border: 1px solid var(--primary-100);
   border-radius: var(--radius-md); font-size: 12px; color: var(--gray-600); margin-top: 8px;
 }
+/* Caja 1 de la intro (app: `edan_form_wizard.dart:635`), con icono de guardar. */
+.intro-caja {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 14px; margin-top: 8px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  border-radius: 12px;
+  font-size: 13px; color: var(--gray-600);
+}
+.intro-caja svg { flex-shrink: 0; color: var(--primary); }
 
 /* Modal confirmación */
 .modal-overlay {
@@ -2025,6 +3570,19 @@ onMounted(async () => {
 .toast-fade-leave-to { opacity: 0; transform: translateY(12px); }
 
 .hidden-check { display: none; }
+/*
+ * FIX: el indicador se rellena solo por `.fl-check.active`, así que en las
+ * tarjetas cuyo label NO lleva `fl-check` (`.ge-card`, `.vul-card`, `.hu-card`,
+ * que usan `.fl-check-row { display: contents }`) la casilla quedaba VACÍA
+ * aunque el registro estuviera marcado: solo cambiaba el borde de la tarjeta.
+ * Con este selector el relleno sigue al estado real del <input>, en cualquier
+ * variante de casilla. `--chk-color` permite el color por ítem de la app.
+ */
+.hidden-check:checked + .fl-check-indicator {
+  background: var(--chk-color, var(--primary));
+  border-color: var(--chk-color, var(--primary));
+  color: var(--white);
+}
 
 @media (max-width: 1024px) {
   .fl-grid-2, .fl-grid-3 { grid-template-columns: 1fr 1fr; }
@@ -2036,5 +3594,240 @@ onMounted(async () => {
   .wizard-nav { flex-direction: column-reverse; }
   .wizard-nav .btn { width: 100%; }
   .resumen-card .ws-badge { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PAGE01 / PAGE02 — estilos del wizard adaptado de la app Flutter
+   (colores tomados de `edan_page01.dart`: ámbar #FFF8E1/#FFB300/#6B4A00,
+   panel de lugares maxHeight 220, texto secundario #757575)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Toggle "Mostrar todos los tipos" (TextButton alineado a la derecha) */
+.ot-toggle-row { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.ot-toggle {
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; color: var(--primary); padding: 4px 6px;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ot-toggle:hover { color: var(--primary-100, #2C5282); }
+
+/* Ámbito Urbano/Rural (ChoiceChip de la app) */
+.ambito-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ambito-label { font-size: 14px; font-weight: 600; color: var(--gray-700); }
+.ambito-chip {
+  padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--gray-300, #CBD5E1);
+  background: var(--white); color: var(--gray-500);
+  transition: var(--transition, all .18s ease);
+}
+.ambito-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* Buscador de lugares del municipio */
+.lugar-box { position: relative; display: flex; align-items: center; }
+.lugar-box .input { padding-right: 38px; }
+.lugar-caret {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border: none; border-radius: 6px;
+  background: transparent; color: var(--gray-500); cursor: pointer;
+}
+.lugar-caret:hover { background: var(--gray-100); }
+.lugar-panel {
+  margin-top: 6px; max-height: 220px; overflow-y: auto;
+  background: var(--white); border: 1px solid var(--gray-300, #CBD5E1);
+  border-radius: 10px; box-shadow: var(--shadow-md, 0 6px 18px rgba(15,23,42,.10));
+}
+.lugar-loading { display: flex; justify-content: center; padding: 16px; }
+.lugar-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 12px; font-size: 13px; text-align: left; cursor: pointer;
+  background: none; border: none; border-bottom: 1px solid var(--gray-100);
+  color: var(--gray-800);
+}
+.lugar-item:hover { background: var(--primary-50); }
+.lugar-otro { color: var(--primary); font-weight: 600; border-bottom: none; }
+.lugar-hint {
+  margin: 0; padding: 8px 12px;
+  font-size: 11px; font-style: italic; color: var(--gray-500);
+}
+.lugar-censo {
+  margin: 6px 0 0 2px; font-size: 11px; color: var(--gray-500);
+}
+
+/* Aviso ámbar no bloqueante (equivale a EdanAvisoAfectaciones de la app) */
+.aviso-amber {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 8px 0; padding: 10px;
+  font-size: 12px; line-height: 1.35; color: #6B4A00;
+  background: #FFF8E1; border: 1px solid #FFB300; border-radius: 8px;
+}
+.aviso-amber svg { flex: none; color: #B26A00; margin-top: 1px; }
+
+/* Error de campo (solo visual, no bloquea: como errorText en la app) */
+.input.is-error { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(220,38,38,.12); }
+.field-error { margin: 4px 0 0; font-size: 11px; color: var(--danger); }
+
+/* Línea itálica con la fuente del promedio (page02) */
+/* ══ PAGE08: padre + viviendas hijas (colores del fuente de la app) ══ */
+.viv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.viv-head-icon { display: inline-flex; width: 20px; height: 20px; color: var(--primary); }
+.viv-head-icon svg { width: 20px; height: 20px; }
+.viv-head-titulo { font-size: 15px; font-weight: 700; color: var(--gray-800); }
+
+.viv-card {
+  padding: 14px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 12px;
+}
+
+/* Contadores derivados, solo lectura (edan_page08.dart:281-308) */
+.viv-contadores { display: flex; gap: 12px; margin: 16px 0; }
+.viv-contador {
+  flex: 1; padding: 10px 12px; border-radius: 10px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.viv-contador.is-total { background: rgba(185,28,28,.08); border: 1px solid rgba(185,28,28,.45); }
+.viv-contador.is-total .viv-contador-valor { color: #B91C1C; }
+.viv-contador.is-parcial { background: rgba(178,106,0,.08); border: 1px solid rgba(178,106,0,.45); }
+.viv-contador.is-parcial .viv-contador-valor { color: #B26A00; }
+.viv-contador-label { font-size: 12px; color: var(--gray-500); }
+.viv-contador-valor { font-size: 20px; font-weight: 700; }
+
+.viv-vacio { margin: 4px 0; font-size: 12px; color: var(--gray-500); }
+
+.viv-hija {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 6px; padding: 8px 10px;
+  background: var(--white);
+  border: 1px solid var(--gray-200); border-radius: 8px;
+}
+.viv-mini {
+  flex: none; width: 40px; height: 40px; overflow: hidden;
+  border-radius: 8px; border: 1px solid var(--gray-200);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gray-100);
+}
+.viv-mini img { width: 100%; height: 100%; object-fit: cover; }
+.viv-mini.sin-foto { background: #FFF8E1; border-color: #FFB300; }
+.viv-mini-icon { display: inline-flex; width: 18px; height: 18px; color: var(--gray-500); }
+.viv-mini-icon svg { width: 18px; height: 18px; }
+
+.viv-hija-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.viv-hija-tipo { font-size: 13px; font-weight: 700; }
+.viv-hija-tipo.is-total { color: #B91C1C; }
+.viv-hija-tipo.is-parcial { color: #B26A00; }
+.viv-hija-coords { font-size: 12px; color: var(--gray-500); }
+.viv-hija-sinfoto { font-size: 11px; color: #B26A00; }
+.viv-hija-acciones { display: flex; flex-direction: column; gap: 4px; }
+
+.viv-agregar { width: 100%; justify-content: center; margin-top: 10px; font-weight: 700; }
+.viv-hint-coords { margin: 0 0 10px; font-size: 11px; color: var(--gray-500); }
+
+/* Línea itálica con la fuente del promedio (page02) */
+.pph-fuente {
+  margin: 4px 0 0; font-size: 11px; font-style: italic; color: var(--gray-500);
+}
+
+/* Definiciones desplegables (ExpansionTile de page02) */
+.def-expander {
+  margin-top: 14px; border: 1px solid var(--gray-200);
+  border-radius: 10px; overflow: hidden; background: var(--white);
+}
+.def-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 10px 12px; cursor: pointer; text-align: left;
+  border: none; background: none;
+  /* `ExpansionTile` de la app: `Colors.blue.shade700` (#1976D2), 12 px. */
+  font-size: 12px; font-weight: 600; color: #1976D2;
+}
+.def-head svg { flex: none; }
+.def-caret { margin-left: auto; color: var(--gray-500); font-weight: 700; }
+.def-body { padding: 0 12px 12px; display: grid; gap: 8px; }
+/* `_DefinicionFila`: 11 px, alto 1.35, secundario; el concepto va en w600. */
+.def-row { font-size: 11px; line-height: 1.35; color: var(--gray-500); }
+.def-row strong { font-weight: 600; }
+
+/* Tarjetas expandibles de page03 y page11 */
+.ge-card, .hu-card, .vul-card {
+  margin-bottom: 10px; padding: 8px 10px;
+  background: var(--white); border: 1px solid var(--gray-200); border-radius: 10px;
+  transition: var(--transition, all .18s ease);
+}
+.ge-card.active, .hu-card.active, .vul-card.active {
+  border-color: var(--primary); box-shadow: 0 0 0 1.5px var(--primary) inset;
+}
+.vul-check { cursor: pointer; }
+.fl-expand { padding: 10px 0 2px 34px; display: grid; gap: 8px; }
+
+/* ── page03 ── */
+
+/*
+ * El icono de una casilla va SIEMPRE en el color del ítem, marcado o no: así lo
+ * pintan `_checkAfectacion` (page01, `edan_page01.dart:1283`) y
+ * `_checkPrimeraRespuesta` (page01/03, `edan_page03.dart:239`). `--chk-color`
+ * permite el color propio por ítem (azul/verde/naranja de primera respuesta).
+ */
+.fl-check-icon { color: var(--chk-color, var(--primary)); }
+
+/* La tarjeta del grupo etario usa #F8FAFC en la app (las hermanas, blanco). */
+.ge-card { background: #F8FAFC; border-color: #E2E8F0; }
+/* `CheckboxListTile.title` de la app: 13 / w700, a diferencia de los checkboxes
+   de page01 que son w500. */
+.ge-card .fl-check-label { font-weight: 700; color: #1E293B; }
+
+/* Label con icono y color propios (`_campoTitulo`: Icon 16 + 4 + texto 13/w500). */
+.p03-label {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 13px; font-weight: 500;
+}
+.p03-label-icon { display: inline-flex; flex: none; color: inherit; }
+.p03-label-icon :deep(svg) { width: 16px; height: 16px; }
+
+/* Salto entre las dos partes: NO lleva margen, `.wizard-page` ya reparte
+   `gap: 14px` entre hermanos (añadir margen lo aflojaría por encima de los
+   18 px de la app). */
+
+/* Subtítulo de la parte 1: 12 px en la app (`edan_page03.dart:153-158`); la
+   clase compartida `.fl-block-desc` es 11 px y se deja igual para las demás. */
+.p03-desc { font-size: 12px; }
+
+/* Page04: `N° Personas`, `Otras necesidades` y `Observaciones` llevan label
+   14/w500 en la app (`edan_page04.dart:384-390, 413-419, 441-447`); el resto de
+   los labels del wizard usan `.fl-label` (13 px), así que el ajuste es local. */
+.p04-label { font-size: 14px; }
+
+/* Casillas de primera respuesta: su color en borde y relleno al marcar. */
+.fl-check.is-tinted.active { border-color: var(--chk-color); background: var(--white); }
+.fl-check.is-tinted.active .fl-check-indicator {
+  background: var(--chk-color);
+  border-color: var(--chk-color);
+  color: var(--white);
+}
+
+/* Motivo de devolución (page01 del wizard al abrir un rechazado) */
+.motivo-devolucion {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-top: 10px; padding: 10px 12px;
+  font-size: 12px; line-height: 1.4; color: var(--danger);
+  background: #FEF2F2; border: 1px solid #FCA5A5; border-radius: 8px;
+}
+.motivo-devolucion svg { flex: none; }
+
+/* Motivo del bloqueo del "Siguiente", bajo la barra de navegación */
+.nav-bloqueo {
+  display: flex; align-items: center; gap: 6px;
+  margin: 8px 0 0; font-size: 12px; color: #B26A00;
+}
+.nav-bloqueo svg { flex: none; }
+.nav-aviso { margin: 8px 0 0; font-size: 11px; font-style: italic; color: var(--gray-500); }
+
+/* Botón bloqueado y aviso de solo lectura */
+.btn.is-blocked { opacity: .45; cursor: not-allowed; }
+.solo-lectura {
+  margin-top: 10px; padding: 10px 12px;
+  font-size: 12px; color: var(--gray-700);
+  background: var(--gray-100); border: 1px solid var(--gray-300, #CBD5E1);
+  border-radius: 8px;
 }
 </style>

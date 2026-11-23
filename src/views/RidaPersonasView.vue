@@ -88,7 +88,7 @@
         <table class="rida-table">
           <thead>
             <tr>
-              <th>#</th><th>Nombre</th><th>Documento</th><th class="rida-c">ID offline</th><th>Nacimiento</th><th>Sexo</th>
+              <th>#</th><th>Nombre</th><th>Documento</th><th>Nacimiento</th><th>Sexo</th>
               <th>Parentesco</th><th>Jefe</th><th>Localidad</th><th>Municipio</th>
             </tr>
           </thead>
@@ -100,12 +100,6 @@
                 <span v-if="p.numeroDocumento">
                   <span class="rida-tipo">{{ p.tipoDocumento || 'DOC' }}</span>
                   {{ p.numeroDocumento }}
-                </span>
-                <span v-else>—</span>
-              </td>
-              <td class="rida-c">
-                <span v-if="p.idIntegranteOff" class="rida-off" :title="p.idIntegranteOff">
-                  {{ cortoUuid(p.idIntegranteOff) }}
                 </span>
                 <span v-else>—</span>
               </td>
@@ -207,11 +201,6 @@ function fecha(f: string | null | undefined): string {
   if (!f) return '—'
   const d = new Date(f)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-BO')
-}
-
-/** UUID abreviado para la tabla; el valor completo va en el title. */
-function cortoUuid(uuid: string): string {
-  return uuid.length > 13 ? `${uuid.slice(0, 8)}…` : uuid
 }
 
 onMounted(async () => {
