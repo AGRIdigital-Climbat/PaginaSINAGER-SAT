@@ -62,11 +62,14 @@ export const COLORES_CALOR = [
   '#0e7490'  // 31+    cian oscuro
 ]
 
-function yearOf(fecha: any): number | null {
+/**
+ * Año de la fecha del evento TAL CUAL la manda la BD (YYYY-MM-DD...):
+ * se corta el prefijo del string — sin `new Date`, sin hora, sin zona horaria.
+ */
+function anioDe(fecha: any): number | null {
   if (!fecha) return null
-  const t = new Date(fecha).getTime()
-  if (!t) return null
-  return new Date(fecha).getFullYear()
+  const m = /^(\d{4})-\d{2}-\d{2}/.exec(String(fecha))
+  return m ? Number(m[1]) : null
 }
 
 const numId = (v: any): number | null => {
@@ -74,21 +77,35 @@ const numId = (v: any): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/**
+ * ids geográficos de un EDAN consolidado (items de GET /edan/): planos
+ * (`id_departamento/...`) o anidados en el JSON recursivo `municipio`.
+ */
+function idsGeoDe(e: any) {
+  const mun = e?.municipio ?? {}
+  return {
+    municipio: numId(e?.idMunicipio ?? mun.id),
+    provincia: numId(e?.idProvincia ?? mun.idProvincia ?? mun.provincia?.id),
+    departamento: numId(e?.idDepartamento ?? mun.idDepartamento ?? mun.departamento?.id)
+  }
+}
+
 export function useMapaCalor() {
   const dash = useDashboardEdanStore()
   const edan = useEdanStore()
 
-  /** Años con datos en la métrica indicada (orden desc). */
+  /** Años con datos en la métrica indicada (orden desc). Criterio: fecha del
+   *  evento adverso tal cual viene de la API (sin conversión de fechas). */
   function anosDisponibles(metrica: MetricaCalor): number[] {
     const years = new Set<number>()
     if (metrica === 'eventos') {
       for (const d of dash.localidadDocs as any[]) {
-        const y = yearOf(d.fechaEvento)
+        const y = anioDe(d.fechaEvento)
         if (y) years.add(y)
       }
     } else {
-      for (const e of edan.evaluaciones as any[]) {
-        const y = yearOf(e.fechaEvento || e.fechaLlenado)
+      for (const e of edan.consolidadosTodos as any[]) {
+        const y = anioDe(e.fechaEvento)
         if (y) years.add(y)
       }
     }
@@ -99,7 +116,7 @@ export function useMapaCalor() {
   }
 
   function matchEvento(d: any, ano: number, f: FiltrosCalor): boolean {
-    if (yearOf(d.fechaEvento) !== ano) return false
+    if (anioDe(d.fechaEvento) !== ano) return false
     if (f.idTipoEvento != null && f.idTipoEvento > 0) {
       const t = numId(d.tipoEvento?.id ?? d.idTipoEvento)
       if (t !== f.idTipoEvento) return false
@@ -118,16 +135,18 @@ export function useMapaCalor() {
   }
 
   function matchConsolidado(e: any, ano: number, f: FiltrosCalor): boolean {
-    if (yearOf(e.fechaEvento || e.fechaLlenado) !== ano) return false
+    // Criterio EXCLUSIVO: fecha del evento adverso (nunca la de llenado).
+    if (anioDe(e.fechaEvento) !== ano) return false
     if (f.idTipoEvento != null && f.idTipoEvento > 0) {
       if (numId(e.idTipoEvento) !== f.idTipoEvento) return false
     }
+    const geo = idsGeoDe(e)
     if (f.idMunicipio != null && f.idMunicipio > 0) {
-      if (numId(e.idMunicipio) !== f.idMunicipio) return false
+      if (geo.municipio !== f.idMunicipio) return false
     } else if (f.idProvincia != null && f.idProvincia > 0) {
-      if (numId(e.idProvincia) !== f.idProvincia) return false
+      if (geo.provincia !== f.idProvincia) return false
     } else if (f.idDepartamento != null && f.idDepartamento > 0) {
-      if (numId(e.idDepartamento) !== f.idDepartamento) return false
+      if (geo.departamento !== f.idDepartamento) return false
     }
     return true
   }
@@ -158,15 +177,12 @@ export function useMapaCalor() {
         map.set(id, cur)
       }
     } else {
-      for (const e of edan.evaluaciones as any[]) {
+      for (const e of edan.consolidadosTodos as any[]) {
         if (!matchConsolidado(e, ano, f)) continue
-        // Filtro geográfico
-        if (f.idDepartamento != null && Number(e.idDepartamento) !== Number(f.idDepartamento)) continue
-        if (f.idProvincia != null && Number(e.idProvincia) !== Number(f.idProvincia)) continue
-        if (f.idMunicipio != null && Number(e.idMunicipio) !== Number(f.idMunicipio)) continue
-        const id = numId(e.idMunicipio)
+        const geo = idsGeoDe(e)
+        const id = geo.municipio
         if (!id) continue
-        const cur = map.get(id) || { id, nombre: e.municipioNombre || `Municipio ${id}`, count: 0 }
+        const cur = map.get(id) || { id, nombre: e.municipioNombre || e.municipio?.nombre || `Municipio ${id}`, count: 0 }
         cur.count += 1
         map.set(id, cur)
       }
@@ -242,18 +258,19 @@ export function useMapaCalor() {
         map.set(id, cur)
       }
     } else {
-      for (const e of edan.evaluaciones as any[]) {
+      for (const e of edan.consolidadosTodos as any[]) {
         if (!matchConsolidado(e, ano, f)) continue
-        const id = numId(e.idMunicipio)
+        const id = idsGeoDe(e).municipio
         if (!id) continue
-        const cur: DetalleMunicipio = map.get(id) || { id, nombre: e.municipioNombre || `Municipio ${id}`, items: [] }
+        const cur: DetalleMunicipio = map.get(id) || { id, nombre: e.municipioNombre || e.municipio?.nombre || `Municipio ${id}`, items: [] }
         const rid = numId(e.idEdan ?? e.id_edan)
         if (rid) {
           cur.items.push({
             id: rid,
             codigo: e.codigoEdan || `EDAN #${rid}`,
-            fecha: e.fechaEvento || e.fechaLlenado || '',
-            tipo: e.tipoEventoNombre || ''
+            // Fecha del evento adverso tal cual la API; sin fallback a llenado.
+            fecha: e.fechaEvento || '',
+            tipo: e.tipoEventoNombre || e.tipoEvento?.nombre || ''
           })
         }
         map.set(id, cur)

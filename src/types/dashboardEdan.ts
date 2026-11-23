@@ -91,7 +91,7 @@ export interface DashboardFilters {
 export interface LocalidadPlana {
   id: number | string
   idEdan: number | string
-  idLocal: string
+  uuid: string
   localidad: string
   tipoLocalidad: string
   departamento: string
@@ -123,6 +123,15 @@ export interface LocalidadPlana {
   animalesMuertos: number
   infraProductiva: number
   gruposVulnerables: number
+  grupPoblacion: boolean
+  grupSalud: boolean
+  grupInfraestructura: boolean
+  grupServicios: boolean
+  grupEducacion: boolean
+  grupVivienda: boolean
+  grupAgropecuario: boolean
+  grupProteccion: boolean
+  grupNecesidades: boolean
   impPoblacion: boolean
   impSalud: boolean
   impVias: boolean
@@ -133,6 +142,7 @@ export interface LocalidadPlana {
   impAgricultura: boolean
   impPecuario: boolean
   impInfraProductiva: boolean
+  impProteccion: boolean
   impPrimeraRespuesta: boolean
   impNecesidadSalud: boolean
   impNecesidadHumanitaria: boolean
@@ -155,6 +165,10 @@ export interface LocalidadDocumento {
   idEdanLocalidad?: number | null
   idEdan?: number | null
   idLocal?: string | null
+  /** `uuid_edan_localidad` (clave estable v2); en `filtrar` solo llega `id_local`, se completa desde `/formularios/estados`. */
+  uuidEdanLocalidad?: string | null
+  /** Nodo `grupos` (9 `grup_*` derivados) — fuente fresca de los flags de grupo. */
+  grupos?: Record<string, boolean> | null
   idUsuario?: number | null
   esHuerfana?: boolean
   localidad?: string | null

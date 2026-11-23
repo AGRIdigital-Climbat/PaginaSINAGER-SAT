@@ -5,9 +5,6 @@
       <div class="rfcard-head-main">
         <span class="rfcard-label">Jefe/a de hogar</span>
         <span class="rfcard-jefe">{{ jefeNombre || 'Sin jefe asignado' }}</span>
-        <span v-if="familia.idFamiliaOff" class="rfcard-off" :title="`ID offline: ${familia.idFamiliaOff}`">
-          {{ cortoUuid(familia.idFamiliaOff) }}
-        </span>
       </div>
       <button
         type="button"
@@ -73,11 +70,6 @@ const jefeNombre = computed(() => {
   const j = integrantes.value.find((i) => i.esJefe)
   return j ? `${j.nombre || ''} ${j.apellido || ''}`.trim() : ''
 })
-
-/** UUID abreviado en la tarjeta; el valor completo va en el title. */
-function cortoUuid(uuid: string): string {
-  return uuid.length > 13 ? `${uuid.slice(0, 8)}…` : uuid
-}
 </script>
 
 <style scoped>
@@ -148,17 +140,6 @@ function cortoUuid(uuid: string): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.rfcard-off {
-  align-self: flex-start;
-  font-family: monospace;
-  font-size: 10.5px;
-  color: var(--rida-dark);
-  background: var(--rida-light);
-  border: 1px solid #BAE6FD;
-  border-radius: 5px;
-  padding: 1px 5px;
-  cursor: help;
 }
 .rfcard-btn {
   flex: 1;

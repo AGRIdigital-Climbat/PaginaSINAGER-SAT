@@ -1,0 +1,37 @@
+:root {
+  --repo: #16A085;
+  --repo-accent: #0D9488;
+  --repo-dark: #134E4A;
+  --repo-50: #F0FDFA;
+  --repo-100: #CCFBF1;
+  --repo-200: #99F6E4;
+  --repo-700: #0F766E;
+  --repo-bg: #F0FDFA;
+}
+
+.repo-app .btn-primary {
+  background: var(--repo-accent);
+  border-color: var(--repo-accent);
+  color: #fff;
+}
+.repo-app .btn-primary:hover:not(:disabled) {
+  background: var(--repo-dark);
+  border-color: var(--repo-dark);
+}
+
+.repo-badge-origen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.repo-badge-origen.es-edan { background: #FFF3E9; color: #E67E22; border-color: #F6CFA9; }
+.repo-badge-origen.es-rida { background: #EAF3FB; color: #2980B9; border-color: #BFDCF2; }
+.repo-badge-origen.es-doc { background: #F0FDFA; color: #0D9488; border-color: #99F6E4; }

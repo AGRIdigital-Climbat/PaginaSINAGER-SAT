@@ -1,8 +1,9 @@
 <template>
   <div class="tab-impactos">
+    <!-- Píldoras: conteo server por grupo (respaldo local en fallback) -->
     <div class="seccion-selector">
       <button
-        v-for="sec in store.secciones"
+        v-for="sec in store.pilas"
         :key="sec.key"
         class="seccion-pill"
         :class="{ active: sec.key === store.selectedPill }"
@@ -11,7 +12,7 @@
       >
         <span class="dot" :style="{ background: sec.color }"></span>
         <span class="name">{{ sec.label }}</span>
-        <span class="count">{{ sec.localidades }}</span>
+        <span class="count">{{ sec.items }}</span>
       </button>
     </div>
 
@@ -28,36 +29,70 @@
       </button>
     </div>
 
-    <div class="impactos-row">
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Top 10 Municipios — {{ store.granuleActual.label }}</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('mun')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
-        </div>
-        <div ref="chMun" class="chart-container"></div>
+    <!-- Gráficas server del grupo/píldora -->
+    <template v-if="!store.usandoFallback">
+      <div v-if="store.isLoadingGraficas && !graficasPill.length" class="chart-vacio">
+        Cargando gráficas…
       </div>
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Por Tipo de Evento — {{ store.granuleActual.label }}</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('tipo')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
-        </div>
-        <div ref="chTipo" class="chart-container"></div>
+      <div v-else-if="!graficasPill.length" class="chart-vacio">
+        Sin gráficas para esta sección.
       </div>
-      <div class="chart-card">
-        <div class="card-head">
-          <h3>Magnitud por Tipo de Evento</h3>
-          <button class="dl-btn" title="Descargar PNG" @click="descargar('afect')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
-          </button>
+      <div v-else class="pill-grid">
+        <div
+          v-for="g in graficasPill"
+          :key="g.id"
+          class="chart-card"
+          :class="{ 'full-width': esAnchaGrafica(g) }"
+        >
+          <div class="card-head">
+            <h3>{{ g.titulo }}</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar(g.id)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div
+            :ref="(el) => setContenedor(g.id, el)"
+            class="chart-container"
+            :class="{ 'chart-container-wide': esAnchaGrafica(g) }"
+          ></div>
         </div>
-        <div ref="chAfect" class="chart-container"></div>
       </div>
-    </div>
+    </template>
 
+    <!-- Fallback local: 3 charts clásicos por sub-sección -->
+    <template v-else>
+      <div class="impactos-row">
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Top 10 Municipios — {{ store.granuleActual.label }}</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('mun')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chMun" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Por Tipo de Evento — {{ store.granuleActual.label }}</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('tipo')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chTipo" class="chart-container"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-head">
+            <h3>Magnitud por Tipo de Evento</h3>
+            <button class="dl-btn" title="Descargar PNG" @click="descargar('afect')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+            </button>
+          </div>
+          <div ref="chAfect" class="chart-container"></div>
+        </div>
+      </div>
+    </template>
+
+    <!-- Tabla de detalle de ítems (docs lazy, conserva sus 40 columnas en Tab Datos) -->
     <div class="chart-card full-width">
       <div class="card-head">
         <h3>Detalle de ítems — {{ store.granuleActual.label }} <span class="muted">({{ rowsFiltrados.length }} de {{ rows.length }})</span></h3>
@@ -114,8 +149,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useDashboardEdanStore } from '../../stores/dashboardEdan'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useDashboardEdanStore, GRAFICAS_POR_PILL } from '../../stores/dashboardEdan'
+import type { GraficaServidor } from '../../api/resumenEdan'
+import { opcionGraficaServer, esAnchaGrafica, COLORES_GRAFICAS } from '../../utils/graficasServer'
+import { parseFechaLocal } from '../../utils/fechas'
 import { exportarCsv } from '../../utils/exportExcelEdan'
 import * as XLSX from 'xlsx'
 
@@ -131,12 +169,18 @@ const POR_PAGINA = 15
 
 let echarts: any = null
 const instancias = new Map<string, any>()
+const contenedores = new Map<string, HTMLElement>()
 const montajes: Array<[string, () => HTMLElement | null]> = [
   ['mun', () => chMun.value],
   ['tipo', () => chTipo.value],
   ['afect', () => chAfect.value]
 ]
 let resizeObserver: ResizeObserver | null = null
+
+const graficasPill = computed<GraficaServidor[]>(() => {
+  const ids = GRAFICAS_POR_PILL[store.selectedPill] ?? []
+  return ids.map(id => store.graficas[id]).filter((g): g is GraficaServidor => !!g)
+})
 
 const detalleLabel = computed(() => store.granuleActual.detalleField || 'Detalle')
 const multiSeccion = computed(() => store.seccionActual.secciones.length > 1)
@@ -165,7 +209,7 @@ function nombreDe(o: any): string {
 
 function fechaCorta(iso?: string): string {
   if (!iso) return '-'
-  const d = new Date(iso)
+  const d = parseFechaLocal(iso)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleDateString('es-BO')
 }
@@ -205,6 +249,73 @@ const rowsPagina = computed(() => {
   return rowsFiltrados.value.slice(start, start + POR_PAGINA)
 })
 
+// ─── Gráficas server (dinámicas por píldora) ────────────────────────────────
+async function ensureEcharts() {
+  if (echarts) return
+  echarts = await import('echarts/core')
+  const { PieChart, BarChart, LineChart } = await import('echarts/charts')
+  const { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent } = await import('echarts/components')
+  const { CanvasRenderer } = await import('echarts/renderers')
+  echarts.use([PieChart, BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer])
+  resizeObserver = new ResizeObserver(() => {
+    instancias.forEach(c => { try { c.resize() } catch { /* chart disposed */ } })
+  })
+}
+
+function getOrCreate(key: string, el: HTMLElement) {
+  let c = instancias.get(key)
+  if (!c) {
+    c = echarts.init(el)
+    instancias.set(key, c)
+    resizeObserver?.observe(el)
+  }
+  return c
+}
+
+function setContenedor(id: string, el: any) {
+  if (el) {
+    contenedores.set(id, el as HTMLElement)
+    if (echarts && !store.usandoFallback) {
+      const g = store.graficas[id]
+      const c = getOrCreate(id, el as HTMLElement)
+      const opt = g ? opcionGraficaServer(g) : null
+      if (opt) c.setOption(opt, true)
+    }
+  } else {
+    contenedores.delete(id)
+    const c = instancias.get(id)
+    if (c) {
+      c.dispose()
+      instancias.delete(id)
+    }
+  }
+}
+
+function renderServidor() {
+  if (store.usandoFallback || !echarts) return
+  graficasPill.value.forEach(g => {
+    const el = contenedores.get(g.id)
+    if (!el) return
+    const c = getOrCreate(g.id, el)
+    const opt = opcionGraficaServer(g)
+    if (opt) c.setOption(opt, true)
+    else c.clear()
+  })
+}
+
+function descargar(key: string) {
+  const c = instancias.get(key)
+  if (!c) return
+  const url = c.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' })
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `grafico_impactos_${store.selectedPill}_${key}.png`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+}
+
+// ─── Fallback local (3 charts por sub-sección) ──────────────────────────────
 function tipoRows() {
   const map = new Map<string, any>()
   store.docsFiltrados.forEach(doc => {
@@ -258,7 +369,7 @@ function updateTipo() {
   c.setOption({
     tooltip: { trigger: 'item', formatter: '{b}: {c} localidades ({d}%)' },
     legend: { bottom: 0, type: 'scroll', textStyle: { fontSize: 11 } },
-    color: ['#0ea5e9', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#ef4444', '#8b5cf6', '#ec4899', '#64748b'],
+    color: COLORES_GRAFICAS,
     series: [{
       type: 'pie',
       radius: ['40%', '68%'],
@@ -305,41 +416,28 @@ function updateAfect() {
   }, true)
 }
 
-function refreshCharts() {
+function refreshLegacy() {
   updateMun()
   updateTipo()
   updateAfect()
 }
 
-async function initCharts() {
-  echarts = await import('echarts/core')
-  const { PieChart, BarChart } = await import('echarts/charts')
-  const { GridComponent, TooltipComponent, LegendComponent } = await import('echarts/components')
-  const { CanvasRenderer } = await import('echarts/renderers')
-  echarts.use([PieChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
+function montarLegacy() {
+  if (!echarts || !store.usandoFallback) return
   montajes.forEach(([key, getEl]) => {
     const el = getEl()
-    if (!el) return
-    instancias.set(key, echarts.init(el))
+    if (el) getOrCreate(key, el)
   })
-  resizeObserver = new ResizeObserver(() => instancias.forEach(c => c.resize()))
-  montajes.forEach(([, getEl]) => {
-    const el = getEl()
-    if (el) resizeObserver!.observe(el)
-  })
-  refreshCharts()
+  refreshLegacy()
 }
 
-function descargar(key: string) {
-  const c = instancias.get(key)
-  if (!c) return
-  const url = c.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' })
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `grafico_impactos_${store.selectedPill}_${store.selectedGranule}_${key}.png`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
+async function init() {
+  await ensureEcharts()
+  await nextTick()
+  renderServidor()
+  montarLegacy()
+  const ids = GRAFICAS_POR_PILL[store.selectedPill] ?? []
+  store.fetchGraficas(ids)
 }
 
 function cabeceras(): string[] {
@@ -374,18 +472,30 @@ function exportarExcelTabla() {
   XLSX.writeFile(wb, `impactos_${store.selectedPill}_${store.selectedGranule}.xlsx`)
 }
 
-watch(() => store.selectedPill, () => { pagina.value = 1; refreshCharts() })
-watch(() => store.selectedGranule, () => { pagina.value = 1; refreshCharts() })
-watch(() => store.docsFiltrados, () => { pagina.value = 1; refreshCharts() }, { deep: true })
+watch(() => store.selectedPill, async () => {
+  pagina.value = 1
+  if (store.usandoFallback) refreshLegacy()
+  await nextTick()
+  renderServidor()
+})
+watch(() => store.selectedGranule, () => { pagina.value = 1; if (store.usandoFallback) refreshLegacy() })
+watch(graficasPill, async () => { await nextTick(); renderServidor() })
+watch(() => store.usandoFallback, async () => {
+  await nextTick()
+  if (store.usandoFallback) montarLegacy()
+  else renderServidor()
+})
+watch(() => store.docsFiltrados, () => { pagina.value = 1; if (store.usandoFallback) refreshLegacy() }, { deep: true })
 watch(busqueda, () => { pagina.value = 1 })
 
-onMounted(() => { initCharts() })
+onMounted(init)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   instancias.forEach(c => c.dispose())
   instancias.clear()
-  ;(echarts as any) = null
+  contenedores.clear()
+  echarts = null
 })
 </script>
 
@@ -431,6 +541,9 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   padding: 1px 8px;
 }
+.seccion-pill.active .count {
+  background: rgba(255, 255, 255, 0.35);
+}
 .granule-selector {
   display: flex;
   flex-wrap: wrap;
@@ -473,6 +586,11 @@ onBeforeUnmount(() => {
 .granule-chip.active .count {
   background: rgba(255, 255, 255, 0.25);
   color: #fff;
+}
+.pill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
 }
 .impactos-row {
   display: grid;
@@ -543,6 +661,18 @@ onBeforeUnmount(() => {
 .chart-container {
   height: 300px;
 }
+.chart-container-wide {
+  height: 320px;
+}
+.chart-vacio {
+  padding: 40px;
+  text-align: center;
+  color: var(--gray-500);
+  font-size: 14px;
+  background: var(--bg-card);
+  border: 1px dashed var(--gray-200);
+  border-radius: var(--radius-lg);
+}
 .muted {
   color: var(--gray-400);
   font-weight: 500;
@@ -607,6 +737,7 @@ onBeforeUnmount(() => {
   cursor: default;
 }
 @media (max-width: 1100px) {
+  .pill-grid,
   .impactos-row { grid-template-columns: 1fr; }
 }
 </style>

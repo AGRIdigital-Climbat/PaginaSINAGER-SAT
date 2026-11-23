@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { useAuthStore } from './auth'
 import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { mergeScopeParams } from '../utils/scope'
+import { fechaEdanTS } from '../utils/fechas'
 
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
@@ -39,8 +39,6 @@ function tipoEventoNombre(l: UgrLocalidad): string {
 }
 
 export const useUgrStore = defineStore('ugr', () => {
-  const auth = useAuthStore()
-
   const localidades = ref<UgrLocalidad[]>([])
   const loading = ref(false)
   const procesando = ref(false)
@@ -101,11 +99,7 @@ export const useUgrStore = defineStore('ugr', () => {
       )
     }
 
-    return lista.sort((a, b) => {
-      const fa = String(a.fechaModificacion || a.fechaLlenado || a.fechaEvento || '')
-      const fb = String(b.fechaModificacion || b.fechaLlenado || b.fechaEvento || '')
-      return fb.localeCompare(fa)
-    })
+    return lista.sort((a, b) => fechaEdanTS(b) - fechaEdanTS(a))
   })
 
   interface GrupoLocalidad {
@@ -188,13 +182,15 @@ export const useUgrStore = defineStore('ugr', () => {
     }
   }
 
-  async function cambiarEstado(l: UgrLocalidad, nuevoEstado: number): Promise<boolean> {
+  /** Cambia estado de la localidad. `observacionEstado` es obligatoria para
+   *  'Rechazado UGR' (422 si falta); omitida, el backend conserva la anterior. */
+  async function cambiarEstado(l: UgrLocalidad, nuevoEstado: number, observacionEstado?: string): Promise<boolean> {
     procesando.value = true
     mensaje.value = ''
     try {
       const id = l.idEdanLocalidad || l.id_edan_localidad
       if (!id) throw new Error('Localidad sin identificador')
-      await edanV2Service.cambiarEstadoLocalidad(id, nuevoEstado)
+      await edanV2Service.cambiarEstadoLocalidad(id, nuevoEstado, observacionEstado)
       const estadoFinal = ESTADOS_LOCALIDAD[nuevoEstado] || ESTADOS_LOCALIDAD[1]
       mensaje.value = `Localidad "${nombreLocalidad(l)}" quedó como ${estadoFinal.label.toLowerCase()}`
       mensajeTipo.value = 'ok'
@@ -261,14 +257,15 @@ export const useUgrStore = defineStore('ugr', () => {
     procesando.value = true
     mensaje.value = ''
     try {
-      const ids = lista
-        .map(l => Number(l.idEdanLocalidad || l.id_edan_localidad))
-        .filter(Boolean)
-      const edanCreado = await edanV2Service.consolidar(
-        auth.idMunicipio || 0,
-        idTipoEvento,
-        ids
-      )
+      const items = lista.map((l) => ({
+        id: Number(l.idEdanLocalidad || l.id_edan_localidad) || undefined,
+        uuid: String(l.uuidEdanLocalidad || l.uuid_edan_localidad || '') || undefined,
+      }))
+      const ref0: any = lista[0]
+      const edanCreado = await edanV2Service.consolidar(items, {
+        idMunicipio: Number(ref0?.idMunicipio || ref0?.id_municipio) || undefined,
+        idTipoEvento: idTipoEvento ?? undefined,
+      })
       const idEdan = Number(edanCreado?.idEdan || edanCreado?.id_edan)
       mensaje.value = 'EDAN consolidado correctamente'
       mensajeTipo.value = 'ok'

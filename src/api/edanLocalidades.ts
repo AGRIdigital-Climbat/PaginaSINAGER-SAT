@@ -89,6 +89,35 @@ export const edanLocalidadesService = {
   },
 
   /**
+   * GET /edan/localidades/filtrar (v2) — UNA sola página server-side.
+   * Devuelve `{ items, total }`: los items de la página pedida y el total
+   * real del filtro (del envelope `total`; si el server no lo trae, se
+   * derive `null` y la UI oculta el total).
+   */
+  async getFiltradasServer(
+    params: Record<string, any> = {},
+    skip = 0,
+    limit = 25
+  ): Promise<{ items: any[]; total: number | null }> {
+    const q: Record<string, any> = {}
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') q[k] = v
+    })
+    const { data } = await api.get('/edan/localidades/filtrar', {
+      params: { skip, limit, ...q }
+    })
+    const body = data?.data ?? data
+    const rawItems = Array.isArray(body)
+      ? body
+      : body?.items ?? body?.localidades ?? body?.results ?? body?.records ?? []
+    const items = Array.isArray(rawItems) ? rawItems : []
+    const totalRaw = data?.total ?? body?.total
+    const totalNum = Number(totalRaw)
+    const total = Number.isFinite(totalRaw) && totalNum >= 0 ? totalNum : null
+    return { items: items.map(toCamelCase), total }
+  },
+
+  /**
    * GET /edan/localidades/filtrar (v2). Devuelve TODAS las localidades dentro
    * del alcance del rol (la API escopea por autenticación). Pagina hasta
    * maxItems para no recortar por el limit de la API.

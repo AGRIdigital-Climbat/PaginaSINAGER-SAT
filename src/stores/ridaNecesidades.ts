@@ -91,12 +91,18 @@ export const useRidaNecesidadesStore = defineStore('ridaNecesidades', () => {
   }
 
   async function crearNecesidad(idFamilia: number, payload: NecesidadCreate): Promise<Necesidad | null> {
+    // Identidad dual (v2.68): `uuid_necesidad` es la clave de sync y se genera
+    // UNA sola vez con el alta (nunca en un reintento); `id_necesidad_off`
+    // sigue siendo el código visible que muestra la UI.
+    const uuidNecesidad = resolverIdOffline(payload.uuidNecesidad)
     const idNecesidadOff = resolverIdOffline(payload.idNecesidadOff)
     try {
       const creada = await ridaNecesidadesService.crearParaFamilia(idFamilia, {
         ...payload,
+        uuidNecesidad,
         idNecesidadOff
       })
+      creada.uuidNecesidad = creada.uuidNecesidad ?? uuidNecesidad
       creada.idNecesidadOff = creada.idNecesidadOff ?? idNecesidadOff
       necesidades.value = [...necesidades.value, creada]
       return creada
@@ -107,11 +113,16 @@ export const useRidaNecesidadesStore = defineStore('ridaNecesidades', () => {
   }
 
   async function actualizarNecesidad(idNecesidad: number, payload: NecesidadUpdate): Promise<Necesidad | null> {
-    // NecesidadUpdate no incluye idNecesidadOff: en la edición nunca se envía,
-    // el id offline del alta original se conserva.
+    // La identidad (`uuid_necesidad` e `id_necesidad_off`) es estable: se crea
+    // una vez en el alta y NUNCA se envía en una edición.
+    const { uuidNecesidad: _un, idNecesidadOff: _of, ...datos } = payload as NecesidadUpdate & {
+      uuidNecesidad?: string | null
+      idNecesidadOff?: string | null
+    }
     const anterior = necesidades.value.find((n) => n.idNecesidad === idNecesidad)
     try {
-      const actualizada = await ridaNecesidadesService.actualizar(idNecesidad, payload)
+      const actualizada = await ridaNecesidadesService.actualizar(idNecesidad, datos)
+      actualizada.uuidNecesidad = actualizada.uuidNecesidad ?? anterior?.uuidNecesidad ?? null
       actualizada.idNecesidadOff = actualizada.idNecesidadOff ?? anterior?.idNecesidadOff ?? null
       necesidades.value = necesidades.value.map((n) =>
         n.idNecesidad === idNecesidad ? actualizada : n

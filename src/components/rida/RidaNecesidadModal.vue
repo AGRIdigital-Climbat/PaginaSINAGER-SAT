@@ -7,11 +7,6 @@
             <h2 class="rn-title">Necesidades</h2>
             <div class="rn-ficha" v-if="familia">
               <span class="rn-ficha-item"><b>Nº de familia:</b> #{{ familia.idFamilia }}</span>
-              <span
-                v-if="familia.idFamiliaOff"
-                class="rn-ficha-item"
-                :title="`Código de la familia: ${familia.idFamiliaOff}`"
-              ><b>Código:</b> {{ cortoUuid(familia.idFamiliaOff) }}</span>
               <span class="rn-ficha-item"><b>Jefe de hogar:</b> {{ jefe || 'Sin jefe asignado' }}</span>
               <span class="rn-ficha-item"><b>Localidad:</b> {{ familia.localidadNombre || '—' }}</span>
             </div>
@@ -48,19 +43,12 @@
                 <thead>
                   <tr>
                     <th>Categoría</th>
-                    <th class="rn-off">ID offline</th>
                     <th class="rn-acc">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="(n, idx) in store.necesidades" :key="n.idNecesidad" :class="{ 'rn-alt': idx % 2 === 1 }">
                     <td><strong>{{ n.categoriaNombre || `#${n.idCategoriaAyuda}` }}</strong></td>
-                    <td class="rn-off">
-                      <span v-if="n.idNecesidadOff" class="rn-off-id" :title="n.idNecesidadOff">
-                        {{ cortoUuid(n.idNecesidadOff) }}
-                      </span>
-                      <span v-else class="rn-none" title="Registrada antes de generar el id offline">—</span>
-                    </td>
                     <td class="rn-table-actions">
                       <div class="rn-actions-inner">
                       <button type="button" class="rn-btn rn-btn-edit" title="Editar necesidad" @click="editar(n)">
@@ -73,7 +61,7 @@
                     </td>
                   </tr>
                   <tr v-if="!store.necesidades.length">
-                    <td colspan="3" class="rn-empty">La familia aún no requiere ninguna necesidad registrada.</td>
+                    <td colspan="2" class="rn-empty">La familia aún no requiere ninguna necesidad registrada.</td>
                   </tr>
                 </tbody>
               </table>
@@ -295,11 +283,6 @@ function editar(n: Necesidad) {
   formError.value = ''
   aviso.value = ''
   modoForm.value = true
-}
-
-/** UUID abreviado para la tabla; el valor completo va en el title. */
-function cortoUuid(uuid: string): string {
-  return uuid.length > 13 ? `${uuid.slice(0, 8)}…` : uuid
 }
 
 async function confirmarEliminar(n: Necesidad) {
@@ -550,25 +533,6 @@ async function confirmarEliminar(n: Necesidad) {
   border: 1px solid var(--gray-100);
   border-radius: var(--radius-md);
   background: var(--white);
-}
-.rn-off-id {
-  display: inline-block;
-  max-width: 92px;
-  font-family: monospace;
-  font-size: 11.5px;
-  color: var(--rida-dark);
-  background: var(--rida-light);
-  border: 1px solid #BAE6FD;
-  border-radius: 5px;
-  padding: 2px 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: help;
-}
-.rn-none {
-  color: var(--gray-300);
-  font-weight: 700;
 }
 .rn-table {
   width: 100%;

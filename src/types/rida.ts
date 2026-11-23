@@ -12,6 +12,14 @@ export type TipoDocumento = 'CARNET' | 'CERTIFICADO'
 export interface Integrante {
   idIntegrante: number
   idFamilia: number
+  /**
+   * Clave de idempotencia/sync (v2.68). Tipo UUID, inmutable; la genera el
+   * cliente una sola vez al crear el registro y nunca se regenera.
+   */
+  uuidIntegrante: string | null
+  /** UUID de la familia dueña (vínculo preferido para resolver `id_familia`). */
+  uuidFamilia: string | null
+  /** Código visible/compat: se conserva en la UI, ya no garantiza unicidad. */
   idIntegranteOff: string | null
   sexo: string | null
   fechaNacimiento: string | null
@@ -35,6 +43,9 @@ export interface Integrante {
 
 export interface UbicacionFamilia {
   idUbicacionFamilia: number
+  /** Clave de idempotencia/sync (v2.68); UUID inmutable generado por el cliente. */
+  uuidUbicacion: string | null
+  /** Código visible/compat (se conserva en la UI). */
   idUbicacionOff: string | null
   coordenadaLat: number | null
   coordenadaLon: number | null
@@ -47,6 +58,9 @@ export interface UbicacionFamilia {
 
 export interface Familia {
   idFamilia: number
+  /** Clave de idempotencia/sync (v2.68); UUID inmutable generado por el cliente. */
+  uuidFamilia: string | null
+  /** Código visible/compat: se conserva en la UI, ya no garantiza unicidad. */
   idFamiliaOff: string | null
   idFormulario: number
   idEdanLocalidad: number | null
@@ -243,6 +257,8 @@ export interface FormularioRidaUpdate {
 }
 
 export interface FamiliaCreate {
+  /** UUID sync (v2.68): identidad idempotente del alta; se genera una sola vez. */
+  uuidFamilia?: string | null
   idFamiliaOff?: string | null
   idEdanLocalidad?: number | null
   idNecesidad?: number | null
@@ -264,8 +280,13 @@ export interface IntegranteCreate {
   lactanteMeses?: number | null
   idDiscapacidad?: number | null
   idEnfermedad?: number | null
+  /** UUID sync (v2.68): identidad idempotente del alta; se genera una sola vez. */
+  uuidIntegrante?: string | null
   idIntegranteOff?: string | null
   idFamilia?: number | null
+  /** Vínculo con la familia en un payload de sync (preferido `uuidFamilia`). */
+  uuidFamilia?: string | null
+  idFamiliaOff?: string | null
 }
 
 export interface UbicacionFamiliaCreate {
@@ -273,7 +294,12 @@ export interface UbicacionFamiliaCreate {
   coordenadaLon?: number | null
   idCatTipoAlbergue?: number | null
   idFamilia?: number | null
+  /** UUID sync (v2.68): identidad idempotente del alta; se genera una sola vez. */
+  uuidUbicacion?: string | null
   idUbicacionOff?: string | null
+  /** Vínculo con la familia en un payload de sync (preferido `uuidFamilia`). */
+  uuidFamilia?: string | null
+  idFamiliaOff?: string | null
 }
 
 export interface RidaFormulariosFiltro {
@@ -316,7 +342,12 @@ export interface RidaArticulo {
 export interface Necesidad {
   idNecesidad: number
   idFamilia: number | null
+  /** UUID sync (v2.68): identidad idempotente del registro. */
+  uuidNecesidad: string | null
+  /** UUID de la familia dueña (vínculo preferido del sync). */
+  uuidFamilia: string | null
   idFormulario: number
+  /** Código visible/compat (se conserva en la UI). */
   idNecesidadOff: string | null
   idArticulo: number
   articuloNombre: string | null
@@ -327,6 +358,9 @@ export interface Necesidad {
   cantidad: string
   prioridad: number
   estado: boolean
+  /** Origen del registro: `manual` (alta en UI) o `motor` (motor de cálculo). */
+  fuente?: string | null
+  idRegla?: number | null
   fechaCreacion: string | null
   fechaModificacion: string | null
 }
@@ -344,6 +378,8 @@ export interface NecesidadCreate {
   estado?: boolean | null
   idFamilia?: number | null
   idFormulario?: number | null
+  /** UUID sync (v2.68): identidad idempotente del alta; se genera una sola vez. */
+  uuidNecesidad?: string | null
   idNecesidadOff?: string | null
 }
 
@@ -354,6 +390,96 @@ export interface NecesidadUpdate {
   prioridad?: number | null
   estado?: boolean | null
   idFamilia?: number | null
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SYNC BATCH — §3.1 `POST /rida/empadronamiento/sync` y
+   §3.2 `POST /rida/necesidades/sync`
+   (rida_empadronamiento_offline_uuid_web.md).
+   Lote que **nunca falla completo**: cada ítem se resuelve por
+   `uuid_*` (preferido) o `*_off` (compat) y se reporta por separado.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/**
+ * Cuerpo del batch de empadronamiento. El servidor procesa en orden
+ * **formularios → familias → integrantes → ubicaciones**.
+ * El formulario se resuelve por `id_edan_localidad` (único, online).
+ */
+export interface EmpadronamientoSyncIn {
+  formularios?: Array<Pick<FormularioRidaCreate, 'idEdanLocalidad' | 'idEdan' | 'idEstado'>>
+  familias?: FamiliaCreate[]
+  integrantes?: IntegranteCreate[]
+  ubicaciones?: UbicacionFamiliaCreate[]
+}
+
+/** Ítem aplicado del batch: incluye `data` y el mapeo uuid/off → id del servidor. */
+export interface SyncItemAplicado {
+  aplicado: boolean
+  data?: Record<string, any> | null
+  uuidFamilia?: string | null
+  idFamilia?: number | null
+  uuidIntegrante?: string | null
+  idIntegrante?: number | null
+  uuidUbicacion?: string | null
+  idUbicacionFamilia?: number | null
+  [k: string]: any
+}
+
+/** Ítem rechazado: `aplicado` siempre false; el resto del lote sigue. */
+export interface SyncError {
+  tipo: string
+  id?: string | number | null
+  aplicado: false
+  detalle?: string | null
+  [k: string]: any
+}
+
+/** `data` de `POST /rida/empadronamiento/sync`. */
+export interface EmpadronamientoSyncResultado {
+  formularios: SyncItemAplicado[]
+  familias: SyncItemAplicado[]
+  integrantes: SyncItemAplicado[]
+  ubicaciones: SyncItemAplicado[]
+  errores: SyncError[]
+}
+
+/** Fila del lote de necesidades (§3.2). Familia por uuid → off → id. */
+export interface NecesidadSyncItem {
+  uuidNecesidad?: string | null
+  idNecesidadOff?: string | null
+  idFamilia?: number | null
+  uuidFamilia?: string | null
+  idFamiliaOff?: string | null
+  idArticulo?: number | null
+  idCategoriaAyuda?: number | null
+  cantidad?: number | string | null
+  prioridad?: number | null
+  estado?: boolean | null
+}
+
+export interface NecesidadSyncIn {
+  necesidades: NecesidadSyncItem[]
+}
+
+export interface NecesidadSyncItemResultado {
+  uuidNecesidad?: string | null
+  idNecesidadOff?: string | null
+  idNecesidad?: number | null
+  aplicado: boolean
+  operacion?: 'CREATE' | 'UPDATE'
+}
+
+export interface NecesidadSyncError {
+  uuidNecesidad?: string | null
+  idNecesidadOff?: string | null
+  error?: string | null
+  aplicado: false
+}
+
+/** `data` de `POST /rida/necesidades/sync`. */
+export interface NecesidadSyncResultado {
+  necesidades: NecesidadSyncItemResultado[]
+  errores: NecesidadSyncError[]
 }
 
 /* ═══════════════════════════════════════════════════════════════════

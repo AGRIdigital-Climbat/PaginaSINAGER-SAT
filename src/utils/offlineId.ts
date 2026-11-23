@@ -1,16 +1,25 @@
 /**
  * Identidad offline (offline-first) para RIDA.
  *
- * RIDA usa los campos `id_familia_off`, `id_integrante_off`, `id_ubicacion_off` e
- * `id_necesidad_off` como identidad estable del registro entre dispositivos, igual
- * que EDAN usa `edan.edan.id_local` y `edan.edan_localidades.id_local`.
+ * RIDA usa **identidad dual** por entidad sincronizable (patrón EDAN):
  *
- * Reglas (ver SINCRONIZACION.md y RIDA_API.md):
- * - El id offline se genera una sola vez, al crear el registro, y nunca cambia.
- * - Se genera un UUID v4 también cuando el alta es online desde la web, para que el
- *   registro pueda ser adoptado después por el dispositivo que capture offline.
- * - El dedupe/idempotencia del `POST /rida/empadronamiento/sync` se hace por este id,
- *   nunca por el id del servidor (`id_familia`, `id_integrante`, ...).
+ * | Entidad      | Clave de sync (NUEVA)   | Código visible (se conserva) |
+ * |--------------|-------------------------|------------------------------|
+ * | Familia      | `uuid_familia`          | `id_familia_off`             |
+ * | Integrante   | `uuid_integrante`       | `id_integrante_off`          |
+ * | Ubicación    | `uuid_ubicacion`        | `id_ubicacion_off`           |
+ * | Necesidad    | `uuid_necesidad`        | `id_necesidad_off`           |
+ *
+ * Reglas (ver `rida_empadronamiento_offline_uuid_web.md` y RIDA_API.md):
+ * - El `uuid_*` es **tipo UUID, único, NOT NULL e inmutable** en BD: es la clave
+ *   de idempotencia/sync. Se genera una sola vez al crear el registro y **nunca
+ *   se regenera**, ni en reintentos. Reintentar el mismo UUID no duplica.
+ * - `*_off` sigue siendo el "código bonito" para la UI y compatibilidad con
+ *   clientes legados; ya **no** garantiza la unicidad de sync.
+ * - El formulario no recibe UUID: su ancla offline es `id_edan_localidad`
+ *   (único, resuelto en la habilitación online).
+ * - En la web (siempre online) el UUID también lo genera el cliente antes del
+ *   POST, de modo que el alta sea idéntica a la de la app Flutter.
  * - Formato idéntico al de EDAN: UUID v4 plano de 36 caracteres (cabe en VARCHAR(64)).
  */
 
@@ -54,8 +63,9 @@ export function esIdOfflineValido(valor: unknown): boolean {
 }
 
 /**
- * Devuelve el id offline a enviar: el del payload si ya viene (reintento o cola
- * offline) y, si no, uno nuevo. Evita generar un id distinto en cada reintento.
+ * Devuelve el identificador a enviar (`uuid_*` preferido, `*_off` de respaldo):
+ * el del payload si ya viene (reintento o cola offline) y, si no, uno nuevo.
+ * **Nunca regenera** un valor que ya existía: esa es la garantía de idempotencia.
  */
 export function resolverIdOffline(existente?: string | null): string {
   return existente && existente.trim() !== '' ? existente : generarIdOffline()

@@ -20,7 +20,11 @@ const API_PREFIX = import.meta.env.DEV ? '/api-climbat' : API_HOST
 
 export const API_BASE_URL = `${API_PREFIX}/api/v1`
 export const API_V2_BASE_URL = `${API_PREFIX}/api/v2`
-export const API_MOTORIA_BASE_URL = 'https://sci-supporting-vienna-skins.trycloudflare.com'
+/* MotorIA: antes vivía en un túnel trycloudflare aparte (hoy muerto). Ahora
+   está integrada en la API v2 del MISMO servidor → en desarrollo hereda el
+   destino del proxy (.env.development → VITE_DEV_API_TARGET) y en producción
+   apunta a api.climbat.net, como el resto de endpoints. */
+export const API_MOTORIA_BASE_URL = `${API_PREFIX}/api/v2/motor-ia`
 
 /** URL de descarga de una foto/adjunto según versión de API. */
 export function downloadUrl(ruta: string, version: 1 | 2 = 2): string {

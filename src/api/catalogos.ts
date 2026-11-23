@@ -17,64 +17,82 @@ function sortByName<T extends { nombre?: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }))
 }
 
+/**
+ * Los catálogos no responden todos con el mismo envoltorio: unos devuelven el
+ * array crudo, otros `{ data: [...] }` y algunos `{ data: { items: [...] } }`.
+ * Con `data.data || data` un envoltorio distinto producía un objeto (no array)
+ * que `sortByName` rompía; el store lo tragaba en su `catch` y el dropdown
+ * quedaba VACÍO SIN NINGÚN MENSAJE. Se centraliza el desenrollado aquí.
+ */
+function extraerLista(raw: any): any[] {
+  if (Array.isArray(raw)) return raw
+  const d = raw?.data
+  if (Array.isArray(d)) return d
+  for (const k of ['items', 'results', 'registros', 'lista']) {
+    if (Array.isArray(d?.[k])) return d[k]
+    if (Array.isArray(raw?.[k])) return raw[k]
+  }
+  return []
+}
+
+/**
+ * GET de catálogo: retorna SIEMPRE array. Los errores de red se PROPAGAN
+ * (el store los registra en `fallas`), y una respuesta con envoltorio
+ * inesperado también: así un "select vacío" siempre tiene causa visible.
+ */
+async function listar<T>(path: string, params?: Record<string, any>): Promise<T[]> {
+  const { data } = await apiV2.get(path, { params })
+  const lista = extraerLista(data)
+  const veniaComoLista = Array.isArray(data) || Array.isArray(data?.data)
+  if (!lista.length && !veniaComoLista) {
+    throw new Error(`Respuesta inesperada de ${path}`)
+  }
+  return sortByName(lista as Array<T & { nombre?: string }>) as T[]
+}
+
 export const catalogosService = {
   async getDepartamentos(): Promise<Departamento[]> {
-    const { data } = await apiV2.get('/shared/departamentos')
-    return sortByName(data.data || data)
+    return listar<Departamento>('/shared/departamentos')
   },
 
   async getProvincias(idDepartamento: number): Promise<Provincia[]> {
-    const { data } = await apiV2.get('/shared/provincias', {
-      params: { id_departamento: idDepartamento }
-    })
-    return sortByName(data.data || data)
+    return listar<Provincia>('/shared/provincias', { id_departamento: idDepartamento })
   },
 
   async getMunicipios(idProvincia: number, idDepartamento: number): Promise<Municipio[]> {
-    const { data } = await apiV2.get('/shared/municipios', {
-      params: { id_provincia: idProvincia, id_departamento: idDepartamento }
-    })
-    return sortByName(data.data || data)
+    return listar<Municipio>('/shared/municipios', { id_provincia: idProvincia, id_departamento: idDepartamento })
   },
 
   async getTiposEvento(): Promise<TipoEvento[]> {
-    const { data } = await apiV2.get('/edan/tipo-evento')
-    return sortByName(data.data || data)
+    return listar<TipoEvento>('/edan/tipo-evento')
   },
 
   async getTiposLocalidad(): Promise<TipoLocalidad[]> {
-    const { data } = await apiV2.get('/edan/tipo-localidad')
-    return sortByName(data.data || data)
+    return listar<TipoLocalidad>('/edan/tipo-localidad')
   },
 
   async getCultivos(): Promise<CultivoCatalogo[]> {
-    const { data } = await apiV2.get('/shared/cultivos')
-    return sortByName(data.data || data)
+    return listar<CultivoCatalogo>('/shared/cultivos')
   },
 
   async getPecuario(): Promise<PecuarioCatalogo[]> {
-    const { data } = await apiV2.get('/shared/pecuario')
-    return sortByName(data.data || data)
+    return listar<PecuarioCatalogo>('/shared/pecuario')
   },
 
   async getGruposEtarios(): Promise<GrupoEtarioCatalogo[]> {
-    const { data } = await apiV2.get('/edan/grupo-etario')
-    return sortByName(data.data || data)
+    return listar<GrupoEtarioCatalogo>('/edan/grupo-etario')
   },
 
   async getGruposVulnerables(): Promise<GrupoVulnerableCatalogo[]> {
-    const { data } = await apiV2.get('/edan/grupo-vulnerable')
-    return sortByName(data.data || data)
+    return listar<GrupoVulnerableCatalogo>('/edan/grupo-vulnerable')
   },
 
   async getEstados(): Promise<Estado[]> {
-    const { data } = await apiV2.get('/edan/estados')
-    return sortByName(data.data || data)
+    return listar<Estado>('/edan/estados')
   },
 
   async getRoles(): Promise<Rol[]> {
-    const { data } = await apiV2.get('/usuarios/roles')
-    return sortByName(data.data || data)
+    return listar<Rol>('/usuarios/roles')
   },
 
   async getGeoJson(): Promise<any> {

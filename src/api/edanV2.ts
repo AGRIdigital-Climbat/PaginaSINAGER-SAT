@@ -192,12 +192,36 @@ export const edanV2Service = {
   /** Catálogo de estados de localidad (resp UGR): {id_edan_localidad_estado, nombre, ...}. */
   async getLocalidadesEstados() {
     const { data } = await apiV2.get('/edan/localidades-estado')
-    return unwrapList(data)
+    return data?.data ?? []
   },
 
-  /** EDAN completo o compacto. */
-  async getEdan(idEdan: number, modo: 'detallado' | 'compacto' = 'detallado') {
-    const { data } = await apiV2.get(`/edan/${idEdan}`, { params: { modo } })
+  /**
+   * Lista formularios de localidades (§20.12). Cada fila:
+   * `{ cabecera, ...secciones_snake, fotos }` donde `cabecera` trae
+   * `id_edan_localidad`, `uuid_edan_localidad`, 9 `grup_*` y 14 `imp_*`.
+   * Rol 6: filtrado por municipio.
+   */
+  async listarFormularios(opts: { idMunicipio?: number; idUsuario?: number; skip?: number; limit?: number } = {}) {
+    const params: Record<string, unknown> = { skip: opts.skip ?? 0, limit: opts.limit ?? 500 }
+    if (opts.idMunicipio) params.id_municipio = opts.idMunicipio
+    if (opts.idUsuario) params.id_usuario = opts.idUsuario
+    const { data } = await apiV2.get('/edan/formularios', { params })
+    return (data?.data ?? []) as any[]
+  },
+
+  /**
+   * Documento completo de una localidad (§20.13). `ref` = id numérico o uuid.
+   * Respuesta: `{ cabecera (uuid_edan_localidad + 9 grup_* + 14 imp_*),
+   * 14 secciones snake_case, fotos }`.
+   */
+  async getFormularioCompleto(ref: number | string) {
+    const { data } = await apiV2.get(`/edan/formularios/${ref}/completo`)
+    return data?.data ?? data
+  },
+
+  /** EDAN completo o compacto. `ref` = id numérico o uuid (§20.17 B.2). */
+  async getEdan(ref: number | string, modo: 'detallado' | 'compacto' = 'detallado') {
+    const { data } = await apiV2.get(`/edan/${ref}`, { params: { modo } })
     return unwrap<any>(data)
   },
 
@@ -207,9 +231,9 @@ export const edanV2Service = {
     return unwrap<any>(data)
   },
 
-  /** Cambia estado del EDAN (borrador, enviado, aprobado, rechazado, cerrado). */
-  async cambiarEstadoEdan(idEdan: number, estado: string) {
-    const { data } = await apiV2.put(`/edan/${idEdan}/estado`, { estado })
+  /** Cambia estado del EDAN (PUT /edan/{id}/estado espera `{id_estado: N}`). */
+  async cambiarEstadoEdan(idEdan: number, idEstado: number) {
+    const { data } = await apiV2.put(`/edan/${idEdan}/estado`, { id_estado: idEstado })
     return unwrap<any>(data)
   },
 
@@ -218,33 +242,66 @@ export const edanV2Service = {
     await apiV2.delete(`/edan/${idEdan}`, { params: { permanente: false } })
   },
 
-  /** Localidades pendientes de consolidar por municipio. */
-  async pendientesConsolidar(idMunicipio?: number) {
-    const params: Record<string, any> = {}
-    if (idMunicipio) params.id_municipio = idMunicipio
+  /**
+   * Localidades pendientes de consolidar por municipio (§20.17 B.4).
+   * Cada grupo trae `localidad_ids[]` (legacy) y `localidades[]` con
+   * `uuid_edan_localidad`.
+   */
+  async pendientesConsolidar(opts: { idMunicipio?: number; skip?: number; limit?: number } = {}) {
+    const params: Record<string, any> = { skip: opts.skip ?? 0, limit: opts.limit ?? 500 }
+    if (opts.idMunicipio) params.id_municipio = opts.idMunicipio
     const { data } = await apiV2.get('/edan/consolidar/pendientes', { params })
     return unwrapList(data)
   },
 
-  /** Consolida N localidades en un EDAN. */
-  async consolidar(idMunicipio: number, idTipoEvento: number, localidadIds: number[]) {
-    const { data } = await apiV2.post('/edan/consolidar', {
-      id_municipio: idMunicipio,
-      id_tipo_evento: idTipoEvento,
-      localidad_ids: localidadIds
-    })
-    return unwrap<any>(data)
+  /**
+   * Consolida N localidades en un EDAN (§20.17 B.3).
+   *
+   * Forma canónica (preferida): todos los items traen `uuid` →
+   * `{ localidades: [uuid_edan_localidad, ...] }` (+ `uuid_edan` opcional).
+   *
+   * Fallback legacy (deprecated en server): si algún item no trae uuid,
+   * se envía `{ id_municipio, id_tipo_evento, localidad_ids }` — requiere
+   * `opts.idMunicipio` y `opts.idTipoEvento`. Necesario porque
+   * `GET /edan/localidades/filtrar` y `GET /edan/localidades/{id}` aún no
+   * exponen `uuid_edan_localidad` (solo `id_local` legacy).
+   */
+  async consolidar(
+    localidades: Array<{ id?: number; uuid?: string }>,
+    opts: { uuidEdan?: string; idMunicipio?: number; idTipoEvento?: number } = {},
+  ) {
+    const uuids = localidades.map((l) => l.uuid).filter((u): u is string => !!u)
+    const body: Record<string, unknown> = {}
+    if (localidades.length > 0 && uuids.length === localidades.length) {
+      body.localidades = uuids
+    } else {
+      const ids = localidades.map((l) => Number(l.id)).filter((n) => n > 0)
+      if (!ids.length || !opts.idMunicipio || !opts.idTipoEvento) {
+        throw {
+          response: { data: { detail: 'Las localidades no traen uuid_edan_localidad y faltan id_municipio/id_tipo_evento para el modo legacy.' } },
+        }
+      }
+      body.id_municipio = opts.idMunicipio
+      body.id_tipo_evento = opts.idTipoEvento
+      body.localidad_ids = ids
+    }
+    if (opts.uuidEdan) body.uuid_edan = opts.uuidEdan
+    const { data } = await apiV2.post('/edan/consolidar', body)
+    return data?.data ?? data
   },
 
-  /** Auto-consolida todas las localidades pendientes de un municipio. */
+  /** Auto-consolida todas las localidades pendientes (query params, NO body). */
   async consolidarAuto(idMunicipio: number) {
-    const { data } = await apiV2.post('/edan/consolidar/auto', {
-      id_municipio: idMunicipio
+    const { data } = await apiV2.post('/edan/consolidar/auto', null, {
+      params: { id_municipio: idMunicipio }
     })
     return unwrap<any>(data)
   },
 
-  /** Deshace consolidación completa de un EDAN (solo borrador). */
+  /**
+   * Deshace consolidación completa de un EDAN (solo borrador). Respuesta nueva:
+   * `{ edan, localidades_liberadas, localidades[] }` (§20.17 B.5).
+   */
   async deshacerConsolidacion(idEdan: number) {
     const { data } = await apiV2.put(`/edan/${idEdan}/deshacer`)
     return unwrap<any>(data)
@@ -256,9 +313,13 @@ export const edanV2Service = {
     return unwrap<any>(data)
   },
 
-  /** Cambia estado de una localidad individual (UGR). */
-  async cambiarEstadoLocalidad(idLocalidad: number, idEstado: number) {
-    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/estado`, { id_edan_localidad_estado: idEstado })
+  /** Cambia estado de una localidad individual (UGR). `observacionEstado` es
+   *  obligatoria para 'Rechazado UGR' (422 si falta); omitida en otros estados,
+   *  el backend conserva la anterior. */
+  async cambiarEstadoLocalidad(idLocalidad: number, idEstado: number, observacionEstado?: string) {
+    const body: Record<string, unknown> = { id_edan_localidad_estado: idEstado }
+    if (observacionEstado !== undefined) body.observacion_estado = observacionEstado
+    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}/estado`, body)
     return unwrap<any>(data)
   },
 
@@ -288,7 +349,7 @@ export const edanV2Service = {
     return unwrapList(data)
   },
 
-  /* ═══════ APROBACIONES (UGR → Alcalde → DGR → Videcid) ═══════ */
+  /* ═══════ APROBACIONES (UGR → VIDECI → Alcalde → DGR) ═══════ */
 
   /** Solo la máquina de aprobaciones del EDAN (estados + estado_global). */
   async getAprobaciones(idEdan: number): Promise<AprobacionesEdan> {
@@ -314,7 +375,7 @@ export const edanV2Service = {
   }
 }
 
-export type PasoAprobacion = 'ugr' | 'alcalde' | 'dgr' | 'videcid'
+export type PasoAprobacion = 'ugr' | 'videci' | 'alcalde' | 'dgr'
 
 export type EstadoNivel = 'pendiente' | 'aprobado' | 'observado' | 'espera_correccion'
 
@@ -342,11 +403,18 @@ export interface NivelAprob {
   /** V2: quién y cuándo aprobó este nivel (embebido). */
   por: number | null
   fecha: string | null
+  idUsuarioAprobacion: number | null
   usuarioAprobacion: UsuarioAprobacion | null
   fechaAprobacion: string | null
+  idUsuarioDevolucion: number | null
   usuarioDevolucion: UsuarioAprobacion | null
   fechaDevolucion: string | null
-  rolAprobador: RolAprobador | null
+  /**
+   * v2 actual: la API embebe `rol_aprobador` como ARREGLO de roles por nivel.
+   * Es solo INFORMATIVO: el servidor ya no restringe aprobar/devolver por rol
+   * (el actor se toma del token JWT; solo valida territorio para roles 5/8).
+   */
+  rolAprobador: RolAprobador[]
 }
 
 export interface AprobacionesEdan {
@@ -355,19 +423,23 @@ export interface AprobacionesEdan {
   aprobaciones: Record<PasoAprobacion, NivelAprob>
 }
 
-export const NIVELES_APROBACION: PasoAprobacion[] = ['ugr', 'alcalde', 'dgr', 'videcid']
+/** Orden canónico de la cadena (misma que define el servidor). */
+export const NIVELES_APROBACION: PasoAprobacion[] = ['ugr', 'videci', 'alcalde', 'dgr']
 
-function nivelVacio(): NivelAprob {
+/** Nivel en blanco (para inicializar vistas antes del primer GET). */
+export function nivelAprobVacio(): NivelAprob {
   return {
     estado: 'pendiente',
     observacion: null,
     por: null,
     fecha: null,
+    idUsuarioAprobacion: null,
     usuarioAprobacion: null,
     fechaAprobacion: null,
+    idUsuarioDevolucion: null,
     usuarioDevolucion: null,
     fechaDevolucion: null,
-    rolAprobador: null
+    rolAprobador: []
   }
 }
 
@@ -395,8 +467,15 @@ function parseRol(raw: any): RolAprobador | null {
   }
 }
 
+/** `rol_aprobador` de la API v2 actual: arreglo de roles (acepta objeto suelto por compatibilidad). */
+function parseRoles(raw: any): RolAprobador[] {
+  if (raw == null) return []
+  const arr = Array.isArray(raw) ? raw : [raw]
+  return arr.map(parseRol).filter((r): r is RolAprobador => r !== null)
+}
+
 function parseNivel(raw: any): NivelAprob {
-  const vacio = nivelVacio()
+  const vacio = nivelAprobVacio()
   if (raw == null || typeof raw !== 'object') return vacio
   if (typeof raw === 'boolean') {
     return { ...vacio, estado: raw ? 'aprobado' : 'pendiente' }
@@ -408,11 +487,13 @@ function parseNivel(raw: any): NivelAprob {
     observacion: raw.observacion ?? null,
     por: raw.por ?? raw.id_usuario_aprobacion ?? raw.idUsuarioAprobacion ?? null,
     fecha: raw.fecha ?? raw.fecha_aprobacion ?? raw.fechaAprobacion ?? null,
+    idUsuarioAprobacion: raw.id_usuario_aprobacion ?? raw.idUsuarioAprobacion ?? null,
     usuarioAprobacion: parseUsuario(raw.usuario_aprobacion ?? raw.usuarioAprobacion ?? null),
     fechaAprobacion: raw.fecha_aprobacion ?? raw.fechaAprobacion ?? null,
+    idUsuarioDevolucion: raw.id_usuario_devolucion ?? raw.idUsuarioDevolucion ?? null,
     usuarioDevolucion: parseUsuario(raw.usuario_devolucion ?? raw.usuarioDevolucion ?? null),
     fechaDevolucion: raw.fecha_devolucion ?? raw.fechaDevolucion ?? null,
-    rolAprobador: parseRol(raw.rol_aprobador ?? raw.rolAprobador ?? null)
+    rolAprobador: parseRoles(raw.rol_aprobador ?? raw.rolAprobador ?? null)
   }
 }
 

@@ -270,6 +270,7 @@ import { repositorioService, soloEdan } from '../api/repositorio'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { useCatalogosStore } from '../stores/catalogos'
 import { mergeScopeParams } from '../utils/scope'
+import { parseFechaLocal, fechaEdanBruta, rangoUltimoAnio } from '../utils/fechas'
 import AprobacionMini from '../components/edan/AprobacionMini.vue'
 
 const router = useRouter()
@@ -291,8 +292,10 @@ const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
 const filtroTipoEvento = ref<number | null>(null)
-const filtroDesde = ref('')
-const filtroHasta = ref('')
+/* Regla de negocio: DESDE/HASTA siempre pre-marcados con 1 de enero del año
+ * actual → hoy (igual que en la lista EDAN historical de consolidar). */
+const filtroDesde = ref(rangoUltimoAnio().desde)
+const filtroHasta = ref(rangoUltimoAnio().hasta)
 const filtroEstado = ref<string>('todos')
 
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
@@ -300,7 +303,10 @@ const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 const hayFiltrosActivos = computed(() =>
   filtroDepto.value != null || filtroProv.value != null || filtroMun.value != null ||
-  filtroTipoEvento.value != null || !!filtroDesde.value || !!filtroHasta.value || filtroEstado.value !== 'todos'
+  filtroTipoEvento.value != null || filtroEstado.value !== 'todos' ||
+  // El rango por defecto (1 ene gestión actual → hoy) va siempre pre-marcado:
+  // solo cuenta como filtro activo si se desvió de ese default.
+  filtroDesde.value !== rangoUltimoAnio().desde || filtroHasta.value !== rangoUltimoAnio().hasta
 )
 
 const DOCS_META = 7
@@ -450,14 +456,10 @@ function estadoId(e: any): number {
 function formatFecha(fecha: string, hora?: string): string {
   let f = ''
   if (fecha) {
-    try {
-      const dt = new Date(fecha)
-      if (!isNaN(dt.getTime())) {
-        f = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`
-      } else {
-        f = fecha
-      }
-    } catch {
+    const dt = parseFechaLocal(fecha)
+    if (!isNaN(dt.getTime())) {
+      f = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`
+    } else {
       f = fecha
     }
   }
@@ -472,7 +474,9 @@ function formatFecha(fecha: string, hora?: string): string {
 }
 
 function fechaLegible(e: any): string {
-  return formatFecha(e.fechaEvento ?? e.fecha_evento ?? '', e.horaEvento ?? e.hora_evento ?? '')
+  // Fecha de negocio (evento > llenado > modificación) con fallback a fecha_llenado
+  // cuando el EDAN no trae fecha_evento, para que la tarjeta siempre muestre fecha.
+  return formatFecha(fechaEdanBruta(e), e.horaEvento ?? e.hora_evento ?? '')
 }
 
 /* ── Filtros (server-side vía GET /edan; el endpoint acepta geo/tipo/fechas/estado) ── */
@@ -545,8 +549,10 @@ function limpiarFiltros() {
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
-  filtroDesde.value = ''
-  filtroHasta.value = ''
+  // "Limpiar" restaura el rango por defecto (1 enero del año actual → hoy),
+  // igual que en el historial de consolidar: los campos DESDE/HASTA nunca quedan vacíos.
+  filtroDesde.value = rangoUltimoAnio().desde
+  filtroHasta.value = rangoUltimoAnio().hasta
   filtroEstado.value = 'todos'
   programarRefetch()
 }

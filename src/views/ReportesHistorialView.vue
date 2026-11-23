@@ -77,11 +77,11 @@
         </div>
         <div class="filtro-group">
           <label>Desde</label>
-          <input type="date" v-model="filtroDesde" class="input" />
+          <input type="date" v-model="filtroDesde" class="input" @change="aplicarFiltros" />
         </div>
         <div class="filtro-group">
           <label>Hasta</label>
-          <input type="date" v-model="filtroHasta" class="input" />
+          <input type="date" v-model="filtroHasta" class="input" @change="aplicarFiltros" />
         </div>
         <div class="filtros-actions">
           <button type="button" class="btn btn-ghost btn-sm" @click="clearFiltros" title="Limpiar filtros">Limpiar</button>
@@ -113,7 +113,7 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <span class="result-count">{{ filtered.length }} localidad{{ filtered.length === 1 ? '' : 'es' }}</span>
+      <span class="result-count">{{ reportes.totalServidor ?? filtered.length }} localidad{{ (reportes.totalServidor ?? filtered.length) === 1 ? '' : 'es' }}</span>
     </div>
 
     <!-- ═══════ CARGA / VACÍO ═══════ -->
@@ -130,49 +130,84 @@
     <!-- ═══════ LISTA DE TARJETAS ═══════ -->
     <div v-else class="admin-list">
       <article v-for="r in filtered" :key="r.id_reporte" class="loc-card" @click="goDetail(r)">
-        <div class="lc-header">
-          <h3 class="lc-title">{{ tituloLocalidad(r) }}</h3>
-          <span class="lc-badge" :style="badgeStyle(r)">
-            <span class="lc-dot" :style="{ background: estadoInfo(r).color }"></span>
-            {{ estadoInfo(r).label }}
+        <!-- Fila superior: #id + badge de tipo de evento · estado + acciones -->
+        <div class="lc-top">
+          <div class="lc-ident">
+            <span class="lc-id">#{{ r.id_reporte }}</span>
+            <span class="lc-badge-evento" :style="estiloEvento(r)">{{ tipoEvento(r) }}</span>
+          </div>
+          <div class="lc-side">
+            <span class="lc-badge" :style="badgeStyle(r)">
+              <span class="lc-dot" :style="{ background: estadoInfo(r).color }"></span>
+              {{ estadoInfo(r).label }}
+            </span>
+            <div v-if="puedeEditarReporte(r) || puedeEliminarReporte(r)" class="lc-actions">
+              <button v-if="puedeEditarReporte(r)" type="button" class="lc-btn lc-btn-edit" @click.stop="editLocalidad(r)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Editar
+              </button>
+              <button v-if="puedeEliminarReporte(r)" type="button" class="lc-btn lc-btn-del" @click.stop="pedirEliminar(r)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                Eliminar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Observación del rechazo UGR: solo estado 4 "Rechazado UGR" con texto -->
+        <div v-if="estadoNum(r) === 4 && observacionUGR(r)" class="lc-obs">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span><b>Observación UGR:</b> {{ observacionUGR(r) }}</span>
+        </div>
+
+        <!-- Nombre con tag de tipo de localidad -->
+        <h3 class="lc-title">
+          <span v-if="tipoLocalidadNombre(r)" class="lc-tag">{{ tipoLocalidadNombre(r) }}</span>
+          {{ (r as any).comunidad || (r as any).nombre || 'Sin nombre' }}
+        </h3>
+
+        <!-- Meta: fecha · reportante · fotos -->
+        <div class="lc-meta">
+          <span class="lc-meta-item">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            {{ formatDate((r as any).fechaEvento || '') }}
+          </span>
+          <span class="lc-meta-sep">·</span>
+          <span class="lc-meta-item">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            {{ reporterName(r) }}
+          </span>
+          <span class="lc-meta-sep">·</span>
+          <span class="lc-meta-item">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            {{ numFotos(r) }} foto{{ numFotos(r) === 1 ? '' : 's' }}
           </span>
         </div>
 
-        <div class="lc-info">
-          <div class="lc-info-row">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span>{{ tipoEvento(r) }}</span>
-          </div>
-          <div class="lc-info-row">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span>{{ formatDate((r as any).fechaEvento || '') }}</span>
-          </div>
-          <div class="lc-info-row">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <span>{{ reporterName(r) }}</span>
-          </div>
-        </div>
-
+        <!-- Secciones activas -->
         <div v-if="seccionesActivas(r).length" class="lc-sections">
           <span v-for="s in seccionesActivas(r)" :key="s" class="lc-seccion">{{ s }}</span>
         </div>
-
-        <div class="lc-footer">
-          <div class="lc-actions">
-            <button v-if="esBorrador(r) && ![2, 3, 4, 9].includes(auth.idRol ?? -1)" type="button" class="lc-btn lc-btn-edit" @click.stop="editLocalidad(r)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              Editar
-            </button>
-            <button v-if="esBorrador(r) && auth.idRol !== 1 && ![2, 3, 4, 9].includes(auth.idRol ?? -1)" type="button" class="lc-btn lc-btn-del" @click.stop="pedirEliminar(r)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-              Eliminar
-            </button>
-          </div>
-          <span class="lc-link">Ver detalle
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-          </span>
-        </div>
       </article>
+    </div>
+
+    <!-- ═══════ PAGINACIÓN SERVER-SIDE ═══════ -->
+    <div v-if="!reportes.isLoading && filtered.length > 0 && (totalPaginas > 1 || reportes.totalServidor != null)" class="paginacion">
+      <span class="pag-info">
+        Mostrando {{ rangoInicio }}–{{ rangoFin }}<template v-if="reportes.totalServidor != null"> de {{ reportes.totalServidor }}</template>
+      </span>
+      <label class="pag-size">
+        <select class="input" :value="reportes.porPagina" @change="onPorPaginaChange">
+          <option :value="25">25</option>
+          <option :value="50">50</option>
+          <option :value="100">100</option>
+        </select>
+      </label>
+      <div class="pag-nav">
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="reportes.pagina <= 1" @click="reportes.irPagina(reportes.pagina - 1)">Anterior</button>
+        <span class="pag-info">Página {{ reportes.pagina }} de {{ totalPaginas }}</span>
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="reportes.pagina >= totalPaginas" @click="reportes.irPagina(reportes.pagina + 1)">Siguiente</button>
+      </div>
     </div>
 
     <!-- ═══════ MODAL ═══════ -->
@@ -196,7 +231,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportesStore } from '../stores/reportes'
 import { useAuthStore } from '../stores/auth'
@@ -204,6 +239,10 @@ import { getAlcanceGeo } from '../utils/roles'
 import { useCatalogosStore } from '../stores/catalogos'
 import { usePermiso } from '../composables/usePermiso'
 import { edanV2Service } from '../api/edanV2'
+import { listarFotos } from '../api/fotosEdan'
+import { rangoUltimoAnio, parseFechaLocal, fechaEdanTS } from '../utils/fechas'
+import { alcancePropioParams } from '../utils/scope'
+import { esFormularioEditable } from '../utils/edanWizardRules'
 import type { ReporteResumen } from '../types'
 
 const router = useRouter()
@@ -219,7 +258,18 @@ function mostrarSinPermiso() {
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
+/* Rol 7 (Responsable local): alcance "solo sus datos". */
+const esRolPropio = computed(() => Number(auth.idRol) === 7)
+
+/** Defensa client-side (fail-closed): el rol 7 solo ve SUS reportes,
+ *  aunque el server no aplique el filtro `id_usuario`. */
+function soloSusDatos(r: any): boolean {
+  if (!esRolPropio.value) return true
+  return Number(r.id_usuario) === Number(auth.userId)
+}
+
 const subtitle = computed(() => {
+  if (esRolPropio.value) return 'Sus reportes EDAN (solo sus datos)'
   if (alcanceGeo.value === 'nacional') return 'Localidades EDAN de todo el país'
   if (alcanceGeo.value === 'departamento') return 'Localidades EDAN de su departamento'
   return 'Localidades EDAN de su municipio'
@@ -230,18 +280,51 @@ const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
 const filtroTipoEvento = ref<number | null>(null)
-const filtroDesde = ref('')
-const filtroHasta = ref('')
+/* Rango por defecto visible/pre-marcado: 1 de enero del año actual → hoy.
+ * Se envía al server como `fecha_evento_*` en YYYY-MM-DD (format: date). */
+const rangoDefecto = rangoUltimoAnio()
+const filtroDesde = ref(rangoDefecto.desde)
+const filtroHasta = ref(rangoDefecto.hasta)
 
 const hayFiltros = computed(() =>
-  !!searchInput.value || !!filtroDesde.value || !!filtroHasta.value ||
-  filtroTipoEvento.value != null || filtroDepto.value != null ||
-  filtroProv.value != null || filtroMun.value != null
+  !!searchInput.value || filtroTipoEvento.value != null || filtroDepto.value != null ||
+  filtroProv.value != null || filtroMun.value != null ||
+  filtroDesde.value !== rangoDefecto.desde || filtroHasta.value !== rangoDefecto.hasta
 )
 const filtro = ref<string | number>('todos')
 
 /** Catálogo de estados de localidad cargado desde /edan/localidades-estado. */
 const localidadEstados = ref<any[]>([])
+
+/* ── Conteo de fotos por localidad (id_edan_localidad → nº) ── */
+
+const fotoCounts = ref<Record<string, number>>({})
+
+/** Carga el conteo de fotos en una sola consulta paginada (global). */
+async function cargarConteosFotos() {
+  const counts: Record<string, number> = {}
+  let skip = 0
+  const limit = 1000
+  for (let page = 0; page < 10; page++) {
+    try {
+      const { items, total } = await listarFotos({}, skip, limit)
+      for (const f of items) {
+        const idLoc = String(f.idEdanLocalidad ?? f.id_edan_localidad ?? '')
+        if (!idLoc) continue
+        counts[idLoc] = (counts[idLoc] || 0) + 1
+      }
+      skip += limit
+      if (total == null || skip >= total || !items.length) break
+    } catch {
+      break
+    }
+  }
+  fotoCounts.value = counts
+}
+
+function numFotos(r: any): number {
+  return fotoCounts.value[String(r.idEdanLocalidad ?? r.id_edan_localidad ?? r.id_reporte ?? '')] || 0
+}
 const confirm = ref<{ open: boolean; titulo: string; mensaje: string; id: number | null }>({ open: false, titulo: '', mensaje: '', id: null })
 const deleting = ref(false)
 const toast = ref<{ visible: boolean; message: string; error?: boolean }>({ visible: false, message: '' })
@@ -284,18 +367,11 @@ function estadoInfo(r: any): EstadoInfo {
 }
 
 /* ══════════════ LISTA FILTRADA ══════════════ */
-
-function matchFechas(r: any): boolean {
-  if (!filtroDesde.value && !filtroHasta.value) return true
-  const fe = r.fechaEvento ? new Date(r.fechaEvento).getTime() : 0
-  if (!fe) return false
-  if (filtroDesde.value && fe < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
-  if (filtroHasta.value && fe > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
-  return true
-}
+/* Nota: las fechas se filtran en el SERVIDOR (`fecha_evento_desde/hasta`);
+   el buscador por nombre y el chip de estado se aplican sobre la página cargada. */
 
 const filtered = computed(() => {
-  let list = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && matchFechas(r))
+  let list = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && soloSusDatos(r))
   if (typeof filtro.value === 'number') {
     list = list.filter((r: any) => estadoNum(r) === filtro.value)
   }
@@ -306,13 +382,13 @@ const filtered = computed(() => {
       tipoLocalidadNombre(r).toLowerCase().includes(q)
     )
   }
-  return [...list].sort((a: any, b: any) =>
-    String(b.fechaModificacion || b.fechaLlenado || '').localeCompare(String(a.fechaModificacion || a.fechaLlenado || ''))
-  )
+  return [...list].sort((a: any, b: any) => fechaEdanTS(b) - fechaEdanTS(a))
 })
 
 const stats = computed(() => {
-  const base = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && matchFechas(r))
+  // Conteo por estado: sobre la página cargada (mejor esfuerzo);
+  // "Todas" usa el total real del servidor (`total` del envelope).
+  const base = reportes.reportes.filter((r: any) => !r.pendienteEliminacion && soloSusDatos(r))
   const contadores = new Map<number, number>()
   for (const r of base) {
     const id = estadoNum(r)
@@ -336,7 +412,7 @@ const stats = computed(() => {
       items.push({ key: nid, label: e.label, count: contadores.get(nid) ?? 0 })
     }
   }
-  items.unshift({ key: 'todos', label: 'Todas', count: base.length })
+  items.unshift({ key: 'todos', label: 'Todas', count: reportes.totalServidor ?? base.length })
   return items
 })
 
@@ -348,18 +424,58 @@ function tipoLocalidadNombre(r: any): string {
   return String(t || '')
 }
 
-function tituloLocalidad(r: any): string {
-  const nombre = r.comunidad || r.nombre || 'Sin nombre'
-  const tipo = tipoLocalidadNombre(r)
-  return tipo ? `${tipo}: ${nombre}` : nombre
-}
-
 function reporterName(r: any): string {
   return r.usuario?.nombre || r.usuarioName || r.nombreReportero || 'Sin reportante'
 }
 
 function tipoEvento(r: any): string {
   return r.tipoEventoNombre || r.tipoEvento?.nombre || 'Sin evento'
+}
+
+/* ── Badge de tipo de evento: color por `grupo` del catálogo (mismo criterio
+     que EdanHistorialView) ── */
+
+const COLOR_POR_GRUPO: Record<string, string> = {
+  hidrologico: '#2563eb',
+  geologico: '#c2410c',
+  meteorologico: '#7c3aed',
+  'cambio climatico': '#d97706',
+  'antropico y tecnologico': '#dc2626',
+  biologico: '#16a34a',
+  otro: '#6b7280'
+}
+
+function normTexto(s: unknown): string {
+  return String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()
+}
+
+function colorPorTipo(idTipo: number | null, nombre: string): string {
+  const gris = COLOR_POR_GRUPO.otro
+  if (!nombre || nombre === 'Sin evento') return gris
+  const cat = catalogos.tiposEvento as any[]
+  const porId = idTipo ? cat.find((t: any) => Number(t.id_tipo_evento) === idTipo) : undefined
+  const porNombre = porId || cat.find((t: any) => normTexto(t.nombre) === normTexto(nombre))
+  if (porNombre?.grupo) {
+    const c = COLOR_POR_GRUPO[normTexto(porNombre.grupo)]
+    if (c) return c
+  }
+  const n = normTexto(nombre)
+  if (/inund|riada|anegam|turbion|desborde/.test(n)) return COLOR_POR_GRUPO.hidrologico
+  if (/desliz|sismo|terremot|temblor|lava|ceniza|volcan|lodo|hundim|derrumb|mazamorra/.test(n)) return COLOR_POR_GRUPO.geologico
+  if (/sequi|derretim/.test(n)) return COLOR_POR_GRUPO['cambio climatico']
+  if (/incendi|explosi|transporte|colapso|radiacion|contamin|escasez/.test(n)) return COLOR_POR_GRUPO['antropico y tecnologico']
+  if (/plaga/.test(n)) return COLOR_POR_GRUPO.biologico
+  if (/helad|graniz|torment|viento|tornado|lluvia|nevada|frio|calor|arena/.test(n)) return COLOR_POR_GRUPO.meteorologico
+  return gris
+}
+
+function colorEvento(r: any): string {
+  return colorPorTipo(Number(r.id_tipo_evento) || null, tipoEvento(r))
+}
+
+function estiloEvento(r: any): Record<string, string> {
+  const c = colorEvento(r)
+  return { backgroundColor: `${c}1f`, color: c, borderColor: `${c}59` }
 }
 
 function badgeStyle(r: any) {
@@ -369,6 +485,29 @@ function badgeStyle(r: any) {
 
 function esBorrador(r: any): boolean {
   return estadoInfo(r).key === 'borrador'
+}
+
+/**
+ * Regla ÚNICA de edición, idéntica a la del wizard
+ * (`ReporteFormView.puedeEditar` = dueño + borrador(1)/rechazado(4)).
+ * Así el listado no ofrece "Editar" un formulario que el wizard abriría en
+ * solo-lectura, ni esconde el de un EDAN devuelto que sí se puede corregir.
+ * `id_usuario` llega en el listado (`/edan/localidades/filtrar`), verificado.
+ */
+function puedeEditarReporte(r: any): boolean {
+  return esFormularioEditable(r.id_usuario ?? r.idUsuario, estadoNum(r), auth.userId)
+}
+
+/** Eliminar conserva su semántica actual (solo borrador, y roles de captura). */
+function puedeEliminarReporte(r: any): boolean {
+  if (!esBorrador(r)) return false
+  const rol = auth.idRol ?? -1
+  return rol !== 1 && ![2, 3, 4, 9].includes(rol)
+}
+
+/** Motivo del rechazo UGR (`observacion_estado`, ya viene en GET filtrar/detalle). */
+function observacionUGR(r: any): string {
+  return String(r.observacionEstado ?? r.observacion_estado ?? '').trim()
 }
 
 const SECCION_LABELS: Array<[string, string]> = [
@@ -430,7 +569,9 @@ function toastShow(message: string, error?: boolean) {
 
 function formatDate(d: string) {
   if (!d) return 'Sin fecha'
-  return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  // parseFechaLocal: `YYYY-MM-DD` → hora local (con new Date(d) en UTC
+  // mostraba el día ANTERIOR en Bolivia, ej. 2026-09-15 → "14 sept").
+  return parseFechaLocal(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 /* ══════════════ FILTROS GEOGRAFÍA / TIPO EVENTO (vía API) ══════════════ */
@@ -439,6 +580,11 @@ let debounceFiltros: ReturnType<typeof setTimeout> | null = null
 
 function paramsFiltros(): Record<string, any> {
   const p: Record<string, any> = {}
+  // Compatibilidad por rol/geografía:
+  //  - r1-4 (nacional): los filtros geo que elija el usuario.
+  //  - r5/9 (departamento): id_departamento fijo = su departamento + prov/mun elegidos.
+  //  - r6/8 (municipio): el server ya escopea por token; no se mandan geo.
+  //  - r7 (propio): el server da su municipio y la web añade id_usuario (AND).
   if (alcanceGeo.value === 'nacional') {
     if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
     if (filtroProv.value != null) p.id_provincia = filtroProv.value
@@ -449,15 +595,26 @@ function paramsFiltros(): Record<string, any> {
     if (filtroMun.value != null) p.id_municipio = filtroMun.value
   }
   if (filtroTipoEvento.value != null) p.id_tipo_evento = filtroTipoEvento.value
+  // Fechas al servidor (default: 1 enero año actual → hoy), YYYY-MM-DD puro
+  // (el API las declara `format: date`; con hora da 422 y se vacía la lista).
+  if (filtroDesde.value) p.fecha_evento_desde = filtroDesde.value
+  if (filtroHasta.value) p.fecha_evento_hasta = filtroHasta.value
+  // Chip de estado → filtro AND server-side (id_edan_localidad_estado).
+  if (typeof filtro.value === 'number') p.id_estado = filtro.value
+  // Rol 7: "solo sus datos" — la web manda id_usuario SIEMPRE (defensa client-side).
+  Object.assign(p, alcancePropioParams())
   return p
 }
 
 function aplicarFiltros() {
   if (debounceFiltros) clearTimeout(debounceFiltros)
   debounceFiltros = setTimeout(() => {
-    reportes.loadLocalidadesFiltradas(paramsFiltros())
+    reportes.loadLocalidadesFiltradas(paramsFiltros(), { resetPagina: true })
   }, 350)
 }
+
+/* Cambiar el chip de estado recarga server-side (id_estado viaja como filtro AND). */
+watch(filtro, () => aplicarFiltros())
 
 async function onDeptoChange() {
   filtroProv.value = null
@@ -486,8 +643,11 @@ function clearFiltros() {
   filtroProv.value = null
   filtroMun.value = null
   filtroTipoEvento.value = null
-  filtroDesde.value = ''
-  filtroHasta.value = ''
+  // "Limpiar" vuelve al default (1 enero año actual → hoy).
+  filtroDesde.value = rangoDefecto.desde
+  filtroHasta.value = rangoDefecto.hasta
+  filtro.value = 'todos'
+  searchInput.value = ''
   aplicarFiltros()
 }
 
@@ -498,11 +658,26 @@ onMounted(async () => {
     filtroDepto.value = auth.idDepartamento
     await catalogos.fetchProvincias(auth.idDepartamento)
   }
-  reportes.loadLocalidadesFiltradas(paramsFiltros())
+  reportes.loadLocalidadesFiltradas(paramsFiltros(), { resetPagina: true })
+  cargarConteosFotos().catch(() => { /* tolerante: el conteo es opcional */ })
   edanV2Service.getLocalidadesEstados()
     .then((d) => { localidadEstados.value = d || [] })
     .catch(() => { localidadEstados.value = [] })
 })
+
+/* ══════════════ PAGINACIÓN SERVER-SIDE ══════════════ */
+
+const totalPaginas = computed(() => {
+  const t = reportes.totalServidor
+  if (t == null || t <= 0) return 1
+  return Math.max(1, Math.ceil(t / reportes.porPagina))
+})
+const rangoInicio = computed(() => (reportes.pagina - 1) * reportes.porPagina + 1)
+const rangoFin = computed(() => rangoInicio.value - 1 + filtered.value.length)
+
+function onPorPaginaChange(e: Event) {
+  reportes.setPorPagina(Number((e.target as HTMLSelectElement).value))
+}
 </script>
 
 <style scoped>
@@ -712,49 +887,141 @@ onMounted(async () => {
 /* ═══════ LISTA ═══════ */
 
 .admin-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .loc-card {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
   background: var(--white);
   border: 1px solid var(--gray-100);
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: var(--shadow-sm);
-  overflow: hidden;
   cursor: pointer;
-  transition: var(--transition);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .loc-card:hover {
   border-color: var(--gray-200);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
 }
 
-.lc-header {
+/* Fila superior: ident + badge de evento | estado + acciones */
+.lc-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 14px 14px 0;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.lc-title {
-  font-size: 13.5px;
+.lc-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.lc-id { font-size: 12px; font-weight: 700; color: var(--gray-500); }
+
+.lc-badge-evento {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--gray-800);
-  margin: 0;
+  line-height: 1.4;
+  white-space: nowrap;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-  min-width: 0;
+}
+.lc-badge-evento::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+  flex-shrink: 0;
 }
 
+.lc-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+/* Nombre con tag de tipo de localidad */
+.lc-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-900);
+  margin: 0;
+  transition: color 0.15s ease;
+}
+.loc-card:hover .lc-title { color: var(--primary); }
+
+.lc-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--gray-100);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+/* Meta: fecha · reportante · fotos */
+.lc-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lc-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--gray-500);
+}
+.lc-meta-item svg { opacity: 0.7; flex-shrink: 0; }
+.lc-meta-sep { color: var(--gray-300); }
+
+/* Secciones activas */
+.lc-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lc-seccion {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gray-500);
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+/* Badge de estado (píldora) */
 .lc-badge {
   display: inline-flex;
   align-items: center;
@@ -772,49 +1039,7 @@ onMounted(async () => {
 
 .lc-dot { width: 6px; height: 6px; border-radius: 50%; }
 
-.lc-info {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 14px 0;
-}
-
-.lc-info-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--gray-500);
-}
-.lc-info-row svg { color: var(--gray-400); flex-shrink: 0; }
-.lc-info-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.lc-sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 10px 14px 0;
-}
-
-.lc-seccion {
-  padding: 2px 8px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--gray-500);
-  background: var(--gray-50);
-  border: 1px solid var(--gray-200);
-  border-radius: 5px;
-  white-space: nowrap;
-}
-
-.lc-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px 12px;
-  margin-top: auto;
-}
+.lc-actions { display: flex; gap: 6px; }
 
 .lc-actions { display: flex; gap: 6px; }
 
@@ -822,14 +1047,15 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
-  border-radius: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
   border: 1px solid var(--gray-200);
   font-size: 11.5px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
   transition: var(--transition);
+  background: var(--white);
 }
 
 .lc-btn-edit {
@@ -844,17 +1070,22 @@ onMounted(async () => {
   border-color: #E8D0D0;
 }
 .lc-btn-del:hover { background: #FBF4F4; }
-
-.lc-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+/* Motivo del rechazo UGR visible en la tarjeta del historial */
+.lc-obs {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  background: #FEF2F2;
+  border-left: 3px solid #B91C1C;
+  color: #7F1D1D;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--primary);
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 0 8px 8px 0;
 }
-.lc-link svg { transition: transform 0.15s ease; }
-.loc-card:hover .lc-link svg { transform: translateX(2px); }
+.lc-obs b { font-weight: 700; }
+.lc-obs svg { flex: none; margin-top: 2px; }
 
 /* ═══════ MODAL ═══════ */
 
@@ -891,11 +1122,29 @@ onMounted(async () => {
   cursor: not-allowed;
 }
 
+/* ═══════ PAGINACIÓN SERVER-SIDE ═══════ */
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 8px 10px;
+  background: var(--white);
+  border: 1px solid var(--gray-100);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.pag-info { font-size: 12.5px; color: var(--gray-500); }
+.pag-size .input { padding: 5px 8px; font-size: 12.5px; }
+.pag-nav { display: inline-flex; align-items: center; gap: 8px; }
+.pag-nav .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
 @media (max-width: 768px) {
   .page-head { flex-direction: column; align-items: flex-start; }
   .filtros-bar { width: 100%; }
-  .admin-list { grid-template-columns: 1fr; }
-  .lc-footer { flex-direction: column; align-items: stretch; }
-  .lc-actions { justify-content: flex-end; }
+  .lc-top { flex-direction: column; align-items: flex-start; }
+  .lc-side { width: 100%; justify-content: space-between; }
 }
 </style>

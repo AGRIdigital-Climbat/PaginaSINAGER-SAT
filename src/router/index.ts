@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useSinbAuthStore } from '../sinb/stores/auth'
+import { useRepoAuthStore } from '../repositorio_nacional/stores/auth'
 import sinbRouteList from '../sinb/router'
+import repoRouteList from '../repositorio_nacional/router'
+import ondRouteList from '../ond/router'
 import { rutaBandeja } from '../utils/bandejasRida'
 
 const router = createRouter({
@@ -361,6 +364,13 @@ const router = createRouter({
 /* Módulo independiente SIN-B (TAREAS_SINB §3): quitar esta línea desinstala el módulo. */
 sinbRouteList.forEach((r) => router.addRoute(r))
 
+/* Módulo independiente Repositorio Nacional: quitar esta línea lo desinstala. */
+repoRouteList.forEach((r) => router.addRoute(r))
+
+/* Módulo OND (Observatorio Nacional de Desastres): dashboard PÚBLICO de
+   reportes (grupo `OND > Reportes` de la API v2). Quitar esta línea lo desinstala. */
+ondRouteList.forEach((r) => router.addRoute(r))
+
 router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()
 
@@ -369,11 +379,15 @@ router.beforeEach((to, _from, next) => {
     auth.logout()
   }
 
-  /* EXCLUSIVIDAD: entrar a EDAN-RIDA cierra la sesión SIN-B (sinb_*). */
+  /* EXCLUSIVIDAD (3 vías): entrar a EDAN-RIDA cierra SIN-B y Repositorio Nacional. */
   if (to.meta.requiresAuth && auth.isAuthenticated) {
     const sinb = useSinbAuthStore()
     sinb.asegurarCargado()
     if (sinb.isAuthenticated) sinb.logout()
+
+    const repo = useRepoAuthStore()
+    repo.asegurarCargado()
+    if (repo.isAuthenticated) repo.logout()
   }
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {

@@ -314,10 +314,19 @@ function escHtml(s: any): string {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
+const MESES_CURTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+/**
+ * Fecha del evento TAL CUAL la manda la API (YYYY-MM-DD...): se corta el
+ * string por posición. Sin `new Date`, sin `toLocaleDateString`, sin zona
+ * horaria — nada que pueda mover el día ni el año.
+ */
 function fechaCortaCalor(f: any): string {
   if (!f) return ''
-  const d = new Date(f)
-  return isNaN(d.getTime()) ? String(f) : d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric' })
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f))
+  if (!m) return String(f)
+  const mes = MESES_CURTOS[Number(m[2]) - 1]
+  return mes ? `${m[3]} ${mes} ${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`
 }
 
 /** Popup: cabecera + listado de consolidados con link al detalle. */
@@ -461,7 +470,7 @@ onMounted(async () => {
     }
     await Promise.allSettled([
       dash.localidadDocs.length ? Promise.resolve() : dash.fetchSecciones(true),
-      edan.evaluaciones.length ? Promise.resolve() : edan.loadEvaluaciones()
+      edan.consolidadosTodos.length ? Promise.resolve() : edan.loadConsolidadosTodos()
     ])
     if (!anos.value.includes(ano.value)) ano.value = anos.value[0] ?? new Date().getFullYear()
     await nextTick()

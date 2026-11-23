@@ -101,6 +101,7 @@ import { useCatalogosStore } from '../stores/catalogos'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { useAuthStore } from '../stores/auth'
 import { getPendingPhotos, clearPendingPhotos } from '../stores/pendingPhotos'
+import { parseFechaLocal } from '../utils/fechas'
 
 const router = useRouter()
 const route = useRoute()
@@ -125,7 +126,7 @@ const formattedDate = computed(() => {
 
 function formatDate(d: string) {
   if (!d) return ''
-  return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' })
+  return parseFechaLocal(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' })
 }
 
 function formatTime(t: string) {

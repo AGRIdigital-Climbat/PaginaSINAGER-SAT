@@ -7,6 +7,10 @@ import { filterByAlcance } from '../utils/roles'
 
 export const useEdanStore = defineStore('edan', () => {
   const evaluaciones = ref<any[]>([])
+  /** Todos los EDANs consolidados visibles por rol (GET /edan/): el mapa de
+   *  calor no puede usar `evaluaciones` (mis-reportes = solo los del usuario
+   *  del token), necesita el mismo listado que la vista /consolidado. */
+  const consolidadosTodos = ref<any[]>([])
   const isLoading = ref(false)
   const isSubmitting = ref(false)
   const error = ref<string | null>(null)
@@ -85,12 +89,19 @@ export const useEdanStore = defineStore('edan', () => {
 
   /* ═══════ ACCIONES DE CONSOLIDACIÓN ═══════ */
 
-  /** Consolida N localidades en un EDAN. */
-  async function consolidar(idMunicipio: number, idTipoEvento: number, localidadIds: number[]) {
+  /**
+   * Consolida N localidades en un EDAN. Items `{ id, uuid }`: si todos traen
+   * uuid va la forma canónica `{ localidades: [uuids] }`; si no, fallback
+   * legacy `{ id_municipio, id_tipo_evento, localidad_ids }` (§20.17 B.3).
+   */
+  async function consolidar(
+    localidades: Array<{ id?: number; uuid?: string }>,
+    opts: { uuidEdan?: string; idMunicipio?: number; idTipoEvento?: number } = {},
+  ) {
     isSubmitting.value = true
     error.value = null
     try {
-      const result = await edanV2Service.consolidar(idMunicipio, idTipoEvento, localidadIds)
+      const result = await edanV2Service.consolidar(localidades, opts)
       await loadEvaluaciones()
       return result
     } catch (e: any) {
@@ -133,12 +144,12 @@ export const useEdanStore = defineStore('edan', () => {
     }
   }
 
-  /** Cambia estado del EDAN. */
-  async function cambiarEstadoEdan(idEdan: number, estado: string) {
+  /** Cambia estado del EDAN (catálogo vivo: 1 Pendiente aprobaciones · 2 Rechazado · 3 Aprobado · 4 Observado). */
+  async function cambiarEstadoEdan(idEdan: number, idEstado: number) {
     isSubmitting.value = true
     error.value = null
     try {
-      await edanV2Service.cambiarEstadoEdan(idEdan, estado)
+      await edanV2Service.cambiarEstadoEdan(idEdan, idEstado)
       await loadEvaluaciones()
       return true
     } catch (e: any) {
@@ -175,6 +186,20 @@ export const useEdanStore = defineStore('edan', () => {
     }
   }
 
+  /** Carga todos los EDANs consolidados (GET /edan/, alcance por rol en el
+   *  servidor) para el mapa de calor. */
+  async function loadConsolidadosTodos() {
+    isLoading.value = true
+    error.value = null
+    try {
+      consolidadosTodos.value = await edanV2Service.listarEdanes({})
+    } catch (e: any) {
+      error.value = e.response?.data?.detail || 'Error al cargar los EDANs consolidados'
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   /** Crea un EDAN nuevo (v1 — el backend aún no expone creación v2 para EDAN consolidado). */
   async function crearEvaluacion(formData: Record<string, unknown>) {
     isSubmitting.value = true
@@ -196,8 +221,8 @@ export const useEdanStore = defineStore('edan', () => {
   }
 
   return {
-    evaluaciones, isLoading, isSubmitting, error, totalEvaluaciones, isMunicipalUser,
-    loadEvaluaciones, loadAllEvaluaciones, syncEvaluaciones, eliminarEvaluacion,
+    evaluaciones, consolidadosTodos, isLoading, isSubmitting, error, totalEvaluaciones, isMunicipalUser,
+    loadEvaluaciones, loadAllEvaluaciones, loadConsolidadosTodos, syncEvaluaciones, eliminarEvaluacion,
     consolidar, consolidarAuto, deshacerConsolidacion, cambiarEstadoEdan, getEdan, updateEdan,
     crearEvaluacion
   }

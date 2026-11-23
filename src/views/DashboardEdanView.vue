@@ -6,13 +6,13 @@
         <p>Panel de análisis EDAN - Evaluacion de Danos y Analisis de Necesidades - SINAGER-SAT</p>
       </div>
       <div class="welcome-actions">
-        <button class="btn btn-secondary" @click="handleSync" :disabled="dash.isLoadingSecciones">
-          <svg class="sync-icon" :class="{ spinning: dash.isLoadingSecciones }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <button class="btn btn-secondary" @click="handleSync" :disabled="dash.isLoadingSecciones || dash.isLoadingResumen">
+          <svg class="sync-icon" :class="{ spinning: dash.isLoadingSecciones || dash.isLoadingResumen }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <polyline points="23 4 23 10 17 10"/>
             <polyline points="1 20 1 14 7 14"/>
             <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
           </svg>
-          {{ dash.isLoadingSecciones ? 'Sincronizando...' : 'Sincronizar' }}
+          {{ (dash.isLoadingSecciones || dash.isLoadingResumen) ? 'Sincronizando...' : 'Sincronizar' }}
         </button>
 
       </div>
@@ -96,7 +96,8 @@ async function cargarDashboard() {
     catalogos.fetchCatalogs(),
     catalogos.fetchDepartamentos()
   ])
-  await dash.refreshAll()
+  // Resumen server (contadores + gráficas); los docs completos son lazy por tab.
+  await dash.fetchResumen()
 }
 
 onMounted(() => { cargarDashboard() })
@@ -111,7 +112,7 @@ async function handleSync() {
     await dash.refreshAll()
     syncFeedback.value = {
       type: 'success',
-      message: `Sincronizacion completada. ${dash.totalesDashboard.evaluaciones} evaluaciones EDAN.`
+      message: `Sincronizacion completada. ${dash.totalRegistros} evaluaciones EDAN.`
     }
   } catch {
     syncFeedback.value = { type: 'error', message: 'Error al sincronizar evaluaciones EDAN' }
@@ -119,7 +120,8 @@ async function handleSync() {
   setTimeout(() => { syncFeedback.value = null }, 5000)
 }
 
-function exportarExcelGlobal() {
+async function exportarExcelGlobal() {
+  await dash.ensureDocs()
   exportDashboardToExcel({
     resumen: dash.resumen ?? undefined,
     geografico: dash.geografico,

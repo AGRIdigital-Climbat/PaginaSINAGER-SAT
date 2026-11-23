@@ -1,0 +1,113 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useOndStore } from '../../stores/ond'
+import { fmtFechaHora, colsPorEvento } from '../../utils/columnas'
+import { barrasAfectacion } from '../../utils/graficos'
+import { ondQueries } from '../../utils/queries'
+import { sumarPorMunicipio, topEventosPorMunicipio } from '../../utils/geo'
+import OndGrafico from '../OndGrafico.vue'
+import OndTabla from '../OndTabla.vue'
+import OndApiLink from '../OndApiLink.vue'
+import OndMapa from '../OndMapa.vue'
+
+/* Pestaña 1 · Situación nacional.
+   El corte es siempre el de la última actualización de la base OND.
+   Toda la sección se construye desde /afectacion/por-evento, que SÍ
+   responde a la barra de filtros (eventos, fechas, alcance territorial). */
+const ond = useOndStore()
+const est = computed(() => ond.estados.porEvento)
+
+const afectacion = computed(() =>
+  ond.porEvento
+    .filter(r => r.id_tipo_evento != null)
+    .map(r => ({
+      evento_nombre: r.evento?.nombre || 'Sin clasificar',
+      municipios: r.municipios ?? 0,
+      familias_afectadas: r.familias_afectadas ?? 0,
+      familias_damnificadas: r.familias_damnificadas ?? 0
+    }))
+)
+
+const chartOpt = computed(() => {
+  const rows = [...afectacion.value].sort((a, b) => (b.familias_afectadas || 0) - (a.familias_afectadas || 0) || (b.familias_damnificadas || 0) - (a.familias_damnificadas || 0)).slice(0, 18)
+  return barrasAfectacion(
+    rows.map(r => r.evento_nombre || '—'),
+    rows.map(r => Number(r.familias_afectadas || 0)),
+    rows.map(r => Number(r.familias_damnificadas || 0))
+  )
+})
+
+/* Segunda tabla: los mismos eventos con TODOS los indicadores. */
+const filasEvento = computed(() => ond.porEvento)
+const colEvento = colsPorEvento
+
+const colsSituacion = [
+  { key: 'evento_nombre', label: 'Evento adverso', get: (r: any) => r.evento_nombre || 'Sin clasificar', wch: 30 },
+  { key: 'municipios', label: 'Municipios', tipo: 'num' as const },
+  { key: 'familias_afectadas', label: 'Familias afectadas', tipo: 'num' as const },
+  { key: 'familias_damnificadas', label: 'Familias damnificadas', tipo: 'num' as const }
+]
+
+const subtitulo = computed(() => `Corte ${fmtFechaHora(ond.fechaCorte) || '—'} · Fuente: ${ond.fuente}`)
+
+/* ── Mapa nacional (coroplético): afectadas y damnificadas, series SEPARADAS ── */
+const mapaAfectadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_afectadas']))
+const mapaDamnificadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_damnificadas']))
+const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
+</script>
+
+<template>
+  <div>
+    <OndMapa
+      titulo="Mapa nacional — familias por municipio"
+      sub="Dos métricas independientes, nunca sumadas: cambie entre familias afectadas y damnificadas. Pase el cursor o haga clic en un municipio."
+      modo="num"
+      unidad="Familias afectadas"
+      :valores="mapaAfectadas"
+      unidad-alt="Familias damnificadas"
+      :valores-alt="mapaDamnificadas"
+      :scope="ond.geoScope"
+      :detalles="mapaDetalles"
+      endpoint="/afectacion/por-municipio"
+      :query="() => ondQueries.porMunicipio(ond)"
+    />
+
+    <OndTabla
+      titulo="Afectación consolidada por evento adverso"
+      :subtitulo="subtitulo"
+      endpoint="/afectacion/por-evento"
+      :query="() => ondQueries.porEvento(ond)"
+      :cols="colsSituacion"
+      :rows="afectacion"
+      :cargando="est.cargando"
+      :error="est.error"
+      :tam-pagina="12"
+    />
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Familias afectadas y damnificadas por evento · top 18</h3>
+        <OndApiLink endpoint="/afectacion/por-evento" :query="() => ondQueries.porEvento(ond)" />
+      </div>
+      <OndGrafico :option="chartOpt" :alto="430" />
+    </div>
+
+    <OndTabla
+      titulo="Indicadores completos por evento adverso"
+      :subtitulo="subtitulo"
+      endpoint="/afectacion/por-evento"
+      :query="() => ondQueries.porEvento(ond)"
+      :cols="colEvento"
+      :rows="filasEvento"
+      :cargando="est.cargando"
+      :error="est.error"
+      :tam-pagina="12"
+    />
+  </div>
+</template>
+
+<style scoped>
+.chart-card { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+.chart-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 8px; }
+.chart-head h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--gray-900, #0f172a); }
+</style>

@@ -26,6 +26,74 @@
       :edan-id-municipio="edanMunicipioId"
     />
 
+    <!-- ═══ Documentos del EDAN (tira horizontal — diseño original de la franja RIDA) ═══ -->
+    <section class="edan-docs-franja">
+      <div class="edan-docs-franja-head">
+        <div class="edan-docs-franja-titulos">
+          <h2>Documentación del EDAN para verificación y respaldo</h2>
+        </div>
+        <div class="edan-docs-head-acc">
+          <button v-if="puedeSubir" type="button" class="btn btn-primary btn-sm" @click="abrirSubir">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:4px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Subir PDF
+          </button>
+          <span class="edan-count-badge">{{ documentos.length }}</span>
+        </div>
+      </div>
+      <div v-if="cargandoDocumentos" class="edan-docs-cargando">
+        <div class="loading-spinner" style="width:24px;height:24px"></div>
+        <span>Cargando documentos…</span>
+      </div>
+      <div v-else-if="!documentos.length" class="edan-docs-vacia">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <p>Este EDAN todavía no tiene documentos en el repositorio.</p>
+        <p class="edan-docs-vacia-sub">Aquí aparecerán en un carrusel horizontal.</p>
+      </div>
+      <div v-else class="edan-docs-scroll">
+        <article v-for="doc in documentos" :key="docId(doc)" class="edan-doc-card">
+          <div class="edan-doc-top">
+            <span class="edan-doc-nombre" :title="docNombre(doc)">{{ docNombre(doc) }}</span>
+            <span class="edan-doc-origen es-edan" title="Documento del EDAN">EDAN</span>
+          </div>
+          <span class="edan-doc-tipo" :title="docTipoNombre(doc)">{{ docTipoNombre(doc) }}</span>
+          <div class="edan-doc-row">
+            <span v-if="docFecha(doc)" class="edan-doc-meta" :title="docFecha(doc)">{{ docFecha(doc) }}</span>
+            <span class="edan-doc-firma" :class="docFirmaBadge(doc).clase" :title="docFirmaBadge(doc).tooltip">
+              <svg v-if="docFirmaBadge(doc).clase === 'sig-ok'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <em>{{ docFirmaBadge(doc).label }}</em>
+            </span>
+          </div>
+          <div class="edan-doc-acciones">
+            <button type="button" class="btn btn-sm btn-primary edan-doc-btn" :disabled="docsAbriendo === docId(doc)" title="Ver documento" @click="verDocumento(doc)">
+              <svg v-if="docsAbriendo === docId(doc)" class="edan-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+              <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Ver documento</span>
+            </button>
+            <div class="edan-doc-iconos">
+              <button v-if="docFirmaBadge(doc).clase === 'sig-ok'" class="doc-action btn-firma" title="Ver firmas" @click="verFirmaDocumento(doc)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button class="doc-action btn-descargar" title="Descargar" @click="descargarDocumento(doc)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </button>
+              <button class="doc-action btn-eliminar" title="Eliminar" @click="eliminarDocumento(doc)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ═══ Fotograma del EDAN (tira de evidencia fotográfica — componente compartido con RIDA) ═══ -->
+    <FotogramaEvidencia
+      :fotos="fotosFotograma"
+      :cargando="isLoading"
+      titulo="Fotograma del EDAN para verificación y respaldo"
+      subtitulo="Evidencia fotográfica de las localidades consolidadas."
+    />
+
     <div class="detail-layout">
       <div class="detail-main">
         <div class="detail-document">
@@ -510,56 +578,6 @@
             </div>
           </template>
         </div>
-
-        <!-- Documentos vinculados -->
-        <div class="panel">
-          <div class="panel-header">
-            <span class="panel-icon-box">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-            </span>
-            <span class="panel-title">Documentos vinculados ({{ documentos.length }})</span>
-          </div>
-          <div v-if="cargandoDocumentos" class="loading-area" style="padding: 16px 0">
-            <div class="loading-spinner" style="width: 24px; height: 24px"></div>
-          </div>
-          <template v-else>
-            <p v-if="!documentos.length" class="sin-registros">Sin documentos vinculados.</p>
-            <div v-for="(doc, i) in documentos" :key="'doc-' + i" class="doc-row">
-              <div class="doc-row-top">
-                <div class="doc-type-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                </div>
-                <p class="doc-nombre">{{ docNombre(doc) }}</p>
-                <span class="doc-sig" :class="docFirmaBadge(doc).clase" :title="docFirmaBadge(doc).tooltip">
-                  <svg v-if="docFirmaBadge(doc).clase === 'sig-ok'" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                  <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                  {{ docFirmaBadge(doc).label }}
-                </span>
-              </div>
-              <div class="doc-row-bottom">
-                <p class="doc-meta">{{ docMeta(doc) }}</p>
-                <div class="doc-actions">
-                  <button v-if="docFirmaBadge(doc).clase === 'sig-ok'" class="doc-action btn-firma" title="Ver firmas" @click="verFirmaDocumento(doc)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </button>
-                  <button class="doc-action btn-ver" title="Ver" @click="verDocumento(doc)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </button>
-                  <button class="doc-action btn-descargar" title="Descargar" @click="descargarDocumento(doc)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  </button>
-                  <button class="doc-action btn-eliminar" title="Eliminar" @click="eliminarDocumento(doc)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <button v-if="puedeSubir" class="btn btn-primary btn-block" style="margin-top: 10px" @click="abrirSubir">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              {{ documentos.length ? 'Subir PDF' : 'Subir primer documento' }}
-            </button>
-          </template>
-        </div>
       </div>
     </div>
 
@@ -660,6 +678,19 @@
         </div>
       </div>
     </div>
+
+    <!-- ═══════ Visor PDF de documentos del repositorio (compartido con RIDA) ═══════ -->
+    <RidaPdfVerModal
+      :show="pdfVerVisible"
+      :url="pdfVerUrl"
+      :nombre="pdfVerNombre"
+      origen="edan"
+      :tipo="pdfVerDoc ? docTipoNombre(pdfVerDoc) : ''"
+      :meta="pdfVerDoc ? docFecha(pdfVerDoc) : ''"
+      :firma="pdfVerDoc ? docFirmaBadge(pdfVerDoc) : null"
+      @close="cerrarPdfVer"
+      @ver-firma="pdfVerDoc && verFirmaDocumento(pdfVerDoc)"
+    />
 
     <!-- Modal información de la firma digital -->
     <div v-if="firmaDocInfo" class="modal-overlay" @click.self="firmaDocInfo = null">
@@ -774,11 +805,17 @@ import { downloadUrl } from '../api/config'
 import { useEstadosEdan } from '../composables/useEstadosEdan'
 import { GRUPO_LIST, gruposActivosDeDocumento, normalizarLocalidadDocumento } from '../utils/edanGrupos'
 import { toCamelCase } from '../utils/camelCase'
+import { parseFechaLocal } from '../utils/fechas'
 import { generarHtmlFormularioEdan } from '../services/edanFormularioHtml'
 import { catalogosService } from '../api/catalogos'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 import AprobacionTimeline from '../components/edan/AprobacionTimeline.vue'
+import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
+import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
+import type { FotoEvidencia } from '../components/fotograma/FotogramaEvidencia.vue'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob } from '../api/fotosEdan'
+import { referenciaFoto } from '../utils/fotoItems'
 
 interface PhotoEntry {
   url: string
@@ -814,6 +851,12 @@ const localidadesExpanded = ref(false)
 
 const documentos = ref<any[]>([])
 const cargandoDocumentos = ref(false)
+/* Tira de documentos: spinner por card y visor PDF compartido (RidaPdfVerModal) */
+const docsAbriendo = ref('')
+const pdfVerVisible = ref(false)
+const pdfVerUrl = ref('')
+const pdfVerNombre = ref('')
+const pdfVerDoc = ref<any | null>(null)
 const modalSubir = ref(false)
 const subiendo = ref(false)
 const uploadError = ref('')
@@ -1152,6 +1195,54 @@ function seccionLabelRel(section: string): string {
   return SECTION_LABELS[section] || section
 }
 
+/* ═══ Fotograma del EDAN (componente compartido con RIDA) ═══
+ * Fuente: la API v2 uuid-first de fotos (`GET /edan/fotografias`,
+ * filtro id|uuid de localidad). Un request por localidad devuelve todas
+ * las filas de `edan.fotografias` (uuid, tipo_entidad, url de descarga);
+ * los bytes bajan con la cola/caché de api/fotosEdan. Cada foto
+ * referencia su LOCALIDAD (edan local) y el GRUPO · SECCIÓN derivados
+ * de su `tipo_entidad` (utils/fotoItems → referenciaFoto). */
+const fotosFotograma = ref<FotoEvidencia[]>([])
+const fotogramaCargando = ref(false)
+
+async function cargarFotosFotograma() {
+  const locs = localidades.value
+  if (!locs.length) { fotosFotograma.value = []; return }
+  fotogramaCargando.value = true
+  try {
+    const pares: Array<{ l: any; f: any }> = []
+    await Promise.all(locs.map(async (l: any) => {
+      const clave = String(l.uuidEdanLocalidad ?? l.uuid_edan_localidad ?? locId(l) ?? '')
+      if (!clave) return
+      try {
+        const { items } = await listarFotos({ id_edan_localidad: clave })
+        items.forEach((f: any) => pares.push({ l, f }))
+      } catch { /* localidad sin acceso a fotos: continuar */ }
+    }))
+    const vistos = new Set<string>()
+    const resueltas = await Promise.all(pares.map(async ({ l, f }) => {
+      const uuid = String(f.uuidFotografia ?? f.uuid_fotografia ?? '')
+      const key = uuid || String(f.urlDescarga ?? '') || String(f.rutaArchivo ?? '')
+      if (!key || vistos.has(key)) return null
+      vistos.add(key)
+      const url = await descargarFotoBlob(urlDescargaFoto(f))
+      if (!url) return null
+      const ref = referenciaFoto(f.tipoEntidad ?? f.tipo_entidad)
+      return {
+        id: key,
+        url,
+        seccion: ref.seccion,
+        grupo: ref.grupo,
+        localidad: etiqueta(l) || 'Localidad sin nombre',
+        detalle: String(f.descripcion ?? f.observaciones ?? '')
+      } as FotoEvidencia
+    }))
+    fotosFotograma.value = resueltas.filter((f): f is FotoEvidencia => !!f)
+  } finally {
+    fotogramaCargando.value = false
+  }
+}
+
 const activaFotos = computed<PhotoEntry[]>(() =>
   activa.value ? fotoDe(activa.value.loc, activa.value.section, activa.value.index) : [])
 
@@ -1211,11 +1302,27 @@ function docNombre(doc: any): string {
   return String(doc.nombre_documento ?? doc.nombreDocumento ?? 'documento.pdf')
 }
 
-function docMeta(doc: any): string {
-  const tipoRaw = doc.tipo_documento ?? doc.tipoDocumento ?? doc.tipo
-  const tipo = tipoRaw && typeof tipoRaw === 'object' ? (tipoRaw.nombre ?? '') : (tipoRaw ?? '')
-  const fecha = String(doc.fecha_documento ?? doc.fechaDocumento ?? '')
-  return [String(tipo), fecha].filter(s => s).join(' · ')
+/** Nombre del tipo: el listado del repositorio ya trae `tipo_nombre` plano;
+ *  se conservan los respaldos por objeto/string y el id contra el catálogo. */
+function docTipoNombre(doc: any): string {
+  if (doc.tipo_nombre ?? doc.tipoNombre) return String(doc.tipo_nombre ?? doc.tipoNombre)
+  const t = doc.tipo_documento ?? doc.tipoDocumento ?? doc.tipo
+  if (t && typeof t === 'object') return String(t.nombre || 'Documento')
+  if (typeof t === 'string' && t) return t
+  const idTipo = Number(doc.id_tipo_documento ?? doc.idTipoDocumento)
+  if (idTipo) {
+    const m = (tipos.value || []).find((x: any) => Number(x.id_tipo ?? x.id) === idTipo)
+    if (m && m.nombre) return String(m.nombre)
+  }
+  return 'Documento'
+}
+
+function docFecha(doc: any): string {
+  return String(doc.fecha_documento ?? doc.fechaDocumento ?? '')
+}
+
+function docId(doc: any): string {
+  return String(doc.id_documento ?? doc.idDocumento ?? '')
 }
 
 function docFirmaBadge(doc: any): { clase: string; label: string; tooltip: string } {
@@ -1252,13 +1359,29 @@ async function cargarDocumentos() {
 async function verDocumento(doc: any) {
   const id = Number(doc.id_documento ?? doc.idDocumento)
   if (!id) return
+  docsAbriendo.value = docId(doc)
   try {
     const blob = await repositorioService.descargarDocumento(id)
-    const url = URL.createObjectURL(blob)
-    window.open(url, '_blank')
+    if (pdfVerUrl.value) URL.revokeObjectURL(pdfVerUrl.value)
+    pdfVerUrl.value = URL.createObjectURL(blob)
+    pdfVerNombre.value = docNombre(doc)
+    pdfVerDoc.value = doc
+    pdfVerVisible.value = true
   } catch {
     window.alert('No se pudo abrir el documento.')
+  } finally {
+    docsAbriendo.value = ''
   }
+}
+
+function cerrarPdfVer() {
+  pdfVerVisible.value = false
+  if (pdfVerUrl.value) {
+    URL.revokeObjectURL(pdfVerUrl.value)
+    pdfVerUrl.value = ''
+  }
+  pdfVerNombre.value = ''
+  pdfVerDoc.value = null
 }
 
 /* ── Modal de información de la firma digital ── */
@@ -1539,7 +1662,7 @@ function n(v: any): number { return Number(v) || 0 }
 function formatoKm(v: any) { const num = Number(v) || 0; return num ? (num === Math.round(num) ? String(num) : num.toFixed(2)) : '0' }
 function formatDate(d?: string) {
   if (!d) return '-'
-  try { const dt = new Date(d); return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' }) } catch { return '-' }
+  try { const dt = parseFechaLocal(d); return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' }) } catch { return '-' }
 }
 function formatHora(h?: string) { if (!h) return '-'; const t = String(h).trim(); return /^\d{1,2}:\d{2}(:\d{2})?$/.test(t) ? t.slice(0,5) : t }
 function imgFallback(e: Event) { const img = e.target as HTMLImageElement; img.style.display = 'none'; img.onerror = null }
@@ -1570,7 +1693,7 @@ onMounted(async () => {
       normalized.localidades = normalized.localidades.map((l: any) => normalizarLocalidadDocumento(l ?? {}))
     }
     edan.value = normalized
-    await Promise.all([loadFotos(), cargarDocumentos()])
+    await Promise.all([loadFotos(), cargarDocumentos(), cargarFotosFotograma()])
     const pendienteRaw = sessionStorage.getItem(PENDIENTE_PREVIEW_KEY)
     if (pendienteRaw && !loadError.value) {
       sessionStorage.removeItem(PENDIENTE_PREVIEW_KEY)
@@ -1667,23 +1790,207 @@ onUnmounted(() => {
 .localidad-estado { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .localidad-preview { background: var(--gray-50); border: 1px solid var(--gray-100); border-radius: var(--radius-md); padding: 12px; margin-top: 10px; }
 
-.doc-row { padding: 10px 12px; border: 1px solid var(--gray-100); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--gray-50); }
-.doc-row-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.doc-type-icon { width: 34px; height: 34px; border-radius: var(--radius-sm); background: var(--accent-orange-light); color: #C24A22; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.doc-nombre { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--gray-800); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.doc-sig { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
-.doc-sig.sig-ok { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
-.doc-sig.sig-none { background: var(--gray-100); color: var(--gray-500); }
+/* ── Tira horizontal de documentos (diseño original de la franja RIDA) ── */
+.edan-docs-franja {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 14px 4px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.edan-docs-franja-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.edan-docs-franja-titulos h2 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gray-800);
+  margin: 0;
+}
+.edan-docs-head-acc { display: flex; align-items: center; gap: 8px; }
+.edan-count-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray-700);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.edan-docs-cargando {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 8px;
+  font-size: 13px;
+  color: var(--gray-500);
+}
+.edan-docs-vacia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 16px;
+  border: 2px dashed var(--gray-200);
+  border-radius: var(--radius-md);
+  background: var(--gray-50);
+  color: var(--gray-400);
+  text-align: center;
+  font-size: 13px;
+}
+.edan-docs-vacia p { margin: 0; }
+.edan-docs-vacia-sub { font-size: 11.5px; color: var(--gray-400); }
+.edan-docs-scroll {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 2px 12px;
+  scrollbar-width: thin;
+}
+.edan-docs-scroll::-webkit-scrollbar { height: 8px; }
+.edan-docs-scroll::-webkit-scrollbar-thumb {
+  background: var(--gray-300, #CBD5E1);
+  border-radius: 999px;
+}
+.edan-doc-card {
+  flex: 0 0 auto;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 11px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.edan-doc-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.edan-doc-origen {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+.edan-doc-origen.es-edan {
+  background: #FFF3E9;
+  color: #E67E22;
+  border-color: #F6CFA9;
+}
+.edan-doc-firma {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 62%;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.edan-doc-firma em {
+  font-style: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edan-doc-firma.sig-ok { background: rgba(22, 163, 74, 0.12); color: #15803D; }
+.edan-doc-firma.sig-none { background: var(--gray-100); color: var(--gray-500); }
+.edan-doc-nombre {
+  min-width: 0;
+  flex: 1;
+  min-height: 32px; /* reserva 2 líneas para que todas las cards midan como el diseño original */
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-800);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.edan-doc-tipo {
+  flex: none;
+  min-width: 0;
+  display: block;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.edan-doc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.edan-doc-meta {
+  font-size: 10.5px;
+  color: var(--gray-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+.edan-doc-acciones {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 3px;
+}
+.edan-doc-btn {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  gap: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.edan-doc-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edan-doc-btn > svg { flex-shrink: 0; }
+.edan-doc-iconos { display: flex; gap: 6px; flex-shrink: 0; }
+.edan-doc-iconos .doc-action { width: 28px; height: 28px; }
+.edan-spin { animation: edan-spin 0.9s linear infinite; }
+@keyframes edan-spin { to { transform: rotate(360deg); } }
 .val-con { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
 .val-sin { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
 .val-err { background: var(--danger-light); color: var(--danger); }
-.doc-row-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.doc-meta { font-size: 10.5px; color: var(--gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.doc-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .doc-action { width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s, filter 0.15s; flex-shrink: 0; }
 .doc-action:hover { transform: translateY(-1px); }
-.btn-ver { background: var(--accent-orange-light); color: #C24A22; }
-.btn-ver:hover { filter: brightness(0.95); }
 .btn-descargar { background: #EFF6FF; color: var(--primary-light); }
 .btn-descargar:hover { filter: brightness(0.95); }
 .btn-eliminar { background: var(--danger-light); color: var(--danger); }

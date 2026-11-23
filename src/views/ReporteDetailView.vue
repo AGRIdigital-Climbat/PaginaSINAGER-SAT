@@ -22,8 +22,40 @@
               <span v-for="g in gruposImpacto" :key="g.clave" class="htag" :class="tagClaseGrupo(g.clave)">{{ g.etiqueta }}</span>
             </div>
             <div class="doc-header-actions">
-              <button v-if="reporte.id_usuario === auth.userId" class="btn-h" @click="handleEdit">Editar</button>
+              <button v-if="puedeEditarReporte" class="btn-h" @click="handleEdit">Editar</button>
+              <span v-else-if="motivoNoEditar" class="doc-solo-lectura" role="note">{{ motivoNoEditar }}</span>
             </div>
+          </div>
+
+          <!-- ── Motivo del rechazo UGR (estado 4) ── -->
+          <div v-if="esRechazado && motivoRechazo" class="doc-rechazo">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="doc-rechazo-cuerpo">
+              <strong>Rechazado por la UGR</strong>
+              <p>{{ motivoRechazo }}</p>
+            </div>
+          </div>
+
+          <!-- ── Tira horizontal de evidencia fotográfica (diseño de franja de documentos) ── -->
+          <div class="foto-franja">
+            <div class="foto-franja-head">
+              <h3 class="foto-franja-titulo">Evidencia fotográfica de la localidad</h3>
+              <span class="foto-franja-count">{{ tiraFotos.length }}</span>
+            </div>
+            <div v-if="tiraFotos.length" class="foto-scroll">
+              <div
+                v-for="t in tiraFotos"
+                :key="t.seccion + '-' + t.index + '-' + t.fi"
+                class="foto-card"
+                @click="abrirVisor(t.seccion, t.index, t.fi)"
+              >
+                <div class="foto-thumb foto-card-img">
+                  <img :src="t.src" :alt="t.etiqueta" loading="lazy" @load="onFotoLoad" @error="imgFallback" />
+                </div>
+                <span class="foto-card-seccion">{{ t.etiqueta }}</span>
+              </div>
+            </div>
+            <div v-else-if="fotosLista" class="foto-franja-vacia">Esta localidad aún no tiene fotografías registradas.</div>
           </div>
 
           <!-- 01. Datos Generales -->
@@ -340,7 +372,8 @@
             <h3><span class="section-num">12</span> Responsable</h3>
             <div class="doc-grid">
               <div class="doc-field"><label>Nombre</label><span>{{ responsable.nombre }}</span></div>
-              <div class="doc-field"><label>Cargo</label><span>{{ responsable.cargo }}</span></div>
+              <div class="doc-field"><label>Usuario (CI)</label><span>{{ responsable.usuario || '-' }}</span></div>
+              <div class="doc-field"><label>Cargo / Rol</label><span>{{ responsable.cargo }}</span></div>
               <div class="doc-field"><label>Fono</label><span>{{ responsable.fono }}</span></div>
               <div class="doc-field"><label>Correo</label><span>{{ responsable.correo }}</span></div>
             </div>
@@ -410,8 +443,12 @@ import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass } from '../utils/estados'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { edanV2Service } from '../api/edanV2'
-import { gruposActivosDeDocumento } from '../utils/edanGrupos'
-import { apiV2 } from '../api/config'
+import { parseFechaLocal } from '../utils/fechas'
+import { usuariosService } from '../api/usuarios'
+import { gruposActivosDeDocumento, seccionActivaEnDocumento } from '../utils/edanGrupos'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
+import { filtrarFotosDeItem, coordsDeFoto, coordsDeItem } from '../utils/fotoItems'
+import { esFormularioEditable, motivoNoEditable } from '../utils/edanWizardRules'
 
 interface PhotoEntry {
   url: string
@@ -434,27 +471,33 @@ const auth = useAuthStore()
 const reporte = ref<any>(null)
 const loadError = ref('')
 const isLoading = ref(true)
-const bySection = ref<Record<string, any[]>>({})
-const blobCache = new Map<string, string>()
-const blobReady = ref(0)
+/** Filas de `edan.fotografias` de la localidad (metadata v2, uuid-first). */
+const fotosLocalidad = ref<any[]>([])
+/** uuid de la foto → objectURL descargado (cola/caché de api/fotosEdan). */
+const fotoUrlPorUuid = ref<Record<string, string>>({})
+/**
+ * Ficha del usuario dueño del formulario (`GET /usuarios/{id}`, v2): la
+ * `cabecera` solo empotra id/usuario/nombre/rol, el celular, correo y cargo
+ * viven aquí.
+ */
+const fichaUsuario = ref<any>(null)
 const activa = ref<VisorState | null>(null)
 
 /**
- * Mapa estático de secciones que llevan fotos. NO está conectado a edanGrupos.ts.
- * edanGrupos define qué grupos/secciones están activos (true/false) para el sidebar,
- * pero SECTION_FOTOS determina qué secciones tienen fotos y cómo llamarlas en la API v1.
- * Futuro: generar dinámicamente desde la configuración de grupos en edanGrupos.ts.
+ * Rótulos de las secciones con evidencia fotográfica (los usa el visor
+ * fullscreen). El enlace de las fotos no depende de estos nombres: se resuelve
+ * contra `edan.fotografias` por el uuid de la fila dueña (`utils/fotoItems.ts`).
  */
-const SECTION_FOTOS: Array<[string, string, string]> = [
-  ['establecimientosSalud', 'salud-establecimientos', 'Salud'],
-  ['danosViales', 'danos-viales', 'Vías y puentes'],
-  ['danosInfraPublica', 'danos-infra-publica', 'Infraestructura pública'],
-  ['serviciosBasicos', 'servicios-basicos', 'Servicios básicos'],
-  ['unidadesEducativas', 'unidades-educativas', 'Educación'],
-  ['danosVivienda', 'danos-vivienda', 'Viviendas'],
-  ['danosAgricultura', 'danos-agricultura', 'Agricultura'],
-  ['danosPecuarios', 'danos-pecuarios', 'Pecuarios'],
-  ['infraProductiva', 'infra-productiva', 'Infraestructura productiva']
+const SECTION_FOTOS: Array<[string, string]> = [
+  ['establecimientosSalud', 'Salud'],
+  ['danosViales', 'Vías y puentes'],
+  ['danosInfraPublica', 'Infraestructura pública'],
+  ['serviciosBasicos', 'Servicios básicos'],
+  ['unidadesEducativas', 'Educación'],
+  ['danosVivienda', 'Viviendas'],
+  ['danosAgricultura', 'Agricultura'],
+  ['danosPecuarios', 'Pecuarios'],
+  ['infraProductiva', 'Infraestructura productiva']
 ]
 
 const nombreTipoEvento = computed(() =>
@@ -462,18 +505,70 @@ const nombreTipoEvento = computed(() =>
 
 const verFechaEvento = computed(() => reporte.value?.fechaEvento || reporte.value?.fecha_evento || '')
 
+/** Rechazo UGR: banner con el motivo (`observacion_estado`, llega en el GET del formulario). */
+const esRechazado = computed(() => {
+  const id = Number(reporte.value?.idEdanLocalidadEstado ?? reporte.value?.id_edan_localidad_estado ?? 0)
+  if (id === 4) return true
+  if (id) return false
+  return /rechazado/i.test(String(reporte.value?.estado?.nombre || reporte.value?.estadoNombre || ''))
+})
+const motivoRechazo = computed(() => String(reporte.value?.observacionEstado ?? reporte.value?.observacion_estado ?? '').trim())
+
+/**
+ * Misma regla de edición que el historial y el wizard: dueño + estado
+ * 1 (borrador) / 4 (rechazado). Antes alcanzaba con `id_usuario ===
+ * auth.userId`, así que un EDAN ya enviado abría el wizard en solo-lectura
+ * sin ninguna señal. `motivoNoEditable` explica por qué no se puede.
+ */
+const estadoNumReporte = computed(() => {
+  const id = Number(
+    reporte.value?.idEdanLocalidadEstado ??
+      reporte.value?.id_edan_localidad_estado ??
+      reporte.value?.estado?.id_estado ??
+      0
+  )
+  // Sin estado legible se asume borrador, **igual que el historial**
+  // (`estadoNum`: `Number(id) || 1`) y que el wizard
+  // (`Number(parsed.form.id_edan_localidad_estado) || 1`). Hay filas cuyo
+  // `id_edan_localidad_estado` llega vacío en el listado (verificado: 4 de 39),
+  // y sin esto el detalle las trataría como no-editables mientras el
+  // historial ofrece "Editar".
+  if (id) return id
+  const n = String(reporte.value?.estado?.nombre || reporte.value?.estadoNombre || '').toLowerCase()
+  if (n.includes('rechazado')) return 4
+  if (n.includes('borrador')) return 1
+  return 1
+})
+const puedeEditarReporte = computed(() =>
+  esFormularioEditable(reporte.value?.id_usuario, estadoNumReporte.value, auth.userId)
+)
+const motivoNoEditar = computed(() =>
+  reporte.value
+    ? motivoNoEditable(reporte.value.id_usuario, estadoNumReporte.value, auth.userId)
+    : null
+)
+
+/**
+ * Qué páginas del documento se muestran. Se deriva de `seccionActivaEnDocumento`,
+ * que lee la bandera fina v2 de cada sección (`imp_danos_vivienda`,
+ * `imp_danos_viales`, `imp_impacto_poblacion`, … de la `cabecera` del
+ * completo §20.13) y, como respaldo, la presencia real de filas.
+ * Es la misma regla que usa el sidebar (`gruposActivosDeDocumento`), así que
+ * el documento se recorta igual en los dos sitios.
+ */
 const flags = computed(() => {
   const r = reporte.value || {}
+  const activa = (seccion: string) => seccionActivaEnDocumento(r, seccion)
   return {
-    s03: !!r.impPoblacion || !!r.impPrimeraRespuesta,
-    s04: !!r.impSaludEstablecimientos || !!r.impSalud || !!r.impNecesidadSalud,
-    s05: !!r.impInfraestructura,
-    s06: !!r.impServicios,
-    s07: !!r.impEducacion,
-    s08: !!r.impVivienda,
-    s09: !!r.impAgropecuario,
-    s10: !!r.impProteccion,
-    s11: !!r.impNecesidadHumanitaria || !!r.impNecesidades
+    s03: activa('impacto_poblacion') || activa('primera_respuesta'),
+    s04: activa('establecimientos_salud') || activa('necesidad_salud'),
+    s05: activa('danos_viales') || activa('danos_infra_publica'),
+    s06: activa('servicios_basicos'),
+    s07: activa('unidades_educativas'),
+    s08: activa('danos_vivienda'),
+    s09: activa('danos_agricultura') || activa('danos_pecuarios') || activa('infra_productiva'),
+    s10: activa('proteccion'),
+    s11: activa('necesidad_humanitaria')
   }
 })
 
@@ -521,13 +616,24 @@ const huItems = computed(() => {
     }))
 })
 
+/**
+ * Responsable del formulario. La `cabecera` del completo (§20.13) empotra al
+ * usuario dueño (`usuario` = CI, nombre, `rol.nombre`) y `GET /usuarios/{id}`
+ * agrega lo que la cabecera no expone: `cargo`, `celular` y `correo`.
+ */
 const responsable = computed(() => {
   const r = reporte.value?.responsable || {}
-  const nombre = r.nombre || reporte.value?.nombreAlcalde || '-'
-  const cargo = r.cargo || '-'
-  const fono = r.fono || reporte.value?.fonoAlcalde || '-'
-  const correo = r.correo || '-'
-  return { nombre, cargo, fono, correo }
+  const u: any = reporte.value?.usuario && typeof reporte.value.usuario === 'object'
+    ? reporte.value.usuario
+    : {}
+  const f: any = fichaUsuario.value || {}
+  const nombre = r.nombre || u.nombre || f.nombre || reporte.value?.nombreAlcalde || '-'
+  const usuario = String(u.usuario ?? f.usuario ?? f.carnet ?? '')
+  const rolNombre = u?.rol && typeof u.rol === 'object' ? String(u.rol.nombre ?? '') : ''
+  const cargo = r.cargo || f.cargo || rolNombre || '-'
+  const fono = r.fono || String(u.celular ?? '') || f.celular || reporte.value?.fonoAlcalde || '-'
+  const correo = r.correo || String(u.correo ?? '') || f.correo || '-'
+  return { nombre, usuario, cargo, fono, correo }
 })
 
 const aplicaNecesidadesSalud = computed(() => {
@@ -543,25 +649,28 @@ const activaFotos = computed<PhotoEntry[]>(() =>
 const activaFoto = computed<PhotoEntry | null>(() =>
   activa.value && activaFotos.value[activa.value.pIdx] ? activaFotos.value[activa.value.pIdx] : null)
 
+/**
+ * El detalle lee SOLO `GET /edan/formularios/{ref}/completo` (§20.13), la
+ * respuesta canónica del documento: `cabecera` (9 `grup_*` + 14 `imp_*`),
+ * las 14 secciones con sus filas hijas 1:N (p. ej. `danos_vivienda[].viviendas[]`)
+ * y el arreglo `fotos[]`. Se funde `cabecera` a la raíz antes de normalizar,
+ * que es la forma que espera `normalizarLocalidadDocumento`.
+ */
 onMounted(async () => {
   const id = Number(route.params.id)
-  await reportes.loadReportesV2()
-  const fromStore = reportes.reportes.find(r => r.id_reporte === id)
-  if (fromStore) {
-    reporte.value = fromStore
-  } else {
-    try {
-      const edanDoc = await edanV2Service.getEdan(id, 'detallado')
-      reporte.value = reportes.localidadToReporte(edanDoc)
-    } catch {
-      loadError.value = `Reporte #${id} no encontrado`
-      isLoading.value = false
-      return
-    }
+  try {
+    const full = await edanV2Service.getFormularioCompleto(id)
+    if (!full || typeof full !== 'object') throw new Error('documento vacio')
+    const { cabecera, ...secciones } = full as Record<string, any>
+    reporte.value = reportes.localidadToReporte({ ...(cabecera || {}), ...secciones })
+    isLoading.value = false
+    void loadFichaUsuario()
+    await loadFotos()
+    autoTransicionRevision()
+  } catch {
+    loadError.value = `Reporte #${id} no encontrado`
+    isLoading.value = false
   }
-  isLoading.value = false
-  await loadSectionPhotos()
-  autoTransicionRevision()
 })
 
 async function autoTransicionRevision() {
@@ -574,99 +683,90 @@ async function autoTransicionRevision() {
   } catch { /* silencioso */ }
 }
 
-async function loadSectionPhotos() {
-  const idLocalidad = reporte.value?.id_reporte
-  if (!idLocalidad) return
+/**
+ * Evidencia fotográfica de la localidad (v2): primero el arreglo `fotos[]`
+ * del documento; si no viene, `GET /edan/fotografias` filtrando por la
+ * localidad. Los bytes se bajan por uuid con la cola/caché de api/fotosEdan.
+ */
+/**
+ * Ficha del dueño del formulario para completar Cargo/Fono/Correo. Es un
+ * extra de presentación: si `GET /usuarios/{id}` falla o no hay id, la
+ * tarjeta se queda con lo que ya aporta la `cabecera`.
+ */
+async function loadFichaUsuario() {
+  const idUsuario = Number(reporte.value?.idUsuario ?? reporte.value?.id_usuario ?? 0)
+  if (!idUsuario) return
+  try {
+    fichaUsuario.value = await usuariosService.getUsuario(idUsuario)
+  } catch { fichaUsuario.value = null }
+}
 
-  const results = await Promise.allSettled(
-    SECTION_FOTOS.map(async ([key, sectionKey]) => {
-      try {
-        const items = await edanLocalidadesService.getSection(idLocalidad, sectionKey)
-        return { key, items }
-      } catch { return { key, items: [] } }
-    })
+async function loadFotos() {
+  const idLocalidad = reporte.value?.id_reporte
+  const uuidLocalidad = String(
+    reporte.value?.uuidEdanLocalidad || reporte.value?.uuid_edan_localidad || ''
   )
 
-  const sections: Record<string, any[]> = {}
-  results.forEach(r => {
-    if (r.status === 'fulfilled' && r.value.items.length > 0) {
-      sections[r.value.key] = r.value.items
-    }
-  })
-
-  if (!Object.keys(sections).length) {
-    SECTION_FOTOS.forEach(([key]) => {
-      const arr = Array.isArray(reporte.value?.[key]) ? reporte.value[key] : []
-      if (arr.length > 0) sections[key] = arr
-    })
-  }
-  bySection.value = sections
-
-  const rutas = new Set<string>()
-  const allItems = [
-    ...Object.values(sections).flat(),
-    ...SECTION_FOTOS.flatMap(([key]) => Array.isArray(reporte.value?.[key]) ? reporte.value[key] : [])
-  ]
-  allItems.forEach((item: any) => {
-    if (item?.fotografia && typeof item.fotografia === 'string') rutas.add(item.fotografia)
-    if (Array.isArray(item?.fotos)) {
-      item.fotos.forEach((f: any) => {
-        const path = typeof f === 'string' ? f : (f?.ruta || '')
-        if (path && !/^(data:|http)/i.test(path)) rutas.add(path)
-      })
-    }
-  })
-
-  await Promise.allSettled(Array.from(rutas).map(async ruta => {
-    if (blobCache.has(ruta)) return
+  /* Fuente principal: la API v2 uuid-first GET /edan/fotografias (id|uuid).
+     El arreglo embebido fotos[] queda solo como respaldo (payloads viejos). */
+  let filas: any[] = []
+  if (idLocalidad || uuidLocalidad) {
     try {
-      const resp = await apiV2.get(`/upload/descargar/${encodeURIComponent(ruta)}`, { responseType: 'blob' })
-      blobCache.set(ruta, URL.createObjectURL(resp.data))
-    } catch { /* foto no disponible */ }
+      const { items } = await listarFotos({ id_edan_localidad: uuidLocalidad || idLocalidad })
+      filas = items
+    } catch { filas = [] }
+  }
+  if (!filas.length && Array.isArray(reporte.value?.fotos)) filas = reporte.value.fotos
+  fotosLocalidad.value = filas
+
+  const unicas = new Map<string, any>()
+  filas.forEach((f: any) => {
+    const uuid = String(f?.uuidFotografia ?? f?.uuid_fotografia ?? '')
+    if (uuid && !unicas.has(uuid)) unicas.set(uuid, f)
+  })
+  await Promise.all(Array.from(unicas.entries()).map(async ([uuid, f]) => {
+    const url = await descargarFotoBlob(urlDescargaFoto(f))
+    if (url) fotoUrlPorUuid.value = { ...fotoUrlPorUuid.value, [uuid]: url }
   }))
-  blobReady.value++
+  fotosLista.value = true
 }
 
+/**
+ * Coordenadas de un ítem: las de su fila propia o, si el padre no las trae
+ * (en viviendas el padre solo lleva los conteos derivados), las de su
+ * primera fila hija (`viviendas[]`).
+ */
 function itemCoords(section: string, index: unknown): { lat: number; lon: number } | null {
   const idx = Number(index) || 0
-  const sectionItems = bySection.value[section]
-  const item = (sectionItems && sectionItems[idx]) || (reporte.value?.[section]?.[idx])
-  if (!item) return null
-  const lat = coordsToNum(item.coordenadaLat ?? item.coordenada_lat)
-  const lon = coordsToNum(item.coordenadaLon ?? item.coordenada_lon)
-  return (lat || lon) ? { lat, lon } : null
+  const arr = reporte.value?.[section]
+  const item = Array.isArray(arr) ? arr[idx] : undefined
+  return coordsDeItem(item)
 }
 
+/**
+ * Fotos del ítem: se enlazan por el uuid de su fila DUEÑA, que puede ser una
+ * hija 1:N (la foto de una vivienda se registra con `tipo_entidad='vivienda'`
+ * y el uuid de `viviendas[j]`, no del padre) o por la ruta espejada. Las
+ * miniaturas se cuelgan del ítem padre, que es lo que esta vista renderiza.
+ */
 function fotoDe(section: string, index: unknown): PhotoEntry[] {
-  void blobReady.value
   const idx = Number(index) || 0
-  const sectionItems = bySection.value[section]
-  const item = (sectionItems && sectionItems[idx]) || (reporte.value?.[section]?.[idx])
+  const arr = reporte.value?.[section]
+  const item = Array.isArray(arr) ? arr[idx] : undefined
   if (!item) return []
-  const paths: string[] = []
-  const seen = new Set<string>()
-  if (Array.isArray(item.fotos)) {
-    item.fotos.forEach((f: any) => {
-      const path = typeof f === 'string' ? f : (f?.ruta || '')
-      if (path && !seen.has(path)) { seen.add(path); paths.push(path) }
-    })
+  const out: PhotoEntry[] = []
+  for (const f of filtrarFotosDeItem(item, fotosLocalidad.value)) {
+    const uuid = String(f?.uuidFotografia ?? f?.uuid_fotografia ?? '')
+    const url = uuid ? (fotoUrlPorUuid.value[uuid] || '') : ''
+    if (!url) continue
+    const c = coordsDeFoto(item, f)
+    out.push({ url, lat: c.lat, lon: c.lon, precision: 0 })
   }
-  if (item.fotografia && typeof item.fotografia === 'string' && !seen.has(item.fotografia)) {
-    paths.push(item.fotografia)
-  }
-  if (!paths.length) return []
-  const latBase = coordsToNum(item.coordenadaLat ?? item.coordenada_lat)
-  const lonBase = coordsToNum(item.coordenadaLon ?? item.coordenada_lon)
-  return paths.map(path => ({
-    url: blobCache.get(path) || '',
-    lat: latBase,
-    lon: lonBase,
-    precision: 0
-  }))
+  return out
 }
 
 function seccionLabelRel(section: string): string {
-  return SECTION_FOTOS.find(([key]) => key === section)?.[2] || section
+  return SECTION_FOTOS.find(([key]) => key === section)?.[1] || section
 }
 
 function abrirVisor(section: string, index: unknown, pIdx: unknown) {
@@ -678,6 +778,28 @@ function cerrarVisor() {
   activa.value = null
 }
 
+/* ═══════ TIRA DE EVIDENCIA FOTOGRÁFICA ═══════
+ * Mismo lenguaje visual que la franja de documentos del RIDA (carrusel
+ * horizontal), pero con contenido propio de la localidad: sus fotos de
+ * evidencia, aplanadas desde las secciones de impacto. El clic reabre el
+ * visor fullscreen existente con el contexto (sección, ítem, foto). */
+const fotosLista = ref(false)
+
+const tiraFotos = computed(() => {
+  const out: Array<{ src: string; seccion: string; index: number; fi: number; etiqueta: string }> = []
+  const r = reporte.value as any
+  if (!r) return out
+  for (const [section, label] of SECTION_FOTOS) {
+    const arr = Array.isArray(r[section]) ? r[section] : []
+    for (let i = 0; i < arr.length; i++) {
+      const fotos = fotoDe(section, i)
+      if (!fotos.length) continue
+      fotos.forEach((f, fi) => out.push({ src: f.url, seccion: section, index: i, fi, etiqueta: label }))
+    }
+  }
+  return out
+})
+
 function prevFoto() {
   if (!activa.value || activaFotos.value.length < 2) return
   activa.value = { ...activa.value, pIdx: (activa.value.pIdx - 1 + activaFotos.value.length) % activaFotos.value.length }
@@ -686,11 +808,6 @@ function prevFoto() {
 function nextFoto() {
   if (!activa.value || activaFotos.value.length < 2) return
   activa.value = { ...activa.value, pIdx: (activa.value.pIdx + 1) % activaFotos.value.length }
-}
-
-function coordsToNum(v: any): number {
-  const num = Number(v)
-  return (!isNaN(num) && isFinite(num)) ? num : 0
 }
 
 function inc1(v: unknown): number {
@@ -703,7 +820,7 @@ function fmtCoord(v: number): string {
 
 function formatDate(d?: string) {
   if (!d) return '-'
-  try { return new Date(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' }) } catch { return d }
+  try { return parseFechaLocal(d).toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' }) } catch { return d }
 }
 
 function formatHora(h?: string) {
@@ -738,20 +855,19 @@ function label(v: unknown): string {
   return '-'
 }
 
-// v2: `danos_viales` item trae `via`/`puente` (booleanos); legacy trae `viaPuente`/`tipo`
+/** `danos_viales` (v2): la fila trae el tipo como booleanos `via` / `puente`. */
 function viaLabel(d: any): string {
   const partes: string[] = []
-  if (d?.viaPuente) partes.push(typeof d.viaPuente === 'string' ? d.viaPuente : 'Vía')
-  else if (d?.tipo && typeof d.tipo === 'string') partes.push(d.tipo)
-  else if (d?.via === true) partes.push('Vía')
+  if (d?.via === true) partes.push('Vía')
   if (d?.puente === true) partes.push('Puente')
   return partes.length ? partes.join(' y ') : '-'
 }
 
-// v2: `proteccion.grupo` es objeto catálogo {nombre,…}; legacy trae strings
+/** `proteccion.grupo` (v2): catálogo que el normalizador aplana a su `nombre`. */
 function grupoLabel(g: any): string {
-  if (g?.grupo && typeof g.grupo === 'object') return String(g.grupo.nombre ?? '')
-  return String(g?.grupo ?? g?.nombreGrupo ?? g?.grupoVulnerable ?? '')
+  const v = g?.grupo
+  if (v && typeof v === 'object') return String(v.nombre ?? '')
+  return String(v ?? '')
 }
 
 function tipoLocalidadNombre(r: any): string {
@@ -789,7 +905,7 @@ function onKeydown(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
-  blobCache.forEach(url => URL.revokeObjectURL(url))
+  limpiarFotoCache()
 })
 </script>
 
@@ -823,7 +939,16 @@ onUnmounted(() => {
 .htag.tag-green { background: rgba(74,222,128,0.25); color: #4ade80; }
 .htag.tag-purple { background: rgba(192,132,252,0.25); color: #c084fc; }
 
-.doc-header-actions { display: flex; gap: 8px; margin-top: 16px; }
+.doc-header-actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+/* Nota cuando el formulario no es editable (dueño + estado 1/4). */
+.doc-solo-lectura {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  padding: 6px 12px;
+}
 .btn-h {
   padding: 7px 16px;
   border-radius: 6px;
@@ -875,6 +1000,66 @@ onUnmounted(() => {
 .foto-thumb.foto-no-img { background: var(--gray-100); display: flex; align-items: center; justify-content: center; }
 .foto-thumb.foto-no-img::before { content: ""; width: 28px; height: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23999' stroke-width='1.5'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpolyline points='21 15 16 10 5 21'/%3E%3C/svg%3E") center/contain no-repeat; }
 .foto-thumb.foto-no-img img { display: none; }
+/* ── Banner de motivo de rechazo UGR ── */
+.doc-rechazo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 24px 0;
+  padding: 12px 14px;
+  background: #FEF2F2;
+  border-left: 4px solid #B91C1C;
+  border-radius: 0 8px 8px 0;
+  color: #7F1D1D;
+}
+.doc-rechazo svg { flex: none; margin-top: 1px; }
+.doc-rechazo-cuerpo strong { display: block; font-size: 12.5px; font-weight: 800; margin-bottom: 3px; }
+.doc-rechazo-cuerpo p { margin: 0; font-size: 13px; line-height: 1.45; white-space: pre-line; }
+
+/* ── Tira de evidencia fotográfica: una sección del documento, no una tarjeta ──
+   misma geometría que .doc-section (padding + divisor) para que no quede
+   pegada al cabezal ni al siguiente bloque. */
+.foto-franja {
+  padding: 18px 24px 10px;
+  border-bottom: 1px solid var(--gray-100);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.foto-franja-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.foto-franja-titulo { font-size: 14px; font-weight: 800; color: var(--gray-800); margin: 0; }
+.foto-franja-count { font-size: 11px; font-weight: 700; background: var(--gray-100); color: var(--gray-600); border-radius: 999px; padding: 2px 9px; }
+.foto-scroll { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 8px 2px 12px; scrollbar-width: thin; }
+.foto-scroll::-webkit-scrollbar { height: 8px; }
+.foto-scroll::-webkit-scrollbar-thumb { background: var(--gray-300, #CBD5E1); border-radius: 999px; }
+.foto-card {
+  flex: 0 0 auto;
+  width: 196px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.foto-card:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10); transform: translateY(-1px); }
+.foto-card-img { width: 100%; height: 120px; border-radius: 8px; }
+.foto-card-seccion { font-size: 10.5px; font-weight: 700; color: var(--primary, #0E7490); text-transform: uppercase; letter-spacing: 0.04em; }
+.foto-franja-vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 10px;
+  padding: 18px;
+  border: 2px dashed var(--gray-200);
+  border-radius: 10px;
+  background: var(--gray-50);
+  color: var(--gray-400);
+  font-size: 12.5px;
+}
 .foto-loading { width: 100%; height: 100%; display: block; background: linear-gradient(110deg, var(--gray-200) 30%, var(--gray-100) 50%, var(--gray-200) 70%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 8px; }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .foto-coords { display: block; margin-top: 4px; font-size: 9px; color: var(--gray-400); font-family: monospace; text-align: center; word-break: break-all; }

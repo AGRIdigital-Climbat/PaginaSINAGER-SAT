@@ -215,6 +215,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUgrStore } from '../../stores/ugr'
+import { fechaEdanBruta } from '../../utils/fechas'
 
 const router = useRouter()
 const store = useUgrStore()
@@ -304,7 +305,7 @@ function reportere(l: any): string {
 }
 
 function fechaLoc(l: any): string {
-  return String(l.fechaLlenado || l.fechaModificacion || l.fechaEvento || '')
+  return fechaEdanBruta(l)
 }
 
 function fechaCorta(d: string): string {

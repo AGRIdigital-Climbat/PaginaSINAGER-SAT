@@ -630,6 +630,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { getEstadoBadgeClass } from '../utils/estados'
 import { edanV2Service } from '../api/edanV2'
+import { parseFechaLocal } from '../utils/fechas'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { usuariosService } from '../api/usuarios'
 import { repositorioService, soloEdan } from '../api/repositorio'
@@ -1159,7 +1160,7 @@ function formatoKm(v: any) {
 function formatDate(d?: string) {
   if (!d) return '-'
   try {
-    const dt = new Date(d)
+    const dt = parseFechaLocal(d)
     if (isNaN(dt.getTime())) return '-'
     return dt.toLocaleDateString('es-BO', { day: '2-digit', month: 'long', year: 'numeric' })
   } catch {

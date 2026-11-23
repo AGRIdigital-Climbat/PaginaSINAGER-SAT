@@ -88,11 +88,13 @@ export const useSinbAuthStore = defineStore('sinb-auth', () => {
     isLoading.value = true
     error.value = null
     /* Token SIEMPRE nuevo: se descarta lo que haya en cache (storage + memoria)
-       antes de pedir credenciales, y se cierra la sesión EDAN (exclusivas). */
+       antes de pedir credenciales, y se cierran EDAN y Repositorio (exclusivas). */
     limpiar()
     permisos.value = null
     localStorage.removeItem('rea_token')
     localStorage.removeItem('rea_user')
+    localStorage.removeItem('repo_token')
+    localStorage.removeItem('repo_user')
     try {
       const data = await authService.login(usuario, contrasena)
       token.value = data.access_token
