@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
 import { colsPorEvento, fmtFechaHora } from '../../utils/columnas'
-import { barrasAfectacion, donut } from '../../utils/graficos'
+import { barrasAfectacion, donut, serieLinea, PALETA_OND } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
 import OndTabla from '../OndTabla.vue'
 import OndApiLink from '../OndApiLink.vue'
 import OndMapa from '../OndMapa.vue'
-import { sumarPorMunicipio, topEventosPorMunicipio } from '../../utils/geo'
+import OndHeatTable from '../OndHeatTable.vue'
+import { sumarPorMunicipio, topEventosPorMunicipio, matrizCalor } from '../../utils/geo'
 
 /* Pestaña · Afectación desagregada por evento adverso.
    Afectadas y damnificadas se manejan SIEMPRE por separado. */
@@ -34,8 +35,48 @@ const donutEventos = computed(() => {
   return donut(
     filas.value
       .map(r => ({ nombre: r.evento?.nombre || 'Sin clasificar', valor: Number((r as any)[campo] || 0) }))
-      .filter(d => d.valor > 0)
+      .filter(d => d.valor > 0),
+    undefined,
+    { topN: 10 }
   )
+})
+
+/* ── Mapa de calor evento × año + serie por evento (top 6) ──────────── */
+const metricaCalorEv = ref<'afectadas' | 'damnificadas'>('afectadas')
+const campoCalorEv = computed(() => metricaCalorEv.value === 'afectadas' ? 'familias_afectadas' : 'familias_damnificadas')
+const calorEventoAnio = computed(() => matrizCalor(
+  ond.porMunicipio,
+  r => r.tipo_evento?.nombre || 'Sin clasificar',
+  r => String(r.fecha_evento || r.fecha_registro || '').slice(0, 4) || null,
+  [campoCalorEv.value],
+  { filas: 'total', cols: 'natural' }
+))
+
+const serieEventos = computed(() => {
+  const campo = campoCalorEv.value
+  const totEv = new Map<string, number>()
+  const aniosSet = new Set<string>()
+  for (const r of ond.porMunicipio) {
+    const ev = r.tipo_evento?.nombre || 'Sin clasificar'
+    const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
+    if (!anio) continue
+    aniosSet.add(anio)
+    totEv.set(ev, (totEv.get(ev) || 0) + Number((r as any)[campo] || 0))
+  }
+  const top = [...totEv].sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0])
+  const anios = [...aniosSet].sort()
+  const serie: Record<string, Record<string, number>> = {}
+  for (const r of ond.porMunicipio) {
+    const ev = r.tipo_evento?.nombre || 'Sin clasificar'
+    if (!top.includes(ev)) continue
+    const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
+    if (!anio) continue
+    serie[ev] = serie[ev] || {}
+    serie[ev][anio] = (serie[ev][anio] || 0) + Number((r as any)[campo] || 0)
+  }
+  return serieLinea(anios, top.map((ev, i) => ({ nombre: ev, datos: anios.map(a => serie[ev]?.[a] || 0), color: PALETA_OND[i % PALETA_OND.length] })), {
+    unidad: metricaCalorEv.value === 'afectadas' ? 'Familias afectadas' : 'Familias damnificadas'
+  })
 })
 
 /* ── Mapa por municipio (respeta el evento elegido en la barra de filtros) ── */
@@ -83,6 +124,40 @@ const eventoSel = computed(() => ond.idTipoEvento != null ? ond.eventosFiltro.fi
         </div>
         <OndGrafico :option="donutEventos" :alto="340" />
       </div>
+    </div>
+
+    <OndHeatTable
+      :titulo="`Mapa de calor — familias ${metricaCalorEv} por evento × año`"
+      sub="Cada columna es un año (según el rango de fechas del filtro). Amplíe el rango histórico para ver la evolución completa."
+      :unidad="metricaCalorEv === 'afectadas' ? 'Familias afectadas' : 'Familias damnificadas'"
+      etiqueta-fila="Evento \\ Año"
+      :filas="calorEventoAnio.filas"
+      :columnas="calorEventoAnio.columnas"
+      :matriz="calorEventoAnio.matriz"
+      mode="num"
+      endpoint="/afectacion/por-municipio"
+      :query="() => ondQueries.porMunicipio(ond)"
+    >
+      <template #acciones>
+        <div class="unit-switch" role="tablist" aria-label="Métrica del calor">
+          <button type="button" :class="{ active: metricaCalorEv === 'afectadas' }" @click="metricaCalorEv = 'afectadas'">Afectadas</button>
+          <button type="button" :class="{ active: metricaCalorEv === 'damnificadas' }" @click="metricaCalorEv = 'damnificadas'">Damnificadas</button>
+        </div>
+      </template>
+    </OndHeatTable>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>
+          Serie anual — top 6 eventos
+          <span class="unit-switch" role="tablist" aria-label="Métrica de la serie">
+            <button type="button" :class="{ active: metricaCalorEv === 'afectadas' }" @click="metricaCalorEv = 'afectadas'">Familias afectadas</button>
+            <button type="button" :class="{ active: metricaCalorEv === 'damnificadas' }" @click="metricaCalorEv = 'damnificadas'">Familias damnificadas</button>
+          </span>
+        </h3>
+        <OndApiLink endpoint="/afectacion/por-municipio" :query="() => ondQueries.porMunicipio(ond)" />
+      </div>
+      <OndGrafico :option="serieEventos" :alto="340" />
     </div>
 
     <OndTabla

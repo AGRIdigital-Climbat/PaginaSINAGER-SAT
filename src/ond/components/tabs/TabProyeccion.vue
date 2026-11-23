@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useOndStore } from '../../stores/ond'
 import { colsProyeccion } from '../../utils/columnas'
-import { columnas, donut } from '../../utils/graficos'
+import { columnas, donut, colorRiesgo, RIESGO } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
 import OndTabla from '../OndTabla.vue'
@@ -16,21 +16,27 @@ const est = computed(() => ond.estados.proyeccion)
 
 const filas = computed(() => [...ond.proyeccion].sort((a, b) => (Number(b.recurrencia_eventos) || 0) - (Number(a.recurrencia_eventos) || 0)))
 
-const COL_RIESGO: Record<string, string> = { alto: '#DC2626', medio: '#D97706', moderado: '#D97706', bajo: '#059669' }
-
 const niveles = computed(() => {
   const m = new Map<string, number>()
   for (const r of filas.value) m.set(r.nivel_riesgo || 'sin dato', (m.get(r.nivel_riesgo || 'sin dato') || 0) + 1)
   return [...m].map(([nombre, valor]) => ({ nombre, valor }))
 })
 
-const chartNiveles = computed(() => donut(niveles.value, niveles.value.map(n => COL_RIESGO[n.nombre] || '#64748b')))
+const chartNiveles = computed(() => donut(niveles.value, niveles.value.map(n => colorRiesgo(n.nombre))))
 
 const topRecurrencia = computed(() => {
   const top = filas.value.slice(0, 15)
   return columnas(
     top.map(r => r.municipio_nombre || '—'),
-    [{ nombre: 'Recurrencia de eventos históricos', datos: top.map(r => Number(r.recurrencia_eventos || 0)), color: '#1A365D' }]
+    [{
+      nombre: 'Recurrencia de eventos históricos',
+      /* Color por nivel de riesgo del municipio (misma paleta que mapa y dona). */
+      datos: top.map(r => ({
+        value: Number(r.recurrencia_eventos || 0),
+        color: colorRiesgo(r.nivel_riesgo)
+      })),
+      color: '#1A365D'
+    }]
   )
 })
 
@@ -62,7 +68,15 @@ const mapaDetalles = computed(() =>
     <div class="charts-grid">
       <div class="chart-card">
         <div class="chart-head">
-          <h3>Recurrencia histórica — municipios con mayor exposición</h3>
+          <h3>
+            Recurrencia histórica — municipios con mayor exposición
+            <span class="riesgo-chips" title="Las barras se colorean según el nivel de riesgo proyectado del municipio (misma escala que el mapa y la dona)">
+              <span class="rc"><i :style="{ background: RIESGO.alto }"></i>Alto</span>
+              <span class="rc"><i :style="{ background: RIESGO.medio }"></i>Medio</span>
+              <span class="rc"><i :style="{ background: RIESGO.bajo }"></i>Bajo</span>
+              <span class="rc"><i :style="{ background: RIESGO.sin }"></i>Sin proyección</span>
+            </span>
+          </h3>
           <OndApiLink endpoint="/proyeccion-riesgo" :query="() => ondQueries.proyeccion(ond)" />
         </div>
         <OndGrafico :option="topRecurrencia" :alto="330" />
@@ -99,5 +113,8 @@ const mapaDetalles = computed(() =>
 .chart-card { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px 16px; }
 .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .chart-head h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--gray-900, #0f172a); }
+.riesgo-chips { display: inline-flex; align-items: center; gap: 10px; font-size: 10.5px; font-weight: 700; color: var(--gray-500, #64748b); text-transform: none; letter-spacing: 0; }
+.riesgo-chips .rc { display: inline-flex; align-items: center; gap: 4px; }
+.riesgo-chips .rc i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .12); display: inline-block; }
 @media (max-width: 1000px) { .charts-grid { grid-template-columns: 1fr; } }
 </style>

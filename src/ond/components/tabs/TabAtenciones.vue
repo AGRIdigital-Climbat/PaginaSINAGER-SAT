@@ -8,6 +8,7 @@ import OndGrafico from '../OndGrafico.vue'
 import OndTabla from '../OndTabla.vue'
 import OndApiLink from '../OndApiLink.vue'
 import OndMapa from '../OndMapa.vue'
+import OndHeatTable from '../OndHeatTable.vue'
 import type { ValorGeo } from '../../utils/geo'
 
 /* Pestaña · Atenciones: resumen por dirección, registro de entregas,
@@ -76,6 +77,29 @@ const mapaMarcadores = computed(() =>
     ]
   })).filter(x => x.id)
 )
+
+/* ── Mapa de calor cobertura: departamento × amenaza (atendidas/registradas) ── */
+const calorCobertura = computed(() => {
+  const deps = new Set<string>(); const amen = new Set<string>()
+  const reg = new Map<string, Map<string, number>>(); const aten = new Map<string, Map<string, number>>()
+  for (const t of trazas.value) {
+    const d = t.departamento_nombre || 'Sin departamento'
+    const a = t.amenaza_nombre || 'Sin amenaza'
+    deps.add(d); amen.add(a)
+    if (!reg.has(d)) reg.set(d, new Map()); if (!aten.has(d)) aten.set(d, new Map())
+    reg.get(d)!.set(a, (reg.get(d)?.get(a) || 0) + Number(t.familias_registradas || 0))
+    aten.get(d)!.set(a, (aten.get(d)?.get(a) || 0) + Number(t.familias_atendidas || 0))
+  }
+  const filas = [...deps].sort((x, y) => x.localeCompare(y, 'es'))
+  const columnas = [...amen].sort((x, y) => x.localeCompare(y, 'es'))
+  const matriz = filas.map(d => columnas.map(a => {
+    const r = reg.get(d)?.get(a) || 0
+    if (!r) return null
+    const at = aten.get(d)?.get(a) || 0
+    return Math.round((at / r) * 1000) / 10
+  }))
+  return { filas, columnas, matriz }
+})
 </script>
 
 <template>
@@ -154,6 +178,20 @@ const mapaMarcadores = computed(() =>
       endpoint="/atenciones/trazabilidad"
       :query="() => ondQueries.trazabilidad(ond)"
       texto-vacio="Sin trazabilidad de atención con los filtros actuales."
+    />
+
+    <OndHeatTable
+      titulo="Mapa de calor — cobertura de atención por departamento × amenaza"
+      sub="Porcentaje de familias damnificadas atendidas sobre registradas en cada celda (verde = mayor cobertura). Escala fija 0–100 %."
+      unidad="Cobertura (%)"
+      etiqueta-fila="Departamento \\ Amenaza"
+      :filas="calorCobertura.filas"
+      :columnas="calorCobertura.columnas"
+      :matriz="calorCobertura.matriz"
+      mode="pct"
+      endpoint="/atenciones/trazabilidad"
+      :query="() => ondQueries.trazabilidad(ond)"
+      texto-vacio="Sin trazabilidad para armar la matriz con los filtros actuales."
     />
 
     <OndTabla

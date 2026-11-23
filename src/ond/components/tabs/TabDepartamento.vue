@@ -8,6 +8,7 @@ import OndGrafico from '../OndGrafico.vue'
 import OndTabla from '../OndTabla.vue'
 import OndApiLink from '../OndApiLink.vue'
 import OndMapa from '../OndMapa.vue'
+import OndHeatTable from '../OndHeatTable.vue'
 import { sumarPorDepartamento } from '../../utils/geo'
 
 /* Pestaña · Afectación desagregada por departamento. */
@@ -32,6 +33,28 @@ const municipiosDonut = computed(() => donut(
 /* ── Mapa coroplético por departamento (afectadas y damnificadas separadas) ── */
 const mapaAfectadas = computed(() => sumarPorDepartamento(filas.value, ['familias_afectadas']))
 const mapaDamnificadas = computed(() => sumarPorDepartamento(filas.value, ['familias_damnificadas']))
+
+/* ── Mapa de calor: indicadores × departamento (escala relativa por columna) ── */
+const IND_COLS: Array<[string, string]> = [
+  ['Municipios', 'municipios'],
+  ['Comunidades', 'comunidades'],
+  ['Fam. afectadas', 'familias_afectadas'],
+  ['Fam. damnificadas', 'familias_damnificadas'],
+  ['Viv. afectadas', 'viviendas_afectadas'],
+  ['Viv. destruidas', 'viviendas_destruidas'],
+  ['Ha. afectadas', 'has_afectadas'],
+  ['Ha. perdidas', 'has_perdidas'],
+  ['Ganado afectado', 'ganado_afectadas'],
+  ['Ganado perdido', 'ganado_perdido'],
+  ['Fallecidos', 'fallecidos'],
+  ['Desaparecidos', 'desaparecidos'],
+  ['Evacuados', 'evacuados']
+]
+const calorIndicadores = computed(() => ({
+  filas: filas.value.map(r => r.departamento?.nombre || '—'),
+  columnas: IND_COLS.map(c => c[0]),
+  matriz: filas.value.map(r => IND_COLS.map(([, k]) => Number((r as any)[k] || 0)))
+}))
 const mapaDetalles = computed(() => {
   const m = new Map<number, string[]>()
   for (const r of filas.value) {
@@ -80,6 +103,19 @@ const mapaDetalles = computed(() => {
         <OndGrafico :option="municipiosDonut" :alto="330" />
       </div>
     </div>
+
+    <OndHeatTable
+      titulo="Mapa de calor — indicadores por departamento"
+      sub="Cada columna se escala por su propio máximo: el color compara departamentos DENTRO de un mismo indicador (afectadas y damnificadas siguen en columnas separadas)."
+      unidad="Indicadores OND"
+      etiqueta-fila="Departamento \\ Indicador"
+      :filas="calorIndicadores.filas"
+      :columnas="calorIndicadores.columnas"
+      :matriz="calorIndicadores.matriz"
+      mode="col"
+      endpoint="/afectacion/por-departamento"
+      :query="() => ondQueries.porDepartamento(ond)"
+    />
 
     <OndTabla
       titulo="Afectación por departamento"

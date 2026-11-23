@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getMunicipiosGeoJson, disolverPor, filtrarGeoJson } from '../../utils/geojsonCache'
 import { ESCALA_FIJA, COLORES_CALOR } from '../../composables/useMapaCalor'
 import { fmtNum } from '../utils/columnas'
+import { colorRiesgo, RIESGO } from '../utils/graficos'
 import OndApiLink from './OndApiLink.vue'
 import type { ValorGeo } from '../utils/geo'
 
@@ -63,7 +64,6 @@ const props = withDefaults(defineProps<{
 const RAMP_NUM = ['#FEF3C7', '#FCD34D', '#F59E0B', '#DC2626', '#7F1D1D']
 const RAMP_PCT = ['#D1FAE5', '#6EE7B7', '#10B981', '#047857']
 const COL_SIN = '#e5e7eb'
-const COL_RIESGO: Record<string, string> = { alto: '#DC2626', medio: '#D97706', moderado: '#D97706', bajo: '#059669' }
 
 const valorDe = (id: number): number | null => vals.value?.get(id)?.valor ?? null
 
@@ -105,10 +105,7 @@ function colorFijo(v: number): string {
 }
 
 function colorPara(id: number): string {
-  if (props.modo === 'riesgo') {
-    const cat = (props.categorias?.get(id) || '').toLowerCase()
-    return COL_RIESGO[cat] || COL_SIN
-  }
+  if (props.modo === 'riesgo') return colorRiesgo(props.categorias?.get(id))
   const v = valorDe(id)
   if (props.modo === 'pct') {
     if (v == null || v <= 0) return v === 0 ? '#f1f5f9' : COL_SIN
@@ -136,10 +133,10 @@ const leyenda = computed<Array<{ color: string; etiqueta: string }>>(() => {
   if (props.modo === 'riesgo') {
     const cuenta = (cat: string) => [...(props.categorias?.values() || [])].filter(c => c === cat).length
     return [
-      { color: COL_RIESGO.alto, etiqueta: `Alto (${cuenta('alto')})` },
-      { color: COL_RIESGO.medio, etiqueta: `Medio (${cuenta('medio') + cuenta('moderado')})` },
-      { color: COL_RIESGO.bajo, etiqueta: `Bajo (${cuenta('bajo')})` },
-      { color: COL_SIN, etiqueta: 'Sin proyección' }
+      { color: RIESGO.alto, etiqueta: `Alto (${cuenta('alto')})` },
+      { color: RIESGO.medio, etiqueta: `Medio (${cuenta('medio') + cuenta('moderado')})` },
+      { color: RIESGO.bajo, etiqueta: `Bajo (${cuenta('bajo')})` },
+      { color: RIESGO.sin, etiqueta: 'Sin proyección' }
     ]
   }
   if (props.modo === 'pct') {
@@ -225,10 +222,14 @@ function lookupId(feature: any): number {
 
 function estiloFeature(feature: any) {
   const id = lookupId(feature)
+  const c = colorPara(id)
+  /* En modo riesgo, el gris "sin proyección" se muestra tenue para no
+     confundirse con niveles reales; en modos numéricos vale COL_SIN. */
+  const sinDato = props.modo === 'riesgo' ? !(props.categorias?.get(id)) : c === COL_SIN
   return {
     color: '#000000', weight: 1, opacity: 1,
-    fillColor: colorPara(id),
-    fillOpacity: colorPara(id) !== COL_SIN ? 0.78 : 0.35
+    fillColor: c,
+    fillOpacity: sinDato ? 0.28 : 0.78
   }
 }
 
@@ -444,9 +445,9 @@ onBeforeUnmount(() => {
         <div v-else class="ranking-list">
           <div v-for="(r, i) in ranking" :key="r.id + '-' + r.nombre" class="ranking-row" @click="enfocar(r.id)" :title="`Ver ${r.nombre} en el mapa`">
             <span class="ranking-pos">{{ i + 1 }}</span>
-            <span class="ranking-dot" :style="{ background: modo === 'riesgo' ? (COL_RIESGO[r.nombre.toLowerCase()] || '#64748b') : colorPara(r.id) }"></span>
+            <span class="ranking-dot" :style="{ background: modo === 'riesgo' ? colorRiesgo(r.nombre) : colorPara(r.id) }"></span>
             <span class="ranking-name">{{ r.nombre }}</span>
-            <span class="ranking-track"><span class="ranking-fill" :style="{ width: (maximo ? Math.min(100, (r.valor / maximo) * 100) : 0) + '%', background: modo === 'riesgo' ? (COL_RIESGO[r.nombre.toLowerCase()] || '#64748b') : colorPara(r.id) }"></span></span>
+            <span class="ranking-track"><span class="ranking-fill" :style="{ width: (maximo ? Math.min(100, (r.valor / maximo) * 100) : 0) + '%', background: modo === 'riesgo' ? colorRiesgo(r.nombre) : colorPara(r.id) }"></span></span>
             <span class="ranking-count">{{ modo === 'riesgo' ? fmtNum(r.valor) : fmtNum(r.valor) }}</span>
           </div>
         </div>

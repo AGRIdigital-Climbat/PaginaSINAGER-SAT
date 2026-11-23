@@ -16,7 +16,7 @@
     <div class="stats-row" :class="{ 'is-loading': conteoCargando }">
       <button
         type="button"
-        class="stat-card"
+        class="stat-card sc-total"
         :class="{ 'is-on': filtroOrigen === null }"
         :aria-pressed="filtroOrigen === null"
         title="Ver todos los orígenes (sin filtro)"
@@ -32,7 +32,7 @@
       </button>
       <button
         type="button"
-        class="stat-card"
+        class="stat-card sc-edan"
         :class="{ 'is-on': filtroOrigen === 'EDAN' }"
         :aria-pressed="filtroOrigen === 'EDAN'"
         :title="filtroOrigen === 'EDAN' ? 'Quitar el filtro EDAN' : 'Filtrar solo EDAN'"
@@ -49,7 +49,7 @@
       </button>
       <button
         type="button"
-        class="stat-card"
+        class="stat-card sc-rida"
         :class="{ 'is-on': filtroOrigen === 'RIDA' }"
         :aria-pressed="filtroOrigen === 'RIDA'"
         :title="filtroOrigen === 'RIDA' ? 'Quitar el filtro RIDA' : 'Filtrar solo RIDA'"
@@ -66,7 +66,7 @@
       </button>
       <button
         type="button"
-        class="stat-card"
+        class="stat-card sc-doc"
         :class="{ 'is-on': filtroOrigen === 'DOC_PRECEDENTE' }"
         :aria-pressed="filtroOrigen === 'DOC_PRECEDENTE'"
         :title="filtroOrigen === 'DOC_PRECEDENTE' ? 'Quitar el filtro EDAN PRECEDENTE' : 'Filtrar solo EDAN PRECEDENTE'"
@@ -1639,8 +1639,25 @@ onBeforeUnmount(() => {
 /* KPI activo (la tabla y el listado por expediente están filtrados por ese origen) */
 .stat-card:hover { border-color: #99F6E4; background: #F0FDFA; }
 .stat-card:focus-visible { outline: 2px solid #0D9488; outline-offset: 2px; }
-.stat-card.is-on { border-color: var(--repo-dark, #0D9488); background: #F0FDFA; box-shadow: inset 0 0 0 1px rgba(13,148,136,.35); }
-.stat-card.is-on .stat-label { color: var(--repo-dark, #0D9488); }
+.stat-card.is-on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+/* Cada tarjeta se ilumina con SU color de origen al seleccionarse
+   (mismo color que su icono: teal / azul / morado / verde). */
+.stat-card.sc-total.is-on { border-color: #0D9488; background: #F0FDFA; box-shadow: inset 0 0 0 1px rgba(13,148,136,.28); }
+.stat-card.sc-total.is-on .stat-label { color: #0D9488; }
+.stat-card.sc-total:hover { border-color: #99F6E4; background: #F0FDFA; }
+.stat-card.sc-edan.is-on { border-color: #1D4ED8; background: #EFF6FF; box-shadow: inset 0 0 0 1px rgba(29,78,216,.25); }
+.stat-card.sc-edan.is-on .stat-label { color: #1D4ED8; }
+.stat-card.sc-edan.is-on .stat-filtro { color: #1D4ED8; }
+.stat-card.sc-edan:hover { border-color: #BFDBFE; background: #EFF6FF; }
+.stat-card.sc-rida.is-on { border-color: #6D28D9; background: #F5F3FF; box-shadow: inset 0 0 0 1px rgba(109,40,217,.25); }
+.stat-card.sc-rida.is-on .stat-label { color: #6D28D9; }
+.stat-card.sc-rida.is-on .stat-filtro { color: #6D28D9; }
+.stat-card.sc-rida:hover { border-color: #DDD6FE; background: #F5F3FF; }
+.stat-card.sc-doc.is-on { border-color: #047857; background: #ECFDF5; box-shadow: inset 0 0 0 1px rgba(4,120,87,.25); }
+.stat-card.sc-doc.is-on .stat-label { color: #047857; }
+.stat-card.sc-doc.is-on .stat-filtro { color: #047857; }
+.stat-card.sc-doc:hover { border-color: #A7F3D0; background: #ECFDF5; }
+.stat-card.is-on .stat-label { font-weight: 700; }
 .stat-filtro { position: absolute; top: 7px; right: 8px; color: var(--repo-dark, #0D9488); flex-shrink: 0; }
 .stats-row.is-loading .stat-value { opacity: .45; }
 .stat-ico { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }

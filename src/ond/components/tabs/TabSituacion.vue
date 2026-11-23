@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
 import { fmtFechaHora, colsPorEvento } from '../../utils/columnas'
-import { barrasAfectacion } from '../../utils/graficos'
+import { barrasAfectacion, serieLinea } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
-import { sumarPorMunicipio, topEventosPorMunicipio } from '../../utils/geo'
+import { sumarPorMunicipio, topEventosPorMunicipio, matrizCalor } from '../../utils/geo'
 import OndGrafico from '../OndGrafico.vue'
 import OndTabla from '../OndTabla.vue'
 import OndApiLink from '../OndApiLink.vue'
 import OndMapa from '../OndMapa.vue'
+import OndHeatTable from '../OndHeatTable.vue'
 
 /* Pestaña 1 · Situación nacional.
    El corte es siempre el de la última actualización de la base OND.
@@ -54,6 +55,39 @@ const subtitulo = computed(() => `Corte ${fmtFechaHora(ond.fechaCorte) || '—'}
 const mapaAfectadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_afectadas']))
 const mapaDamnificadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_damnificadas']))
 const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
+
+/* ── Mapa de calor evento × departamento (métrica conmutable, nunca suma) ── */
+const metricaCalor = ref<'afectadas' | 'damnificadas'>('afectadas')
+const campoCalor = computed(() => metricaCalor.value === 'afectadas' ? 'familias_afectadas' : 'familias_damnificadas')
+const calorEventoDepto = computed(() => matrizCalor(
+  ond.porMunicipio,
+  r => r.tipo_evento?.nombre || 'Sin clasificar',
+  r => r.departamento?.nombre || '—',
+  [campoCalor.value],
+  { filas: 'total', cols: 'alpha' }
+))
+
+/* ── Serie anual nacional (líneas separadas por métrica) ─────────────── */
+const serieAnual = computed(() => {
+  const m = new Map<string, { af: number; da: number }>()
+  for (const r of ond.porMunicipio) {
+    const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
+    if (!anio || anio.length !== 4) continue
+    const cur = m.get(anio) || { af: 0, da: 0 }
+    cur.af += Number(r.familias_afectadas || 0)
+    cur.da += Number(r.familias_damnificadas || 0)
+    m.set(anio, cur)
+  }
+  const anios = [...m.keys()].sort()
+  return serieLinea(
+    anios,
+    [
+      { nombre: 'Familias afectadas', datos: anios.map(a => m.get(a)!.af), color: '#D97706' },
+      { nombre: 'Familias damnificadas', datos: anios.map(a => m.get(a)!.da), color: '#DC2626' }
+    ],
+    { unidad: 'Familias' }
+  )
+})
 </script>
 
 <template>
@@ -72,6 +106,42 @@ const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
       :query="() => ondQueries.porMunicipio(ond)"
     />
 
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Familias afectadas y damnificadas por evento · top 18</h3>
+        <OndApiLink endpoint="/afectacion/por-evento" :query="() => ondQueries.porEvento(ond)" />
+      </div>
+      <OndGrafico :option="chartOpt" :alto="430" />
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-head">
+        <h3>Serie anual de familias (línea temporal)</h3>
+        <OndApiLink endpoint="/afectacion/por-municipio" :query="() => ondQueries.porMunicipio(ond)" />
+      </div>
+      <OndGrafico :option="serieAnual" :alto="320" />
+    </div>
+
+    <OndHeatTable
+      :titulo="`Mapa de calor — familias ${metricaCalor} por evento × departamento`"
+      sub="Intensidad ámbar→rojo sobre el máximo global. Combine el filtro «Evento adverso» y el rango de fechas con esta matriz."
+      :unidad="metricaCalor === 'afectadas' ? 'Familias afectadas' : 'Familias damnificadas'"
+      etiqueta-fila="Evento \\ Departamento"
+      :filas="calorEventoDepto.filas"
+      :columnas="calorEventoDepto.columnas"
+      :matriz="calorEventoDepto.matriz"
+      mode="num"
+      endpoint="/afectacion/por-municipio"
+      :query="() => ondQueries.porMunicipio(ond)"
+    >
+      <template #acciones>
+        <div class="unit-switch" role="tablist" aria-label="Métrica del calor">
+          <button type="button" :class="{ active: metricaCalor === 'afectadas' }" @click="metricaCalor = 'afectadas'">Afectadas</button>
+          <button type="button" :class="{ active: metricaCalor === 'damnificadas' }" @click="metricaCalor = 'damnificadas'">Damnificadas</button>
+        </div>
+      </template>
+    </OndHeatTable>
+
     <OndTabla
       titulo="Afectación consolidada por evento adverso"
       :subtitulo="subtitulo"
@@ -83,14 +153,6 @@ const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
       :error="est.error"
       :tam-pagina="12"
     />
-
-    <div class="chart-card">
-      <div class="chart-head">
-        <h3>Familias afectadas y damnificadas por evento · top 18</h3>
-        <OndApiLink endpoint="/afectacion/por-evento" :query="() => ondQueries.porEvento(ond)" />
-      </div>
-      <OndGrafico :option="chartOpt" :alto="430" />
-    </div>
 
     <OndTabla
       titulo="Indicadores completos por evento adverso"
@@ -110,4 +172,8 @@ const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
 .chart-card { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
 .chart-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 8px; }
 .chart-head h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--gray-900, #0f172a); }
+.unit-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--gray-100, #f1f5f9); border-radius: 9px; padding: 3px; border: 1px solid var(--gray-200, #e2e8f0); }
+.unit-switch button { border: none; background: none; padding: 6px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--gray-500, #64748b); cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; white-space: nowrap; }
+.unit-switch button:hover { color: var(--gray-800, #1e293b); }
+.unit-switch button.active { background: #fff; color: var(--primary, #1A365D); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
 </style>
