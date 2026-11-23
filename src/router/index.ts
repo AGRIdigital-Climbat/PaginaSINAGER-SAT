@@ -34,12 +34,15 @@ const router = createRouter({
       component: () => import('../views/RegistroUgrView.vue')
     },
     /* ═══════ APLICACIÓN AUTHENTICADA ═══════ */
-    /* DEMO (sin autenticacion) */
-    {
-      path: '/demo/flujo',
-      name: 'demo-flujo',
-      component: () => import('../views/DemoFlujoAprobacionesView.vue')
-    },
+    /* DEMO (sin autenticacion) — venia de origin/union-completa (5c41df1),
+       pero el componente src/views/DemoFlujoAprobacionesView.vue NUNCA fue
+       commiteado en ninguna rama (falta en el repo). Desactivada para que
+       vue-tsc/vite build no rompan; reactivar cuando aparezca el archivo. */
+    // {
+    //   path: '/demo/flujo',
+    //   name: 'demo-flujo',
+    //   component: () => import('../views/DemoFlujoAprobacionesView.vue')
+    // },
 
     {
       path: '/sinagersat',
