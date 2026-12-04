@@ -1,5 +1,6 @@
 <template>
   <div class="rida-page">
+    <template v-if="!modoAyuda">
     <!-- ═══════ CABECERA DEL RIDA ═══════ -->
     <section class="rida-hero">
       <div class="hero-top">
@@ -9,24 +10,22 @@
             <span v-if="codigoRida" class="hero-chip">RIDA {{ codigoRida }}</span>
             <span v-if="evento.codigoEdan" class="hero-chip hero-chip-edan">EDAN {{ evento.codigoEdan }}</span>
           </p>
+          <div v-if="!modoAyuda && evento" class="hero-totales">
+            <span class="hero-totales-item"><strong>{{ totalLocalidadesEvento }}</strong> localidades</span>
+            <span class="hero-totales-sep">·</span>
+            <span class="hero-totales-item"><strong>{{ totalFamiliasEvento }}</strong> familias</span>
+            <span class="hero-totales-sep">·</span>
+            <span class="hero-totales-item"><strong>{{ totalIntegrantesEvento }}</strong> integrantes</span>
+            <span class="hero-totales-sep">·</span>
+            <span class="hero-totales-item"><strong>{{ totalNecesidadesEvento }}</strong> necesidades</span>
+          </div>
         </div>
 
         <div v-if="!modoAyuda && evento" class="hero-acciones">
           <button
             type="button"
             class="btn btn-solicitudes hero-exportar"
-            :disabled="motorCargando || exportarCargando"
-            title="Ejecuta el motor de cálculo con tus reglas (kits) y genera el consolidado por localidad de los artículos a despachar"
-            @click="abrirMotorCalculo"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
-            {{ motorCargando ? 'Calculando…' : 'Consolidado por localidad' }}
-          </button>
-
-          <button
-            type="button"
-            class="btn btn-solicitudes hero-exportar"
-            :disabled="exportarCargando || motorCargando"
+            :disabled="exportarCargando"
             title="Reporte consolidado del evento desde la API: datos del RIDA, resumen, grupos etarios, capacidades y necesidades"
             @click="abrirExportarRida"
           >
@@ -59,44 +58,8 @@
           <dd>{{ fecha(evento.fechaHabilitacion) }}</dd>
         </div>
       </dl>
-
-      <!-- ═══════ FLUJO DE APROBACIÓN DENTRO DE CABECERA (Ayuda Humanitaria) ═══════ -->
-      <div v-if="modoAyuda && idSolicitudAyuda" class="hero-flujo">
-        <div class="hero-flujo-barra">
-          <span class="hero-flujo-label">Motor de cálculo</span>
-          <button
-            type="button"
-            class="btn btn-solicitudes"
-            :disabled="motorCargando || pdfCargando"
-            title="Ejecuta el motor de cálculo con tus reglas (kits) y muestra el consolidado por localidad"
-            @click="abrirMotorCalculo"
-          >
-            {{ motorCargando ? 'Calculando…' : 'Consolidado por localidad' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-solicitudes"
-            :disabled="motorCargando || pdfCargando"
-            title="Estimado de entrega por localidad, familia e integrante en PDF (mismo formato que el RIDA)"
-            @click="generarPdfEstimado"
-          >
-            <span
-              v-if="pdfCargando"
-              class="loading-spinner"
-              style="width:13px;height:13px;border-width:2px"
-            ></span>
-            {{ pdfCargando ? 'Generando PDF…' : 'Generar PDF del estimado' }}
-          </button>
-        </div>
-        <AprobacionAyudaTimeline
-          :key="`timeline-${timelineKey}`"
-          :id-solicitud="idSolicitudAyuda"
-          :acciones-externas="nivelesExternosAyuda"
-        />
-      </div>
-
-      <!-- ═══════ FASES DE ATENCIÓN ═══════ -->
-      <nav v-if="!modoAyuda" class="rida-fases" aria-label="Fases de atención del RIDA">
+      <!-- FASES DE ATENCION -->
+      <nav v-if="!modoAyuda" class="rida-fases" aria-label="Fases de atencion del RIDA">
         <span class="rida-fases-label">Crear solicitud a:</span>
         <button
           v-for="f in fases"
@@ -107,7 +70,9 @@
           :aria-pressed="fase === f.id"
           @click="onClickFase(f.id)"
         >
+          <span class="fase-dot" :class="`fase-dot--${faseEstados[f.id]?.dot || 'none'}`" :title="DOT_TITULO[faseEstados[f.id]?.dot || 'none']"></span>
           {{ f.label }}
+          <span v-if="(faseEstados[f.id]?.count ?? 0) > 0" class="fase-count">{{ faseEstados[f.id].count }}</span>
         </button>
       </nav>
     </section>
@@ -125,69 +90,49 @@
       </div>
     </div>
 
-    <!-- ═══════ FRANJA DE DOCUMENTOS (EDAN + RIDA) ═══════ -->
+    <!-- DOCUMENTOS -->
     <section v-if="evento" class="rida-docs-franja">
       <div class="rida-docs-franja-head">
         <div class="rida-docs-franja-titulos">
-          <h2>{{ modoAyuda ? 'Documentación de respaldo para la solicitud de ayuda humanitaria para el municipio' : 'Documentación del EDAN y RIDA para verificación y respaldo' }}</h2>
+          <h2>{{ modoAyuda ? 'Documentacion de respaldo para la solicitud de ayuda humanitaria para el municipio' : 'Documentacion del EDAN y RIDA para verificacion y respaldo' }}</h2>
         </div>
-        <span class="rida-count-badge">{{ documentos.length }}</span>
+        <div class="rida-docs-franja-actions">
+          <span class="rida-count-badge">{{ documentos.length }}</span>
+          <button type="button" class="btn btn-sm btn-primary" @click="abrirSubirRepoDoc">Agregar documento</button>
+        </div>
       </div>
-
       <div v-if="docsCargando" class="rida-docs-cargando">
         <div class="loading-spinner" style="width:24px;height:24px"></div>
-        <span>Cargando documentos…</span>
+        <span>Cargando documentos...</span>
       </div>
       <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
       <div v-else-if="!documentos.length" class="rida-docs-vacia">
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <p>Este EDAN todavía no tiene documentos en el repositorio.</p>
-        <p class="rida-docs-vacia-sub">Aquí aparecerán en un carrusel horizontal.</p>
+        <p>Este EDAN todavia no tiene documentos en el repositorio.</p>
+        <p class="rida-docs-vacia-sub">Aqui apareceran en un carrusel horizontal.</p>
       </div>
       <div v-else class="rida-docs-scroll">
         <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
           <div class="rida-doc-top">
             <span class="rida-doc-nombre" :title="docNombre(d)">{{ docNombre(d) }}</span>
-            <span
-              class="rida-doc-origen"
-              :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'"
-              :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'"
-            >
+            <span class="rida-doc-origen" :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'" :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'">
               {{ docOrigen(d) === 'rida' ? 'RIDA' : 'EDAN' }}
             </span>
           </div>
           <span class="rida-doc-tipo" :title="docTipoNombre(d)">{{ docTipoNombre(d) }}</span>
           <div class="rida-doc-row">
             <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
-            <span
-              class="rida-doc-firma"
-              :class="docFirmaBadge(d).clase"
-              :title="docFirmaBadge(d).tooltip"
-            >
-              <svg v-if="docFirmaBadge(d).clase === 'sig-ok'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-              <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <em>{{ docFirmaBadge(d).label }}</em>
-            </span>
+            <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).texto">{{ docFirmaBadge(d).texto }}</span>
+            <span v-if="docOrigen(d) === 'edan' && docDigital(d)" class="rida-doc-firma rida-doc-origen es-digital" title="Documento digital cargado en sistema">Digital</span>
+            <span v-else-if="docOrigen(d) === 'edan'" class="rida-doc-firma rida-doc-origen es-fisico" title="Documento de respaldo fisico/escaneado">Fisico</span>
           </div>
-          <div class="rida-doc-acciones">
-            <button
-              type="button"
-              class="btn btn-sm btn-primary rida-doc-btn"
-              :disabled="docsAbriendo === docId(d)"
-              title="Ver documento"
-              @click="abrirDocumento(d)"
-            >
+          <div class="rida-doc-actions">
+            <button type="button" class="btn btn-sm btn-primary rida-doc-btn" :disabled="docsAbriendo === docId(d)" title="Ver documento" @click="abrirDocumento(d)">
               <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
               <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Ver documento</span>
             </button>
-            <button
-              v-if="docFirmaBadge(d).clase === 'sig-ok'"
-              type="button"
-              class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma"
-              title="Ver todas las firmas digitales del documento"
-              @click="verFirma(d)"
-            >
+            <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma" title="Ver todas las firmas digitales del documento" @click="verFirma(d)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
             </button>
           </div>
@@ -195,48 +140,320 @@
       </div>
     </section>
 
-    <!-- ═══════ FOTOGRAMA DEL EVENTO (fotos del EDAN vinculado — componente compartido) ═══════ -->
     <FotogramaEvidencia
       v-if="evento"
       :fotos="fotos"
       :cargando="fotosCargando"
       :error="fotosError"
       titulo="Fotograma del evento"
-      subtitulo="Evidencia fotográfica capturada en el EDAN del municipio."
+      subtitulo="Evidencia fotografica capturada en el EDAN del municipio."
     />
+    </template>
 
-    <!-- ═══════ FLUJO DE APROBACIÓN DE LA SOLICITUD DE AYUDA HUMANITARIA ═══════ -->
-    <section v-if="modoAyuda && idSolicitudAyuda && fase === 'ayuda-humanitaria'" class="rida-ayuda-paneles">
-      <DeterminacionNecesidades
-        :key="`necesidades-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-      />
-      <DeterminacionArticulos
-        :key="`determinacion-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
-      <AutorizacionAyuda
-        :key="`autorizacion-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
-      <OrdenDespachoAyuda
-        :key="`despacho-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
-      <EntregaAyuda
-        :key="`entrega-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
-      <CierreAyuda
-        :key="`cierre-${timelineKey}`"
-        :id-solicitud="idSolicitudAyuda"
-        @aprobado="timelineKey++"
-      />
-    </section>
+
+    <template v-else>
+      <!-- ====== EXPEDIENTE AYUDA HUMANITARIA (vista guiada) ====== -->
+      <section class="ahx-hero">
+        <div class="ahx-hero-top">
+          <div>
+            <p class="ahx-kicker">Expediente de ayuda humanitaria</p>
+            <h1 class="ahx-title">Solicitud #{{ idSolicitudAyuda || '—' }} <span v-if="codigoRida" class="ahx-title-rida">· RIDA {{ codigoRida }}</span></h1>
+            <p class="ahx-sub">
+              <span>{{ expedienteAyuda?.nombreMunicipio || evento?.nombreMunicipio || 'Municipio' }}</span>
+              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre"> · {{ expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre }}</span>
+              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre"> · {{ expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre }}</span>
+            </p>
+          </div>
+          <div class="ahx-hero-actions">
+            <span class="ahx-estado" :class="'is-' + estadoAyudaTono">{{ estadoAyudaNombre }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="cargarExpedienteAyuda(); cargarEtapaSolicitudAyuda(); timelineKey++">Actualizar</button>
+          </div>
+        </div>
+
+        <div class="ahx-meta">
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Fecha solicitud</span><span class="ahx-meta-v">{{ fmtFechaCorta(expedienteAyuda?.fechaSolicitud || evento?.fechaEvento) }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Días en estado</span><span class="ahx-meta-v">{{ expedienteAyuda?.diasEnEstado ?? '—' }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Responsable</span><span class="ahx-meta-v">{{ expedienteAyuda?.nombreTecnico || 'Sin asignar' }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoAyudaIndex + 1 }} de {{ pasosAyuda.length }} · {{ pasosAyuda[pasoAyudaIndex]?.label }}</span></div>
+        </div>
+
+        <div class="ahx-cta ahx-cta-timeline" id="ahx-hero-timeline">
+          <div v-if="idSolicitudAyuda" class="ahx-inline-timeline ahx-inline-timeline-hero">
+            <div v-if="expedienteAyuda && !(expedienteAyuda.motorIniciado ?? expedienteAyuda.motor_iniciado ?? expedienteAyuda.tieneMotor ?? expedienteAyuda.tiene_motor)" class="ahx-note ahx-note-warn" style="margin-bottom:.75rem;">
+              <strong>El motor de aprobación aún no está iniciado.</strong> Inicia la aprobación aquí para habilitar el flujo.
+            </div>
+            <AprobacionAyudaTimeline :key="`timeline-${timelineKey}`" :id-solicitud="idSolicitudAyuda" :acciones-externas="nivelesExternosAyuda" />
+          </div>
+          <div class="ahx-cta-actions">
+            <button type="button" class="btn btn-secondary btn-sm" @click="generarPdfEstimado" :disabled="pdfCargando || motorCargando">{{ pdfCargando ? 'Generando…' : 'PDF estimado' }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="abrirMotorCalculo" :disabled="motorCargando || pdfCargando">{{ motorCargando ? 'Calculando…' : 'Consolidado' }}</button>
+          </div>
+        </div>
+      </section>
+
+      <details class="ahx-context-details">
+        <summary class="ahx-context-summary">
+          <div class="ahx-context-summary-left">
+            <span class="ahx-context-chevron" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+            <div class="ahx-context-summary-text">
+              <span class="ahx-context-title">Documentos y evidencia del evento</span>
+              <span class="ahx-context-hint"><span class="ahx-hint-closed">Clic para expandir</span><span class="ahx-hint-open">Clic para contraer</span></span>
+            </div>
+          </div>
+          <div class="ahx-context-summary-right">
+            <span class="ahx-context-pill">{{ documentos.length }} documento(s)</span>
+          </div>
+        </summary>
+        <div class="ahx-context-body">
+          <!-- Documentos del evento -->
+          <section v-if="evento" class="rida-docs-franja" style="margin-top:0">
+            <div class="rida-docs-franja-head">
+              <div class="rida-docs-franja-titulos">
+                <h2>Documentación de respaldo para la solicitud</h2>
+              </div>
+              <div class="rida-docs-franja-actions">
+                <span class="rida-count-badge">{{ documentos.length }}</span>
+                <button type="button" class="btn btn-sm btn-primary" @click="abrirSubirRepoDoc">Agregar documento</button>
+              </div>
+            </div>
+            <div v-if="docsCargando" class="rida-docs-cargando">
+              <div class="loading-spinner" style="width:24px;height:24px"></div>
+              <span>Cargando documentos…</span>
+            </div>
+            <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
+            <div v-else-if="!documentos.length" class="rida-docs-vacia">
+              <p>Este evento no tiene documentos cargados.</p>
+            </div>
+            <div v-else class="rida-docs-scroll">
+              <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
+                <div class="rida-doc-top">
+                  <span class="rida-doc-nombre" :title="docNombre(d)">{{ docNombre(d) }}</span>
+                  <span class="rida-doc-origen" :class="docOrigen(d) === 'rida' ? 'es-rida' : 'es-edan'" :title="docOrigen(d) === 'rida' ? 'Documento subido en un formulario del RIDA' : 'Documento del EDAN'">
+                    {{ docOrigen(d) === 'rida' ? 'RIDA' : 'EDAN' }}
+                  </span>
+                </div>
+                <span class="rida-doc-tipo" :title="docTipoNombre(d)">{{ docTipoNombre(d) }}</span>
+                <div class="rida-doc-row">
+                  <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
+                  <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).texto">{{ docFirmaBadge(d).texto }}</span>
+                  <span v-if="docOrigen(d) === 'edan' && docDigital(d)" class="rida-doc-firma rida-doc-origen es-digital" title="Documento digital cargado en sistema">Digital</span>
+                  <span v-else-if="docOrigen(d) === 'edan'" class="rida-doc-firma rida-doc-origen es-fisico" title="Documento de respaldo fisico/escaneado">Fisico</span>
+                </div>
+                <div class="rida-doc-actions">
+                  <button type="button" class="btn btn-sm btn-primary rida-doc-btn" :disabled="docsAbriendo === docId(d)" title="Ver documento" @click="abrirDocumento(d)">
+                    <span>{{ docsAbriendo === docId(d) ? 'Abriendo…' : 'Ver documento' }}</span>
+                  </button>
+                  <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma" title="Ver firmas" @click="verFirma(d)">Firmas</button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <div class="ahx-context-divider"></div>
+
+          <div class="ahx-fotograma-wrap">
+            <FotogramaEvidencia
+              v-if="evento"
+              :fotos="fotos"
+              :cargando="fotosCargando"
+              :error="fotosError"
+              titulo="Fotograma del evento"
+              subtitulo="Evidencia fotografica capturada en el EDAN del municipio."
+            />
+          </div>
+        </div>
+      </details>
+
+      <div class="ahx-layout">
+        <div class="ahx-main">
+          <section class="ahx-card">
+            <div class="ahx-card-head">
+              <div>
+                <h2 class="ahx-card-title">Flujo de gestión</h2>
+                <p class="ahx-card-sub">Pasos operativos del expediente. Selecciona un paso para ver su detalle.</p>
+              </div>
+            </div>
+
+            <div class="ahx-flow-top" id="ahx-timeline-top">
+              <div class="ahx-flow-steps" style="grid-column:1 / -1;">
+                <p class="ahx-steps-label">Pasos de gestión</p>
+                <div class="ahx-stepper">
+                  <button
+                    v-for="(p, i) in pasosAyuda"
+                    :key="p.key"
+                    type="button"
+                    class="ahx-step"
+                    :class="['is-' + estadoPasoAyuda(p.key), { open: pasoAyudaVisible === p.key }]"
+                    @click="seleccionarPasoAyuda(p.key)"
+                  >
+                    <span class="ahx-step-num">{{ estadoPasoAyuda(p.key) === 'done' ? '✓' : p.num }}</span>
+                    <span class="ahx-step-label">{{ p.label }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div v-if="!idSolicitudAyuda" class="ahx-note">Cargando solicitud de ayuda humanitaria...</div>
+            <div class="ahx-panels" v-if="idSolicitudAyuda">
+
+              <div id="ahx-panel-determinacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'determinacion' }">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('determinacion')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 2</span>
+                    <h3 class="ahx-panel-title">Determinación de necesidades y artículos</h3>
+                    <p class="ahx-panel-desc">Calcula necesidades, revisa el resultado y confirma artículos/cantidades.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('determinacion')">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Completado' : estadoPasoAyuda('determinacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'determinacion'" class="ahx-panel-body">
+                  <div v-if="estadoPasoAyuda('determinacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <div class="ahx-note">Orden recomendado: 1) calcular necesidades, 2) revisar artículos/cantidades, 3) guardar/aprobar determinación.</div>
+                  <div class="ahx-tools">
+                    <div>
+                      <p class="ahx-tools-title">Herramientas de apoyo</p>
+                      <p class="ahx-tools-sub">Sirven para revisar el cálculo antes de confirmar la determinación.</p>
+                    </div>
+                    <div class="ahx-tools-actions">
+                      <button type="button" class="btn btn-secondary btn-sm" @click="abrirMotorCalculo" :disabled="motorCargando || pdfCargando">{{ motorCargando ? 'Calculando…' : 'Ver consolidado por localidad' }}</button>
+                      <button type="button" class="btn btn-secondary btn-sm" @click="generarPdfEstimado" :disabled="pdfCargando || motorCargando">{{ pdfCargando ? 'Generando…' : 'Descargar PDF estimado' }}</button>
+                    </div>
+                  </div>
+                  <DeterminacionNecesidades :key="`necesidades-${timelineKey}`" :id-solicitud="idSolicitudAyuda" />
+                  <DeterminacionArticulos :key="`determinacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
+              <div id="ahx-panel-autorizacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'autorizacion' }">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('autorizacion')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 3</span>
+                    <h3 class="ahx-panel-title">Autorización</h3>
+                    <p class="ahx-panel-desc">Valida la solicitud y autoriza o devuelve con observación.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('autorizacion')">{{ estadoPasoAyuda('autorizacion') === 'done' ? 'Completado' : estadoPasoAyuda('autorizacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'autorizacion'" class="ahx-panel-body">
+                  <div v-if="estadoPasoAyuda('autorizacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('autorizacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <AutorizacionAyuda :key="`autorizacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
+              <div id="ahx-panel-almacen" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'almacen' }">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('almacen')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 4</span>
+                    <h3 class="ahx-panel-title">Preparación y despacho en almacén</h3>
+                    <p class="ahx-panel-desc">Genera la orden, prepara y ejecuta el despacho.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('almacen')">{{ estadoPasoAyuda('almacen') === 'done' ? 'Completado' : estadoPasoAyuda('almacen') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'almacen'" class="ahx-panel-body">
+                  <div v-if="estadoPasoAyuda('almacen') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('almacen') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <OrdenDespachoAyuda :key="`despacho-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
+              <div id="ahx-panel-entrega" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'entrega' }">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('entrega')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 5</span>
+                    <h3 class="ahx-panel-title">Entrega</h3>
+                    <p class="ahx-panel-desc">Confirma la entrega y registra la recepción/evidencia.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('entrega')">{{ estadoPasoAyuda('entrega') === 'done' ? 'Completado' : estadoPasoAyuda('entrega') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'entrega'" class="ahx-panel-body">
+                  <div v-if="estadoPasoAyuda('entrega') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('entrega') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <EntregaAyuda :key="`entrega-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
+              <div id="ahx-panel-cierre" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'cierre' }">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('cierre')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 6</span>
+                    <h3 class="ahx-panel-title">Cierre</h3>
+                    <p class="ahx-panel-desc">Cierra el expediente cuando la entrega fue completada.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('cierre')">{{ estadoPasoAyuda('cierre') === 'done' ? 'Completado' : estadoPasoAyuda('cierre') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'cierre'" class="ahx-panel-body">
+                  <div v-if="estadoPasoAyuda('cierre') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('cierre') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <CierreAyuda :key="`cierre-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="ahx-side">
+
+          <section class="ahx-card">
+            <div class="ahx-card-head">
+              <div>
+                <h2 class="ahx-card-title">Guía rápida</h2>
+                <p class="ahx-card-sub">Qué hacer en este expediente, paso a paso.</p>
+              </div>
+            </div>
+
+            <div class="ahx-guide-intro">
+              <strong>Idea clave:</strong> sigue el orden del flujo. Cada paso habilita al siguiente. Si algo está mal, devuelve con observación (no cierres el caso).
+            </div>
+
+            <ol class="ahx-guide ahx-guide-steps">
+              <li>
+                <div class="ahx-guide-step-title">1. Evaluación (aprobación inicial)</div>
+                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> revisa la solicitud y aprueba el nivel en el flujo superior.</div>
+                <div class="ahx-guide-step-text"><strong>Resultado:</strong> la solicitud queda validada para calcular la ayuda.</div>
+                <div class="ahx-guide-example">Ejemplo: la solicitud llega “En aprobación” → inicias/apruebas evaluación → pasa a Determinación.</div>
+              </li>
+              <li>
+                <div class="ahx-guide-step-title">2. Determinación (necesidades y artículos)</div>
+                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> calcula necesidades, revisa cantidades y confirma los artículos.</div>
+                <div class="ahx-guide-step-text"><strong>Resultado:</strong> queda definido qué se entregará (kit/artículos).</div>
+                <div class="ahx-guide-example">Ejemplo: 10 familias afectadas → el motor sugiere alimentos/colchones → ajustas cantidades y guardas.</div>
+              </li>
+              <li>
+                <div class="ahx-guide-step-title">3. Autorización</div>
+                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> un responsable revisa y autoriza o devuelve con observación.</div>
+                <div class="ahx-guide-step-text"><strong>Resultado:</strong> autorizado para preparar despacho, o devuelto para corrección.</div>
+                <div class="ahx-guide-example">Ejemplo: falta justificar una cantidad → “Devolver con observación” → se corrige en Determinación.</div>
+              </li>
+              <li>
+                <div class="ahx-guide-step-title">4. Preparación y despacho</div>
+                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> genera la orden, prepara en almacén y ejecuta el despacho.</div>
+                <div class="ahx-guide-step-text"><strong>Resultado:</strong> la ayuda sale del almacén con registro.</div>
+                <div class="ahx-guide-example">Ejemplo: se genera orden de despacho → almacén prepara items → se marca como despachado.</div>
+              </li>
+              <li>
+                <div class="ahx-guide-step-title">5. Entrega y 6. Cierre</div>
+                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> registra la entrega/recepción y luego cierra el expediente.</div>
+                <div class="ahx-guide-step-text"><strong>Resultado:</strong> caso finalizado con evidencia y trazabilidad.</div>
+                <div class="ahx-guide-example">Ejemplo: beneficiario recibe la ayuda → se registra acta/evidencia → “Cerrar expediente”.</div>
+              </li>
+            </ol>
+          </section>
+        </aside>
+
+            
+      </div>
+
+      <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
+      <div v-if="store.error" class="rida-alert">{{ store.error }}</div>
+      <div v-if="exportarError" class="rida-alert">{{ exportarError }}</div>
+
+      <div v-if="evento?.anulado" class="rida-bloqueo rida-bloqueo-danger">
+        <div>
+          <strong>RIDA anulado</strong>
+          <p v-if="evento.motivoAnulacion">Motivo: {{ evento.motivoAnulacion }}</p>
+          <p v-else>Este RIDA fue anulado y ya no admite registros.</p>
+        </div>
+      </div>
+
+
+    </template>
 
     <!-- ═══════ CUERPO PRINCIPAL (blanco en modo Ayuda humanitaria) ═══════ -->
     <template v-if="!modoAyuda">
@@ -463,11 +680,111 @@
           <button
             v-else
             class="btn btn-success"
-            :disabled="!ambosSubidos || subiendoGlobal || enviandoSolicitud"
+            :disabled="!todosSubidos || subiendoGlobal || enviandoSolicitud"
             @click="enviarSolicitud"
           >
             <span v-if="enviandoSolicitud" class="loading-spinner" style="width:13px;height:13px;border-width:2px"></span>
             {{ enviandoSolicitud ? (solicitudAyudaExiste ? 'Enviando…' : 'Creando solicitud…') : 'Enviar solicitud' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- Modal: documentacion del EDAN y RIDA (verificacion y respaldo) -->
+    <div v-if="modalDocsRepo" class="modal-overlay" @click.self="cerrarDocsRepo">
+      <div class="modal modal--amplio">
+        <div class="modal-header">
+          <div>
+            <h3>Documentacion del EDAN y RIDA</h3>
+            <p class="modal-subtitulo">Verificacion y respaldo</p>
+          </div>
+          <button class="btn-close" @click="cerrarDocsRepo" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div v-if="docsRepoCargando" class="motor-estado">Cargando documentos…</div>
+          <p v-else-if="docsRepoError" class="motor-error">{{ docsRepoError }}</p>
+          <template v-else>
+            <div class="rida-docs-repo-toolbar">
+              <button type="button" class="btn btn-primary btn-sm" @click="abrirSubirRepoDoc">Subir PDF</button>
+              <span class="result-count">{{ docsRepo.length }} documento(s)</span>
+            </div>
+            <div v-if="!docsRepo.length" class="rida-vacio-inline">Sin documentos en el repositorio.</div>
+            <div v-else class="rida-tabla-wrap">
+              <table class="rida-tabla">
+                <thead>
+                  <tr>
+                    <th>Documento</th>
+                    <th>Origen</th>
+                    <th>Tipo</th>
+                    <th>Fecha</th>
+                    <th>Firma</th>
+                    <th class="rida-th-accion">Accion</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="d in docsRepo" :key="docId(d)">
+                    <td><strong class="rida-codigo">{{ docNombre(d) }}</strong></td>
+                    <td><span :class="'origen-badge ' + origenClase(d)">{{ origenLabel(d) }}</span></td>
+                    <td>{{ docTipoNombre(d) }}</td>
+                    <td class="rida-fecha">{{ docMeta(d) || '—' }}</td>
+                    <td>
+                      <span v-if="docTieneFirma(d)" class="doc-ok">Firmado</span>
+                      <span v-else class="rida-doc-info vacio">Sin firma</span>
+                    </td>
+                    <td class="rida-td-accion">
+                      <button type="button" class="btn btn-sm btn-ghost" @click="verDocRepo(d)">Ver documento</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: subir documento al repositorio RIDA -->
+    <div v-if="modalSubirRepo" class="modal-overlay" @click.self="cerrarSubirRepo">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <h3>Subir PDF al repositorio RIDA</h3>
+            <p class="modal-subtitulo">Documentacion de respaldo</p>
+          </div>
+          <button class="btn-close" @click="cerrarSubirRepo" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="rida-doc-campos">
+            <div class="input-group">
+              <label class="required">Archivo (PDF)</label>
+              <input type="file" class="form-input" accept=".pdf,application/pdf" @change="onRepoFileChange" />
+            </div>
+            <div class="input-group">
+              <label class="required">Nombre del documento</label>
+              <input v-model="repoUpload.nombre" type="text" class="form-input" placeholder="Ej. Formulario RIDA" />
+            </div>
+            <div class="input-group">
+              <label class="required">Tipo de documento</label>
+              <select v-model="repoUpload.idTipo" class="form-input">
+                <option value="">Seleccionar tipo</option>
+                <option v-for="t in tipos" :key="tVal(t)" :value="tVal(t)">{{ tLabel(t) }}</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label class="required">Fecha</label>
+              <input v-model="repoUpload.fecha" type="date" class="form-input" />
+            </div>
+            <div class="input-group">
+              <label class="required">Observaciones</label>
+              <textarea v-model="repoUpload.observaciones" class="form-input form-input-italic" rows="2" placeholder="Ej. Documento de respaldo..."></textarea>
+            </div>
+            <p v-if="repoUpload.error" class="upload-error">{{ repoUpload.error }}</p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" :disabled="repoSubiendo" @click="cerrarSubirRepo">Cancelar</button>
+          <button type="button" class="btn btn-primary" :disabled="!repoFormValido || repoSubiendo" @click="subirRepoDoc">
+            <span v-if="repoSubiendo" class="loading-spinner" style="width:13px;height:13px;border-width:2px;margin-right:5px"></span>
+            {{ repoSubiendo ? 'Subiendo…' : 'Subir' }}
           </button>
         </div>
       </div>
@@ -673,6 +990,16 @@
       </div>
     </div>
 
+    <GuiaModalidad
+      v-model:abierto="guiaAbierta"
+      :motor="guiaMotor"
+      :id-evento-rida="Number(id)"
+      :id-edan="evento?.idEdan ?? null"
+      :expediente-ah="idSolicitudAyuda"
+      @abrir-subida="abrirSubirDocumento"
+      @actualizado="cargarFaseEstados"
+    />
+
   </div>
 </template>
 
@@ -685,11 +1012,14 @@ import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { claveEstadoFormulario } from '../utils/rida'
-import { repositorioService, parseResultadoFirma, soloEdan, type RepositorioDoc } from '../api/repositorio'
+import { repositorioService, parseResultadoFirma, soloEdan, origenLabel, origenClase, type RepositorioDoc } from '../api/repositorio'
 import { formatearFechaFirma, firmaDigitalService } from '../api/firmaDigital'
 import type { ClaveEstadoFormulario } from '../utils/rida'
 import { ridaEventosService } from '../api/ridaEventos'
+import { procesosService } from '../api/procesos'
+import GuiaModalidad from '../components/rida/GuiaModalidad.vue'
 import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
+import { repoDocsDeEvento } from '../utils/guiaRida'
 import type { EventoIntegrantes, EventoReporte, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
 import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
@@ -735,6 +1065,102 @@ const modoAyuda = computed(() => route.name === 'rida-evento-ayuda-humanitaria')
 const idSolicitudAyuda = ref<number | null>(null)
 /** Etapa real de la solicitud (`BORRADOR`, `ENVIADA`, …). `null` = aún desconocida. */
 const etapaSolicitudAyuda = ref<string | null>(null)
+
+const expedienteAyuda = ref<any | null>(null)
+const pasoAyudaAbierto = ref<string>('')
+const pasosAyuda = [
+  { key: 'evaluacion',    num: '1', label: 'Evaluación', desc: 'Inicia y aprueba la evaluación de la solicitud.' },
+  { key: 'determinacion', num: '2', label: 'Determinación', desc: 'Calcula necesidades y define artículos/cantidades.' },
+  { key: 'autorizacion',  num: '3', label: 'Autorización',  desc: 'Autoriza o devuelve la solicitud.' },
+  { key: 'almacen',       num: '4', label: 'Preparación y despacho', desc: 'Genera orden, prepara y despacha desde almacén.' },
+  { key: 'entrega',       num: '5', label: 'Entrega', desc: 'Confirma entrega y recepción.' },
+  { key: 'cierre',        num: '6', label: 'Cierre', desc: 'Cierra el expediente.' }
+] as const
+
+const estadoAyudaCodigo = computed(() => {
+  const e: any = expedienteAyuda.value
+  return String(e?.estado?.codigo || e?.estado?.nombre || etapaSolicitudAyuda.value || '').toUpperCase()
+})
+const estadoAyudaNombre = computed(() => {
+  const e: any = expedienteAyuda.value
+  return e?.estado?.nombre || e?.estado?.codigo || etapaSolicitudAyuda.value || 'Sin estado'
+})
+const estadoAyudaTono = computed(() => {
+  const t = String((expedienteAyuda.value as any)?.estado?.tono || '').toLowerCase()
+  if (t) return t
+  const c = estadoAyudaCodigo.value
+  if (c.includes('CERR')) return 'neutral'
+  if (c.includes('RECHAZ') || c.includes('OBSERV')) return 'danger'
+  if (c.includes('AUTORIZ') || c.includes('APROB')) return 'success'
+  return 'warning'
+})
+const pasoAyudaActual = computed(() => {
+  const c = estadoAyudaCodigo.value
+  const ex: any = expedienteAyuda.value || {}
+  const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
+  if (c.includes('CERR')) return 'cierre'
+  if (c.includes('ENTREGAD')) return 'cierre'
+  if (c.includes('DESPACH')) return 'entrega'
+  if (c.includes('PREPAR') || c.includes('DESPACH')) return 'almacen'
+  if (c.includes('AUTORIZ')) return 'almacen'
+  if (c.includes('APROBAD')) return 'almacen'
+  if (c.includes('RECHAZ') || c.includes('OBSERV')) return 'determinacion'
+  if (!motorIniciado) return 'evaluacion'
+  // EN_APROBACION con motor iniciado -> determinacion por defecto
+  return 'determinacion'
+})
+const pasoAyudaIndex = computed(() => Math.max(0, pasosAyuda.findIndex(p => p.key === pasoAyudaActual.value)))
+function estadoPasoAyuda(key: string): 'done' | 'active' | 'todo' {
+  const idx = pasosAyuda.findIndex(p => p.key === key)
+  const cur = pasoAyudaIndex.value
+  const c = estadoAyudaCodigo.value
+  if (c.includes('CERR') && key === 'cierre') return 'done'
+  if (idx < cur) return 'done'
+  if (idx === cur) return c.includes('CERR') ? 'done' : 'active'
+  return 'todo'
+}
+const pasoAyudaVisible = computed(() => pasoAyudaAbierto.value || pasoAyudaActual.value)
+function togglePasoAyuda(key: string) {
+  pasoAyudaAbierto.value = pasoAyudaVisible.value === key ? '' : key
+}
+function seleccionarPasoAyuda(key: string) {
+  pasoAyudaAbierto.value = key
+  // Lleva al usuario al panel/timeline correspondiente
+  const targetId = key === 'evaluacion' ? 'ahx-hero-timeline' : `ahx-panel-${key}`
+  requestAnimationFrame(() => {
+    const el = document.getElementById(targetId)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+const ctaAyuda = computed(() => {
+  const c = estadoAyudaCodigo.value
+  const ex: any = expedienteAyuda.value || {}
+  const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
+  if (c.includes('CERR')) return { label: 'Caso cerrado', hint: 'Este expediente ya fue cerrado.' }
+  if (c.includes('ENTREG')) return { label: 'Registrar cierre', hint: 'Confirma el cierre y el acta del expediente.' }
+  if (c.includes('DESPACH')) return { label: 'Confirmar entrega', hint: 'Registra la recepción/entrega al beneficiario.' }
+  if (c.includes('PREPAR')) return { label: 'Despachar ayuda', hint: 'Genera/ejecuta el despacho desde el almacén.' }
+  if (c.includes('AUTORIZ') || c.includes('APROBADA')) return { label: 'Preparar despacho', hint: 'La solicitud está autorizada; continúa con almacén y orden de despacho.' }
+  if (c.includes('RECHAZ') || c.includes('OBSERV')) return { label: 'Corregir y reenviar', hint: 'Revisa observaciones, ajusta la determinación y vuelve a enviar.' }
+  if (!motorIniciado && (c.includes('APROBACION') || c.includes('ENVIAD') || c.includes('BORRADOR'))) {
+    return { label: 'Iniciar aprobación', hint: 'La solicitud está enviada pero el motor de aprobación aún no se inició. Inícialo en el Paso 1 (Evaluación).' }
+  }
+  return { label: 'Completar determinación', hint: 'Calcula necesidades, define artículos y avanza la aprobación.' }
+})
+const ayudaContextoAbierto = ref(false)
+function fmtFechaCorta(v: any): string {
+  if (!v) return '—'
+  const s = String(v)
+  const d = new Date(s)
+  return isNaN(d.getTime()) ? s.slice(0, 10) : d.toLocaleDateString('es-BO')
+}
+
+async function cargarExpedienteAyuda() {
+  if (!idSolicitudAyuda.value) { expedienteAyuda.value = null; return }
+  try { expedienteAyuda.value = await ayudaHumanitariaService.obtener(idSolicitudAyuda.value) }
+  catch { /* no bloquea la vista */ }
+}
+
 /** Expediente existente que todavía no salió de borrador (o con etapa desconocida):
  *  permite reintentar "Enviar" en vez de quedarse bloqueado. */
 const solicitudAyudaEsBorrador = computed(() => {
@@ -807,22 +1233,19 @@ async function resolverSolicitudAyuda() {
     const ev = evento.value
     if (!ev?.idEventoRida) return
     try {
-      const r = await ayudaHumanitariaService.listar({ todos: true, limit: 500 })
+      const r = await ayudaHumanitariaService.listar({ limit: 100 })
       const fila = r.rows.find((e) => e.idEventoRida === ev.idEventoRida)
       idSolicitudAyuda.value = fila?.idSolicitud ?? null
     } catch {
       idSolicitudAyuda.value = null
     }
-    /* Refleja la solicitud resuelta en la URL para que la cabecera muestre su
-       número (en vez del RIDA) y se conserve al refrescar. */
+    /* Refleja la solicitud resuelta en la URL para que la cabecera muestre su numero. */
     if (modoAyuda.value && idSolicitudAyuda.value != null) {
       router.replace({ query: { ...route.query, solicitud: String(idSolicitudAyuda.value) } })
     }
   }
-  await cargarEtapaSolicitudAyuda()
+  await Promise.all([cargarEtapaSolicitudAyuda(), cargarExpedienteAyuda()])
 }
-
-/** Lee la etapa real de la solicitud (para distinguir un borrador de una enviada). */
 async function cargarEtapaSolicitudAyuda() {
   etapaSolicitudAyuda.value = null
   if (idSolicitudAyuda.value == null) return
@@ -871,25 +1294,73 @@ const codigoRida = computed(() => {
 const fases = [
   { id: 'ayuda-humanitaria', label: 'Ayuda humanitaria' },
   { id: 'respuesta-inmediata', label: 'Respuesta inmediata' },
-  { id: 'rehabilitacion-insumos', label: 'Rehabilitación e insumos' },
-  { id: 'rehabilitacion-reconstruccion', label: 'Rehabilitación y reconstrucción' }
+  { id: 'rehabilitacion-insumos', label: 'Rehabilitación e insumos' }
 ] as const
 
 const fase = ref<string>('ayuda-humanitaria')
 
-/** Click en una fase: "Ayuda humanitaria" abre el modal de subida de documento. */
+/* ═══ Estado por modalidad (punto + conteo en los botones) ═══ */
+const MOTOR_POR_FASE: Record<string, string> = {
+  'ayuda-humanitaria': 'AYUDA_HUMANITARIA',
+  'respuesta-inmediata': 'RESPUESTA_INMEDIATA',
+  'rehabilitacion-insumos': 'REHABILITACION_INSUMOS'
+}
+type FaseEstado = { count: number; dot: 'none' | 'tramite' | 'observada' | 'cerrada' | 'rechazada' }
+const faseEstados = ref<Record<string, FaseEstado>>({})
+
+async function cargarFaseEstados() {
+  try {
+    const r = await procesosService.listar({ idEventoRida: id.value, todos: true })
+    const porMotor: Record<string, any[]> = {}
+    for (const p of r.rows) {
+      const m = p.motor || ''
+      ;(porMotor[m] ||= []).push(p)
+    }
+    const out: Record<string, FaseEstado> = {}
+    for (const [faseId, motor] of Object.entries(MOTOR_POR_FASE)) {
+      const items = porMotor[motor] || []
+      if (!items.length) { out[faseId] = { count: 0, dot: 'none' }; continue }
+      const g = (p: any) => (p.estadoGlobal || '').toUpperCase()
+      const terminal = (p: any) => ['CERRADA', 'APROBADA', 'RECHAZADA'].includes(g(p))
+      if (items.some((p) => g(p) === 'OBSERVADA')) out[faseId] = { count: items.length, dot: 'observada' }
+      else if (items.some((p) => !terminal(p))) out[faseId] = { count: items.length, dot: 'tramite' }
+      else if (items.every((p) => g(p) === 'RECHAZADA')) out[faseId] = { count: items.length, dot: 'rechazada' }
+      else out[faseId] = { count: items.length, dot: 'cerrada' }
+    }
+    faseEstados.value = out
+  } catch {
+    faseEstados.value = {}
+  }
+}
+
+const DOT_TITULO: Record<FaseEstado['dot'], string> = {
+  none: 'Sin solicitudes',
+  tramite: 'En trámite',
+  observada: 'Observada: requiere corrección',
+  cerrada: 'Cerrada',
+  rechazada: 'Rechazada'
+}
+
+/* ═══ Guía por modalidad (modal informativo que se abre al hacer clic) ═══ */
+const guiaAbierta = ref(false)
+const guiaFase = ref<string>('ayuda-humanitaria')
+const guiaMotor = computed<'AYUDA_HUMANITARIA' | 'RESPUESTA_INMEDIATA' | 'REHABILITACION_INSUMOS'>(() =>
+  guiaFase.value === 'respuesta-inmediata' ? 'RESPUESTA_INMEDIATA'
+    : guiaFase.value === 'rehabilitacion-insumos' ? 'REHABILITACION_INSUMOS'
+      : 'AYUDA_HUMANITARIA')
+
+/** Click en una fase: abre la guía con pasos, documentos y CTA de esa modalidad. */
 function onClickFase(idFase: string) {
   fase.value = idFase
-  if (idFase === 'ayuda-humanitaria') abrirSubirDocumento()
-  if (idFase === 'respuesta-inmediata') {
-    router.push({ name: 'umee' })
-  }
+  guiaFase.value = idFase
+  guiaAbierta.value = true
 }
 
 /* ═══════ Enviar solicitud (Ayuda humanitaria): 2 documentos ═══════ */
 interface DocSlot {
-  id: 'solicitud' | 'informe'
+  id: string
   label: string
+  idTipoDocumento: number | null
   file: File | null
   form: { nombre: string; idTipo: '' | string | number; fecha: string; observaciones: string }
   subiendo: boolean
@@ -899,12 +1370,36 @@ interface DocSlot {
   nombreSubido: string
 }
 
-function nuevoSlot(id: DocSlot['id'], label: string): DocSlot {
-  return { id, label, file: null, form: { nombre: '', idTipo: '', fecha: todayISO(), observaciones: '' }, subiendo: false, validando: false, subido: false, error: '', nombreSubido: '' }
+function nuevoSlot(id: string, label: string, idTipoDocumento: number | null = null): DocSlot {
+  return {
+    id,
+    label,
+    idTipoDocumento,
+    file: null,
+    form: { nombre: label, idTipo: idTipoDocumento ?? '', fecha: todayISO(), observaciones: '' },
+    subiendo: false,
+    validando: false,
+    subido: false,
+    error: '',
+    nombreSubido: ''
+  }
 }
 
 const modalSubir = ref(false)
-const docs = ref<DocSlot[]>([nuevoSlot('solicitud', 'Solicitud de asistencia'), nuevoSlot('informe', 'Informe de validación')])
+const modalDocsRepo = ref(false)
+const docsRepo = ref<RepositorioDoc[]>([])
+const docsRepoCargando = ref(false)
+const docsRepoError = ref('')
+const modalSubirRepo = ref(false)
+const repoSubiendo = ref(false)
+const repoUpload = ref({ file: null as File | null, idTipo: '' as string | number, nombre: '', fecha: todayISO(), observaciones: '', error: '' })
+const docs = ref<DocSlot[]>([
+  nuevoSlot('edan-firmado', 'Formulario EDAN firmado', 6),
+  nuevoSlot('formulario-rida', 'Formulario RIDA', 74),
+  nuevoSlot('informe-tecnico', 'Informe tecnico del municipio', 2),
+  nuevoSlot('informe-financiero', 'Informe tecnico financiero del municipio', 3),
+  nuevoSlot('declaratoria', 'Declaratoria de desastre', 18)
+])
 /** Modal de carga de un documento: apunta al slot que se está llenando. */
 const modalDoc = ref<DocSlot | null>(null)
 const modalValidacion = ref(false)
@@ -913,7 +1408,7 @@ const tipos = ref<any[]>([])
 /** Slot en proceso en el modal de validación de firma. */
 const docValidando = ref<DocSlot | null>(null)
 
-const ambosSubidos = computed(() => docs.value.every((d) => d.subido))
+const todosSubidos = computed(() => docs.value.every((d) => d.subido))
 const subiendoGlobal = computed(() => docs.value.some((d) => d.subiendo || d.validando))
 /** Creación del expediente de ayuda humanitaria en curso (una por municipio). */
 const enviandoSolicitud = ref(false)
@@ -932,15 +1427,6 @@ function formDocValido(d: DocSlot | null): boolean {
   )
 }
 
-/** Normaliza texto para comparar sin acentos ni mayúsculas. */
-function normalizarTexto(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-}
-
 /**
  * Detecta los documentos ya subidos al evento RIDA y marca los slots del modal
  * ("Solicitud de asistencia" / "Informe de validación") con su estado real.
@@ -951,19 +1437,13 @@ async function detectarSlotsYaCargados() {
   try {
     const docsYa = await repositorioService.listarDocumentosEventoRida(Number(ev.idEventoRida))
     for (const d of docsYa) {
-      const tipoNombre = normalizarTexto(docTipoNombre(d))
-      const slotId: DocSlot['id'] | null = /solicitud|asistencia/.test(tipoNombre)
-        ? 'solicitud'
-        : /informe|validaci/.test(tipoNombre)
-          ? 'informe'
-          : null
-      if (!slotId) continue
-      const slot = docs.value.find((x) => x.id === slotId)
-      if (!slot || slot.subido) continue
       const idTipo = Number(d.id_tipo_documento ?? d.tipo_documento?.id ?? 0)
+      if (!idTipo) continue
+      const slot = docs.value.find((x) => x.idTipoDocumento === idTipo)
+      if (!slot || slot.subido) continue
       slot.subido = true
       slot.nombreSubido = docNombre(d)
-      if (idTipo) slot.form.idTipo = idTipo
+      slot.form.idTipo = idTipo
       if (d.nombre_documento) slot.form.nombre = docNombre(d)
       if (d.fecha_documento) slot.form.fecha = String(d.fecha_documento).slice(0, 10)
       if (d.observaciones) slot.form.observaciones = String(d.observaciones)
@@ -973,18 +1453,60 @@ async function detectarSlotsYaCargados() {
   }
 }
 
-async function abrirSubirDocumento() {
-  if (docs.value.length === 0) {
-    docs.value = [nuevoSlot('solicitud', 'Solicitud de asistencia'), nuevoSlot('informe', 'Informe de validación')]
-  }
-  validacion.value = null
+/**
+ * Resumen legible de un error de API: `detail` del backend si existe; si no,
+ * HTTP status + URL + trozo del cuerpo crudo (cuando el servidor revienta sin
+ * JSON útil, `e.message` decía solo "Request failed with status code 500" y no
+ * permitía diagnosticar qué petición ni por qué falló).
+ */
+function apiError(e: any, fallback = 'Error inesperado.'): string {
+  const detail = e?.response?.data?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (Array.isArray(detail)) return detail.map((d: any) => d?.msg || d?.message || JSON.stringify(d)).join(' · ')
+  const st = e?.response?.status
+  const url = e?.config?.url || ''
+  let body = ''
+  const raw = e?.response?.data
+  if (raw && typeof raw === 'object') { try { body = JSON.stringify(raw).slice(0, 180) } catch { body = '' } }
+  else if (typeof raw === 'string' && raw.trim()) body = raw.trim().slice(0, 180)
+  if (st) return `HTTP ${st}${url ? ' en ' + url : ''}${body ? ' — ' + body : ''}`
+  return e?.message || fallback
+}
+
+/**
+ * Carga el catálogo de tipos de documento (GET /repositorio/tipos) y lo deja
+ * ordenado por nombre. Idempotente: no repite la petición si ya está cargado.
+ * Lo consumen los dos modales de subida (`modalSubir` y `modalSubirRepo`), que
+ * comparten el `ref` `tipos` en sus `<select>`. Devuelve false si la API falló.
+ */
+let tiposUltimoError = ''
+async function cargarTiposCatalogo(): Promise<boolean> {
+  if (tipos.value.length) return true
   try {
     tipos.value = (await repositorioService.listarTipos()).sort((a: any, b: any) =>
       String(a.nombre || '').localeCompare(String(b.nombre || ''))
     )
-  } catch {
+    tiposUltimoError = ''
+    return tipos.value.length > 0
+  } catch (e: any) {
     tipos.value = []
+    tiposUltimoError = apiError(e)
+    return false
   }
+}
+
+async function abrirSubirDocumento() {
+  if (docs.value.length === 0) {
+    docs.value = [
+      nuevoSlot('edan-firmado', 'Formulario EDAN firmado', 6),
+      nuevoSlot('formulario-rida', 'Formulario RIDA', 74),
+      nuevoSlot('informe-tecnico', 'Informe tecnico del municipio', 2),
+      nuevoSlot('informe-financiero', 'Informe tecnico financiero del municipio', 3),
+      nuevoSlot('declaratoria', 'Declaratoria de desastre', 18)
+    ]
+  }
+  validacion.value = null
+  await cargarTiposCatalogo()
   await detectarSlotsYaCargados()
   modalSubir.value = true
 }
@@ -1132,7 +1654,7 @@ async function subirDocumento() {
     store.notificar(`${d.label} subido correctamente.`, 'ok')
     await cargarDocumentos()
   } catch (e: any) {
-    d.error = e.response?.data?.detail || e.message || 'Error al subir el documento.'
+    d.error = apiError(e, 'Error al subir el documento.')
     modalValidacion.value = false
     validacion.value = null
     docValidando.value = null
@@ -1184,7 +1706,7 @@ async function asegurarExpedienteAyuda(): Promise<number | null> {
 }
 
 async function enviarSolicitud() {
-  if (!ambosSubidos.value || enviandoSolicitud.value) return
+  if (!todosSubidos.value || enviandoSolicitud.value) return
   if (!evento.value?.idEventoRida) return
 
   enviandoSolicitud.value = true
@@ -1407,7 +1929,7 @@ async function prepararMotor(): Promise<number | null> {
     if (!acc) break
 
     /* `enviar` exige la documentación de respaldo cargada. */
-    if (acc.endpoint === 'enviar' && !ambosSubidos.value) {
+    if (acc.endpoint === 'enviar' && !todosSubidos.value) {
       etapa = 'BORRADOR'
       break
     }
@@ -1571,6 +2093,11 @@ function todayISO(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+const totalFamiliasEvento = computed(() => evento.value?.nFamilias ?? 0)
+const totalIntegrantesEvento = computed(() => evento.value?.nIntegrantes ?? 0)
+const totalNecesidadesEvento = computed(() => evento.value?.nNecesidades ?? 0)
+const totalLocalidadesEvento = computed(() => evento.value?.numLocalidades ?? localidades.value.length)
 
 const filtradas = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -1738,6 +2265,99 @@ async function cargarDocumentos() {
   }
 }
 
+function docTieneFirma(d: RepositorioDoc): boolean {
+  const rf = parseResultadoFirma(d.resultado_firma ?? d.resultadoFirma)
+  const n = Number(d.cantidad_firmas ?? d.cantidadFirmas ?? rf?.cantidad_firmas ?? 0)
+  return d.tiene_firma_digital === true || d.tieneFirmaDigital === true || n > 0
+}
+
+async function cargarDocsRepo() {
+  const ev = evento.value
+  if (!ev?.idEventoRida) return
+  docsRepoCargando.value = true
+  docsRepoError.value = ''
+  try {
+    docsRepo.value = await repoDocsDeEvento(ev.idEventoRida, ev.idEdan)
+  } catch (e: any) {
+    docsRepoError.value = 'No se pudieron cargar los documentos' + (e?.message ? `: ${e.message}` : '.')
+  } finally {
+    docsRepoCargando.value = false
+  }
+}
+
+function cerrarDocsRepo() {
+  modalDocsRepo.value = false
+}
+
+async function verDocRepo(d: RepositorioDoc) {
+  const idDoc = Number(d.id_documento ?? d.idDocumento)
+  if (!idDoc) return
+  try {
+    const blob = await repositorioService.descargarDocumento(idDoc)
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank')
+  } catch (e: any) {
+    alert(e?.response?.data?.detail || e?.message || 'No se pudo abrir el documento.')
+  }
+}
+
+async function abrirSubirRepoDoc() {
+  repoUpload.value = { file: null, idTipo: '', nombre: '', fecha: todayISO(), observaciones: '', error: '' }
+  modalSubirRepo.value = true
+  // El <select> de "Tipo de documento" consume `tipos`: sin el catálogo no hay
+  // opciones y "Subir" queda deshabilitado (repoFormValido exige idTipo).
+  const ok = await cargarTiposCatalogo()
+  if (!ok && modalSubirRepo.value) {
+    repoUpload.value.error = 'No se pudo cargar el catálogo de tipos de documento'
+      + (tiposUltimoError ? `: ${tiposUltimoError}` : ' (GET /repositorio/tipos devolvió 0 tipos).')
+  }
+}
+
+function cerrarSubirRepo() {
+  if (repoSubiendo.value) return
+  modalSubirRepo.value = false
+}
+
+function onRepoFileChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const f = input.files?.[0] || null
+  repoUpload.value.file = f
+  if (f && !repoUpload.value.nombre) repoUpload.value.nombre = f.name.replace(/\\.[^.]+$/, '')
+}
+
+const repoFormValido = computed(() => {
+  const u = repoUpload.value
+  return !!u.file && !!u.nombre.trim() && !!u.idTipo && !!u.fecha && !!u.observaciones.trim() && !!evento.value?.idEventoRida
+})
+
+async function subirRepoDoc() {
+  const ev = evento.value
+  const u = repoUpload.value
+  if (!ev?.idEventoRida || !u.file || !repoFormValido.value) return
+  repoSubiendo.value = true
+  u.error = ''
+  try {
+    await repositorioService.subirDocumentoEventoRida({
+      idEventoRida: Number(ev.idEventoRida),
+      file: u.file,
+      idTipoDocumento: Number(u.idTipo),
+      nombreDocumento: u.nombre.trim(),
+      fechaDocumento: u.fecha,
+      idDepartamento: numId(ev.departamento),
+      idProvincia: numId(ev.provincia),
+      idMunicipio: numId(ev.municipio),
+      observaciones: u.observaciones.trim()
+    })
+    modalSubirRepo.value = false
+    await cargarDocsRepo()
+    await cargarDocumentos()
+  } catch (e: any) {
+    u.error = apiError(e, 'Error al subir el documento.')
+  } finally {
+    repoSubiendo.value = false
+  }
+}
+
 function docId(d: RepositorioDoc): string {
   return String(d.id_documento ?? d.idDocumento ?? d.nombre_documento ?? '')
 }
@@ -1833,6 +2453,11 @@ function checkClase(valor: boolean | undefined): string {
 }
 
 /** Origen del documento: `origen` del backend o, en su defecto, id_formulario_rida. */
+function docDigital(d: RepositorioDoc): boolean {
+  const x: any = d
+  return !!(x?.digital ?? x?.esDigital ?? x?.es_digital ?? x?.documentoDigital ?? x?.documento_digital)
+}
+
 function docOrigen(d: RepositorioDoc): 'edan' | 'rida' {
   const o = String(d.origen ?? '').toLowerCase()
   if (o === 'rida' || o === 'edan') return o
@@ -1967,6 +2592,7 @@ onMounted(async () => {
     await store.abrirEvento(id.value)
     await resolverSolicitudAyuda()
     await cargarDocumentos()
+    void cargarFaseEstados()
     const pendienteRaw = sessionStorage.getItem(PENDIENTE_RIDA_KEY)
     if (pendienteRaw && evento.value) {
       sessionStorage.removeItem(PENDIENTE_RIDA_KEY)
@@ -2102,6 +2728,9 @@ onMounted(async () => {
   margin-right: 2px;
 }
 .rida-fase {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 6px 12px;
   border: 1px solid var(--gray-300);
   border-radius: 6px;
@@ -2120,9 +2749,9 @@ onMounted(async () => {
   background: var(--gray-50);
 }
 .rida-fase.active {
-  border-color: var(--gray-900);
-  background: var(--gray-900);
-  color: #fff;
+  border-color: var(--primary, #2563eb);
+  background: var(--white);
+  color: var(--gray-900);
 }
 .rida-fase.completada,
 .rida-fase.completada:hover {
@@ -2130,6 +2759,25 @@ onMounted(async () => {
   background: var(--success, #16a34a);
   color: #fff;
 }
+.rida-fase.active.completada { background: var(--gray-900); border-color: var(--gray-900); }
+
+/* Estado de modalidad en el botón (punto + conteo) */
+.fase-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  flex-shrink: 0; background: var(--gray-300);
+}
+.fase-dot--none { background: var(--gray-300); }
+.fase-dot--tramite { background: #2563eb; }
+.fase-dot--observada { background: #d97706; }
+.fase-dot--cerrada { background: #16a34a; }
+.fase-dot--rechazada { background: #dc2626; }
+.rida-fase.active .fase-dot { outline: 2px solid rgba(255,255,255,0.5); }
+.fase-count {
+  font-size: 10px; font-weight: 800; line-height: 1;
+  padding: 2px 6px; border-radius: 999px;
+  background: var(--gray-100); color: var(--gray-600);
+}
+.rida-fase.active .fase-count { background: var(--primary-100, #dbeafe); color: var(--primary, #2563eb); }
 
 /* ═══════ Franja de documentos (EDAN / RIDA): carrusel horizontal ═══════ */
 .rida-docs-franja {
@@ -2402,8 +3050,8 @@ onMounted(async () => {
   background: var(--white);
   border-radius: var(--radius-lg);
   width: 100%;
-  max-width: 560px;
-  max-height: 90vh;
+  max-width: 760px;
+  max-height: 92vh;
   overflow: auto;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 }
@@ -2701,6 +3349,11 @@ onMounted(async () => {
   padding: 5px 12px;
   white-space: nowrap;
 }
+.rida-docs-franja-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
 /* ═══════ Filtro por estado ═══════ */
 .rida-segment {
@@ -2971,5 +3624,186 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.rida-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.rida-kpi {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: var(--shadow-sm);
+}
+.rida-kpi-n {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--gray-800);
+  line-height: 1;
+}
+.rida-kpi-l {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--gray-500);
+}
+@media (max-width: 640px) {
+  .rida-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+
+
+.hero-totales {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--gray-700);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: fit-content;
+}
+.hero-totales-item { white-space: nowrap; }
+.hero-totales-item strong { font-weight: 800; color: var(--gray-900); }
+.hero-totales-sep { color: var(--gray-400); font-weight: 700; }
+
+
+/* ===== Ayuda Humanitaria expediente guiado ===== */
+.ahx-hero { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:1rem 1.1rem; margin-bottom:1rem; }
+.ahx-hero-top { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.ahx-kicker { margin:0 0 .25rem; font-size:.66rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--gray-500); }
+.ahx-title { margin:0; font-size:1.5rem; color:var(--gray-900); line-height:1.2; }
+.ahx-title-rida { color:var(--gray-500); font-weight:600; font-size:1.05rem; }
+.ahx-sub { margin:.35rem 0 0; font-size:.82rem; color:var(--gray-600); }
+.ahx-hero-actions { display:flex; align-items:center; gap:.6rem; margin-left:auto; }
+.ahx-estado { display:inline-flex; padding:.28rem .7rem; border-radius:999px; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
+.ahx-estado.is-success { background:#DCFCE7; color:#166534; }
+.ahx-estado.is-warning { background:#FEF3C7; color:#92400E; }
+.ahx-estado.is-danger { background:#FEE2E2; color:#B91C1C; }
+.ahx-estado.is-info { background:#DBEAFE; color:#1D4ED8; }
+.ahx-estado.is-neutral { background:#F3F4F6; color:#4B5563; }
+.ahx-meta { margin-top:1rem; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.75rem; }
+.ahx-meta-item { background:#F8FAF8; border:1px solid #EDF2EC; border-radius:12px; padding:.7rem .8rem; }
+.ahx-meta-k { display:block; font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); margin-bottom:.25rem; }
+.ahx-meta-v { display:block; font-size:.86rem; color:var(--gray-800); font-weight:600; }
+.ahx-cta { margin-top:1rem; padding:.9rem 1rem; border:1px solid #D9E8D7; background:#F6FAF5; border-radius:12px; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.ahx-cta-timeline { display:block; }
+.ahx-cta-timeline .ahx-cta-actions { margin-top:.75rem; justify-content:flex-end; }
+.ahx-inline-timeline-hero :deep(.aah-card) { border:0; padding:0; margin:0; box-shadow:none; background:transparent; }
+.ahx-cta-label { margin:0; font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#3F6A3A; }
+.ahx-cta-title { margin:.2rem 0 0; font-size:1rem; font-weight:700; color:var(--gray-900); }
+.ahx-cta-hint { margin:.25rem 0 0; font-size:.78rem; color:var(--gray-600); }
+.ahx-cta-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
+
+.ahx-layout { display:grid; grid-template-columns:minmax(0, 1.8fr) minmax(280px, .9fr); gap:1rem; align-items:start; }
+.ahx-main, .ahx-side { min-width:0; display:flex; flex-direction:column; gap:1rem; }
+.ahx-card { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:1rem; }
+.ahx-card-head { margin-bottom:.75rem; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; }
+.ahx-card-title { margin:0; font-size:1rem; color:var(--gray-900); }
+.ahx-card-sub { margin:.25rem 0 0; font-size:.76rem; color:var(--gray-500); }
+
+.ahx-stepper { display:flex; gap:.45rem; flex-wrap:wrap; margin: .25rem 0 .9rem; align-items:center; }
+.ahx-step { display:inline-flex; align-items:center; gap:.5rem; padding:.55rem .8rem; border-radius:10px; border:1px solid var(--gray-200); background:#fff; cursor:pointer; color:var(--gray-600); font:inherit; }
+.ahx-step:hover { border-color:#B9D3B5; }
+.ahx-step.is-done { background:#F3FAF2; border-color:#CFE3CC; color:#2F6A2A; }
+.ahx-step.is-active { background:#1a3d16; border-color:#1a3d16; color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+.ahx-step.is-todo { background:#fff; color:var(--gray-500); }
+.ahx-step.open { outline:2px solid rgba(26,92,20,0.10); outline-offset:1px; }
+.ahx-step-num { width:20px; height:20px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:.68rem; font-weight:800; background:rgba(0,0,0,.06); flex-shrink:0; }
+.ahx-step.is-active .ahx-step-num { background:rgba(255,255,255,.2); color:#fff; }
+.ahx-step.is-done .ahx-step-num { background:#DCEFE0; color:#2F6A2A; }
+.ahx-step-label { font-size:.76rem; font-weight:700; white-space:nowrap; }
+
+.ahx-panels { display:flex; flex-direction:column; gap:.75rem; }
+.ahx-panel { border:1px solid var(--gray-200); border-radius:14px; overflow:hidden; background:#fff; }
+.ahx-panel.open { border-color:#CFE0CC; box-shadow:0 1px 2px rgba(17,24,39,.03); }
+.ahx-panel-head { width:100%; text-align:left; padding:.9rem 1rem; background:#FCFDFC; border:0; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; cursor:pointer; font:inherit; }
+.ahx-panel.open .ahx-panel-head { background:#F6FAF5; border-bottom:1px solid #E6EFE5; }
+.ahx-panel-kicker { display:block; font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-500); margin-bottom:.2rem; }
+.ahx-panel-title { margin:0; font-size:.92rem; color:var(--gray-900); }
+.ahx-panel-desc { margin:.25rem 0 0; font-size:.74rem; color:var(--gray-500); line-height:1.45; }
+.ahx-panel-state { flex-shrink:0; display:inline-flex; padding:.22rem .55rem; border-radius:999px; font-size:.64rem; font-weight:700; text-transform:uppercase; }
+.ahx-panel-state.is-active { background:#FEF3C7; color:#92400E; }
+.ahx-panel-state.is-done { background:#DCFCE7; color:#166534; }
+.ahx-panel-state.is-todo { background:#F3F4F6; color:#6B7280; }
+.ahx-panel-body { padding:.9rem 1rem; display:flex; flex-direction:column; gap:.85rem; }
+.ahx-note { padding:.75rem .9rem; background:#F8FAFC; border:1px solid #E5E7EB; border-radius:10px; font-size:.76rem; color:var(--gray-600); }
+.ahx-note-warn { background:#FFFBEB; border-color:#FDE68A; color:#92400E; }
+
+.ahx-dl { margin:0; display:flex; flex-direction:column; gap:.65rem; }
+.ahx-dl > div { display:flex; justify-content:space-between; gap:1rem; padding-bottom:.55rem; border-bottom:1px dashed var(--gray-100); }
+.ahx-dl > div:last-child { border-bottom:0; padding-bottom:0; }
+.ahx-dl dt { font-size:.72rem; color:var(--gray-500); }
+.ahx-dl dd { margin:0; font-size:.78rem; color:var(--gray-800); font-weight:600; text-align:right; }
+.ahx-guide { margin:0; padding-left:1.1rem; color:var(--gray-700); font-size:.77rem; line-height:1.6; }
+.ahx-guide li + li { margin-top:.45rem; }
+.ahx-guide-intro { margin-bottom:.8rem; padding:.7rem .8rem; background:#F6FAF5; border:1px solid #E3ECE1; border-radius:10px; font-size:.74rem; color:var(--gray-700); line-height:1.5; }
+.ahx-guide-steps { padding-left:1rem; }
+.ahx-guide-steps > li + li { margin-top:.8rem; padding-top:.75rem; border-top:1px dashed var(--gray-200); }
+.ahx-guide-step-title { font-weight:700; color:var(--gray-900); margin-bottom:.2rem; font-size:.78rem; }
+.ahx-guide-step-text { font-size:.74rem; color:var(--gray-700); line-height:1.5; margin-top:.15rem; }
+.ahx-guide-example { margin-top:.35rem; font-size:.72rem; color:#4B6348; background:#FAFCFA; border-left:3px solid #CFE0CC; padding:.35rem .55rem; border-radius:0 6px 6px 0; line-height:1.45; }
+
+.ahx-tools { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; padding:.8rem .9rem; background:#F8FAFC; border:1px solid #E5E7EB; border-radius:10px; }
+.ahx-tools-title { margin:0; font-size:.76rem; font-weight:700; color:var(--gray-800); }
+.ahx-tools-sub { margin:.2rem 0 0; font-size:.72rem; color:var(--gray-500); }
+.ahx-tools-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
+
+.ahx-context-toggle { width:100%; text-align:left; background:transparent; border:0; padding:0; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; cursor:pointer; font:inherit; }
+.ahx-context-body { padding: .75rem 1rem 1rem; }
+.ahx-context-divider { height:1px; background: linear-gradient(90deg, transparent, #DDE6DB 10%, #DDE6DB 90%, transparent); margin: .75rem 0; }
+.ahx-fotograma-wrap { margin-top: 0; }
+.ahx-fotograma-wrap :deep(.fotograma-card),
+.ahx-fotograma-wrap :deep(.fotograma-evidencia),
+.ahx-fotograma-wrap :deep(section) { margin-top: 0; }
+.ahx-context-body .rida-docs-franja { margin-bottom: 0; }
+.ahx-context-body .rida-docs-franja-head { margin-bottom: .75rem; }
+.ahx-flow-top { margin-bottom: .9rem; padding-bottom: .9rem; border-bottom: 1px solid var(--gray-100); }
+.ahx-inline-timeline { min-width:0; }
+.ahx-flow-steps { min-width:0; }
+.ahx-steps-label { margin:0 0 .6rem; font-size:.64rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-500); }
+.ahx-flow-steps .ahx-stepper { margin:0; }
+.ahx-inline-timeline :deep(.aah-card) { border: 0; padding: 0; margin: 0; box-shadow: none; background: transparent; }
+.ahx-inline-timeline :deep(.aah-title) { font-size: .92rem; margin-bottom: .2rem; }
+.ahx-inline-timeline :deep(.aah-sub) { margin-bottom: .75rem; font-size: .74rem; }
+.ahx-inline-timeline :deep(.aah-head),
+.ahx-inline-timeline :deep(.aah-header) { margin-bottom: .5rem; }
+.ahx-context-details { margin: 0 0 1rem; background:#fff; border:1px solid var(--gray-200); border-radius:16px; overflow:hidden; box-shadow: 0 1px 2px rgba(17,24,39,.03); }
+.ahx-context-summary { padding:.85rem 1rem; cursor:pointer; font-size:.82rem; color:var(--gray-700); display:flex; justify-content:space-between; gap:1rem; align-items:center; list-style:none; user-select:none; }
+.ahx-context-summary::-webkit-details-marker { display:none; }
+.ahx-context-summary:hover { background:#FAFCFA; }
+.ahx-context-summary-left { display:flex; align-items:center; gap:.75rem; min-width:0; }
+.ahx-context-summary-text { display:flex; flex-direction:column; gap:.1rem; }
+.ahx-context-title { font-size:.9rem; font-weight:700; color:var(--gray-900); }
+.ahx-context-hint { font-size:.72rem; color:var(--gray-500); font-weight:500; }
+.ahx-hint-open { display:none; }
+details[open] .ahx-hint-open { display:inline; }
+details[open] .ahx-hint-closed { display:none; }
+.ahx-context-chevron { width:28px; height:28px; border-radius:8px; background:#F3F6F3; border:1px solid #E7ECE7; display:inline-flex; align-items:center; justify-content:center; color:var(--gray-500); flex-shrink:0; transition: transform .18s ease, background .18s ease; }
+details[open] .ahx-context-chevron { transform: rotate(180deg); background:#EEF5EE; color:#356B31; }
+.ahx-context-summary-right { display:flex; align-items:center; gap:.5rem; }
+.ahx-context-pill { font-size:.68rem; font-weight:700; color:#3F6A3A; background:#EFF6EE; border:1px solid #DCE9DA; padding:.28rem .6rem; border-radius:999px; white-space:nowrap; }
+
+@media (max-width: 1100px) {
+  .ahx-layout { grid-template-columns:1fr; }
+  .ahx-meta { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .ahx-flow-top { grid-template-columns:1fr; }
+}
+@media (max-width: 640px) {
+  .ahx-meta { grid-template-columns:1fr; }
+  .ahx-hero-actions { margin-left:0; }
+  .ahx-flow-steps .ahx-stepper { flex-direction:row; flex-wrap:wrap; }
+  .ahx-flow-steps .ahx-step { width:auto; }
 }
 </style>
