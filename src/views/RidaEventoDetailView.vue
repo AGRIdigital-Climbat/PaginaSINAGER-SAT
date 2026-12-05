@@ -157,15 +157,21 @@
         <div class="ahx-hero-top">
           <div>
             <p class="ahx-kicker">Expediente de ayuda humanitaria</p>
-            <h1 class="ahx-title">Solicitud #{{ idSolicitudAyuda || '—' }} <span v-if="codigoRida" class="ahx-title-rida">· RIDA {{ codigoRida }}</span></h1>
+            <h1 class="ahx-title">
+              <span class="ahx-title-main">Solicitud #{{ idSolicitudAyuda || '—' }}</span>
+              <span v-if="codigoRida" class="ahx-title-rida">RIDA {{ codigoRida }}</span>
+            </h1>
             <p class="ahx-sub">
-              <span>{{ expedienteAyuda?.nombreMunicipio || evento?.nombreMunicipio || 'Municipio' }}</span>
-              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre"> · {{ expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre }}</span>
-              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre"> · {{ expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre }}</span>
+              <span class="ahx-sub-place">{{ expedienteAyuda?.nombreMunicipio || evento?.nombreMunicipio || 'Municipio' }}</span>
+              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre" class="ahx-sub-sep">·</span>
+              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre">{{ expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre }}</span>
+              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre" class="ahx-sub-sep">·</span>
+              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre" class="ahx-sub-event">{{ expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre }}</span>
             </p>
           </div>
           <div class="ahx-hero-actions">
             <span class="ahx-estado" :class="'is-' + estadoAyudaTono">{{ estadoAyudaNombre }}</span>
+            <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
             <button type="button" class="btn btn-ghost btn-sm" @click="cargarExpedienteAyuda(); cargarEtapaSolicitudAyuda(); timelineKey++">Actualizar</button>
           </div>
         </div>
@@ -182,11 +188,7 @@
             <div v-if="expedienteAyuda && !(expedienteAyuda.motorIniciado ?? expedienteAyuda.motor_iniciado ?? expedienteAyuda.tieneMotor ?? expedienteAyuda.tiene_motor)" class="ahx-note ahx-note-warn" style="margin-bottom:.75rem;">
               <strong>El motor de aprobación aún no está iniciado.</strong> Inicia la aprobación aquí para habilitar el flujo.
             </div>
-            <AprobacionAyudaTimeline :key="`timeline-${timelineKey}`" :id-solicitud="idSolicitudAyuda" :acciones-externas="nivelesExternosAyuda" />
-          </div>
-          <div class="ahx-cta-actions">
-            <button type="button" class="btn btn-secondary btn-sm" @click="generarPdfEstimado" :disabled="pdfCargando || motorCargando">{{ pdfCargando ? 'Generando…' : 'PDF estimado' }}</button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="abrirMotorCalculo" :disabled="motorCargando || pdfCargando">{{ motorCargando ? 'Calculando…' : 'Consolidado' }}</button>
+            <AprobacionAyudaTimeline :key="`timeline-${timelineKey}`" :id-solicitud="idSolicitudAyuda" :acciones-externas="nivelesExternosAyuda" @actualizado="actualizarDesdeMotor" />
           </div>
         </div>
       </section>
@@ -286,9 +288,10 @@
                     type="button"
                     class="ahx-step"
                     :class="['is-' + estadoPasoAyuda(p.key), { open: pasoAyudaVisible === p.key }]"
+                    :style="{ '--step-accent': colorPasoAyuda(p.key) } as any"
                     @click="seleccionarPasoAyuda(p.key)"
                   >
-                    <span class="ahx-step-num">{{ estadoPasoAyuda(p.key) === 'done' ? '✓' : p.num }}</span>
+                    <span class="ahx-step-num">{{ p.num }}</span>
                     <span class="ahx-step-label">{{ p.label }}</span>
                   </button>
                 </div>
@@ -298,7 +301,7 @@
             <div v-if="!idSolicitudAyuda" class="ahx-note">Cargando solicitud de ayuda humanitaria...</div>
             <div class="ahx-panels" v-if="idSolicitudAyuda">
 
-              <div id="ahx-panel-determinacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'determinacion' }">
+              <div id="ahx-panel-determinacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'determinacion' }" :style="{ '--step-accent': colorPasoAyuda('determinacion') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('determinacion')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 2</span>
@@ -310,22 +313,12 @@
                 <div v-show="pasoAyudaVisible === 'determinacion'" class="ahx-panel-body">
                   <div v-if="estadoPasoAyuda('determinacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
                   <div class="ahx-note">Orden recomendado: 1) calcular necesidades, 2) revisar artículos/cantidades, 3) guardar/aprobar determinación.</div>
-                  <div class="ahx-tools">
-                    <div>
-                      <p class="ahx-tools-title">Herramientas de apoyo</p>
-                      <p class="ahx-tools-sub">Sirven para revisar el cálculo antes de confirmar la determinación.</p>
-                    </div>
-                    <div class="ahx-tools-actions">
-                      <button type="button" class="btn btn-secondary btn-sm" @click="abrirMotorCalculo" :disabled="motorCargando || pdfCargando">{{ motorCargando ? 'Calculando…' : 'Ver consolidado por localidad' }}</button>
-                      <button type="button" class="btn btn-secondary btn-sm" @click="generarPdfEstimado" :disabled="pdfCargando || motorCargando">{{ pdfCargando ? 'Generando…' : 'Descargar PDF estimado' }}</button>
-                    </div>
-                  </div>
                   <DeterminacionNecesidades :key="`necesidades-${timelineKey}`" :id-solicitud="idSolicitudAyuda" />
                   <DeterminacionArticulos :key="`determinacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
 
-              <div id="ahx-panel-autorizacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'autorizacion' }">
+              <div id="ahx-panel-autorizacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'autorizacion' }" :style="{ '--step-accent': colorPasoAyuda('autorizacion') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('autorizacion')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 3</span>
@@ -340,7 +333,7 @@
                 </div>
               </div>
 
-              <div id="ahx-panel-almacen" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'almacen' }">
+              <div id="ahx-panel-almacen" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'almacen' }" :style="{ '--step-accent': colorPasoAyuda('almacen') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('almacen')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 4</span>
@@ -355,7 +348,7 @@
                 </div>
               </div>
 
-              <div id="ahx-panel-entrega" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'entrega' }">
+              <div id="ahx-panel-entrega" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'entrega' }" :style="{ '--step-accent': colorPasoAyuda('entrega') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('entrega')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 5</span>
@@ -370,7 +363,7 @@
                 </div>
               </div>
 
-              <div id="ahx-panel-cierre" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'cierre' }">
+              <div id="ahx-panel-cierre" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'cierre' }" :style="{ '--step-accent': colorPasoAyuda('cierre') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('cierre')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 6</span>
@@ -388,56 +381,111 @@
           </section>
         </div>
 
-        <aside class="ahx-side">
+            
+      </div>
 
-          <section class="ahx-card">
+      <div class="ahx-manual-full" id="ahx-manual">
+        <section class="ahx-manual-section">
+          <section class="ahx-card ahx-guide">
             <div class="ahx-card-head">
               <div>
-                <h2 class="ahx-card-title">Guía rápida</h2>
-                <p class="ahx-card-sub">Qué hacer en este expediente, paso a paso.</p>
+                <h2 class="ahx-card-title">Manual del expediente</h2>
+                <p class="ahx-card-sub">Guía paso a paso para gestionar la ayuda humanitaria. Personalizada según tu rol ({{ rolActualNombre }}).</p>
               </div>
             </div>
 
-            <div class="ahx-guide-intro">
-              <strong>Idea clave:</strong> sigue el orden del flujo. Cada paso habilita al siguiente. Si algo está mal, devuelve con observación (no cierres el caso).
+            <div class="ahx-manual-wrap">
+              <div class="ahx-manual-toolbar">
+                <span class="ahx-manual-page">Página {{ manualPage }} / {{ manualTotal }}</span>
+                <div class="ahx-manual-nav">
+                  <button type="button" class="btn btn-ghost btn-sm" @click="speakManualPage(manualPage, $event)">{{ speakingPage === manualPage ? 'Pausar audio' : 'Escuchar' }}</button>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="manualPrev" :disabled="!manualCanPrev">Anterior</button>
+                  <button type="button" class="btn btn-secondary btn-sm" @click="manualNext" :disabled="!manualCanNext">Siguiente</button>
+                </div>
+              </div>
+
+              <div class="ahx-manual-book-shell">
+                <button type="button" class="ahx-book-side-btn is-prev" @click="manualPrev" :disabled="!manualCanPrev" aria-label="Página anterior">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <button type="button" class="ahx-book-side-btn is-next" @click="manualNext" :disabled="!manualCanNext" aria-label="Página siguiente">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+                </button>
+                <div ref="manualBookEl" class="ahx-manual-book" :class="{ 'is-cover-open': manualPage <= 1 }" :style="{ height: manualHeight + 'px' }">
+                  <article v-for="(page, idx) in effectiveManualPages" :key="idx" class="ahx-book-page" :class="{ 'is-cover-page': idx === 0, 'is-step-start': !!page.isStepStart, 'is-step-page': !!page.stepKey }" :data-density="idx === 0 ? 'hard' : 'soft'" :style="page.accent ? { '--step-accent': page.accent } as any : undefined">
+                    <div class="ahx-book-page-inner" :class="{ 'is-cover-inner': idx === 0 }">
+                      <template v-if="idx === 0">
+                        <div class="ahx-cover">
+                          <p class="ahx-cover-kicker">SINAGER-SAT</p>
+                          <img class="ahx-cover-logo" src="/images/LOGO_VIDECI_2026_BLANCO.png" alt="VIDECI" />
+                          <div class="ahx-cover-badge">RIDA</div>
+                          <p class="ahx-cover-system">Ayuda Humanitaria</p>
+                          <h3 class="ahx-cover-title">Manual del<br>expediente</h3>
+                          <div class="ahx-cover-line"></div>
+                          <p class="ahx-cover-sub">Guía operativa del flujo de gestión</p>
+                          <div class="ahx-cover-meta">
+                            <p class="ahx-cover-meta-label">Perfil</p>
+                            <p class="ahx-cover-role">{{ rolActualNombre }}</p>
+                          </div>
+                          <p class="ahx-cover-hint">Abre la siguiente página para comenzar</p>
+                        </div>
+                      </template>
+                      <template v-else-if="page.blank">
+                        <div class="ahx-book-blank">
+                          <p class="ahx-book-blank-kicker">SINAGER-SAT</p>
+                          <p class="ahx-book-blank-title">Manual del expediente</p>
+                          <p class="ahx-book-blank-sub">Ayuda humanitaria · RIDA</p>
+                          <p class="ahx-book-blank-note">Este manual acompaña el expediente y explica el flujo paso a paso.</p>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div v-if="page.stepKey" class="ahx-book-stepbar" :style="{ background: page.accent || '#6B7280' }"></div>
+                        <div v-if="page.isStepStart" class="ahx-book-step-badge" :style="{ color: page.accent || '#374151', borderColor: page.accent || '#D1D5DB', background: '#fff' }">
+                          <span class="ahx-book-step-dot" :style="{ background: page.accent || '#6B7280' }"></span>
+                          Nuevo paso
+                        </div>
+                        <div v-else-if="page.stepKey" class="ahx-book-step-badge" :style="{ color: page.accent || '#374151', borderColor: page.accent || '#D1D5DB', background: '#fff' }">
+                          <span class="ahx-book-step-dot" :style="{ background: page.accent || '#6B7280' }"></span>
+                          Continuación
+                        </div>
+                        <p v-if="page.kicker" class="ahx-book-kicker">{{ page.kicker }}</p>
+                        <h3 v-if="page.title" class="ahx-book-title" :style="page.accent ? { color: page.accent } : undefined">{{ page.title }}</h3>
+                        <p v-if="page.lead" class="ahx-book-lead" :class="{ 'is-cont': !page.isStepStart && !!page.stepKey }">{{ page.lead }}</p>
+                        <p v-if="page.when" class="ahx-book-when"><strong>Cuándo inicia:</strong> {{ page.when.replace('Cuándo inicia: ', '') }}</p>
+
+                        <template v-for="(block, bIdx) in page.blocks" :key="bIdx">
+                          <div v-if="block.kind === 'rule'" class="ahx-book-rule">
+                            <p class="ahx-book-rule-title">{{ block.title }}</p>
+                            <p>{{ block.text }}</p>
+                          </div>
+                          <div v-else-if="block.kind === 'example'" class="ahx-book-block ahx-book-example">
+                            <p class="ahx-book-block-title">{{ block.title }}</p>
+                            <p>{{ block.text }}</p>
+                          </div>
+                          <div v-else-if="block.kind === 'role'" class="ahx-book-block ahx-book-role">
+                            <p class="ahx-book-block-title">{{ block.title }}</p>
+                            <p>{{ block.text }}</p>
+                          </div>
+                          <div v-else class="ahx-book-block">
+                            <p class="ahx-book-block-title">{{ block.title }}</p>
+                            <ul v-if="block.items && block.items.length">
+                              <li v-for="(it, i) in block.items" :key="i">{{ it }}</li>
+                            </ul>
+                            <p v-else>{{ block.text }}</p>
+                          </div>
+                        </template>
+
+                        <p v-if="page.hint" class="ahx-book-hint">{{ page.hint }}</p>
+                        <p v-if="page.end" class="ahx-book-end">Fin del manual</p>
+                      </template>
+                    </div>
+                    <span v-if="idx > 1 && !page.blank" class="ahx-book-num">{{ idx - 1 }}</span>
+                  </article>
+                </div>
+              </div>
             </div>
-
-            <ol class="ahx-guide ahx-guide-steps">
-              <li>
-                <div class="ahx-guide-step-title">1. Evaluación (aprobación inicial)</div>
-                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> revisa la solicitud y aprueba el nivel en el flujo superior.</div>
-                <div class="ahx-guide-step-text"><strong>Resultado:</strong> la solicitud queda validada para calcular la ayuda.</div>
-                <div class="ahx-guide-example">Ejemplo: la solicitud llega “En aprobación” → inicias/apruebas evaluación → pasa a Determinación.</div>
-              </li>
-              <li>
-                <div class="ahx-guide-step-title">2. Determinación (necesidades y artículos)</div>
-                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> calcula necesidades, revisa cantidades y confirma los artículos.</div>
-                <div class="ahx-guide-step-text"><strong>Resultado:</strong> queda definido qué se entregará (kit/artículos).</div>
-                <div class="ahx-guide-example">Ejemplo: 10 familias afectadas → el motor sugiere alimentos/colchones → ajustas cantidades y guardas.</div>
-              </li>
-              <li>
-                <div class="ahx-guide-step-title">3. Autorización</div>
-                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> un responsable revisa y autoriza o devuelve con observación.</div>
-                <div class="ahx-guide-step-text"><strong>Resultado:</strong> autorizado para preparar despacho, o devuelto para corrección.</div>
-                <div class="ahx-guide-example">Ejemplo: falta justificar una cantidad → “Devolver con observación” → se corrige en Determinación.</div>
-              </li>
-              <li>
-                <div class="ahx-guide-step-title">4. Preparación y despacho</div>
-                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> genera la orden, prepara en almacén y ejecuta el despacho.</div>
-                <div class="ahx-guide-step-text"><strong>Resultado:</strong> la ayuda sale del almacén con registro.</div>
-                <div class="ahx-guide-example">Ejemplo: se genera orden de despacho → almacén prepara items → se marca como despachado.</div>
-              </li>
-              <li>
-                <div class="ahx-guide-step-title">5. Entrega y 6. Cierre</div>
-                <div class="ahx-guide-step-text"><strong>Qué hacer:</strong> registra la entrega/recepción y luego cierra el expediente.</div>
-                <div class="ahx-guide-step-text"><strong>Resultado:</strong> caso finalizado con evidencia y trazabilidad.</div>
-                <div class="ahx-guide-example">Ejemplo: beneficiario recibe la ayuda → se registra acta/evidencia → “Cerrar expediente”.</div>
-              </li>
-            </ol>
           </section>
-        </aside>
-
-            
+        </section>
       </div>
 
       <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
@@ -1004,7 +1052,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
+import { PageFlip } from 'page-flip'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
@@ -1028,8 +1077,10 @@ import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
 import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
 import EntregaAyuda from '../components/ayuda/EntregaAyuda.vue'
 import CierreAyuda from '../components/ayuda/CierreAyuda.vue'
-import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
+import { ayudaHumanitariaService, NIVELES_AYUDA } from '../api/ayudaHumanitaria'
+import { colorPasoAyuda } from '../utils/ayudaHumanitaria'
 import type {
+  AprobacionAyuda,
   CalculoArticulo,
   CalculoLocalidad,
   CalculoPreview,
@@ -1067,6 +1118,8 @@ const idSolicitudAyuda = ref<number | null>(null)
 const etapaSolicitudAyuda = ref<string | null>(null)
 
 const expedienteAyuda = ref<any | null>(null)
+/** Máquina real del motor (7 niveles): define el paso activo automático. */
+const aprobacionAyuda = ref<AprobacionAyuda | null>(null)
 const pasoAyudaAbierto = ref<string>('')
 const pasosAyuda = [
   { key: 'evaluacion',    num: '1', label: 'Evaluación', desc: 'Inicia y aprueba la evaluación de la solicitud.' },
@@ -1094,7 +1147,29 @@ const estadoAyudaTono = computed(() => {
   if (c.includes('AUTORIZ') || c.includes('APROB')) return 'success'
   return 'warning'
 })
+/** Nivel real en turno según la máquina del motor (7 niveles), no por etapa. */
+const nivelActivoMotor = computed<NivelAprobacionAyuda | null>(() => {
+  const a = aprobacionAyuda.value
+  if (!a) return null
+  const orden: NivelAprobacionAyuda[] = a.cadena?.length ? a.cadena : NIVELES_AYUDA
+  const estadoNivel = (k: NivelAprobacionAyuda) => a.niveles?.[k]?.estado ?? 'pendiente'
+  const etapa = String(a.etapa ?? '').toUpperCase()
+  const iniciado = !!a.estadoGlobal
+    || orden.some(k => estadoNivel(k) !== 'pendiente')
+    || ['EN_APROBACION', 'APROBADA', 'AUTORIZADA', 'PREPARADA', 'DESPACHADA', 'ENTREGADA', 'CERRADA'].includes(etapa)
+  if (!iniciado) return 'evaluacion'
+  const observado = orden.find(k => estadoNivel(k) === 'observado')
+  if (observado) return observado
+  return orden.find(k => estadoNivel(k) !== 'aprobado') ?? orden[orden.length - 1] ?? null
+})
+
 const pasoAyudaActual = computed(() => {
+  const nivel = nivelActivoMotor.value
+  if (nivel) {
+    // El UI agrupa almacén + despacho en un solo paso operativo.
+    return nivel === 'despacho' ? 'almacen' : nivel
+  }
+  // Respaldo por etapa mientras aún no se cargó la máquina del motor.
   const c = estadoAyudaCodigo.value
   const ex: any = expedienteAyuda.value || {}
   const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
@@ -1131,6 +1206,7 @@ function seleccionarPasoAyuda(key: string) {
     const el = document.getElementById(targetId)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
+  irAManualPaso(key)
 }
 const ctaAyuda = computed(() => {
   const c = estadoAyudaCodigo.value
@@ -1156,9 +1232,22 @@ function fmtFechaCorta(v: any): string {
 }
 
 async function cargarExpedienteAyuda() {
-  if (!idSolicitudAyuda.value) { expedienteAyuda.value = null; return }
-  try { expedienteAyuda.value = await ayudaHumanitariaService.obtener(idSolicitudAyuda.value) }
-  catch { /* no bloquea la vista */ }
+  if (!idSolicitudAyuda.value) { expedienteAyuda.value = null; aprobacionAyuda.value = null; return }
+  const idSol = idSolicitudAyuda.value
+  const [exp, aprob] = await Promise.allSettled([
+    ayudaHumanitariaService.obtener(idSol),
+    ayudaHumanitariaService.obtenerAprobacion(idSol)
+  ])
+  if (exp.status === 'fulfilled') expedienteAyuda.value = exp.value
+  if (aprob.status === 'fulfilled') aprobacionAyuda.value = aprob.value
+}
+
+/** El motor avanzó (inicio o aprobación de un nivel): refresca estado y hace
+ *  que el manual se mueva solo a la primera hoja del nuevo paso activo. */
+async function actualizarDesdeMotor() {
+  await cargarExpedienteAyuda()
+  await cargarEtapaSolicitudAyuda()
+  timelineKey.value++
 }
 
 /** Expediente existente que todavía no salió de borrador (o con etapa desconocida):
@@ -1396,8 +1485,8 @@ const repoUpload = ref({ file: null as File | null, idTipo: '' as string | numbe
 const docs = ref<DocSlot[]>([
   nuevoSlot('edan-firmado', 'Formulario EDAN firmado', 6),
   nuevoSlot('formulario-rida', 'Formulario RIDA', 74),
-  nuevoSlot('informe-tecnico', 'Informe tecnico del municipio', 2),
-  nuevoSlot('informe-financiero', 'Informe tecnico financiero del municipio', 3),
+  nuevoSlot('informe-tecnico', 'Informe técnico del municipio', 2),
+  nuevoSlot('informe-financiero', 'Informe técnico financiero del municipio', 3),
   nuevoSlot('declaratoria', 'Declaratoria de desastre', 18)
 ])
 /** Modal de carga de un documento: apunta al slot que se está llenando. */
@@ -1500,8 +1589,8 @@ async function abrirSubirDocumento() {
     docs.value = [
       nuevoSlot('edan-firmado', 'Formulario EDAN firmado', 6),
       nuevoSlot('formulario-rida', 'Formulario RIDA', 74),
-      nuevoSlot('informe-tecnico', 'Informe tecnico del municipio', 2),
-      nuevoSlot('informe-financiero', 'Informe tecnico financiero del municipio', 3),
+      nuevoSlot('informe-tecnico', 'Informe técnico del municipio', 2),
+      nuevoSlot('informe-financiero', 'Informe técnico financiero del municipio', 3),
       nuevoSlot('declaratoria', 'Declaratoria de desastre', 18)
     ]
   }
@@ -2583,7 +2672,627 @@ watch(
   { immediate: true }
 )
 
+type ManualPage = {
+  kicker: string
+  title: string
+  lead?: string
+  when?: string
+  blocks: Array<{ title: string; items?: string[]; text?: string; kind?: 'rule' | 'example' | 'role' }>
+  hint?: string
+  end?: boolean
+  accent?: string
+  stepKey?: string
+  isStepStart?: boolean
+  blank?: boolean
+}
+
+const manualBookEl = ref<HTMLElement | null>(null)
+let pageFlip: any = null
+const manualPage = ref(1)
+const manualHeight = ref(700)
+
+function measureManualHeight(): number {
+  // Altura fija (cabe en pantalla) para forzar reparto del contenido en páginas.
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+  const h = Math.max(520, Math.min(760, Math.floor(vh * 0.74)))
+  manualHeight.value = h
+  return h
+}
+
+const rolActualId = computed(() => {
+  const v = (auth as any).idRol ?? (auth as any).id_rol ?? (auth as any).user?.idRol ?? (auth as any).user?.id_rol ?? null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+})
+const rolActualNombre = computed(() => {
+  const fromAuth = String((auth as any).rol ?? (auth as any).user?.rol ?? '').trim()
+  if (fromAuth) return fromAuth
+  const id = rolActualId.value
+  const map: Record<number, string> = { 1:'Superadmin',2:'Admin',3:'VIDECI Regional',4:'UGR Sectores',5:'DGR Gobernacion',6:'UGR Municipio',7:'Responsable Local',8:'Alcalde',9:'VIDECI Departamental',14:'Encargado de Almacén',18:'Sistemas' }
+  return id != null ? (map[id] || `Rol ${id}`) : 'Usuario'
+})
+
+type PerfilManual = 'ugr' | 'videci3' | 'videci9' | 'almacen' | 'general'
+const perfilManual = computed<PerfilManual>(() => {
+  const id = rolActualId.value
+  if (id === 6) return 'ugr'
+  if (id === 3) return 'videci3'
+  if (id === 9) return 'videci9'
+  if (id === 14) return 'almacen'
+  return 'general'
+})
+
+  // Fuente: ManualAyudaHumanitaria.md (motor BD workflow_nivel AYUDA_HUMANITARIA)
+  const rolAprueba: Record<string, string> = {
+    evaluacion: 'VIDECI Regional (3) o VIDECI Departamental (9)',
+    determinacion: 'VIDECI Regional (3) o VIDECI Departamental (9)',
+    autorizacion: 'VIDECI Regional (3) o VIDECI Departamental (9)',
+    despacho: 'Encargado de Almacén (14) y VIDECI Departamental (9) (preparación de orden: 14,3,9)',
+    entrega: 'UGR Municipio (6), VIDECI Departamental (9) o VIDECI Regional (3)',
+    cierre: 'VIDECI Regional (3) o VIDECI Departamental (9)',
+  }
+
+  function rolApruebaPaso(key: string): string {
+    return rolAprueba[key] || 'Rol responsable'
+  }
+
+  function esMiPaso(key: string): boolean {
+    const p = perfilManual.value
+    if (p === 'ugr') return ['entrega'].includes(key) // UGR confirma recepción/acta (nivel 6). Pre-motor: registra/envía solicitud.
+    if (p === 'videci3') return ['evaluacion', 'determinacion', 'autorizacion', 'despacho', 'entrega', 'cierre'].includes(key)
+    if (p === 'videci9') return ['evaluacion', 'determinacion', 'autorizacion', 'despacho', 'entrega', 'cierre'].includes(key)
+    if (p === 'almacen') return ['despacho'].includes(key) // almacén (nivel 4) + despacho (nivel 5) en BD
+    return true
+  }
+
+/** El flujo del motor usa `almacen`; el manual usa `despacho` para el mismo paso. */
+function manualKeyForStep(stepKey: string): string {
+  return stepKey === 'almacen' ? 'despacho' : stepKey
+}
+function uiKeyForManualStep(stepKey: string): string {
+  return stepKey === 'despacho' ? 'almacen' : stepKey
+}
+
+function manualPageForStep(stepKey: string): number {
+  const manualKey = manualKeyForStep(stepKey)
+  const pages = effectiveManualPages.value
+  // Siempre la PRIMERA hoja del paso (isStepStart), nunca una continuación.
+  const firstStepPage = pages.findIndex(p => p.stepKey === manualKey && p.isStepStart)
+  return firstStepPage >= 0 ? (firstStepPage + 1) : 3
+}
+
+function stepForManualPage(pageNumber: number): string | null {
+  const p = effectiveManualPages.value[pageNumber - 1]
+  return p?.stepKey ? uiKeyForManualStep(p.stepKey) : null
+}
+
+/** Paso visible en la doble hoja: si la hoja derecha inicia un paso nuevo,
+ *  ese es el paso que se muestra (aunque la izquierda sea una continuación). */
+function stepForSpread(leftPageNumber: number): string | null {
+  const pages = effectiveManualPages.value
+  const right = pages[leftPageNumber]
+  if (right?.isStepStart && right.stepKey) return uiKeyForManualStep(right.stepKey)
+  return stepForManualPage(leftPageNumber)
+}
+
+function irAManualPaso(stepKey: string) {
+  const page = manualPageForStep(stepKey)
+  try { pageFlip?.flip?.(page - 1) } catch { /* noop */ }
+}
+
+const manualPages = computed<ManualPage[]>(() => {
+  const perfil = perfilManual.value
+  const nombre = rolActualNombre.value
+
+  const portada: ManualPage = {
+    kicker: 'SINAGER-SAT · RIDA',
+    title: 'Manual del expediente',
+    lead: `Ayuda humanitaria — Guía para ${nombre}`,
+    blocks: [
+      { title: 'Tipo de documento', kind: 'rule', text: 'Manual operativo por rol. Explica el flujo del expediente y las acciones que corresponden a cada responsable.' },
+    ],
+    hint: 'Abre el manual para ver el resumen y los pasos.'
+  }
+
+  const resumen: ManualPage = {
+    kicker: 'Manual del expediente',
+    title: `Guía para ${nombre}`,
+    lead: 'Este cuaderno explica el flujo real de ayuda humanitaria (motor BD) y marca qué te corresponde según tu rol.',
+    blocks: [
+      { title: 'Regla general', kind: 'rule', text: 'El proceso es secuencial: un paso habilita al siguiente. Si falta información, devuelve con observación clara (motivo ≥ 10 caracteres). No cierres el caso.' },
+      { title: 'Prerrequisito real (antes de iniciar motor)', kind: 'rule', text: 'La solicitud debe estar en etapa ENVIADA y el checklist de instancia 1 debe estar completo (documentos válidos). Luego se inicia el motor (POST /iniciar). No existe un paso aparte de "validar solicitud" (v2.60.0).' },
+      {
+        title: 'Qué te corresponde',
+        items: perfil === 'ugr'
+          ? ['Registras el evento, empadronamiento y la solicitud con documentos (checklist instancia 1) y la dejas en ENVIADA.', 'Iniciado el motor, das seguimiento y atiendes observaciones/devoluciones corrigiendo datos o documentos.', 'Participas en Entrega/acta de recepción (nivel 6): confirmas recepción territorial y evidencia/acta cuando corresponda.']
+          : perfil === 'videci3'
+          ? ['Participas en la revisión técnica y en el inicio/aprobación según corresponda (motor BD).', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Entrega y Cierre (según cadena BD).', 'Verifica gates (checklist, cálculo operativo, orden, despacho, acta) antes de aprobar.']
+          : perfil === 'videci9'
+          ? ['Participas en revisión técnica/territorial y aprobaciones según cadena BD.', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Despacho, Entrega y Cierre (según cadena BD).', 'En niveles departamentales aplica alcance por departamento.']
+          : perfil === 'almacen'
+          ? ['Te corresponde: Almacén/preparación de orden (nivel 4) y Despacho (nivel 5) según cadena BD.', 'Debes cumplir gates: orden de despacho/PECOSA y despacho registrado con salida SALIDA en almacén.', 'Actúa cuando la solicitud ya esté autorizada; la entrega/cierre corresponden a otros roles.']
+          : ['Este manual muestra el flujo real con el rol responsable de cada paso.', 'Los roles pueden variar según la configuración del motor (workflow) en BD.', 'Si tu rol no aparece como responsable en un paso, tu acción es dar seguimiento.']
+      },
+      {
+        title: 'Quién aprueba cada paso (BD)',
+        items: [
+          '1. Evaluación: VIDECI Regional (3) o VIDECI Departamental (9). Gate: checklist instancia 1.',
+          '2. Determinación: VIDECI Regional (3) o VIDECI Departamental (9). Gate: cálculo operativo persistido.',
+          '3. Autorización: VIDECI Regional (3) o VIDECI Departamental (9).',
+          '4. Almacén/preparación de orden: Encargado de Almacén (14), VIDECI Regional (3) o VIDECI Departamental (9). Gate: orden de despacho.',
+          '5. Despacho: Encargado de Almacén (14) o VIDECI Departamental (9). Gate: despacho registrado + salida almacén.',
+          '6. Entrega/acta de recepción: UGR Municipio (6), VIDECI Regional (3) o VIDECI Departamental (9). Gate: acta recepción.',
+          '7. Cierre: VIDECI Regional (3) o VIDECI Departamental (9).',
+        ]
+      }
+    ],
+    hint: 'Pasa la página para ver el detalle de cada paso.'
+  }
+  const pasos: Array<{ key: string; step: string; title: string; when: string; hacer: string[]; resultado: string; ejemplo: string; prereq?: string }> = [
+    {
+      key: 'evaluacion', step: 'Paso 1 de 6', title: 'Evaluación',
+      when: 'Cuándo inicia: la solicitud está ENVIADA y lista para iniciar el motor de aprobación.',
+      prereq: 'Prerrequisito real (BD): solicitud en etapa ENVIADA + checklist de instancia 1 completo (documentos válidos). Luego se inicia el motor (POST /iniciar). No existe un paso aparte de "validar solicitud".',
+      hacer: [
+        'Verifica que el expediente y los documentos de instancia 1 estén completos (gate checklist_instancia_1).',
+        'Inicia el motor de aprobación si aparece como no iniciado.',
+        'Registra la evaluación técnica y aprueba el nivel cuando la información está completa.',
+        'Si falta información, devuelve con observación clara (motivo ≥ 10 caracteres).',
+      ],
+      resultado: 'Evaluación aprobada; el expediente continúa en aprobación (se habilita Determinación).',
+      ejemplo: 'Solicitud ENVIADA con checklist completo: se inicia motor, se registra evaluación y se aprueba el nivel.'
+    },
+    {
+      key: 'determinacion', step: 'Paso 2 de 6', title: 'Determinación de necesidades y artículos',
+      when: 'Cuándo inicia: la Evaluación fue aprobada.',
+      prereq: 'Gate: cálculo operativo persistido (calculo_operativo).',
+      hacer: [
+        'Ejecuta el cálculo de necesidades (motor kits/reglas).',
+        'Revisa el cálculo y el consolidado de artículos/cantidades.',
+        'Comprueba artículos y cantidades; ajusta solo con justificación si corresponde.',
+        'Confirma/guarda la determinación operativa y aprueba el nivel.',
+      ],
+      resultado: 'Necesidades/artículos determinados y persistidos; se habilita Autorización.',
+      ejemplo: '10 familias afectadas: se ejecuta el cálculo, se revisa el consolidado y se guarda la determinación operativa.'
+    },
+    {
+      key: 'autorizacion', step: 'Paso 3 de 6', title: 'Autorización',
+      when: 'Cuándo inicia: la Determinación está completa (cálculo operativo guardado).',
+      hacer: [
+        'Revisa determinación, sustento y coherencia del expediente.',
+        'Si todo es correcto, autoriza.',
+        'Si hay observaciones, devuelve indicando claramente qué corregir (motivo ≥ 10 caracteres).',
+      ],
+      resultado: 'Autorizada: la solicitud pasa a APROBADA y habilita preparación de orden/almacén. Devuelta: regresa para corrección.',
+      ejemplo: 'Se detecta cantidad inconsistente: se devuelve con observación "Ajustar cantidad de frazadas según informe técnico".'
+    },
+    {
+      key: 'despacho', step: 'Paso 4 de 6', title: 'Preparación y despacho en almacén',
+      when: 'Cuándo inicia: la solicitud fue autorizada (APROBADA/AUTORIZADA según nivel).',
+      prereq: 'Gates: orden_despacho (existe PECOSA/entrega AH) y despacho_registrado (salida SALIDA en almacén con referencia PECOSA). Alcance departamental.',
+      hacer: [
+        'Genera/prepara la orden de despacho (PECOSA/entrega AH).',
+        'Verifica disponibilidad, prepara físicamente los artículos y registra salida/despacho.',
+        'Confirma descuento de stock (movimiento SALIDA) y registra transporte/placa si corresponde.',
+        'Aprueba el/los niveles de almacén y despacho según corresponda.',
+      ],
+      resultado: 'La ayuda sale de almacén y queda registrada (DESPACHADA) para entrega.',
+      ejemplo: 'Almacén genera PECOSA, prepara 10 kits, registra salida/despacho y queda listo para entrega en territorio.'
+    },
+    {
+      key: 'entrega', step: 'Paso 5 de 6', title: 'Entrega / acta de recepción',
+      when: 'Cuándo inicia: el despacho ya fue realizado (DESPACHADA).',
+      prereq: 'Gate: acta_recepcion (acta de entrega/recepción registrada). Alcance departamental.',
+      hacer: [
+        'Coordina y confirma la entrega al beneficiario/municipio (UGR/territorio).',
+        'Registra la recepción y el acta (firmas, documento, observaciones).',
+        'Adjunta evidencia (acta, foto u otro respaldo).',
+      ],
+      resultado: 'Entrega confirmada con acta/evidencia; la solicitud pasa a ENTREGADA.',
+      ejemplo: 'El municipio recibe los kits, se firma el acta y se registra la evidencia en el expediente.'
+    },
+    {
+      key: 'cierre', step: 'Paso 6 de 6', title: 'Cierre',
+      when: 'Cuándo inicia: la entrega fue confirmada (ENTREGADA).',
+      hacer: [
+        'Verifica cadena completa: evaluación, determinación/cálculo, autorización, orden/despacho, entrega/acta.',
+        'Revisa que exista evidencia/respaldo suficiente.',
+        'Cierra el expediente.',
+      ],
+      resultado: 'Expediente finalizado (CERRADA) con trazabilidad completa.',
+      ejemplo: 'Todo el flujo está aprobado y la entrega tiene acta; se cierra el expediente y queda concluido.'
+    },
+  ]
+
+  const detalle: ManualPage[] = []
+
+  const blockWeight = (b: ManualPage['blocks'][number]) => {
+    const itemsLen = (b.items || []).reduce((n, it) => n + Math.ceil(String(it).length / 42), 0)
+    const textLen = Math.ceil(String(b.text || '').length / 46)
+    const base = b.kind === 'rule' ? 2 : 2
+    return base + itemsLen + textLen + (b.items?.length ? Math.ceil(b.items.length * 0.8) : 0)
+  }
+
+  for (const p of pasos) {
+    const mio = esMiPaso(p.key)
+    const responsable = rolApruebaPaso(p.key)
+    const accent = colorPasoAyuda(p.key)
+
+    const blocks: ManualPage['blocks'] = [
+      { title: 'Rol que aprueba este paso', kind: 'role', text: responsable + (mio ? ' (te corresponde).' : ' (no te corresponde).') },
+    ]
+    if (p.prereq) blocks.push({ title: 'Prerrequisito', kind: 'rule', text: p.prereq })
+    if (mio) {
+      blocks.push({ title: 'Qué debes hacer', items: p.hacer })
+      blocks.push({ title: 'Resultado esperado', text: p.resultado })
+      blocks.push({ title: 'Ejemplo', kind: 'example', text: p.ejemplo })
+    } else {
+      blocks.push({ title: 'Qué hace el rol responsable', items: p.hacer })
+      blocks.push({ title: 'Tu acción', text: `Este paso lo realiza ${responsable}. Tu rol (${nombre}) debe dar seguimiento y esperar a que se complete para continuar con los pasos que te correspondan.` })
+      blocks.push({ title: 'Resultado esperado', text: p.resultado })
+    }
+
+      // Fuente por sección; luego se pagina inteligentemente según alto real disponible
+    detalle.push({
+      kicker: 'Manual del expediente',
+      title: p.title,
+      lead: p.step,
+      when: p.when,
+      blocks,
+      accent,
+      stepKey: p.key,
+      isStepStart: true,
+      end: p.key === 'cierre',
+    })
+  }
+
+  const vacia: ManualPage = {
+    kicker: '',
+    title: '',
+    lead: '',
+    blocks: [],
+    hint: '',
+    end: false,
+    blank: true,
+  }
+
+  // portada + hoja vacía detrás de tapa + contenido (resumen inicia como página 1)
+  const pages = [portada, { ...vacia }, resumen, ...detalle]
+  // Hoja vacía al final para cerrar el libro en dos lados (número par de páginas)
+  if (pages.length % 2 !== 0) pages.push({ ...vacia })
+  return pages
+})
+
+const manualRenderPages = ref<ManualPage[]>([])
+const effectiveManualPages = computed(() => manualRenderPages.value.length ? manualRenderPages.value : manualPages.value)
+const manualTotal = computed(() => effectiveManualPages.value.length)
+const manualContentTotal = computed(() => effectiveManualPages.value.filter((p, i) => i > 1 && !p.blank).length)
+const manualContentPage = computed(() => {
+  const n = effectiveManualPages.value.slice(0, manualPage.value).filter((p, i) => i > 1 && !p.blank).length
+  return Math.max(1, n)
+})
+const manualCanPrev = computed(() => manualPage.value > 1)
+const manualCanNext = computed(() => manualPage.value < manualTotal.value)
+
+let manualResizeObserver: ResizeObserver | null = null
+let manualResizeTimer: any = null
+let lastManualW = 0
+let lastManualH = 0
+let manualResizing = false
+/** Último paso del motor al que se llevó el manual automáticamente. */
+let manualAutoStep = ''
+
+/** Lleva el libro a la primera hoja del paso activo del motor de aprobaciones. */
+function irAInicioPasoMotor() {
+  if (!pageFlip) return
+  const activeStep = pasosAyuda[pasoAyudaIndex.value]?.key
+  if (!activeStep) return
+  if (activeStep === manualAutoStep) return
+  manualAutoStep = activeStep
+  pasoAyudaAbierto.value = activeStep
+  const target = manualPageForStep(activeStep)
+  if (target > 1) {
+    try { pageFlip?.flip?.(target - 1) } catch { /* noop */ }
+  }
+}
+
+function destroyManualBook() {
+  stopManualSpeech()
+  try { pageFlip?.destroy?.() } catch { /* noop */ }
+  pageFlip = null
+}
+
+function setupManualResizeObserver() {
+  if (manualResizeObserver) return
+  if (typeof ResizeObserver === 'undefined') return
+  manualResizeObserver = new ResizeObserver(() => {
+    if (!modoAyuda.value || manualResizing) return
+    const container = manualBookEl.value?.parentElement as HTMLElement | null
+    if (!container) return
+    const w = Math.round(container.getBoundingClientRect().width)
+    if (Math.abs(w - lastManualW) < 10) return
+    clearTimeout(manualResizeTimer)
+    manualResizeTimer = setTimeout(() => {
+      void initManualBook()
+    }, 200)
+  })
+  const target = manualBookEl.value?.parentElement || manualBookEl.value
+  if (target) manualResizeObserver.observe(target)
+}
+
+/** Margen seguro inferior para que el contenido nunca quede pegado al borde. */
+const MANUAL_PAGE_SAFE = 20
+
+function bookArticles(el: HTMLElement): HTMLElement[] {
+  return Array.from(el.querySelectorAll<HTMLElement>('.ahx-book-page'))
+}
+
+function applyMeasureBoxes(pages: HTMLElement[], pageW: number, pageH: number) {
+  for (const p of pages) {
+    p.style.width = `${pageW}px`
+    p.style.height = `${pageH}px`
+  }
+}
+
+function clearMeasureBoxes(pages: HTMLElement[]) {
+  for (const p of pages) {
+    p.style.width = ''
+    p.style.height = ''
+  }
+}
+
+/** Índice del bloque que ya no cabe en la hoja, o -1 si todo entra. */
+function overflowBlockIndex(pageEl: HTMLElement): number {
+  const inner = pageEl.querySelector<HTMLElement>('.ahx-book-page-inner')
+  if (!inner) return -1
+  const padB = parseFloat(getComputedStyle(inner).paddingBottom) || 0
+  const limit = inner.getBoundingClientRect().bottom - padB - MANUAL_PAGE_SAFE
+  const blocks = Array.from(inner.querySelectorAll<HTMLElement>(':scope > .ahx-book-rule, :scope > .ahx-book-block'))
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].getBoundingClientRect().bottom > limit) return i
+  }
+  // Pistas/cierre que empujan el contenido fuera de la hoja
+  const children = Array.from(inner.children).filter(el => !el.classList.contains('ahx-book-stepbar'))
+  let lastBottom = 0
+  for (const child of children) lastBottom = Math.max(lastBottom, child.getBoundingClientRect().bottom)
+  if (blocks.length && lastBottom > limit) return blocks.length - 1
+  return -1
+}
+
+function continuationTitle(title: string): string {
+  const base = String(title || '').replace(/\s*\(continuación\)\s*$/i, '')
+  return base ? `${base} (continuación)` : 'Continuación'
+}
+
+function continuationPage(page: ManualPage, blocks: ManualPage['blocks']): ManualPage {
+  return {
+    kicker: page.kicker,
+    title: continuationTitle(page.title),
+    lead: page.lead ? `${String(page.lead).replace(/\s*·?\s*continuación\s*$/i, '')} · continuación` : 'Continuación',
+    blocks,
+    accent: page.accent,
+    stepKey: page.stepKey,
+    isStepStart: false,
+    hint: page.hint,
+    end: page.end,
+  }
+}
+
+/** Parte una hoja por bloques completos (nunca corta un bloque a mitad). */
+function splitManualPage(page: ManualPage, blockIndex: number): [ManualPage, ManualPage] {
+  const first: ManualPage = { ...page, blocks: page.blocks.slice(0, blockIndex), hint: undefined, end: false }
+  const cont = continuationPage(page, page.blocks.slice(blockIndex))
+  return [first, cont]
+}
+
+/** Caso extremo: una lista completa no cabe. Reparte sus ítems sin perder texto. */
+function splitLongItemBlock(page: ManualPage, pageEl: HTMLElement): [ManualPage, ManualPage] | null {
+  const firstBlock = page.blocks[0]
+  if (!firstBlock?.items || firstBlock.items.length < 2) return null
+  const inner = pageEl.querySelector<HTMLElement>('.ahx-book-page-inner')
+  const blockEl = inner?.querySelector<HTMLElement>(':scope > .ahx-book-block, :scope > .ahx-book-rule')
+  const lis = blockEl ? Array.from(blockEl.querySelectorAll<HTMLElement>('li')) : []
+  if (!inner || !lis.length) return null
+  const padB = parseFloat(getComputedStyle(inner).paddingBottom) || 0
+  const limit = inner.getBoundingClientRect().bottom - padB - MANUAL_PAGE_SAFE
+  let take = 0
+  for (const li of lis) {
+    if (take < firstBlock.items.length && li.getBoundingClientRect().bottom <= limit) take++
+    else break
+  }
+  if (take <= 0 || take >= firstBlock.items.length) return null
+  const first: ManualPage = {
+    ...page,
+    blocks: [{ ...firstBlock, items: firstBlock.items.slice(0, take) }, ...page.blocks.slice(1)],
+    hint: undefined,
+    end: false,
+  }
+  const restBlock = { ...firstBlock, title: `${firstBlock.title} (continuación)`, items: firstBlock.items.slice(take) }
+  const cont = continuationPage(page, [restBlock, ...page.blocks.slice(1)])
+  return [first, cont]
+}
+
+/**
+ * Paginación inteligente: mide el alto real de cada hoja y crea continuaciones
+ * automáticas solo cuando el contenido excede la hoja. Cada paso nuevo inicia
+ * siempre en una hoja limpia; los bloques nunca se cortan a mitad.
+ */
+async function paginateManualPages(pageW: number, pageH: number): Promise<HTMLElement[]> {
+  const el = manualBookEl.value
+  if (!el) return []
+  manualRenderPages.value = []
+  await nextTick()
+
+  let pages = manualPages.value
+  for (let pass = 0; pass < 10; pass++) {
+    manualRenderPages.value = pages
+    await nextTick()
+    const nodes = bookArticles(el)
+    applyMeasureBoxes(nodes, pageW, pageH)
+    const updates: Array<{ index: number; pair: [ManualPage, ManualPage] | null }> = []
+    nodes.forEach((node, i) => {
+      const data = pages[i]
+      if (!data || data.blank) return
+      const blockIndex = overflowBlockIndex(node)
+      if (blockIndex < 0) return
+      if (blockIndex === 0 && !data.isStepStart) {
+        updates.push({ index: i, pair: splitLongItemBlock(data, node) })
+        return
+      }
+      updates.push({ index: i, pair: splitManualPage(data, blockIndex) })
+    })
+    if (!updates.length || updates.every(u => !u.pair)) break
+    for (const u of updates.sort((a, b) => b.index - a.index)) {
+      if (!u.pair) continue
+      pages = [...pages.slice(0, u.index), u.pair[0], u.pair[1], ...pages.slice(u.index + 1)]
+    }
+  }
+
+  manualRenderPages.value = pages
+  await nextTick()
+  const finalNodes = bookArticles(el)
+  clearMeasureBoxes(finalNodes)
+  return finalNodes
+}
+
+async function initManualBook() {
+  await nextTick()
+  if (manualResizing) return
+  manualResizing = true
+  try {
+    destroyManualBook()
+    const el = manualBookEl.value
+    if (!el || !modoAyuda.value) return
+    const container = el.parentElement as HTMLElement | null
+    const containerW = Math.round((container?.getBoundingClientRect().width || el.getBoundingClientRect().width || 800))
+    const h = measureManualHeight()
+    lastManualW = containerW
+    lastManualH = h
+    await nextTick()
+    const shell2 = manualBookEl.value?.parentElement as HTMLElement | null
+    const st2 = shell2 ? getComputedStyle(shell2) : null
+    const padX2 = st2 ? (parseFloat(st2.paddingLeft) || 0) + (parseFloat(st2.paddingRight) || 0) : 16
+    const pageW = Math.max(220, Math.min(520, Math.floor((containerW - padX2 - 16) / 2)))
+    const pages = await paginateManualPages(pageW, h)
+    if (!pages.length) return
+    pageFlip = new (PageFlip as any)(el, {
+      width: pageW,
+      height: h,
+      size: 'fixed',
+      minWidth: 280,
+      maxWidth: 520,
+      minHeight: 400,
+      maxHeight: 1400,
+      maxShadowOpacity: 0.15,
+      showCover: true,
+      usePortrait: false,
+      mobileScrollSupport: true,
+      useMouseEvents: false,
+      swipeDistance: 30,
+      clickEventForward: true,
+      flippingTime: 700,
+      startPage: 0,
+      drawShadow: true,
+    })
+    pageFlip.loadFromHTML(pages)
+    manualPage.value = 1
+    pageFlip.on('flip', (e: any) => {
+      manualPage.value = Number(e?.data ?? 0) + 1
+      stopManualSpeech()
+      const step = stepForSpread(manualPage.value)
+      if (step) pasoAyudaAbierto.value = step
+    })
+    // abrir SIEMPRE en la primera hoja del paso activo del motor
+    manualAutoStep = ''
+    irAInicioPasoMotor()
+    setupManualResizeObserver()
+  } finally {
+    manualResizing = false
+  }
+}
+
+function manualPrev() { pageFlip?.flipPrev?.() }
+function manualNext() { pageFlip?.flipNext?.() }
+
+function irAlManual() {
+  const el = document.getElementById('ahx-manual')
+  if (!el) return
+  // buscar contenedor scrollable real (el layout usa main.content con overflow)
+  let scroller: HTMLElement | null = el.parentElement as HTMLElement | null
+  while (scroller) {
+    const st = getComputedStyle(scroller)
+    if ((st.overflowY === 'auto' || st.overflowY === 'scroll' || st.overflowY === 'overlay') && scroller.scrollHeight > scroller.clientHeight + 10) break
+    scroller = scroller.parentElement as HTMLElement | null
+  }
+  if (scroller) {
+    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 16
+    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  } else {
+    const top = el.getBoundingClientRect().top + window.scrollY - 90
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  }
+}
+
+const speakingPage = ref<number | null>(null)
+
+function stopManualSpeech() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  speakingPage.value = null
+}
+
+function speakManualPage(pageNumber: number, evt?: Event) {
+  evt?.stopPropagation()
+  if (!('speechSynthesis' in window)) return
+  if (speakingPage.value === pageNumber) {
+    stopManualSpeech()
+    return
+  }
+  const page = manualBookEl.value?.querySelectorAll<HTMLElement>('.ahx-book-page')[pageNumber - 1]
+  if (!page) return
+  const text = Array.from(page.querySelectorAll('h3,p,li'))
+    .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('. ')
+  stopManualSpeech()
+  const utter = new SpeechSynthesisUtterance(text)
+  utter.lang = 'es-BO'
+  const voices = window.speechSynthesis.getVoices()
+  const esVoice = voices.find(v => v.lang?.toLowerCase().startsWith('es-bo'))
+    || voices.find(v => v.lang?.toLowerCase().startsWith('es'))
+  if (esVoice) utter.voice = esVoice
+  utter.rate = 1
+  utter.onend = () => { if (speakingPage.value === pageNumber) speakingPage.value = null }
+  utter.onerror = () => { if (speakingPage.value === pageNumber) speakingPage.value = null }
+  speakingPage.value = pageNumber
+  window.speechSynthesis.speak(utter)
+}
+
+watch(perfilManual, async () => {
+  if (modoAyuda.value) await initManualBook()
+})
+
+/** El motor avanzó de nivel (aprobación automática/recalculada): abrir la
+ *  primera hoja del nuevo paso activo, nunca una hoja de continuación. */
+watch(pasoAyudaActual, async () => {
+  if (!modoAyuda.value) return
+  if (!pageFlip) return
+  await nextTick()
+  irAInicioPasoMotor()
+})
+
+function onWindowResizeManual() {
+  if (!modoAyuda.value) return
+  clearTimeout(manualResizeTimer)
+  manualResizeTimer = setTimeout(() => { void initManualBook() }, 220)
+}
+window.addEventListener('resize', onWindowResizeManual)
+
 onUnmounted(() => {
+  destroyManualBook()
+  try { manualResizeObserver?.disconnect() } catch {}
+  manualResizeObserver = null
+  clearTimeout(manualResizeTimer)
+  window.removeEventListener('resize', onWindowResizeManual)
   limpiarFotoCache()
 })
 
@@ -2593,6 +3302,7 @@ onMounted(async () => {
     await resolverSolicitudAyuda()
     await cargarDocumentos()
     void cargarFaseEstados()
+    if (modoAyuda.value) void initManualBook()
     const pendienteRaw = sessionStorage.getItem(PENDIENTE_RIDA_KEY)
     if (pendienteRaw && evento.value) {
       sessionStorage.removeItem(PENDIENTE_RIDA_KEY)
@@ -3680,24 +4390,30 @@ onMounted(async () => {
 
 
 /* ===== Ayuda Humanitaria expediente guiado ===== */
-.ahx-hero { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:1rem 1.1rem; margin-bottom:1rem; }
-.ahx-hero-top { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
-.ahx-kicker { margin:0 0 .25rem; font-size:.66rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--gray-500); }
-.ahx-title { margin:0; font-size:1.5rem; color:var(--gray-900); line-height:1.2; }
-.ahx-title-rida { color:var(--gray-500); font-weight:600; font-size:1.05rem; }
-.ahx-sub { margin:.35rem 0 0; font-size:.82rem; color:var(--gray-600); }
-.ahx-hero-actions { display:flex; align-items:center; gap:.6rem; margin-left:auto; }
+.ahx-hero { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:.85rem 1rem; margin-bottom:.1rem; }
+.ahx-hero-top { display:flex; justify-content:space-between; gap:.75rem; align-items:flex-start; flex-wrap:wrap; }
+.ahx-kicker { margin:0 0 .12rem; font-size:.62rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--gray-500); }
+.ahx-title { margin:0; display:flex; align-items:baseline; gap:.55rem; flex-wrap:wrap; line-height:1.15; }
+.ahx-title-main { font-size:1.55rem; font-weight:800; color:#1F2937; letter-spacing:-.01em; }
+.ahx-title-rida { display:inline-flex; align-items:center; padding:.16rem .55rem; border-radius:999px; background:#F9FAFB; border:1px solid var(--gray-200); color:var(--gray-600); font-weight:700; font-size:.76rem; letter-spacing:.01em; white-space:nowrap; }
+.ahx-sub { margin:.22rem 0 0; font-size:.84rem; color:var(--gray-600); line-height:1.35; display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; }
+.ahx-sub-place { font-weight:600; color:#374151; }
+.ahx-sub-sep { color:var(--gray-400); font-size:.8rem; line-height:1; }
+.ahx-sub-event { color:var(--gray-600); }
+.ahx-hero-actions { display:flex; align-items:center; gap:.55rem; margin-left:auto; flex-wrap:wrap; }
+.ahx-btn-manual { background:#C81E45; color:#fff; border:1px solid #C81E45; font-weight:700; }
+.ahx-btn-manual:hover { background:#B0193D; border-color:#B0193D; color:#fff; }
 .ahx-estado { display:inline-flex; padding:.28rem .7rem; border-radius:999px; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
 .ahx-estado.is-success { background:#DCFCE7; color:#166534; }
 .ahx-estado.is-warning { background:#FEF3C7; color:#92400E; }
 .ahx-estado.is-danger { background:#FEE2E2; color:#B91C1C; }
 .ahx-estado.is-info { background:#DBEAFE; color:#1D4ED8; }
 .ahx-estado.is-neutral { background:#F3F4F6; color:#4B5563; }
-.ahx-meta { margin-top:1rem; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.75rem; }
-.ahx-meta-item { background:#F8FAF8; border:1px solid #EDF2EC; border-radius:12px; padding:.7rem .8rem; }
-.ahx-meta-k { display:block; font-size:.62rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); margin-bottom:.25rem; }
-.ahx-meta-v { display:block; font-size:.86rem; color:var(--gray-800); font-weight:600; }
-.ahx-cta { margin-top:1rem; padding:.9rem 1rem; border:1px solid #D9E8D7; background:#F6FAF5; border-radius:12px; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+.ahx-meta { margin-top:.6rem; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.5rem; }
+.ahx-meta-item { background:#FAFAFA; border:1px solid var(--gray-200); border-radius:10px; padding:.55rem .75rem; }
+.ahx-meta-k { display:block; font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); margin-bottom:.2rem; }
+.ahx-meta-v { display:block; font-size:.84rem; color:var(--gray-800); font-weight:600; line-height:1.3; }
+.ahx-cta { margin-top:.45rem; padding:.7rem .85rem; border:1px solid var(--gray-200); background:#FAFAFA; border-radius:12px; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
 .ahx-cta-timeline { display:block; }
 .ahx-cta-timeline .ahx-cta-actions { margin-top:.75rem; justify-content:flex-end; }
 .ahx-inline-timeline-hero :deep(.aah-card) { border:0; padding:0; margin:0; box-shadow:none; background:transparent; }
@@ -3706,39 +4422,41 @@ onMounted(async () => {
 .ahx-cta-hint { margin:.25rem 0 0; font-size:.78rem; color:var(--gray-600); }
 .ahx-cta-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
 
-.ahx-layout { display:grid; grid-template-columns:minmax(0, 1.8fr) minmax(280px, .9fr); gap:1rem; align-items:start; }
+.ahx-layout { display:block; margin-bottom:1rem; }
+.ahx-layout-single { display:block; }
 .ahx-main, .ahx-side { min-width:0; display:flex; flex-direction:column; gap:1rem; }
-.ahx-card { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:1rem; }
-.ahx-card-head { margin-bottom:.75rem; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; }
+.ahx-card { background:#fff; border:1px solid var(--gray-200); border-radius:16px; padding:.85rem; }
+.ahx-card-head { margin-bottom:.55rem; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; }
 .ahx-card-title { margin:0; font-size:1rem; color:var(--gray-900); }
 .ahx-card-sub { margin:.25rem 0 0; font-size:.76rem; color:var(--gray-500); }
 
 .ahx-stepper { display:flex; gap:.45rem; flex-wrap:wrap; margin: .25rem 0 .9rem; align-items:center; }
-.ahx-step { display:inline-flex; align-items:center; gap:.5rem; padding:.55rem .8rem; border-radius:10px; border:1px solid var(--gray-200); background:#fff; cursor:pointer; color:var(--gray-600); font:inherit; }
-.ahx-step:hover { border-color:#B9D3B5; }
-.ahx-step.is-done { background:#F3FAF2; border-color:#CFE3CC; color:#2F6A2A; }
-.ahx-step.is-active { background:#1a3d16; border-color:#1a3d16; color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+.ahx-step { display:inline-flex; align-items:center; gap:.5rem; padding:.55rem .8rem; border-radius:10px; border:1px solid var(--gray-200); background:#fff; cursor:pointer; color:var(--gray-700); font:inherit; }
+.ahx-step:hover { border-color:var(--gray-400); background:#FAFAFA; }
+.ahx-step.is-done { background:#fff; border-color:var(--gray-200); color:var(--gray-600); }
+.ahx-step.is-active { background:#fff; border-color: var(--step-accent); color:#111827; box-shadow: 0 0 0 1px var(--step-accent); }
 .ahx-step.is-todo { background:#fff; color:var(--gray-500); }
-.ahx-step.open { outline:2px solid rgba(26,92,20,0.10); outline-offset:1px; }
-.ahx-step-num { width:20px; height:20px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:.68rem; font-weight:800; background:rgba(0,0,0,.06); flex-shrink:0; }
-.ahx-step.is-active .ahx-step-num { background:rgba(255,255,255,.2); color:#fff; }
-.ahx-step.is-done .ahx-step-num { background:#DCEFE0; color:#2F6A2A; }
+.ahx-step.open { outline:2px solid var(--step-accent, #4B5563); outline-offset:1px; }
+.ahx-step.is-todo.open { background:#F9FAFB; border-color: var(--step-accent, #9CA3AF); color:var(--gray-800); }
+.ahx-step-num { width:20px; height:20px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:.68rem; font-weight:800; background: color-mix(in srgb, var(--step-accent) 14%, #fff); color: var(--step-accent); flex-shrink:0; }
+.ahx-step.is-active .ahx-step-num { background: var(--step-accent); color:#fff; }
+.ahx-step.is-done .ahx-step-num { background: color-mix(in srgb, var(--step-accent) 14%, #fff); color: var(--step-accent); }
 .ahx-step-label { font-size:.76rem; font-weight:700; white-space:nowrap; }
 
 .ahx-panels { display:flex; flex-direction:column; gap:.75rem; }
-.ahx-panel { border:1px solid var(--gray-200); border-radius:14px; overflow:hidden; background:#fff; }
-.ahx-panel.open { border-color:#CFE0CC; box-shadow:0 1px 2px rgba(17,24,39,.03); }
-.ahx-panel-head { width:100%; text-align:left; padding:.9rem 1rem; background:#FCFDFC; border:0; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; cursor:pointer; font:inherit; }
-.ahx-panel.open .ahx-panel-head { background:#F6FAF5; border-bottom:1px solid #E6EFE5; }
-.ahx-panel-kicker { display:block; font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-500); margin-bottom:.2rem; }
+.ahx-panel { border:1px solid var(--gray-200); border-left:4px solid var(--step-accent, var(--gray-200)); border-radius:14px; overflow:hidden; background:#fff; }
+.ahx-panel.open { border-color: color-mix(in srgb, var(--step-accent) 42%, var(--gray-300)); border-left-color: var(--step-accent); box-shadow:0 1px 2px rgba(17,24,39,.04); }
+.ahx-panel-head { width:100%; text-align:left; padding:.72rem .9rem; background:#FCFCFC; border:0; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; cursor:pointer; font:inherit; }
+.ahx-panel.open .ahx-panel-head { background: color-mix(in srgb, var(--step-accent) 4%, #fff); border-bottom:1px solid var(--gray-200); }
+.ahx-panel-kicker { display:block; font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color: var(--step-accent); margin-bottom:.2rem; }
 .ahx-panel-title { margin:0; font-size:.92rem; color:var(--gray-900); }
 .ahx-panel-desc { margin:.25rem 0 0; font-size:.74rem; color:var(--gray-500); line-height:1.45; }
 .ahx-panel-state { flex-shrink:0; display:inline-flex; padding:.22rem .55rem; border-radius:999px; font-size:.64rem; font-weight:700; text-transform:uppercase; }
-.ahx-panel-state.is-active { background:#FEF3C7; color:#92400E; }
-.ahx-panel-state.is-done { background:#DCFCE7; color:#166534; }
+.ahx-panel-state.is-active { background: var(--step-accent); color:#fff; }
+.ahx-panel-state.is-done { background: color-mix(in srgb, var(--step-accent) 14%, #fff); color: var(--step-accent); }
 .ahx-panel-state.is-todo { background:#F3F4F6; color:#6B7280; }
-.ahx-panel-body { padding:.9rem 1rem; display:flex; flex-direction:column; gap:.85rem; }
-.ahx-note { padding:.75rem .9rem; background:#F8FAFC; border:1px solid #E5E7EB; border-radius:10px; font-size:.76rem; color:var(--gray-600); }
+.ahx-panel-body { padding:.75rem .9rem; display:flex; flex-direction:column; gap:.7rem; }
+.ahx-note { padding:.6rem .75rem; background:#FAFAFA; border:1px solid var(--gray-200); border-radius:10px; font-size:.76rem; color:var(--gray-600); }
 .ahx-note-warn { background:#FFFBEB; border-color:#FDE68A; color:#92400E; }
 
 .ahx-dl { margin:0; display:flex; flex-direction:column; gap:.65rem; }
@@ -3746,30 +4464,102 @@ onMounted(async () => {
 .ahx-dl > div:last-child { border-bottom:0; padding-bottom:0; }
 .ahx-dl dt { font-size:.72rem; color:var(--gray-500); }
 .ahx-dl dd { margin:0; font-size:.78rem; color:var(--gray-800); font-weight:600; text-align:right; }
-.ahx-guide { margin:0; padding-left:1.1rem; color:var(--gray-700); font-size:.77rem; line-height:1.6; }
-.ahx-guide li + li { margin-top:.45rem; }
-.ahx-guide-intro { margin-bottom:.8rem; padding:.7rem .8rem; background:#F6FAF5; border:1px solid #E3ECE1; border-radius:10px; font-size:.74rem; color:var(--gray-700); line-height:1.5; }
-.ahx-guide-steps { padding-left:1rem; }
-.ahx-guide-steps > li + li { margin-top:.8rem; padding-top:.75rem; border-top:1px dashed var(--gray-200); }
-.ahx-guide-step-title { font-weight:700; color:var(--gray-900); margin-bottom:.2rem; font-size:.78rem; }
-.ahx-guide-step-text { font-size:.74rem; color:var(--gray-700); line-height:1.5; margin-top:.15rem; }
-.ahx-guide-example { margin-top:.35rem; font-size:.72rem; color:#4B6348; background:#FAFCFA; border-left:3px solid #CFE0CC; padding:.35rem .55rem; border-radius:0 6px 6px 0; line-height:1.45; }
+.ahx-manual-wrap { display:flex; flex-direction:column; gap:.55rem; max-width: 100%; }
+.ahx-manual-toolbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; max-width: 100%; padding:.1rem 0 .35rem; border-bottom:1px solid var(--gray-100); margin-bottom:.25rem; }
+.ahx-manual-toolbar-left { display:flex; align-items:center; gap:.5rem; }
+.ahx-manual-page-label { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); }
+.ahx-manual-page { font-size:.82rem; color:var(--gray-800); font-weight:700; }
+.ahx-manual-nav { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; }
+.ahx-manual-nav-arrows { display:flex; gap:.45rem; align-items:center; }
+.ahx-manual-book-shell { border:1px solid var(--gray-200); border-radius:10px; background:#F7F7F5; padding:8px 52px; overflow:visible; max-width: 100%; width:100%; position:relative; box-sizing:border-box; }
+.ahx-book-side-btn { position:absolute; top:50%; transform:translateY(-50%); width:38px; height:72px; border:1px solid #D8D8D8; background:rgba(255,255,255,.96); color:#555; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:8; font-size:.68rem; font-weight:700; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+.ahx-book-side-btn:hover:not(:disabled) { background:#fff; color:#222; border-color:#BDBDBD; }
+.ahx-book-side-btn:disabled { opacity:.35; cursor:default; }
+.ahx-book-side-btn.is-prev { left:7px; }
+.ahx-book-side-btn.is-next { right:7px; }
+.ahx-book-side-btn span { writing-mode:horizontal-tb; }
+@media (max-width: 760px) {
+  .ahx-book-side-btn { display:none; }
+  .ahx-manual-book-shell { padding:8px; }
+}
+.ahx-manual-book { width:100%; min-height:320px; margin:0 auto; position:relative; }
+/* sin sombreado vertical en bordes */
+.ahx-book-page { background:#FFFEFC; border:1px solid #E7E5E4; box-shadow: inset 0 0 0 1px rgba(255,255,255,.6); overflow:hidden; }
+.ahx-book-page.is-cover-page { background:#B91C3C; border:1px solid #9F1634; box-shadow:none; overflow:hidden; }
+.ahx-book-page.is-cover-page .ahx-book-page-inner { padding:0; }
+.ahx-cover { height:100%; min-height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:2.2rem 2rem; background:#C81E45; color:#fff; position:relative; }
+.ahx-cover-kicker { margin:0 0 1rem; font-size:.72rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:rgba(255,255,255,.85); }
+.ahx-cover-logo { width:120px; max-width:70%; height:auto; margin:0 0 1rem; object-fit:contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.12)); }
+.ahx-cover-badge { display:inline-flex; align-items:center; justify-content:center; padding:.55rem 1.1rem; border-radius:999px; background:#fff; color:#C81E45; font-size:.95rem; font-weight:900; letter-spacing:.1em; margin-bottom:1.2rem; }
+.ahx-cover-system { margin:0 0 .5rem; font-size:.9rem; font-weight:700; color:rgba(255,255,255,.92); text-transform:uppercase; letter-spacing:.08em; }
+.ahx-cover-title { margin:0; font-size:2.4rem; line-height:1.08; color:#fff; font-weight:900; max-width:340px; }
+.ahx-cover-line { width:90px; height:4px; background:rgba(255,255,255,.75); margin:1.2rem 0; border-radius:2px; }
+.ahx-cover-sub { margin:0; font-size:.95rem; color:rgba(255,255,255,.92); line-height:1.6; max-width:320px; }
+.ahx-cover-meta { margin-top:1.2rem; }
+.ahx-cover-meta-label { margin:0 0 .2rem; font-size:.62rem; font-weight:800; text-transform:uppercase; letter-spacing:.12em; color:rgba(255,255,255,.72); }
+.ahx-cover-role { margin:0; font-size:1rem; font-weight:800; color:#fff; line-height:1.4; }
+.ahx-cover-hint { margin-top:auto; padding-top:1.6rem; font-size:.72rem; color:rgba(255,255,255,.78); font-style:italic; }
+.ahx-book-page,
+.ahx-book-page-inner,
+.ahx-manual-book .stf__item,
+.ahx-manual-book .stf__block,
+.ahx-manual-book .--soft,
+.ahx-manual-book .--hard { background-color:#FFFEFC !important; }
+.ahx-book-page-inner { height:100%; padding:1.35rem 1.45rem 2.2rem 1.45rem; position:relative; overflow:hidden; box-sizing:border-box; }
+.ahx-book-page.is-step-page .ahx-book-page-inner { padding:1.35rem 1.45rem 2.2rem 1.7rem; }
+.ahx-book-stepbar { position:absolute; top:0; bottom:0; width:7px; height:auto; border-radius:0; left:auto; right:auto; }
+/* disposición de libro de 2 hojas: la línea va al borde exterior, nunca al lomo/medio */
+.stf__item.--left .ahx-book-stepbar { left:0 !important; right:auto !important; }
+.stf__item.--right .ahx-book-stepbar { right:0 !important; left:auto !important; }
+.stf__item.--left .ahx-book-page.is-step-page .ahx-book-page-inner { padding-left:1.7rem; padding-right:1.45rem; }
+.stf__item.--right .ahx-book-page.is-step-page .ahx-book-page-inner { padding-right:1.7rem; padding-left:1.45rem; }
+/* portada (se ve sola a la derecha): borde exterior derecho */
+.ahx-book-page.is-cover-page .ahx-book-stepbar { right:0 !important; left:auto !important; }
+.ahx-book-step-badge { display:inline-flex; align-items:center; gap:.4rem; margin:0 0 .45rem; padding:.2rem .55rem; border:1px solid #D1D5DB; border-radius:999px; font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+.ahx-book-step-dot { width:8px; height:8px; border-radius:999px; flex:0 0 auto; }
+.ahx-book-kicker { margin:0 0 .2rem; font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.1em; color:var(--gray-500); }
+.ahx-book-title { margin:0; font-size:1.1rem; line-height:1.2; color:var(--gray-900); }
+.ahx-book-lead { margin:.35rem 0 .65rem; font-size:.74rem; color:var(--gray-600); line-height:1.55; }
+.ahx-book-step { margin:0 0 .15rem; font-size:.62rem; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--gray-500); }
+.ahx-book-when { margin:.35rem 0 .55rem; font-size:.72rem; color:var(--gray-600); line-height:1.5; }
+.ahx-book-rule { margin:0 0 .65rem 0; padding:.6rem .7rem; background:#FAFAFA; border:1px solid var(--gray-200); border-radius:8px; }
+.ahx-book-rule-title { margin:0 0 .2rem; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-600); }
+.ahx-book-rule p:last-child { margin:0; font-size:.72rem; color:var(--gray-700); line-height:1.5; }
+.ahx-book-block { margin-top:.5rem; }
+.ahx-book-block-title { margin:0 0 .18rem; font-size:.64rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-500); }
+.ahx-book-block p { margin:0; font-size:.73rem; color:var(--gray-700); line-height:1.55; }
+.ahx-book-block ul { margin:0; padding-left:.95rem; font-size:.73rem; color:var(--gray-700); line-height:1.55; }
+.ahx-book-block li + li { margin-top:.14rem; }
+.ahx-book-summary-list b { color:var(--gray-800); }
+.ahx-book-example { background:#FAFAFA; border:1px solid var(--gray-200); border-radius:8px; padding:.5rem .6rem; margin-left:0; }
+.ahx-book-example .ahx-book-block-title { margin-bottom:.12rem; }
+.ahx-book-role { background:#F8FAFC; border:1px solid #DDE3EA; border-radius:8px; padding:.5rem .6rem; margin-left:0; }
+.ahx-book-role .ahx-book-block-title { color:#475569; margin-bottom:.12rem; }
+.ahx-book-hint { margin:.7rem 0 0; font-size:.68rem; color:var(--gray-500); font-style:italic; }
+.ahx-book-end { margin:.8rem 0 0; font-size:.72rem; color:var(--gray-500); font-style:italic; }
+.ahx-book-num { position:absolute; right:14px; bottom:10px; font-size:.68rem; color:var(--gray-400); font-weight:600; }
+.ahx-book-blank { height:100%; min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#9CA3AF; padding:2rem; }
+.ahx-book-blank-kicker { margin:0 0 .6rem; font-size:.68rem; font-weight:800; letter-spacing:.16em; text-transform:uppercase; color:#B0B7C3; }
+.ahx-book-blank-title { margin:0; font-size:1.2rem; font-weight:800; color:#9CA3AF; }
+.ahx-book-blank-sub { margin:.35rem 0 0; font-size:.76rem; color:#A8B0BA; }
+.ahx-book-blank-note { margin:1.2rem 0 0; font-size:.7rem; color:#B5BDC6; font-style:italic; max-width:220px; line-height:1.5; }
+.ahx-book-page.is-step-page .ahx-book-block-title { color: var(--step-accent, #6B7280); }
 
-.ahx-tools { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; padding:.8rem .9rem; background:#F8FAFC; border:1px solid #E5E7EB; border-radius:10px; }
+.ahx-tools { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; padding:.65rem .75rem; background:#FAFAFA; border:1px solid var(--gray-200); border-radius:10px; }
 .ahx-tools-title { margin:0; font-size:.76rem; font-weight:700; color:var(--gray-800); }
 .ahx-tools-sub { margin:.2rem 0 0; font-size:.72rem; color:var(--gray-500); }
 .ahx-tools-actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
 
 .ahx-context-toggle { width:100%; text-align:left; background:transparent; border:0; padding:0; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; cursor:pointer; font:inherit; }
-.ahx-context-body { padding: .75rem 1rem 1rem; }
-.ahx-context-divider { height:1px; background: linear-gradient(90deg, transparent, #DDE6DB 10%, #DDE6DB 90%, transparent); margin: .75rem 0; }
+.ahx-context-body { padding: .6rem .9rem .8rem; }
+.ahx-context-divider { height:1px; background: linear-gradient(90deg, transparent, var(--gray-200) 10%, var(--gray-200) 90%, transparent); margin: .6rem 0; }
 .ahx-fotograma-wrap { margin-top: 0; }
 .ahx-fotograma-wrap :deep(.fotograma-card),
 .ahx-fotograma-wrap :deep(.fotograma-evidencia),
 .ahx-fotograma-wrap :deep(section) { margin-top: 0; }
 .ahx-context-body .rida-docs-franja { margin-bottom: 0; }
 .ahx-context-body .rida-docs-franja-head { margin-bottom: .75rem; }
-.ahx-flow-top { margin-bottom: .9rem; padding-bottom: .9rem; border-bottom: 1px solid var(--gray-100); }
+.ahx-flow-top { margin-bottom: .65rem; padding-bottom: .65rem; border-bottom: 1px solid var(--gray-100); }
 .ahx-inline-timeline { min-width:0; }
 .ahx-flow-steps { min-width:0; }
 .ahx-steps-label { margin:0 0 .6rem; font-size:.64rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--gray-500); }
@@ -3779,8 +4569,8 @@ onMounted(async () => {
 .ahx-inline-timeline :deep(.aah-sub) { margin-bottom: .75rem; font-size: .74rem; }
 .ahx-inline-timeline :deep(.aah-head),
 .ahx-inline-timeline :deep(.aah-header) { margin-bottom: .5rem; }
-.ahx-context-details { margin: 0 0 1rem; background:#fff; border:1px solid var(--gray-200); border-radius:16px; overflow:hidden; box-shadow: 0 1px 2px rgba(17,24,39,.03); }
-.ahx-context-summary { padding:.85rem 1rem; cursor:pointer; font-size:.82rem; color:var(--gray-700); display:flex; justify-content:space-between; gap:1rem; align-items:center; list-style:none; user-select:none; }
+.ahx-context-details { margin: 0 0 .1rem; background:#fff; border:1px solid var(--gray-200); border-radius:16px; overflow:hidden; box-shadow: 0 1px 2px rgba(17,24,39,.03); }
+.ahx-context-summary { padding:.68rem .9rem; cursor:pointer; font-size:.82rem; color:var(--gray-700); display:flex; justify-content:space-between; gap:1rem; align-items:center; list-style:none; user-select:none; }
 .ahx-context-summary::-webkit-details-marker { display:none; }
 .ahx-context-summary:hover { background:#FAFCFA; }
 .ahx-context-summary-left { display:flex; align-items:center; gap:.75rem; min-width:0; }
@@ -3793,10 +4583,10 @@ details[open] .ahx-hint-closed { display:none; }
 .ahx-context-chevron { width:28px; height:28px; border-radius:8px; background:#F3F6F3; border:1px solid #E7ECE7; display:inline-flex; align-items:center; justify-content:center; color:var(--gray-500); flex-shrink:0; transition: transform .18s ease, background .18s ease; }
 details[open] .ahx-context-chevron { transform: rotate(180deg); background:#EEF5EE; color:#356B31; }
 .ahx-context-summary-right { display:flex; align-items:center; gap:.5rem; }
-.ahx-context-pill { font-size:.68rem; font-weight:700; color:#3F6A3A; background:#EFF6EE; border:1px solid #DCE9DA; padding:.28rem .6rem; border-radius:999px; white-space:nowrap; }
+.ahx-context-pill { font-size:.68rem; font-weight:700; color:var(--gray-600); background:#F9FAFB; border:1px solid var(--gray-200); padding:.28rem .6rem; border-radius:999px; white-space:nowrap; }
 
 @media (max-width: 1100px) {
-  .ahx-layout { grid-template-columns:1fr; }
+  .ahx-layout { display:block; }
   .ahx-meta { grid-template-columns:repeat(2, minmax(0,1fr)); }
   .ahx-flow-top { grid-template-columns:1fr; }
 }

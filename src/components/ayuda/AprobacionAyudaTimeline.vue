@@ -28,11 +28,13 @@
           :key="paso.key"
           class="aah-step"
           :class="stepClass(paso.key)"
+          :style="{ '--step-accent': colorPasoAyuda(paso.key) } as any"
         >
           <span
             v-if="i > 0"
             class="aah-connector"
             :class="connectorClass(pasos[i - 1].key)"
+            :style="{ '--connector-accent': colorPasoAyuda(pasos[i - 1].key) } as any"
             aria-hidden="true"
           ></span>
 
@@ -48,7 +50,6 @@
             <span v-else class="aah-dot"></span>
           </span>
 
-          <span class="aah-step-num">Paso {{ paso.num }}</span>
           <span class="aah-nombre">{{ paso.label }}</span>
           <span class="aah-estado">{{ estadoLabel(paso.key) }}</span>
           <span v-if="quien(paso.key)" class="aah-quien" :class="estadoDe(paso.key) === 'correccion' ? 'is-obs' : 'is-ok'">
@@ -172,7 +173,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ayudaHumanitariaService, NIVELES_AYUDA } from '../../api/ayudaHumanitaria'
 import { useAuthStore } from '../../stores/auth'
-import { puedeGestionarNivelAyuda, rolesNivelAyudaLabel } from '../../utils/ayudaHumanitaria'
+import { colorPasoAyuda, puedeGestionarNivelAyuda, rolesNivelAyudaLabel } from '../../utils/ayudaHumanitaria'
 import type {
   AprobacionAyuda,
   AprobacionNivelAyuda,
@@ -186,23 +187,23 @@ const props = defineProps<{
   accionesExternas?: NivelAprobacionAyuda[]
 }>()
 
+const emit = defineEmits<{ (e: 'actualizado'): void }>()
+
 const auth = useAuthStore()
 
 interface PasoDef {
   key: NivelAprobacionAyuda
   label: string
-  /** Número del paso VIDECI (`AYUDA_HUMANITARIA_BACKEND.md` §1): el paso 7
-   *  agrupa almacén y despacho, por eso `7a`/`7b`. */
-  num: string
 }
 
 const pasos: PasoDef[] = [
-  { key: 'determinacion', label: 'Determinación', num: '5' },
-  { key: 'autorizacion', label: 'Autorización', num: '6' },
-  { key: 'almacen', label: 'Almacén', num: '7a' },
-  { key: 'despacho', label: 'Despacho', num: '7b' },
-  { key: 'entrega', label: 'Entrega', num: '8' },
-  { key: 'cierre', label: 'Cierre', num: '9' }
+  { key: 'evaluacion', label: 'Evaluación' },
+  { key: 'determinacion', label: 'Determinación' },
+  { key: 'autorizacion', label: 'Autorización' },
+  { key: 'almacen', label: 'Almacén' },
+  { key: 'despacho', label: 'Despacho' },
+  { key: 'entrega', label: 'Entrega' },
+  { key: 'cierre', label: 'Cierre' }
 ]
 
 const orden: NivelAprobacionAyuda[] = pasos.map((p) => p.key)
@@ -276,18 +277,19 @@ const motorIniciado = computed(() => {
 
 const primerNivel = computed<NivelAprobacionAyuda>(() => aprob.value.cadena[0] ?? orden[0])
 
-/** Solo el rol del primer nivel puede arrancar el motor, y solo desde `VALIDADA`. */
+/** Solo el rol del primer nivel puede arrancar el motor. Prerrequisito real: ENVIADA + checklist instancia 1 completo (backend valida). */
 const puedeIniciar = computed(
   () =>
     hayDatos.value &&
     !motorIniciado.value &&
-    String(aprob.value.etapa ?? '').toUpperCase() === 'VALIDADA' &&
+    String(aprob.value.etapa ?? '').toUpperCase() === 'ENVIADA' &&
     puedeGestionarNivelAyuda(auth.idRol, primerNivel.value)
 )
 
 const notaNoIniciado = computed(() => {
-  if (String(aprob.value.etapa ?? '').toUpperCase() !== 'VALIDADA') {
-    return 'El flujo de aprobación se inicia cuando la solicitud está validada.'
+  const etapa = String(aprob.value.etapa ?? '').toUpperCase()
+  if (etapa && etapa !== 'ENVIADA') {
+    return `El flujo de aprobación se inicia cuando la solicitud está en ENVIADA (etapa actual: ${etapa}).`
   }
   return `Solo el rol responsable (${rolesNivelAyudaLabel(primerNivel.value)}) puede iniciar el flujo de aprobación.`
 })
@@ -410,6 +412,7 @@ async function iniciar() {
   error.value = ''
   try {
     aprob.value = await ayudaHumanitariaService.iniciar(props.idSolicitud)
+    emit('actualizado')
   } catch (e: any) {
     const detail = e?.response?.data?.detail
     if (Array.isArray(detail)) {
@@ -460,6 +463,7 @@ async function confirmar() {
     })
     confirmacion.value = null
     observacionInput.value = ''
+    emit('actualizado')
   } catch (e: any) {
     const detail = e?.response?.data?.detail
     if (Array.isArray(detail)) {
@@ -474,7 +478,7 @@ async function confirmar() {
 
 /**
  * El paso 4 (Evaluación Nacional) quedó fuera de esta vista, pero la cadena
- * del backend lo sigue trayendo pendiente y bloquearía el paso 5. Si el motor
+ * del backend lo sigue trayendo pendiente y bloquearía el paso 2. Si el motor
  * ya está iniciado y el rol del usuario puede resolverlo, se aprueba solo para
  * que el flujo continúe en Determinación.
  */
@@ -488,6 +492,7 @@ async function omitirEvaluacion() {
     aprob.value = await ayudaHumanitariaService.aprobarNivel(props.idSolicitud, 'evaluacion', {
       aprobado: true
     })
+    emit('actualizado')
   } catch {
     /* Sin permiso o la regla del backend lo rechaza: el motivo queda en el panel. */
   }
@@ -596,8 +601,8 @@ watch(() => props.idSolicitud, cargar)
   background: var(--gray-200);
   z-index: 0;
 }
-.aah-connector.is-done { background: var(--success); }
-.aah-connector.is-current { background: linear-gradient(90deg, var(--success), var(--gray-200)); }
+.aah-connector.is-done { background: var(--connector-accent, var(--success)); }
+.aah-connector.is-current { background: linear-gradient(90deg, var(--connector-accent, var(--success)), var(--gray-200)); }
 
 .aah-node {
   position: relative;
@@ -608,21 +613,21 @@ watch(() => props.idSolicitud, cargar)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--gray-100);
-  color: var(--gray-400);
-  border: 2px solid var(--gray-200);
+  background: #fff;
+  color: var(--step-accent, var(--gray-400));
+  border: 2px solid var(--step-accent, var(--gray-200));
   flex-shrink: 0;
 }
 .aah-step.is-aprobado .aah-node {
-  background: var(--success);
-  border-color: var(--success);
+  background: var(--step-accent, var(--success));
+  border-color: var(--step-accent, var(--success));
   color: #fff;
 }
 .aah-step.is-turno .aah-node {
-  background: var(--warning-light);
-  border-color: var(--warning);
-  color: var(--warning);
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
+  background: #fff;
+  border-color: var(--step-accent, var(--warning));
+  color: var(--step-accent, var(--warning));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--step-accent) 18%, transparent);
 }
 .aah-step.is-correccion .aah-node {
   background: var(--danger-light);
@@ -631,12 +636,12 @@ watch(() => props.idSolicitud, cargar)
   box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.12);
 }
 
-.aah-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gray-300); }
+.aah-dot { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--step-accent) 45%, #fff); }
 .aah-pulse {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--warning);
+  background: var(--step-accent, var(--warning));
   animation: aahPulse 1.4s ease-in-out infinite;
 }
 @keyframes aahPulse {
@@ -644,19 +649,12 @@ watch(() => props.idSolicitud, cargar)
   50% { transform: scale(1.15); opacity: 1; }
 }
 
-.aah-step-num {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gray-400);
-  margin-top: 6px;
-}
 .aah-nombre {
   font-size: 11.5px;
   font-weight: 700;
   color: var(--gray-800);
   line-height: 1.2;
+  margin-top: 6px;
 }
 .aah-estado {
   font-size: 10px;
@@ -664,8 +662,8 @@ watch(() => props.idSolicitud, cargar)
   color: var(--gray-400);
   line-height: 1.2;
 }
-.aah-step.is-aprobado .aah-estado { color: var(--success); }
-.aah-step.is-turno .aah-estado { color: var(--warning); }
+.aah-step.is-aprobado .aah-estado { color: var(--step-accent, var(--success)); }
+.aah-step.is-turno .aah-estado { color: var(--step-accent, var(--warning)); }
 .aah-step.is-correccion .aah-estado { color: var(--danger); }
 .aah-quien {
   font-size: 9.5px;
@@ -677,7 +675,7 @@ watch(() => props.idSolicitud, cargar)
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.aah-quien.is-ok { color: var(--success); }
+.aah-quien.is-ok { color: var(--step-accent, var(--success)); }
 .aah-quien.is-obs { color: var(--danger); }
 
 /* ═══════ Motivo + acciones ═══════ */
