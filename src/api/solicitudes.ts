@@ -167,7 +167,7 @@ export const solicitudesService = {
     return unwrapList<SolicitudDocumento>(data)
   },
 
-  /** Sube un PDF para un requisito. Solo en etapa BORRADOR. */
+  /** Sube un PDF para un requisito. Exige la solicitud en `ENVIADA` (v2.60+). */
   async subirDocumento(idSolicitud: number, payload: SubirRequisitoPayload): Promise<void> {
     const fd = new FormData()
     fd.append('file', payload.file)

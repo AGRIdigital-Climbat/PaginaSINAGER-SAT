@@ -172,8 +172,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ayudaHumanitariaService, NIVELES_AYUDA } from '../../api/ayudaHumanitaria'
+import { solicitudesService } from '../../api/solicitudes'
 import { useAuthStore } from '../../stores/auth'
 import { colorPasoAyuda, puedeGestionarNivelAyuda, rolesNivelAyudaLabel } from '../../utils/ayudaHumanitaria'
+import { puedeGestionarSolicitudes } from '../../utils/solicitudes'
 import type {
   AprobacionAyuda,
   AprobacionNivelAyuda,
@@ -277,13 +279,14 @@ const motorIniciado = computed(() => {
 
 const primerNivel = computed<NivelAprobacionAyuda>(() => aprob.value.cadena[0] ?? orden[0])
 
-/** Solo el rol del primer nivel puede arrancar el motor. Prerrequisito real: ENVIADA + checklist instancia 1 completo (backend valida). */
+/** Puede arrancar el motor el rol municipal que envía (6/7/8) o el del primer nivel.
+ *  Prerrequisito real: ENVIADA + checklist de instancia 1 (backend valida). */
 const puedeIniciar = computed(
   () =>
     hayDatos.value &&
     !motorIniciado.value &&
     String(aprob.value.etapa ?? '').toUpperCase() === 'ENVIADA' &&
-    puedeGestionarNivelAyuda(auth.idRol, primerNivel.value)
+    (puedeGestionarSolicitudes(auth.idRol) || puedeGestionarNivelAyuda(auth.idRol, primerNivel.value))
 )
 
 const notaNoIniciado = computed(() => {
@@ -291,7 +294,7 @@ const notaNoIniciado = computed(() => {
   if (etapa && etapa !== 'ENVIADA') {
     return `El flujo de aprobación se inicia cuando la solicitud está en ENVIADA (etapa actual: ${etapa}).`
   }
-  return `Solo el rol responsable (${rolesNivelAyudaLabel(primerNivel.value)}) puede iniciar el flujo de aprobación.`
+  return `Solo el municipio (6/7/8) o el rol responsable (${rolesNivelAyudaLabel(primerNivel.value)}) puede iniciar el flujo.`
 })
 
 type TipoPaso = 'aprobado' | 'turno' | 'correccion' | 'espera' | 'bloqueado'
@@ -406,12 +409,13 @@ const chipClase = computed(() => {
   return aprobadosCount.value > 0 ? 'mid' : ''
 })
 
-/** Arranca el motor (Regla 0) cuando la solicitud está validada. */
+/** Arranca el motor (Regla 0) con el envío idempotente de la solicitud. */
 async function iniciar() {
   enviando.value = true
   error.value = ''
   try {
-    aprob.value = await ayudaHumanitariaService.iniciar(props.idSolicitud)
+    await solicitudesService.transicion(props.idSolicitud, 'enviar')
+    aprob.value = await ayudaHumanitariaService.obtenerAprobacion(props.idSolicitud)
     emit('actualizado')
   } catch (e: any) {
     const detail = e?.response?.data?.detail

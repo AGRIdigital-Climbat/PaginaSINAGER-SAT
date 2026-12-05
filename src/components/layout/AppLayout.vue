@@ -48,6 +48,11 @@
               >
                 <span class="nav-icon" v-html="item.icon"></span>
                 <span class="nav-label" v-if="!sidebarCollapsed">{{ item.label }}</span>
+                <span
+                  v-if="!sidebarCollapsed && item.to === rutaBandeja(auth.idRol) && bandejaConteo > 0"
+                  class="nav-badge is-new"
+                  :title="`${bandejaConteo} novedad(es) en tu bandeja`"
+                >{{ bandejaConteo }}</span>
               </router-link>
             </div>
           </div>
@@ -200,8 +205,15 @@ import { useEdanStore } from '../../stores/edan'
 import { useCatalogosStore } from '../../stores/catalogos'
 import { useRidaStore } from '../../stores/rida'
 import { PREFIJO_BANDEJA, perfilBandeja, rutaBandeja } from '../../utils/bandejasRida'
+import { useBandejaConteo } from '../../composables/useBandejaConteo'
 
 const auth = useAuthStore()
+const rol = auth.idRol
+const { conteo: bandejaConteo, actualizar: actualizarConteoBandeja } = useBandejaConteo(() => auth.idRol)
+
+watch(() => auth.idRol, (nuevo) => {
+  if (nuevo) void actualizarConteoBandeja()
+}, { immediate: true })
 const reportes = useReportesStore()
 const edan = useEdanStore()
 const rida = useRidaStore()
@@ -228,7 +240,7 @@ function toggleSection(title: string) {
   openSections.value[title] = !openSections.value[title]
 }
 
-const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9)
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9 || auth.idRol === 18)
 
 const showBack = computed(() => !ROOT_ROUTES.has(route.path))
 
@@ -257,6 +269,8 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/ajustes/usuarios',
   '/sinagersat/ajustes/catalogos',
   '/sinagersat/censo',
+  '/sinagersat/almacenes',
+  '/sinagersat/ayuda-humanitaria',
   '/sinagersat/perfil'
 ])
 
@@ -286,6 +300,12 @@ const pageCrumbs = computed<Crumb[]>(() => {
   }
   if (path.match(/\/sinagersat\/rida\/evento\//)) {
     return [inicio, { label: `RIDA #${route.params.id}` }]
+  }
+  if (path.endsWith('/sinagersat/almacenes/reportes')) {
+    return [{ label: 'Almacenes', to: '/sinagersat/almacenes' }, { label: 'Reportes' }]
+  }
+  if (path.match(/\/sinagersat\/almacenes\/[^/]+$/)) {
+    return [{ label: 'Almacenes', to: '/sinagersat/almacenes' }, { label: `Almacén #${route.params.idAlmacen}` }]
   }
   return []
 })
@@ -318,6 +338,10 @@ const pageTitle = computed(() => {
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
   if (path.match(/\/sinagersat\/rida\/formulario\//)) return ''
   if (path.match(/\/sinagersat\/rida\/evento\//)) return ''
+  if (path.endsWith('/sinagersat/almacenes/reportes')) return ''
+  if (path.match(/\/sinagersat\/almacenes\/[^/]+$/)) return ''
+  if (path === '/sinagersat/ayuda-humanitaria') return 'Ayuda humanitaria'
+  if (path === '/sinagersat/almacenes') return 'Almacenes municipales'
   if (path.endsWith('/rida/personas')) return 'Buscar Personas RIDA'
   if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA habilitados'
   if (path.endsWith('/motor-ia/biblioteca')) return 'Biblioteca'
@@ -384,12 +408,12 @@ interface MenuItem {
 
 const menuSections = computed(() => {
   const rol = auth.idRol
-  const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 7 || rol === 9
-  const canEdan = rol !== 7
-  const canRida = rol === 1 || rol === 6 || rol === 7 || rol === 8 || rol === 9
+  const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 9 || rol === 18
+  const canEdan = true
+  const canRida = rol === 1 || rol === 2 || rol === 6 || rol === 8 || rol === 9 || rol === 18
   // Solicitudes de ayuda: el rol 2 entra como supervisor de solo lectura y el
   // 5 (DGR Gobernación) visará su nivel en la cadena de aprobación.
-  const canSolicitudes = rol === 1 || rol === 2 || rol === 3 || rol === 5 || rol === 6 || rol === 7 || rol === 8 || rol === 9
+  const canSolicitudes = rol === 1 || rol === 2 || rol === 3 || rol === 5 || rol === 6 || rol === 8 || rol === 9 || rol === 18
 
   const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
     {
@@ -456,10 +480,16 @@ const menuSections = computed(() => {
       ]
     },
     {
-      /* El rol 7 (Responsable Local) no debe ver nada del grupo RIDA. */
       title: 'RIDA',
-      visible: rol !== 7 && (canRida || canSolicitudes || perfilBandeja(rol) != null),
+      visible: canRida || canSolicitudes || perfilBandeja(rol) != null,
       items: [
+        {
+          to: '/sinagersat/rida/personas',
+          match: ['/sinagersat/rida/personas'],
+          label: 'Buscar Personas',
+          visible: canRida,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
+        },
         {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
           to: rutaBandeja(rol),
@@ -476,15 +506,14 @@ const menuSections = computed(() => {
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
         },
         {
-          to: '/sinagersat/rida/personas',
-          match: ['/sinagersat/rida/personas'],
-          label: 'Buscar Personas',
-          visible: canRida,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
+          to: '/sinagersat/umee',
+          match: ['/sinagersat/umee'],
+          label: 'Respuesta inmediata',
+          visible: canSolicitudes,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
         },
         {
-          /* Work Queue VIDECI: listado maestro de expedientes de ayuda humanitaria.
-             La ruta de solicitudes y su detalle siguen existiendo en el router. */
+          /* Work Queue VIDECI: listado maestro de expedientes de ayuda humanitaria. */
           to: '/sinagersat/ayuda-humanitaria',
           match: ['/sinagersat/ayuda-humanitaria'],
           label: 'Ayuda humanitaria',
@@ -492,12 +521,18 @@ const menuSections = computed(() => {
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
         },
         {
-          /* Consolidado nacional: solo quien valida a nivel departamental/nacional. */
-          to: '/sinagersat/solicitudes/consolidado',
-          match: ['/sinagersat/solicitudes/consolidado'],
-          label: 'Respuesta inmediata',
-          visible: rol === 1 || rol === 3 || rol === 5 || rol === 9,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
+          to: '/sinagersat/rehabilitacion-insumos',
+          match: ['/sinagersat/rehabilitacion-insumos'],
+          label: 'Rehabilitación e insumos',
+          visible: canSolicitudes,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
+        },
+        {
+          to: '/sinagersat/almacenes',
+          match: ['/sinagersat/almacenes'],
+          label: 'Almacenes',
+          visible: rol === 1 || rol === 6,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
         }
       ]
     },
@@ -513,25 +548,25 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/motor-ia/tipos',
           label: 'Tipos de norma',
-          visible: rol === 1,
+          visible: rol === 1 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/llm',
           label: 'Modo IA',
-          visible: rol === 1,
+          visible: rol === 1 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/proveedores',
           label: 'Proveedores de IA',
-          visible: rol === 1,
+          visible: rol === 1 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h2"/><path d="M6 13h12"/><path d="M22 15V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v9"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/uso',
           label: 'Métricas de uso',
-          visible: rol === 1,
+          visible: rol === 1 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>'
         }
       ]
@@ -852,6 +887,19 @@ onMounted(() => {
   border-radius: 10px;
   min-width: 22px;
   text-align: center;
+}
+
+.nav-badge.is-new {
+  background: #dc2626;
+  color: #fff;
+  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+  animation: bandejaPulse 1.8s ease-out infinite;
+}
+
+@keyframes bandejaPulse {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  70% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
 }
 
 .user-avatar {

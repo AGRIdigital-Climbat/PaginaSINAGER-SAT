@@ -94,22 +94,25 @@
     <section v-if="evento" class="rida-docs-franja">
       <div class="rida-docs-franja-head">
         <div class="rida-docs-franja-titulos">
-          <h2>{{ modoAyuda ? 'Documentacion de respaldo para la solicitud de ayuda humanitaria para el municipio' : 'Documentacion del EDAN y RIDA para verificacion y respaldo' }}</h2>
+          <h2>Documentación del EDAN y RIDA para verificación y respaldo</h2>
         </div>
         <div class="rida-docs-franja-actions">
+          <button type="button" class="btn btn-primary btn-sm" @click="abrirSubirRepoDoc">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:4px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Agregar documento
+          </button>
           <span class="rida-count-badge">{{ documentos.length }}</span>
-          <button type="button" class="btn btn-sm btn-primary" @click="abrirSubirRepoDoc">Agregar documento</button>
         </div>
       </div>
       <div v-if="docsCargando" class="rida-docs-cargando">
         <div class="loading-spinner" style="width:24px;height:24px"></div>
-        <span>Cargando documentos...</span>
+        <span>Cargando documentos…</span>
       </div>
       <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
       <div v-else-if="!documentos.length" class="rida-docs-vacia">
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <p>Este EDAN todavia no tiene documentos en el repositorio.</p>
-        <p class="rida-docs-vacia-sub">Aqui apareceran en un carrusel horizontal.</p>
+        <p>Este evento todavía no tiene documentos en el repositorio.</p>
+        <p class="rida-docs-vacia-sub">Aquí aparecerán en un carrusel horizontal.</p>
       </div>
       <div v-else class="rida-docs-scroll">
         <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
@@ -122,9 +125,11 @@
           <span class="rida-doc-tipo" :title="docTipoNombre(d)">{{ docTipoNombre(d) }}</span>
           <div class="rida-doc-row">
             <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
-            <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).texto">{{ docFirmaBadge(d).texto }}</span>
-            <span v-if="docOrigen(d) === 'edan' && docDigital(d)" class="rida-doc-firma rida-doc-origen es-digital" title="Documento digital cargado en sistema">Digital</span>
-            <span v-else-if="docOrigen(d) === 'edan'" class="rida-doc-firma rida-doc-origen es-fisico" title="Documento de respaldo fisico/escaneado">Fisico</span>
+            <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).tooltip">
+              <svg v-if="docFirmaBadge(d).clase === 'sig-ok'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <em>{{ docFirmaBadge(d).label }}</em>
+            </span>
           </div>
           <div class="rida-doc-actions">
             <button type="button" class="btn btn-sm btn-primary rida-doc-btn" :disabled="docsAbriendo === docId(d)" title="Ver documento" @click="abrirDocumento(d)">
@@ -132,9 +137,14 @@
               <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
               <span>Ver documento</span>
             </button>
-            <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma" title="Ver todas las firmas digitales del documento" @click="verFirma(d)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-            </button>
+            <div class="rida-doc-iconos">
+              <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="rida-doc-action btn-firma" title="Ver firmas" @click="verFirma(d)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+              <button type="button" class="rida-doc-action btn-descargar" title="Descargar" @click="descargarDocumento(d)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </button>
+            </div>
           </div>
         </article>
       </div>
@@ -216,8 +226,11 @@
                 <h2>Documentación de respaldo para la solicitud</h2>
               </div>
               <div class="rida-docs-franja-actions">
+                <button type="button" class="btn btn-primary btn-sm" @click="abrirSubirRepoDoc">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="margin-right:4px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  Agregar documento
+                </button>
                 <span class="rida-count-badge">{{ documentos.length }}</span>
-                <button type="button" class="btn btn-sm btn-primary" @click="abrirSubirRepoDoc">Agregar documento</button>
               </div>
             </div>
             <div v-if="docsCargando" class="rida-docs-cargando">
@@ -226,7 +239,9 @@
             </div>
             <div v-else-if="docsError" class="rida-alert">{{ docsError }}</div>
             <div v-else-if="!documentos.length" class="rida-docs-vacia">
-              <p>Este evento no tiene documentos cargados.</p>
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <p>Este evento todavía no tiene documentos en el repositorio.</p>
+              <p class="rida-docs-vacia-sub">Aquí aparecerán en un carrusel horizontal.</p>
             </div>
             <div v-else class="rida-docs-scroll">
               <article v-for="d in documentos" :key="docId(d)" class="rida-doc-card">
@@ -239,15 +254,26 @@
                 <span class="rida-doc-tipo" :title="docTipoNombre(d)">{{ docTipoNombre(d) }}</span>
                 <div class="rida-doc-row">
                   <span v-if="docMeta(d)" class="rida-doc-meta" :title="docMeta(d)">{{ docMeta(d) }}</span>
-                  <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).texto">{{ docFirmaBadge(d).texto }}</span>
-                  <span v-if="docOrigen(d) === 'edan' && docDigital(d)" class="rida-doc-firma rida-doc-origen es-digital" title="Documento digital cargado en sistema">Digital</span>
-                  <span v-else-if="docOrigen(d) === 'edan'" class="rida-doc-firma rida-doc-origen es-fisico" title="Documento de respaldo fisico/escaneado">Fisico</span>
+                  <span class="rida-doc-firma" :class="docFirmaBadge(d).clase" :title="docFirmaBadge(d).tooltip">
+                    <svg v-if="docFirmaBadge(d).clase === 'sig-ok'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <em>{{ docFirmaBadge(d).label }}</em>
+                  </span>
                 </div>
                 <div class="rida-doc-actions">
                   <button type="button" class="btn btn-sm btn-primary rida-doc-btn" :disabled="docsAbriendo === docId(d)" title="Ver documento" @click="abrirDocumento(d)">
+                    <svg v-if="docsAbriendo === docId(d)" class="rida-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+                    <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                     <span>{{ docsAbriendo === docId(d) ? 'Abriendo…' : 'Ver documento' }}</span>
                   </button>
-                  <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="btn btn-sm btn-ghost rida-doc-btn rida-doc-btn-firma" title="Ver firmas" @click="verFirma(d)">Firmas</button>
+                  <div class="rida-doc-iconos">
+                    <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="rida-doc-action btn-firma" title="Ver firmas" @click="verFirma(d)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button type="button" class="rida-doc-action btn-descargar" title="Descargar" @click="descargarDocumento(d)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </button>
+                  </div>
                 </div>
               </article>
             </div>
@@ -1090,8 +1116,7 @@ import { exportarConsolidadoMotorExcel } from '../utils/exportConsolidadoMotor'
 import { construirDatosMotorCalculo, descargarPdfMotorCalculo } from '../services/ridaPdfMake'
 import { useSolicitudesStore } from '../stores/solicitudes'
 import { useAuthStore } from '../stores/auth'
-import { accionesDisponibles, puedeGestionarSolicitudes } from '../utils/solicitudes'
-import type { AccionSolicitud } from '../api/solicitudes'
+import { puedeGestionarSolicitudes } from '../utils/solicitudes'
 import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
 import { referenciaFoto } from '../utils/fotoItems'
 
@@ -1250,12 +1275,12 @@ async function actualizarDesdeMotor() {
   timelineKey.value++
 }
 
-/** Expediente existente que todavía no salió de borrador (o con etapa desconocida):
+/** Expediente que todavía no entró al motor (sin etapa, `BORRADOR` o `ENVIADA`):
  *  permite reintentar "Enviar" en vez de quedarse bloqueado. */
 const solicitudAyudaEsBorrador = computed(() => {
   if (idSolicitudAyuda.value == null) return false
   const etapa = String(etapaSolicitudAyuda.value ?? '').toUpperCase()
-  return etapa === '' || etapa === 'BORRADOR'
+  return etapa === '' || etapa === 'BORRADOR' || etapa === 'ENVIADA'
 })
 /** Fuerza el remonte de la máquina de aprobación tras un cambio de nivel. */
 const timelineKey = ref(0)
@@ -1759,9 +1784,9 @@ async function subirDocumento() {
  */
 /**
  * Garantiza un expediente AH para el evento: reutiliza el existente (una
- * solicitud por municipio) o lo crea en BORRADOR. Devuelve `null` (con aviso)
- * si no hay modalidad o el backend rechaza la creación. Lo usan el envío y el
- * motor de cálculo.
+ * solicitud por municipio) o lo crea en la etapa que devuelve el backend
+ * (`ENVIADA` en v2.60+). Devuelve `null` (con aviso) si no hay modalidad o el
+ * backend rechaza la creación. Lo usan el envío y el motor de cálculo.
  */
 async function asegurarExpedienteAyuda(): Promise<number | null> {
   /* ¿Ya existe una solicitud para este evento? (una por municipio) */
@@ -1790,7 +1815,7 @@ async function asegurarExpedienteAyuda(): Promise<number | null> {
     return null
   }
   idSolicitudAyuda.value = nueva.idSolicitud
-  etapaSolicitudAyuda.value = 'BORRADOR'
+  etapaSolicitudAyuda.value = String(nueva.etapa ?? 'ENVIADA').toUpperCase()
   return nueva.idSolicitud
 }
 
@@ -1803,21 +1828,27 @@ async function enviarSolicitud() {
     const idSol = await asegurarExpedienteAyuda()
     if (idSol == null) return
 
-    /* Envía a revisión el expediente recién creado o uno que sigue en BORRADOR
-       (solo rol municipal 6/7/8). Sin esto, un expediente existente en borrador
-       quedaba atascado: el botón solo abría el motor. */
+    /* Crear o reutilizar no inicia el motor: `enviar` lo arranca (v2.60+).
+       Si falla, se muestra el motivo real y NO se navega. */
     let enviada = false
-    if (solicitudAyudaEsBorrador.value && puedeGestionarSolicitudes(auth.idRol)) {
+    if (solicitudAyudaEsBorrador.value) {
+      if (!puedeGestionarSolicitudes(auth.idRol)) {
+        store.notificar('Tu rol no puede enviar la solicitud; debe hacerlo el municipio (6/7/8).', 'error')
+        return
+      }
       enviada = await solicitudesStore.transicionar(idSol, 'enviar')
       if (!enviada) {
-        store.notificar(solicitudesStore.error || 'La solicitud quedó en borrador.', 'error')
-      } else {
-        etapaSolicitudAyuda.value = 'ENVIADA'
+        store.notificar(solicitudesStore.error || 'No se pudo enviar la solicitud.', 'error')
+        return
       }
+      etapaSolicitudAyuda.value = 'EN_APROBACION'
     }
 
     modalSubir.value = false
-    store.notificar(enviada ? 'Solicitud de ayuda humanitaria enviada.' : 'El expediente ya estaba enviado.', 'ok')
+    store.notificar(
+      enviada ? 'Solicitud de ayuda humanitaria enviada e iniciada.' : 'El expediente ya estaba en el motor.',
+      'ok'
+    )
     await irAlMotor()
   } finally {
     enviandoSolicitud.value = false
@@ -1982,16 +2013,14 @@ const ETAPAS_CON_MOTOR_AH = [
   'CERRADA'
 ]
 
-/** Motivo legible cuando el rol del usuario no puede avanzar la etapa. */
+/** Motivo legible cuando el expediente no puede entrar al motor. */
 const MOTIVO_BLOQUEO: Record<string, string> = {
   BORRADOR:
-    'La solicitud sigue en borrador: faltan documentos de respaldo o el rol municipal (6/7/8) debe enviarla a revisión.',
-  ENVIADA: 'La solicitud fue enviada y espera revisión institucional (VIDECI 3/9).',
-  EN_REVISION: 'La solicitud está en revisión: debe validarse (VIDECI 3/9).',
-  VALIDADA: 'La solicitud está validada: falta iniciar el flujo de aprobación (VIDECI 3/9).',
-  CORREGIDA: 'La solicitud fue corregida: VIDECI (3/9) debe retomarla para validarla.',
-  OBSERVADA: 'La solicitud está observada: el municipio (6/7/8) debe corregirla y reenviarla.',
-  RECHAZADA: 'La solicitud fue rechazada y no admite más acciones.'
+    'La solicitud sigue en borrador: envíala desde el evento RIDA para iniciar la aprobación.',
+  ENVIADA:
+    'La solicitud está enviada pero el motor aún no inició: vuelve a enviarla para arrancar la aprobación.',
+  RECHAZADA: 'La solicitud fue rechazada y no admite más acciones.',
+  CERRADA: 'La solicitud está cerrada y no admite más acciones.'
 }
 
 /** Lee la etapa real del expediente tal como la ve el backend. */
@@ -2001,49 +2030,28 @@ async function refrescarEtapa(): Promise<string> {
 }
 
 /**
- * `POST /motor-calculo` exige etapa `EN_APROBACION`. Aquí se avanza el
- * expediente por las etapas que el rol del usuario puede ejecutar
- * (`enviar → revisar → validar → iniciar`) y, si aún no se llega, se devuelve
- * `null` con un mensaje que dice exactamente qué falta.
+ * `POST /motor-calculo` exige etapa `EN_APROBACION`. Si el expediente está en
+ * `ENVIADA` (creado y aún sin motor), `POST /{id}/enviar` lo inicia en una sola
+ * llamada; si ya está en el motor, se continúa sin tocar la etapa.
  */
 async function prepararMotor(): Promise<number | null> {
   const idSol = await asegurarExpedienteAyuda()
   if (idSol == null) return null
 
   let etapa = await refrescarEtapa()
-  if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
-
-  for (let i = 0; i < 5 && !ETAPAS_CON_MOTOR_AH.includes(etapa); i++) {
-    const acc = accionesDisponibles(etapa, auth.idRol)[0]
-    if (!acc) break
-
-    /* `enviar` exige la documentación de respaldo cargada. */
-    if (acc.endpoint === 'enviar' && !todosSubidos.value) {
-      etapa = 'BORRADOR'
-      break
+  if (!ETAPAS_CON_MOTOR_AH.includes(etapa)) {
+    /* Envío idempotente: arranca el motor desde BORRADOR/ENVIADA. */
+    const ok = await solicitudesStore.transicionar(idSol, 'enviar')
+    if (ok) {
+      timelineKey.value++
+      etapa = await refrescarEtapa()
     }
-
-    let ok = false
-    if (acc.endpoint === 'iniciar-aprobacion') {
-      /* Regla 0 del motor AH: crea los niveles y deja EN_APROBACION. */
-      try {
-        await ayudaHumanitariaService.iniciar(idSol)
-        ok = true
-      } catch {
-        ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
-      }
-    } else {
-      ok = await solicitudesStore.transicionar(idSol, acc.endpoint as AccionSolicitud)
-    }
-    if (!ok) break
-
-    timelineKey.value++
-    etapa = await refrescarEtapa()
   }
 
   if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
 
   const motivo =
+    solicitudesStore.error ||
     MOTIVO_BLOQUEO[etapa] ||
     `El expediente está en «${etapa || 'estado desconocido'}»; el motor de cálculo solo corre desde EN APROBACIÓN.`
   motorError.value = motivo
@@ -2541,12 +2549,6 @@ function checkClase(valor: boolean | undefined): string {
   return valor ? 'ok' : 'bad'
 }
 
-/** Origen del documento: `origen` del backend o, en su defecto, id_formulario_rida. */
-function docDigital(d: RepositorioDoc): boolean {
-  const x: any = d
-  return !!(x?.digital ?? x?.esDigital ?? x?.es_digital ?? x?.documentoDigital ?? x?.documento_digital)
-}
-
 function docOrigen(d: RepositorioDoc): 'edan' | 'rida' {
   const o = String(d.origen ?? '').toLowerCase()
   if (o === 'rida' || o === 'edan') return o
@@ -2575,6 +2577,25 @@ async function abrirDocumento(d: RepositorioDoc) {
     docsError.value = 'No se pudo cargar el documento.'
   } finally {
     docsAbriendo.value = null
+  }
+}
+
+/** Descarga directa del PDF del repositorio (sin abrir el visor). */
+async function descargarDocumento(d: RepositorioDoc) {
+  const id = Number(d.id_documento ?? d.idDocumento)
+  if (!id) return
+  try {
+    const blob = await repositorioService.descargarDocumento(id)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = docNombre(d)
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  } catch {
+    docsError.value = 'No se pudo descargar el documento.'
   }
 }
 
@@ -3571,6 +3592,7 @@ onMounted(async () => {
 .rida-doc-nombre {
   flex: 1;
   min-width: 0;
+  min-height: 32px;
   font-size: 12px;
   font-weight: 600;
   color: var(--gray-800);
@@ -3649,7 +3671,7 @@ onMounted(async () => {
 }
 .rida-doc-firma.sig-ok { background: var(--success-light); color: var(--success-dark, #15803D); }
 .rida-doc-firma.sig-none { background: var(--gray-100); color: var(--gray-500); }
-.rida-doc-acciones {
+.rida-doc-actions {
   display: flex;
   gap: 6px;
   margin-top: auto;
@@ -3673,13 +3695,24 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .rida-doc-btn > svg { flex-shrink: 0; }
-.rida-doc-btn-firma {
-  flex: 0 0 28px;
+.rida-doc-iconos { display: flex; gap: 6px; flex-shrink: 0; }
+.rida-doc-iconos .rida-doc-action { width: 28px; height: 28px; }
+.rida-doc-action {
   padding: 0;
-  border-color: var(--success, #16a34a);
-  color: var(--success, #16a34a);
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, filter 0.15s;
+  flex-shrink: 0;
 }
-.rida-doc-btn-firma:hover { background: var(--success-light); }
+.rida-doc-action:hover { transform: translateY(-1px); }
+.rida-doc-action.btn-firma { background: var(--warning-light, #FEF3C7); color: var(--warning, #B45309); }
+.rida-doc-action.btn-firma:hover { filter: brightness(0.95); }
+.rida-doc-action.btn-descargar { background: #EFF6FF; color: var(--primary-light); }
+.rida-doc-action.btn-descargar:hover { filter: brightness(0.95); }
 
 /* ═══════ Modal de firmas digitales ═══════ */
 .firma-overlay {
@@ -4052,9 +4085,9 @@ onMounted(async () => {
 .rida-count-badge {
   font-size: 12px;
   font-weight: 700;
-  color: var(--rida-dark);
-  background: var(--rida-light);
-  border: 1px solid #BAE6FD;
+  color: var(--gray-700);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
   border-radius: 999px;
   padding: 5px 12px;
   white-space: nowrap;

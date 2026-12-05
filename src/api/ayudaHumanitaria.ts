@@ -165,6 +165,51 @@ export const ayudaHumanitariaService = {
     return unwrapList<ExpedienteEstado>(data)
   },
 
+  /**
+   * `GET /ayuda-humanitaria/aprobacion/cadena` — catálogo de la cadena AH
+   * real (niveles con roles/nom_roles/alcance/gate_code + default + accesible
+   * por rol). Nuevo en v2.80.0.
+   */
+  async cadena(): Promise<{
+    motor: string
+    niveles: Array<{
+      codigo: string
+      label: string
+      roles: number[]
+      nomRoles: string[]
+      alcance: string
+      orden: number
+      etapaExigida: string
+      etapaResultante: string
+      gateCode: string | null
+    }>
+    defecto: string[]
+    accesible: Record<string, string[]>
+  }> {
+    const { data } = await apiV2.get('/ayuda-humanitaria/aprobacion/cadena')
+    const crudo: any = data?.data ?? data ?? {}
+    const camel: any = toCamelCase(crudo) ?? {}
+    const niveles = Array.isArray(camel.niveles)
+      ? camel.niveles.map((n: any) => ({
+          codigo: n.codigo,
+          label: n.label,
+          roles: Array.isArray(n.roles) ? n.roles : [],
+          nomRoles: Array.isArray(n.nomRoles) ? n.nomRoles : (Array.isArray(n.nom_roles) ? n.nom_roles : []),
+          alcance: n.alcance,
+          orden: n.orden,
+          etapaExigida: n.etapaExigida ?? n.etapa_exigida,
+          etapaResultante: n.etapaResultante ?? n.etapa_resultante,
+          gateCode: n.gateCode ?? n.gate_code ?? null
+        }))
+      : []
+    return {
+      motor: camel.motor ?? 'AYUDA_HUMANITARIA',
+      niveles,
+      defecto: Array.isArray(camel.defecto) ? camel.defecto : (Array.isArray(camel.default) ? camel.default : []),
+      accesible: camel.accesible && typeof camel.accesible === 'object' ? camel.accesible : {}
+    }
+  },
+
   /* ═══════ Work Queue ═══════ */
   async listar(filtro: ExpedientesFiltro = {}): Promise<Paginado<Expediente>> {
     const { data } = await apiV2.get(BASE, {
@@ -200,8 +245,8 @@ export const ayudaHumanitariaService = {
   /**
    * `POST /{id}/iniciar` — **Regla 0**: crea una fila `pendiente` por nivel de la
    * cadena activa y avanza la solicitud a `EN_APROBACION`. Requiere etapa
-   * `VALIDADA` (409 si no) e idempotente si ya estaba iniciado
-   * (`AYUDA_HUMANITARIA_BACKEND.md` §4, Regla 0).
+   * `ENVIADA` (409 si no). El flujo normal usa `POST /solicitudes/{id}/enviar`,
+   * que envía e inicia en una sola llamada; este método queda como respaldo.
    */
   async iniciar(idSolicitud: number, observaciones?: string | null): Promise<AprobacionAyuda> {
     const { data } = await apiV2.post(`${BASE}/${idSolicitud}/iniciar`, toSnakeCase({ observaciones }))
