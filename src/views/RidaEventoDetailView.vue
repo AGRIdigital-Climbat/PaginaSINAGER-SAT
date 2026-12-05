@@ -172,24 +172,32 @@
               <span v-if="codigoRida" class="ahx-title-rida">RIDA {{ codigoRida }}</span>
             </h1>
             <p class="ahx-sub">
-              <span class="ahx-sub-place">{{ expedienteAyuda?.nombreMunicipio || evento?.nombreMunicipio || 'Municipio' }}</span>
-              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre" class="ahx-sub-sep">·</span>
-              <span v-if="expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre">{{ expedienteAyuda?.nombreDepartamento || evento?.departamentoNombre }}</span>
-              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre" class="ahx-sub-sep">·</span>
-              <span v-if="expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre" class="ahx-sub-event">{{ expedienteAyuda?.tipoEvento || evento?.tipoEvento?.nombre }}</span>
+              <span class="ahx-sub-place">{{ ubicacion || '—' }}</span>
             </p>
+            <div class="ahx-totales">
+              <span class="ahx-totales-item"><strong>{{ totalLocalidadesEvento }}</strong> localidades</span>
+              <span class="ahx-totales-sep">·</span>
+              <span class="ahx-totales-item"><strong>{{ totalFamiliasEvento }}</strong> familias</span>
+              <span class="ahx-totales-sep">·</span>
+              <span class="ahx-totales-item"><strong>{{ totalIntegrantesEvento }}</strong> integrantes</span>
+              <span class="ahx-totales-sep">·</span>
+              <span class="ahx-totales-item"><strong>{{ totalNecesidadesEvento }}</strong> necesidades</span>
+            </div>
           </div>
           <div class="ahx-hero-actions">
             <span class="ahx-estado" :class="'is-' + estadoAyudaTono">{{ estadoAyudaNombre }}</span>
             <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
+            <button type="button" class="btn btn-primary btn-sm" :disabled="evento?.anulado" @click="abrirSubirRepoDoc">Agregar documento</button>
             <button type="button" class="btn btn-ghost btn-sm" @click="cargarExpedienteAyuda(); cargarEtapaSolicitudAyuda(); timelineKey++">Actualizar</button>
           </div>
         </div>
 
         <div class="ahx-meta">
-          <div class="ahx-meta-item"><span class="ahx-meta-k">Fecha solicitud</span><span class="ahx-meta-v">{{ fmtFechaCorta(expedienteAyuda?.fechaSolicitud || evento?.fechaEvento) }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Tipo de evento</span><span class="ahx-meta-v">{{ evento?.tipoEvento?.nombre || expedienteAyuda?.tipoEvento || '—' }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Fecha del evento</span><span class="ahx-meta-v">{{ evento ? fecha(evento.fechaEvento) : '—' }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Hora</span><span class="ahx-meta-v">{{ evento?.horaEvento ? horaCorta(evento.horaEvento) : '—' }}</span></div>
+          <div class="ahx-meta-item"><span class="ahx-meta-k">Fecha solicitud</span><span class="ahx-meta-v">{{ expedienteAyuda?.fechaSolicitud ? fmtFechaCorta(expedienteAyuda.fechaSolicitud) : '—' }}</span></div>
           <div class="ahx-meta-item"><span class="ahx-meta-k">Días en estado</span><span class="ahx-meta-v">{{ expedienteAyuda?.diasEnEstado ?? '—' }}</span></div>
-          <div class="ahx-meta-item"><span class="ahx-meta-k">Responsable</span><span class="ahx-meta-v">{{ expedienteAyuda?.nombreTecnico || 'Sin asignar' }}</span></div>
           <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoAyudaIndex + 1 }} de {{ pasosAyuda.length }} · {{ pasosAyuda[pasoAyudaIndex]?.label }}</span></div>
         </div>
 
@@ -269,6 +277,12 @@
                   <div class="rida-doc-iconos">
                     <button v-if="docFirmaBadge(d).clase === 'sig-ok'" type="button" class="rida-doc-action btn-firma" title="Ver firmas" @click="verFirma(d)">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button v-if="docOrigen(d) === 'rida' && esDocumentoMio(d)" type="button" class="rida-doc-action" title="Reemplazar (subir nueva versión)" @click="abrirReemplazarRepoDoc(d)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+                    </button>
+                    <button v-if="docOrigen(d) === 'rida' && esDocumentoMio(d)" type="button" class="rida-doc-action btn-eliminar" title="Eliminar documento" @click="eliminarRepoDoc(d)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
                     </button>
                     <button type="button" class="rida-doc-action btn-descargar" title="Descargar" @click="descargarDocumento(d)">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -805,7 +819,12 @@
                       <span v-else class="rida-doc-info vacio">Sin firma</span>
                     </td>
                     <td class="rida-td-accion">
-                      <button type="button" class="btn btn-sm btn-ghost" @click="verDocRepo(d)">Ver documento</button>
+                      <div class="rida-doc-acciones-tabla">
+                        <button type="button" class="btn btn-sm btn-ghost" @click="verDocRepo(d)">Ver</button>
+                        <button v-if="docOrigen(d) === 'rida' && esDocumentoMio(d)" type="button" class="btn btn-sm btn-ghost" @click="abrirReemplazarRepoDoc(d)">Reemplazar</button>
+                        <button v-if="docOrigen(d) === 'rida' && esDocumentoMio(d)" type="button" class="btn btn-sm btn-ghost btn-peligro" @click="eliminarRepoDoc(d)">Eliminar</button>
+                        <span v-if="docOrigen(d) === 'rida' && !esDocumentoMio(d)" class="rida-doc-ajeno">Solo lectura</span>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
@@ -816,13 +835,13 @@
       </div>
     </div>
 
-    <!-- Modal: subir documento al repositorio RIDA -->
+    <!-- Modal: subir/reemplazar documento al repositorio RIDA -->
     <div v-if="modalSubirRepo" class="modal-overlay" @click.self="cerrarSubirRepo">
       <div class="modal">
         <div class="modal-header">
           <div>
-            <h3>Subir PDF al repositorio RIDA</h3>
-            <p class="modal-subtitulo">Documentacion de respaldo</p>
+            <h3>{{ repoReemplazando ? 'Reemplazar documento' : 'Subir PDF al repositorio RIDA' }}</h3>
+            <p class="modal-subtitulo">{{ repoReemplazando ? 'Sube una nueva versión (solo quien subió el documento puede reemplazarlo).' : 'Documentación de respaldo' }}</p>
           </div>
           <button class="btn-close" @click="cerrarSubirRepo" aria-label="Cerrar">&times;</button>
         </div>
@@ -858,7 +877,7 @@
           <button class="btn btn-secondary" :disabled="repoSubiendo" @click="cerrarSubirRepo">Cancelar</button>
           <button type="button" class="btn btn-primary" :disabled="!repoFormValido || repoSubiendo" @click="subirRepoDoc">
             <span v-if="repoSubiendo" class="loading-spinner" style="width:13px;height:13px;border-width:2px;margin-right:5px"></span>
-            {{ repoSubiendo ? 'Subiendo…' : 'Subir' }}
+            {{ repoSubiendo ? (repoReemplazando ? 'Reemplazando…' : 'Subiendo…') : (repoReemplazando ? 'Reemplazar' : 'Subir') }}
           </button>
         </div>
       </div>
@@ -1094,7 +1113,7 @@ import { ridaEventosService } from '../api/ridaEventos'
 import { procesosService } from '../api/procesos'
 import GuiaModalidad from '../components/rida/GuiaModalidad.vue'
 import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
-import { repoDocsDeEvento } from '../utils/guiaRida'
+import { repoDocsDeEvento, uploaderDeRepoDoc } from '../utils/guiaRida'
 import type { EventoIntegrantes, EventoReporte, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
 import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
@@ -1506,6 +1525,7 @@ const docsRepoCargando = ref(false)
 const docsRepoError = ref('')
 const modalSubirRepo = ref(false)
 const repoSubiendo = ref(false)
+const repoReemplazando = ref<RepositorioDoc | null>(null)
 const repoUpload = ref({ file: null as File | null, idTipo: '' as string | number, nombre: '', fecha: todayISO(), observaciones: '', error: '' })
 const docs = ref<DocSlot[]>([
   nuevoSlot('edan-firmado', 'Formulario EDAN firmado', 6),
@@ -2398,7 +2418,18 @@ async function verDocRepo(d: RepositorioDoc) {
   }
 }
 
+function esDocumentoMio(d: RepositorioDoc): boolean {
+  const uploader = uploaderDeRepoDoc(d)
+  const yo = Number(auth.userId ?? 0)
+  return !!uploader && !!yo && uploader === yo
+}
+
 async function abrirSubirRepoDoc() {
+  if (evento.value?.anulado) {
+    store.notificar('Este RIDA está anulado y no admite documentos.', 'error')
+    return
+  }
+  repoReemplazando.value = null
   repoUpload.value = { file: null, idTipo: '', nombre: '', fecha: todayISO(), observaciones: '', error: '' }
   modalSubirRepo.value = true
   // El <select> de "Tipo de documento" consume `tipos`: sin el catálogo no hay
@@ -2410,9 +2441,38 @@ async function abrirSubirRepoDoc() {
   }
 }
 
+async function abrirReemplazarRepoDoc(d: RepositorioDoc) {
+  if (evento.value?.anulado) {
+    store.notificar('Este RIDA está anulado y no admite documentos.', 'error')
+    return
+  }
+  if (!esDocumentoMio(d)) {
+    store.notificar('Solo quien subió el documento puede reemplazarlo.', 'error')
+    return
+  }
+  const raw: any = d
+  const tipoId = raw.id_tipo_documento ?? raw.idTipoDocumento ?? raw.tipo_documento?.id ?? raw.tipoDocumento?.id ?? ''
+  repoReemplazando.value = d
+  repoUpload.value = {
+    file: null,
+    idTipo: tipoId === '' || tipoId == null ? '' : Number(tipoId),
+    nombre: String(raw.nombre_documento ?? raw.nombreDocumento ?? raw.nombre_original ?? raw.nombreOriginal ?? ''),
+    fecha: todayISO(),
+    observaciones: `Nueva versión de: ${String(raw.nombre_documento ?? raw.nombreDocumento ?? 'documento')}`,
+    error: ''
+  }
+  modalSubirRepo.value = true
+  const ok = await cargarTiposCatalogo()
+  if (!ok && modalSubirRepo.value) {
+    repoUpload.value.error = 'No se pudo cargar el catálogo de tipos de documento'
+      + (tiposUltimoError ? `: ${tiposUltimoError}` : ' (GET /repositorio/tipos devolvió 0 tipos).')
+  }
+}
+
 function cerrarSubirRepo() {
   if (repoSubiendo.value) return
   modalSubirRepo.value = false
+  repoReemplazando.value = null
 }
 
 function onRepoFileChange(e: Event) {
@@ -2431,6 +2491,11 @@ async function subirRepoDoc() {
   const ev = evento.value
   const u = repoUpload.value
   if (!ev?.idEventoRida || !u.file || !repoFormValido.value) return
+  const reemplazo = repoReemplazando.value
+  if (reemplazo && !esDocumentoMio(reemplazo)) {
+    u.error = 'Solo quien subió el documento puede reemplazarlo.'
+    return
+  }
   repoSubiendo.value = true
   u.error = ''
   try {
@@ -2445,13 +2510,57 @@ async function subirRepoDoc() {
       idMunicipio: numId(ev.municipio),
       observaciones: u.observaciones.trim()
     })
+
+    if (reemplazo) {
+      const oldId = Number((reemplazo as any).id_documento ?? (reemplazo as any).idDocumento)
+      if (oldId) {
+        try {
+          await repositorioService.eliminarDocumentoHard(oldId)
+        } catch (e: any) {
+          store.notificar(
+            'El nuevo documento se subió, pero no se pudo eliminar el anterior: ' + apiError(e, 'error desconocido'),
+            'error'
+          )
+        }
+      }
+    }
+
     modalSubirRepo.value = false
+    repoReemplazando.value = null
     await cargarDocsRepo()
     await cargarDocumentos()
+    store.notificar(reemplazo ? 'Documento reemplazado correctamente.' : 'Documento subido correctamente.', 'ok')
   } catch (e: any) {
     u.error = apiError(e, 'Error al subir el documento.')
   } finally {
     repoSubiendo.value = false
+  }
+}
+
+async function eliminarRepoDoc(d: RepositorioDoc) {
+  if (evento.value?.anulado) {
+    store.notificar('Este RIDA está anulado y no admite documentos.', 'error')
+    return
+  }
+  if (!esDocumentoMio(d)) {
+    store.notificar('Solo quien subió el documento puede eliminarlo.', 'error')
+    return
+  }
+  const id = Number((d as any).id_documento ?? (d as any).idDocumento)
+  if (!id) return
+  const nombre = docNombre(d)
+  const firmado = docTieneFirma(d)
+  const msg = firmado
+    ? `El documento "${nombre}" tiene firma registrada. Si lo eliminas, se perderá esa evidencia. ¿Deseas eliminarlo?`
+    : `¿Eliminar el documento "${nombre}"?`
+  if (!window.confirm(msg)) return
+  try {
+    await repositorioService.eliminarDocumentoHard(id)
+    await cargarDocsRepo()
+    await cargarDocumentos()
+    store.notificar('Documento eliminado.', 'ok')
+  } catch (e: any) {
+    store.notificar(apiError(e, 'No se pudo eliminar el documento.'), 'error')
   }
 }
 
@@ -3713,6 +3822,11 @@ onMounted(async () => {
 .rida-doc-action.btn-firma:hover { filter: brightness(0.95); }
 .rida-doc-action.btn-descargar { background: #EFF6FF; color: var(--primary-light); }
 .rida-doc-action.btn-descargar:hover { filter: brightness(0.95); }
+.rida-doc-action.btn-eliminar { background: #FEF2F2; color: #B91C1C; }
+.rida-doc-action.btn-eliminar:hover { filter: brightness(0.97); }
+.rida-doc-acciones-tabla { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rida-doc-ajeno { font-size: 11px; color: var(--gray-400); font-style: italic; }
+.btn-peligro { color: #B91C1C !important; border-color: #FECACA !important; }
 
 /* ═══════ Modal de firmas digitales ═══════ */
 .firma-overlay {
@@ -4436,14 +4550,19 @@ onMounted(async () => {
 .ahx-hero-actions { display:flex; align-items:center; gap:.55rem; margin-left:auto; flex-wrap:wrap; }
 .ahx-btn-manual { background:#C81E45; color:#fff; border:1px solid #C81E45; font-weight:700; }
 .ahx-btn-manual:hover { background:#B0193D; border-color:#B0193D; color:#fff; }
+.ahx-totales { margin-top: .55rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; font-size: .82rem; color: #64748b; }
+.ahx-totales-item strong { color: #0f172a; font-weight: 800; }
+.ahx-totales-sep { color: #cbd5e1; }
 .ahx-estado { display:inline-flex; padding:.28rem .7rem; border-radius:999px; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; }
 .ahx-estado.is-success { background:#DCFCE7; color:#166534; }
 .ahx-estado.is-warning { background:#FEF3C7; color:#92400E; }
 .ahx-estado.is-danger { background:#FEE2E2; color:#B91C1C; }
 .ahx-estado.is-info { background:#DBEAFE; color:#1D4ED8; }
 .ahx-estado.is-neutral { background:#F3F4F6; color:#4B5563; }
-.ahx-meta { margin-top:.6rem; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.5rem; }
+.ahx-meta { margin-top:.6rem; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:.5rem; }
+.ahx-meta--evento { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed #e2e8f0; }
 .ahx-meta-item { background:#FAFAFA; border:1px solid var(--gray-200); border-radius:10px; padding:.55rem .75rem; }
+.ahx-meta-item--wide { grid-column: span 1; }
 .ahx-meta-k { display:block; font-size:.6rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--gray-500); margin-bottom:.2rem; }
 .ahx-meta-v { display:block; font-size:.84rem; color:var(--gray-800); font-weight:600; line-height:1.3; }
 .ahx-cta { margin-top:.45rem; padding:.7rem .85rem; border:1px solid var(--gray-200); background:#FAFAFA; border-radius:12px; display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
