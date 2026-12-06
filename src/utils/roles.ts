@@ -8,7 +8,8 @@ export const ROLES: Record<number, string> = {
   7: 'Responsable Local',
   8: 'Alcalde',
   9: 'VIDECI Departamental',
-  14: 'Encargado de Almacén'
+  14: 'Encargado de Almacén',
+  18: 'Sistemas'
 }
 
 /**
@@ -51,7 +52,7 @@ export function getAlcance(idRol: number | null): Alcance {
 }
 
 export function getHomeRoute(idRol: number | null): string {
-  if (idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9) return '/sinagersat/ajustes/usuarios'
+  if (idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9 || idRol === 18) return '/sinagersat/ajustes/usuarios'
   // El 5 (DGR Gobernación) no entra a 'EDAN Localidad' ni a 'ajustes': su
   // bandeja es la de solicitudes de ayuda del RIDA.
   if (idRol === 5) return '/sinagersat/solicitudes'
@@ -59,7 +60,7 @@ export function getHomeRoute(idRol: number | null): string {
 }
 
 export function isAdminGlobal(idRol: number | null): boolean {
-  return idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9
+  return idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9 || idRol === 18
 }
 
 export function getNombreRol(idRol: number | null): string {

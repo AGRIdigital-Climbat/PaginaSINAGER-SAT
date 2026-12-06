@@ -28,15 +28,15 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref<string | null>(null)
 
   const isAuthenticated = computed(() => !!token.value)
-  const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2)
+  const isAdmin = computed(() => idRol.value === 1 || idRol.value === 2 || idRol.value === 18)
 
-  const canCreateLocalidad = computed(() => [7, 6, 4, 2, 1].includes(idRol.value ?? -1))
-  const canReviewLocalidad = computed(() => [6, 4, 2, 1].includes(idRol.value ?? -1))
-  const canConsolidar = computed(() => [6, 4, 2, 1].includes(idRol.value ?? -1))
-  const canAdminUsuarios = computed(() => [2, 1].includes(idRol.value ?? -1))
+  const canCreateLocalidad = computed(() => [7, 6, 4, 2, 1, 18].includes(idRol.value ?? -1))
+  const canReviewLocalidad = computed(() => [6, 4, 2, 1, 18].includes(idRol.value ?? -1))
+  const canConsolidar = computed(() => [6, 4, 2, 1, 18].includes(idRol.value ?? -1))
+  const canAdminUsuarios = computed(() => [2, 1, 18].includes(idRol.value ?? -1))
   const isReadOnly = computed(() => idRol.value === 8)
-  const canDbAdmin = computed(() => idRol.value === 1)
-  const canFirmar = computed(() => [6, 5, 3, 1, 2].includes(idRol.value ?? -1))
+  const canDbAdmin = computed(() => idRol.value === 1 || idRol.value === 18)
+  const canFirmar = computed(() => [6, 5, 3, 1, 2, 18].includes(idRol.value ?? -1))
 
   const alcance = computed(() => {
     switch (idRol.value) {

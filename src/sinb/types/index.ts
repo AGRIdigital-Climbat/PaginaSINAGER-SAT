@@ -1,6 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
-   DTOs del módulo SIN-B — derivados de https://api.climbat.net/openapi.v2.json
+   DTOs del módulo SIN-B — derivados del OpenAPI v2 del backend
    (grupo /api/v2/sinb/*, /api/v2/ndvi/*, /api/v2/shared/*, /api/v2/auth).
+   Host/entorno activo: ver src/api/config.ts (API_ENV).
    Muchos GET vienen sin schema en el spec → tipos flexibles (index signature).
    ═══════════════════════════════════════════════════════════════════ */
 

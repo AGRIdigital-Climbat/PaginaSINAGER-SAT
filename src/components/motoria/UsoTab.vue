@@ -179,7 +179,7 @@ async function cargar() {
     const d = await r.json().catch(() => null)
     if (!r.ok) {
       error.value = (r.status === 401 || r.status === 403)
-        ? 'Token inválido. Configure VITE_MOTORIA_API_TOKEN en .env'
+        ? 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.'
         : (d?.detail || d?.mensaje || 'Error al consultar el resumen de uso')
       return
     }

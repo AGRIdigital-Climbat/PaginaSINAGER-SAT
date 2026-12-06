@@ -1310,10 +1310,9 @@ function poligonosFitBounds() {
 
 <style scoped>
 .mapa-page {
-  height: 100%;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 /* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */
@@ -1405,8 +1404,7 @@ function poligonosFitBounds() {
 .mapa-wrapper {
   position: relative;
   flex: 1;
-  height: 100%;
-  min-height: 400px;
+  min-height: 480px;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--gray-200);

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { ondApi, type Qafectacion } from '../api/ond'
 import { catalogosService } from '../../api/catalogos'
 import { rangoUltimoAnio } from '../../utils/fechas'
+import { toCamelCase } from '../../utils/camelCase'
 import type {
   OndFilaDepto, OndFilaEvento, OndFilaMunicipio, OndFilaDinamica,
   OndIndicadores, OndInconsistente, OndProyeccion, OndSituacion,
@@ -11,7 +12,7 @@ import type {
 
 export type OndTabId =
   | 'situacion' | 'deptamento' | 'evento' | 'municipio'
-  | 'declaratorias' | 'atenciones' | 'proyeccion' | 'calidad'
+  | 'declaratorias' | 'atenciones' | 'proyeccion' | 'calidad' | 'edan'
 
 const VACIO = () => ({ cargando: false, error: '' as string })
 
@@ -39,7 +40,7 @@ export const useOndStore = defineStore('ond', () => {
      id_provincia: con ese filtro se recorta client-side el detalle). */
   const provMunicipioIds = ref<number[] | null>(null)
 
-  const tab = ref<OndTabId>('situacion')
+  const tab = ref<OndTabId>('edan')
 
   /* ── Datos ─────────────────────────────────────────────────────── */
   const indicadores = ref<OndIndicadores | null>(null)
@@ -55,12 +56,15 @@ export const useOndStore = defineStore('ond', () => {
   const proyeccion = ref<OndProyeccion[]>([])
   const inconsistentes = ref<OndInconsistente[]>([])
   const cortes = ref<OndFilaDinamica[]>([])
+  /* EDANs consolidados (GET /ond/edanes/detallado, camelificado) para la
+     pestaña "EDAN consolidado" — la tabla compartida los consume crudos. */
+  const edanes = ref<any[]>([])
 
   const estados = ref<Record<string, { cargando: boolean; error: string }>>({
     indicadores: VACIO(), porDepto: VACIO(), porEvento: VACIO(), porMunicipio: VACIO(),
     declaratorias: VACIO(), atencionesResumen: VACIO(), entregas: VACIO(),
     solicitudes: VACIO(), trazabilidad: VACIO(), situacion: VACIO(),
-    proyeccion: VACIO(), inconsistentes: VACIO(), cortes: VACIO()
+    proyeccion: VACIO(), inconsistentes: VACIO(), cortes: VACIO(), edanes: VACIO()
   })
 
   /* Opciones del select Evento: se extraen de por-evento (catálogo
@@ -252,6 +256,19 @@ export const useOndStore = defineStore('ond', () => {
     finally { setEst('cortes', { cargando: false }) }
   }
 
+  /** EDAN consolidado (pestaña 'edan'): espejo público de /edan/detallado.
+      Camelifica la respuesta para que la tabla compartida la consuma igual
+      que en la ruta autenticada, y recorta por provincia (el endpoint solo
+      conoce departamento/municipio). */
+  async function cargarEdanes() {
+    setEst('edanes', { cargando: true, error: '' })
+    try {
+      const r = await ondApi.edanesDetallado(qafectacion())
+      edanes.value = recortarPorProvincia(((r as any).data || []).map(toCamelCase))
+    } catch (e: any) { setEst('edanes', { error: e?.message || 'Error' }) }
+    finally { setEst('edanes', { cargando: false }) }
+  }
+
   /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
   async function cargarTab(t: OndTabId = tab.value) {
     switch (t) {
@@ -263,6 +280,7 @@ export const useOndStore = defineStore('ond', () => {
       case 'atenciones': return Promise.all([cargarIndicadores(), cargarAtenciones()])
       case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
       case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
+      case 'edan': return Promise.all([cargarIndicadores(), cargarEdanes()])
     }
   }
 
@@ -303,9 +321,10 @@ export const useOndStore = defineStore('ond', () => {
     tab, estados, cargando, geoScope, fechaCorte, fuente, eventosFiltro, cargarEventosFiltro,
     /* datos */
     indicadores, porDepto, porEvento, porMunicipio, declaratorias, atencionesResumen,
-    entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes,
+    entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes, edanes,
     /* acciones */
     cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,
-    cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad
+    cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad,
+    cargarEdanes
   }
 })

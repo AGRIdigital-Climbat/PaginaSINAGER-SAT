@@ -1,29 +1,26 @@
 import axios from 'axios'
 import { deepFixMojibake } from '../utils/camelCase'
 
-/* ═══════════════════════════════════════════════════════════════════
-   ENDPOINTS GLOBALES — único lugar para cambiar los servidores.
-   ─────────────────────────────────────────────────────────────────────
-   Producción:  API_HOST = 'https://api.climbat.net'
-   ═══════════════════════════════════════════════════════════════════ */
-export const API_HOST = 'https://api.climbat.net'
+import { API_ENV, API_HOST, HOSTS, type ApiEnv } from './apiEnv'
+
+export type { ApiEnv }
+export { API_ENV, HOSTS, API_HOST }
 
 /**
- * En desarrollo el tráfico va contra el proxy de Vite (`/api-climbat`), de modo
+ * En desarrollo el tráfico va contra el proxy de Vite (`/api-proxy`), de modo
  * que la petición es same-origin: CORS deja de ocultar el status real cuando
  * openresty responde 502/504 y el interceptor de 401 sigue funcionando.
- * En producción se llama DIRECTO a api.climbat.net (URL absoluta, igual que el
- * cliente SIN-B): el backend refleja el Origin y permite Authorization, así que
- * no se necesita proxy en el servidor del dominio para /api/v1 y /api/v2.
+ * En producción se llama DIRECTO al host del entorno activo (URL absoluta):
+ * el backend refleja el Origin y permite Authorization, así que no se
+ * necesita proxy en el servidor del dominio para /api/v1 y /api/v2.
  */
-const API_PREFIX = import.meta.env.DEV ? '/api-climbat' : API_HOST
+const API_PREFIX = import.meta.env.DEV ? '/api-proxy' : API_HOST
 
 export const API_BASE_URL = `${API_PREFIX}/api/v1`
 export const API_V2_BASE_URL = `${API_PREFIX}/api/v2`
-/* MotorIA: antes vivía en un túnel trycloudflare aparte (hoy muerto). Ahora
-   está integrada en la API v2 del MISMO servidor → en desarrollo hereda el
+/* MotorIA: integrada en la API v2 del MISMO servidor → en desarrollo hereda el
    destino del proxy (.env.development → VITE_DEV_API_TARGET) y en producción
-   apunta a api.climbat.net, como el resto de endpoints. */
+   apunta al host del entorno activo, como el resto de endpoints. */
 export const API_MOTORIA_BASE_URL = `${API_PREFIX}/api/v2/motor-ia`
 
 /** URL de descarga de una foto/adjunto según versión de API. */

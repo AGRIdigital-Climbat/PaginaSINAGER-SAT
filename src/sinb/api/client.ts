@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { deepFixMojibake } from '../../utils/camelCase'
+import { API_HOST } from '../../api/config'
 
 /* ═══════════════════════════════════════════════════════════════════
    CLIENTE API DEL MÓDULO SIN-B — independiente del de EDAN/RIDA.
@@ -7,12 +8,13 @@ import { deepFixMojibake } from '../../utils/camelCase'
    • Base: api/v2 (grupo SIN-B + shared + ndvi). En DESARROLLO el host se
      deja vacío para que las rutas relativas (/api/v2, /uploads) pasen por
      el proxy de Vite → destino definido en `.env.development`
-     (VITE_DEV_API_TARGET). En producción, llamada directa al host absoluto.
+     (VITE_DEV_API_TARGET). En producción, llamada directa al host activo
+     (configurado en src/api/config.ts → API_ENV).
    • Token propio: localStorage `sinb_token` (NUNCA toca `rea_token`).
    • 401 → limpia `sinb_*` y redirige a /sinb/login (no a /login de EDAN).
    ═══════════════════════════════════════════════════════════════════ */
 
-export const SINB_API_HOST = import.meta.env.DEV ? '' : 'https://api.climbat.net'
+export const SINB_API_HOST = import.meta.env.DEV ? '' : API_HOST
 export const SINB_API_BASE_URL = `${SINB_API_HOST}/api/v2`
 
 export const SINB_STORAGE_TOKEN = 'sinb_token'

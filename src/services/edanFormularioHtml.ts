@@ -44,13 +44,14 @@ const GRUPOS_ETARIO = [
 ]
 
 const PROTECCION_CATALOGO = [
-  { id: 1, nombre: 'Niñas y Niños' },
-  { id: 2, nombre: 'Adolescentes' },
-  { id: 3, nombre: 'Mujeres Lactantes' },
-  { id: 4, nombre: 'Mujeres Embarazadas' },
-  { id: 5, nombre: 'Adultos Mayores' },
-  { id: 6, nombre: 'Per. con Discapacidad' },
-  { id: 7, nombre: 'Per. con Enfermedad Inhabilitante' }
+  { id: 1, nombre: 'Niñas y niños 0-5 años' },
+  { id: 2, nombre: 'Niñas y niños 6-12 años' },
+  { id: 3, nombre: 'Adolescentes' },
+  { id: 4, nombre: 'Mujeres lactantes' },
+  { id: 5, nombre: 'Mujeres embarazadas' },
+  { id: 6, nombre: 'Adultos mayores' },
+  { id: 7, nombre: 'Personas con discapacidad' },
+  { id: 8, nombre: 'Personas con enfermedad crónica' }
 ]
 
 const SERVICIOS_BASICOS = [

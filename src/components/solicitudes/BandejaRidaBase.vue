@@ -80,6 +80,7 @@
                 <th>Modalidad</th>
                 <th>Municipio</th>
                 <th>Etapa</th>
+                <th>Nivel a mi cargo</th>
                 <th>Inicio</th>
                 <th class="sol-th-accion">Acción</th>
               </tr>
@@ -98,6 +99,10 @@
                 <td>
                   <span class="sol-badge" :class="`sol-badge--${tonoEtapa(s.etapa)}`">{{ etiquetaEtapa(s.etapa) }}</span>
                   <span v-if="aMiTurno(s)" class="sol-badge sol-badge--turno">Tu turno</span>
+                </td>
+                <td>
+                  <span v-if="nivelDe(s)" class="sol-badge sol-badge--info">{{ nivelDe(s) }}</span>
+                  <span v-else class="sol-sub">—</span>
                 </td>
                 <td class="sol-fecha">{{ fecha(s.fechaInicio) }}</td>
                 <td class="sol-td-accion">
@@ -178,6 +183,10 @@
       </div>
     </Transition>
   </div>
+
+  <!-- Pendientes del motor (procesos) -->
+  <BandejaProcesos />
+
 </template>
 
 <script setup lang="ts">
@@ -198,6 +207,7 @@ import {
 import type { AccionDef, EstadoNivel } from '../../utils/solicitudes'
 import type { NivelAprobacionSolicitud, Solicitud } from '../../types/solicitud'
 import { perfilBandeja, type CapacidadRida } from '../../utils/bandejasRida'
+import BandejaProcesos from './BandejaProcesos.vue'
 
 const props = withDefaults(defineProps<{ rol?: number }>(), { rol: 0 })
 

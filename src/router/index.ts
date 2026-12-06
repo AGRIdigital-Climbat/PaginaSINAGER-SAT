@@ -220,6 +220,12 @@ const router = createRouter({
           name: 'ayuda-humanitaria',
           component: () => import('../views/AyudaHumanitariaListView.vue')
         },
+        {
+          path: 'ayuda-humanitaria/kits',
+          name: 'ayuda-humanitaria-kits',
+          component: () => import('../views/KitsAyudaView.vue'),
+          meta: { soloRoles: [1, 2, 6] }
+        },
 
         /* ── Bandejas RIDA: una vista dedicada por rol numérico ──
            `rida/bandeja` redirige a la bandeja del rol del usuario; cada
@@ -265,12 +271,7 @@ const router = createRouter({
           component: () => import('../views/bandejas/RidaBandejaUgrMunicipioView.vue'),
           meta: { soloRoles: [6] }
         },
-        {
-          path: 'rida/bandeja/responsable-local',
-          name: 'rida-bandeja-7',
-          component: () => import('../views/bandejas/RidaBandejaResponsableLocalView.vue'),
-          meta: { soloRoles: [7] }
-        },
+
         {
           path: 'rida/bandeja/alcalde',
           name: 'rida-bandeja-8',
@@ -284,27 +285,11 @@ const router = createRouter({
           meta: { soloRoles: [9] }
         },
 
-        {
-          path: 'umee/expediente/:id',
-          name: 'umee-expediente-detalle',
-          component: () => import('../views/UmeeExpedienteDetailView.vue'),
-          props: true
-        },
-
+        /* Solicitudes */
         {
           path: 'solicitudes',
           name: 'solicitudes',
           component: () => import('../views/SolicitudesView.vue')
-        },
-        {
-          path: 'umee',
-          name: 'umee',
-          component: () => import('../views/UmeeListView.vue')
-        },
-        {
-          path: 'solicitudes/consolidado',
-          name: 'solicitudes-consolidado',
-          component: () => import('../views/SolicitudesConsolidadoView.vue')
         },
         {
           path: 'solicitud/:id',
@@ -312,8 +297,103 @@ const router = createRouter({
           component: () => import('../views/SolicitudDetalleView.vue'),
           props: true
         },
+        {
+          path: 'solicitudes/consolidado',
+          name: 'solicitudes-consolidado',
+          component: () => import('../views/SolicitudesConsolidadoView.vue')
+        },
 
-        /* ── Motor IA (Admin) ── */
+        /* Procesos / Rehabilitacion / Respuesta inmediata / UMEE */
+        {
+          path: 'proceso/:id',
+          name: 'proceso-detalle',
+          component: () => import('../views/ProcesoDetalleView.vue'),
+          props: true
+        },
+        {
+          path: 'rehabilitacion',
+          name: 'rehabilitacion',
+          component: () => import('../views/RehabilitacionListView.vue'),
+          meta: { soloRoles: [1, 2, 3, 6, 7] }
+        },
+        {
+          path: 'rehabilitacion/:id',
+          name: 'rehabilitacion-detalle',
+          component: () => import('../views/RehabilitacionView.vue'),
+          props: true,
+          meta: { soloRoles: [1, 2, 3, 6, 7] }
+        },
+        {
+          path: 'respuesta-inmediata',
+          name: 'respuesta-inmediata',
+          component: () => import('../views/RespuestaInmediataView.vue')
+        },
+        {
+          path: 'umee',
+          name: 'umee-list',
+          component: () => import('../views/UmeeListView.vue')
+        },
+        {
+          path: 'umee/expediente/:id',
+          name: 'umee-expediente',
+          component: () => import('../views/UmeeExpedienteDetailView.vue'),
+          props: true
+        },
+
+        /* Reportes */
+        {
+          path: 'reportes',
+          name: 'reportes',
+          component: () => import('../views/ReportesHistorialView.vue')
+        },
+        {
+          path: 'reporte/nuevo',
+          name: 'reporte-nuevo',
+          component: () => import('../views/ReporteFormView.vue')
+        },
+        {
+          path: 'reporte/:id',
+          name: 'reporte-detalle',
+          component: () => import('../views/ReporteDetailView.vue'),
+          props: true
+        },
+        {
+          path: 'reporte/preview/:id',
+          name: 'reporte-preview',
+          component: () => import('../views/ReportePreviewView.vue'),
+          props: true
+        },
+
+        /* Admin / catalogos / usuarios */
+        {
+          path: 'admin/catalogos',
+          name: 'admin-catalogos',
+          component: () => import('../views/CatalogosAdminView.vue')
+        },
+        {
+          path: 'ajustes/catalogos',
+          name: 'ajustes-catalogos',
+          component: () => import('../views/CatalogosAdminView.vue')
+        },
+        {
+          path: 'admin/usuarios',
+          name: 'admin-usuarios',
+          component: () => import('../views/UsuariosAdminView.vue')
+        },
+        {
+          /* Ruta real del item «Usuarios» del sidebar (y del aterrizaje
+             de administradores en utils/roles.ts). Antes no existía y el
+             catch-all la devolvía a «/»: el enlace no dejaba entrar. */
+          path: 'ajustes/usuarios',
+          name: 'ajustes-usuarios',
+          component: () => import('../views/UsuariosAdminView.vue')
+        },
+        {
+          path: 'admin/db',
+          name: 'admin-db',
+          component: () => import('../views/AdminDbView.vue')
+        },
+        /* ── Motor IA ── */
         {
           path: 'motor-ia',
           name: 'motor-ia-admin',
@@ -326,103 +406,87 @@ const router = createRouter({
           props: true
         },
 
-        /* ── Ajustes / Administración ── */
+        /* Perfil */
         {
-          path: 'ajustes',
-          name: 'ajustes',
-          redirect: '/sinagersat/ajustes/usuarios'
+          path: 'perfil',
+          name: 'perfil',
+          component: () => import('../views/PerfilView.vue')
+        },
+
+        /* Mapa calor etc */
+        {
+          path: 'mapa-calor',
+          name: 'mapa-calor',
+          component: () => import('../views/MapaCalorView.vue')
         },
         {
-          path: 'ajustes/usuarios',
-          name: 'ajustes-usuarios',
-          component: () => import('../views/UsuariosAdminView.vue')
-        },
-        {
-          path: 'ajustes/catalogos',
-          name: 'ajustes-catalogos',
-          component: () => import('../views/CatalogosAdminView.vue')
+          path: 'consolidado',
+          name: 'consolidado',
+          component: () => import('../views/ConsolidadoView.vue')
         },
         {
           path: 'censo',
           name: 'censo',
           component: () => import('../views/CensoPoblacionView.vue')
         },
-
-        /* ── Perfil ── */
         {
-          path: 'perfil',
-          name: 'perfil',
-          component: () => import('../views/PerfilView.vue')
+          path: 'almacenes',
+          name: 'almacenes',
+          component: () => import('../views/AlmacenesView.vue'),
+          meta: { soloRoles: [1, 6] }
+        },
+        {
+          path: 'almacenes/reportes',
+          name: 'almacenes-reportes',
+          component: () => import('../views/AlmacenesReportesView.vue'),
+          meta: { soloRoles: [1, 6] }
+        },
+        {
+          path: 'almacenes/:idAlmacen',
+          name: 'almacenes-workspace',
+          component: () => import('../views/AlmacenesWorkspaceView.vue'),
+          meta: { soloRoles: [1, 6] }
         }
       ]
     },
 
+    /* SIN-B, repositorio, OND */
+    ...sinbRouteList,
+    ...repoRouteList,
+    ...ondRouteList,
+
+    /* 404 */
     {
       path: '/:pathMatch(.*)*',
+      name: 'not-found',
       redirect: '/'
     }
   ]
 })
 
-/* Módulo independiente SIN-B (TAREAS_SINB §3): quitar esta línea desinstala el módulo. */
-sinbRouteList.forEach((r) => router.addRoute(r))
-
-/* Módulo independiente Repositorio Nacional: quitar esta línea lo desinstala. */
-repoRouteList.forEach((r) => router.addRoute(r))
-
-/* Módulo OND (Observatorio Nacional de Desastres): dashboard PÚBLICO de
-   reportes (grupo `OND > Reportes` de la API v2). Quitar esta línea lo desinstala. */
-ondRouteList.forEach((r) => router.addRoute(r))
-
+/* Guard de autenticacion */
 router.beforeEach((to, _from, next) => {
   const auth = useAuthStore()
+  const sinbAuth = useSinbAuthStore()
+  const repoAuth = useRepoAuthStore()
 
-  /* Auto-limpieza: sesión huérfana (storage borrada) o vencida. */
-  if (auth.isAuthenticated && (auth.cacheEliminado() || auth.estaExpirada())) {
-    auth.logout()
+  const requiresAuth = to.matched.some(r => r.meta?.requiresAuth)
+  const requiresGuest = to.matched.some(r => r.meta?.requiresGuest)
+  const soloRoles = to.matched.find(r => r.meta?.soloRoles)?.meta?.soloRoles as number[] | undefined
+
+  if (requiresGuest && auth.isAuthenticated) {
+    next('/sinagersat')
+    return
   }
-
-  /* EXCLUSIVIDAD (3 vías): entrar a EDAN-RIDA cierra SIN-B y Repositorio Nacional. */
-  if (to.meta.requiresAuth && auth.isAuthenticated) {
-    const sinb = useSinbAuthStore()
-    sinb.asegurarCargado()
-    if (sinb.isAuthenticated) sinb.logout()
-
-    const repo = useRepoAuthStore()
-    repo.asegurarCargado()
-    if (repo.isAuthenticated) repo.logout()
+  if (requiresAuth && !auth.isAuthenticated && !sinbAuth.isAuthenticated && !repoAuth.isAuthenticated) {
+    next('/login')
+    return
   }
-
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    next({ name: 'login', query: { redirect: to.fullPath } })
-  } else if (Array.isArray(to.meta.excluirRoles) && to.meta.excluirRoles.includes(auth.idRol)) {
-    next({ name: 'edanlocal-graficos' })
-  } else if (Array.isArray(to.meta.soloRoles) && !to.meta.soloRoles.includes(auth.idRol)) {
-    /* Bandejas por rol: cada rol sólo entra a la suya. */
-    next({ path: rutaBandeja(auth.idRol) })
-  } else if (to.path === '/sinagersat/motor-ia/tipos' && auth.idRol !== 1) {
-    next('/sinagersat/motor-ia/biblioteca')
-  } else if (to.path === '/sinagersat/motor-ia/llm' && auth.idRol !== 1) {
-    next('/sinagersat/motor-ia/biblioteca')
-  } else if (to.path === '/sinagersat/motor-ia/proveedores' && auth.idRol !== 1) {
-    next('/sinagersat/motor-ia/biblioteca')
-  } else if (to.path === '/sinagersat/motor-ia/uso' && auth.idRol !== 1) {
-    next('/sinagersat/motor-ia/biblioteca')
-  } else if (to.meta.requiresGuest && auth.isAuthenticated) {
-    next('/')
-  } else {
-    next()
+  if (soloRoles && auth.idRol != null && !soloRoles.includes(auth.idRol)) {
+    next('/sinagersat')
+    return
   }
-})
-
-router.onError((error, to) => {
-  console.error('[Router Error]', error.message, 'Route:', to.path)
-  if (error.message.includes('Failed to fetch dynamically imported module') ||
-      error.message.includes('Importing a module script failed') ||
-      error.message.includes('TypeError: Failed to fetch')) {
-    console.warn('[Auto-reload] Recovering from chunk load error...')
-    window.location.reload()
-  }
+  next()
 })
 
 export default router

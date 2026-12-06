@@ -1,5 +1,5 @@
 <template>
-  <div class="rida-page">
+  <div class="rida-page" style="--manual-accent:#C8102E">
     <!-- ═══════ CABECERA (hero guiado, igual que ayuda humanitaria) ═══════ -->
     <section class="ahx-hero">
       <div class="ahx-hero-top">

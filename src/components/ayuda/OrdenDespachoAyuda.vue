@@ -2,7 +2,7 @@
   <section v-if="activo" class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 7 · Almacén y despacho</h2>
+        <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
         <p class="ap-sub">
           Genera la orden de despacho con los artículos determinados, márcala en
           preparación y confirma el despacho hacia el municipio.
@@ -88,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-/* Paso 7 — «Almacén / despacho» del expediente de ayuda humanitaria
+/* Paso 4 — «Almacén / despacho» del expediente de ayuda humanitaria
  * (AYUDA_HUMANITARIA_BACKEND.md §1 y tabla de endpoints §5.3).
  *
  * Cubre dos niveles del motor en un mismo panel:

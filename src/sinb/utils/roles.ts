@@ -19,12 +19,12 @@ export const SECCIONES: SeccionSinb[] = [
 
 /** Escrituras /sinb/* en backend: solo superadmin (1) y admin (2). */
 export function puedeEscribir(idRol: number | null | undefined): boolean {
-  return idRol === 1 || idRol === 2
+  return idRol === 1 || idRol === 2 || idRol === 18
 }
 
 /** Validación de pronóstico: ámbito municipal+. */
 export function puedeValidar(idRol: number | null | undefined): boolean {
-  return idRol === 1 || idRol === 2 || idRol === 4 || idRol === 6 || idRol === 8 || idRol === 9
+  return idRol === 1 || idRol === 2 || idRol === 4 || idRol === 6 || idRol === 8 || idRol === 9 || idRol === 18
 }
 
 /** Ámbito geográfico del rol — TODOS los roles acceden a nivel nacional
@@ -52,7 +52,7 @@ export function getAlcanceGeo(idRol: number | null | undefined): AlcanceGeo {
  */
 export function seccionesVisibles(idRol: number | null | undefined): SeccionSinb[] {
   // Superadmin: acceso total garantizado (cualquier cambio futuro de la matriz no lo afecta).
-  if (idRol === 1) return [...SECCIONES]
+  if (idRol === 1 || idRol === 18) return [...SECCIONES]
 
   if (idRol == null) return ['pronostico', 'catalogos', 'bioindicadores', 'configuracion']
 

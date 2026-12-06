@@ -336,6 +336,7 @@ export interface RidaArticulo {
   unidadDeMedida: string | null
   pesoUnitarioKg: string | null
   costoReferenciaBs: string | null
+  volumenUnitarioM3?: string | null
   activo: boolean
 }
 

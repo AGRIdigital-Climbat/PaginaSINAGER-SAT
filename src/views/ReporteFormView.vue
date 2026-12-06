@@ -2532,6 +2532,22 @@ function esCompleta(id: string): boolean {
 function irA(i: number) {
   if (i < 0 || i >= steps.value.length) return
   currentStep.value = i
+  // Igual que el wizard de referencia al cambiar de pǭgina: volver arriba para
+  // que el usuario vea el inicio de la secci��n (evita quedar "perdido" abajo).
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+/** Reapertura/edici��n: saltar a la primera pǭgina aǧn incompleta (ref. wizard). */
+function irAPrimeraIncompleta() {
+  const ids = steps.value.map((s) => s.id)
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]
+    if (id === 'intro' || id === 'resumen') continue
+    if (!seccionCompleta(id, form)) {
+      irA(i)
+      return
+    }
+  }
 }
 function siguiente() {
   // Con bloqueos el avance no ocurre (en la app el botón está apagado y el
@@ -3145,6 +3161,9 @@ onMounted(async () => {
   }
   asegurarServicios()
 
+  // Reapertura de borrador: saltar a la primera pǭgina incompleta (comportamiento ref.).
+  if (route.query.editar) irAPrimeraIncompleta()
+
   loading.value = false
 })
 </script>
@@ -3192,7 +3211,9 @@ onMounted(async () => {
   box-shadow: var(--shadow-md);
 }
 .wizard-body { padding: 20px; min-height: 380px; }
-.wizard-page { display: flex; flex-direction: column; gap: 14px; }
+.wizard-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wizard-card, .wizard-body, .wizard-page { max-width: 100%; }
+.wizard-page img, .wizard-page video, .wizard-page canvas { max-width: 100%; height: auto; }
 .wizard-loading {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 60px; color: var(--gray-500); font-size: 13px;
@@ -3242,15 +3263,27 @@ onMounted(async () => {
 .geo-value {
   font-size: 14px; font-weight: 600; color: var(--gray-700);
   overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
 }
 
 /* Campos */
-.fl-field { display: flex; flex-direction: column; gap: 6px; }
+.fl-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fl-grid { display: grid; gap: 14px; }
-.fl-grid-2 { grid-template-columns: 1fr 1fr; }
-.fl-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.fl-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.fl-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .fl-label { font-size: 13px; font-weight: 500; color: var(--gray-700); }
 .fl-label.required::after { content: ' *'; color: var(--danger); }
+/* Controles: nunca desbordar el contenedor */
+.fl-field .input,
+.fl-field select,
+.fl-field textarea,
+.fl-field .select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
 
 .fl-hora { display: flex; gap: 8px; }
 .fl-hora-select { flex: 1; }
@@ -3436,7 +3469,7 @@ onMounted(async () => {
 }
 .resp-row + .resp-row { border-top: 1px solid var(--gray-100); }
 .resp-label { flex-shrink: 0; width: 110px; font-size: 13px; font-weight: 600; color: var(--gray-500); }
-.resp-value { font-size: 14px; font-weight: 600; color: var(--gray-700); overflow-wrap: anywhere; }
+.resp-value { font-size: 14px; font-weight: 600; color: var(--gray-700); overflow-wrap: anywhere; min-width: 0; flex: 1; }
 
 /* Resumen */
 .resumen-titulo-block { padding: 4px 2px 2px; }
@@ -3585,15 +3618,22 @@ onMounted(async () => {
 }
 
 @media (max-width: 1024px) {
-  .fl-grid-2, .fl-grid-3 { grid-template-columns: 1fr 1fr; }
+  .fl-grid-2, .fl-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .fl-grid-2, .fl-grid-3 { grid-template-columns: 1fr; }
+  .fl-grid-2, .fl-grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .wizard-body { padding: 14px; }
   .page-header-actions { width: 100%; justify-content: stretch; }
-  .page-header-actions .btn { flex: 1; }
-  .wizard-nav { flex-direction: column-reverse; }
+  .page-header-actions .btn { flex: 1 1 140px; min-width: 0; }
+  .page-header-actions .autosave { width: 100%; justify-content: flex-start; white-space: normal; }
+  .wizard-nav { flex-direction: column-reverse; align-items: stretch; }
+  .wizard-nav .spacer { display: none; }
   .wizard-nav .btn { width: 100%; }
-  .resumen-card .ws-badge { display: none; }
+  .geo-row, .resp-fila { flex-direction: column; gap: 4px; }
+  .geo-label, .resp-label { width: auto; flex-shrink: 1; }
+  .resumen-head { align-items: flex-start; }
+  .resumen-head > div:nth-child(2) { min-width: 0; flex: 1; }
+  .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════════

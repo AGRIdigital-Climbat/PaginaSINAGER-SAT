@@ -1,457 +1,375 @@
-<template>
+﻿<template>
   <div class="ah-page">
-    <div class="page-head">
+    <div class="ah-top">
       <div>
-        <h1 class="page-title">Gestión de Ayuda Humanitaria</h1>
-        <p class="page-subtitle">
-          Solicitudes de ayuda humanitaria sobre los RIDA habilitados, listas para las etapas de
-          evaluación, determinación, autorización, almacén, entrega y cierre.
-        </p>
+        <p class="ah-kicker">RIDA · Ayuda humanitaria</p>
+        <h1 class="ah-title">Gestión de Ayuda Humanitaria</h1>
+        <p class="ah-sub">Bandeja de expedientes. Revisa qué casos requieren acción, entra al expediente y gestiona el flujo de aprobación.</p>
       </div>
-      <div class="page-head-actions">
-        <button type="button" class="btn btn-ghost" :disabled="cargando" @click="recargarTodo">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
-          Actualizar
-        </button>
+      <div class="ah-top-actions">
+        <span v-if="actualizadoLabel" class="ah-updated">Actualizado {{ actualizadoLabel }}</span>
+        <button type="button" class="btn btn-ghost btn-sm" @click="cargar(true)" :disabled="cargando">{{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
       </div>
     </div>
 
-    <div v-if="mostrarKpis" class="kpis-fila">
-      <RidaKpiCard label="En trámite" :value="kpis.enTramite" tone="warning" compact :icon="ICONO_RELOJ" />
-      <RidaKpiCard label="Aprobadas" :value="kpis.aprobadas" tone="info" compact :icon="ICONO_ALMACEN" />
-      <RidaKpiCard label="Entrega" :value="kpis.entrega" tone="success" compact :icon="ICONO_ENTREGA" />
-      <RidaKpiCard label="Cerradas" :value="kpis.cerradas" tone="gray" compact :icon="ICONO_CIERRE" />
-    </div>
+    <section class="ah-kpis">
+      <button type="button" class="ah-kpi" :class="{ on: filtroRapido==='accion' }" @click="setFiltroRapido('accion')">
+        <span class="ah-kpi-label">Requieren acción</span>
+        <span class="ah-kpi-num">{{ kpis.accion }}</span>
+        <span class="ah-kpi-hint">pendientes de gestión</span>
+      </button>
+      <button type="button" class="ah-kpi" :class="{ on: filtroRapido==='proceso' }" @click="setFiltroRapido('proceso')">
+        <span class="ah-kpi-label">En proceso</span>
+        <span class="ah-kpi-num">{{ kpis.proceso }}</span>
+        <span class="ah-kpi-hint">en flujo de aprobación</span>
+      </button>
+      <button type="button" class="ah-kpi" :class="{ on: filtroRapido==='observadas' }" @click="setFiltroRapido('observadas')">
+        <span class="ah-kpi-label">Observadas / rechazadas</span>
+        <span class="ah-kpi-num" :class="kpis.obs ? 'is-warn' : ''">{{ kpis.obs }}</span>
+        <span class="ah-kpi-hint">requieren corrección o revisión</span>
+      </button>
+      <button type="button" class="ah-kpi" :class="{ on: filtroRapido==='cerradas' }" @click="setFiltroRapido('cerradas')">
+        <span class="ah-kpi-label">Cerradas</span>
+        <span class="ah-kpi-num is-ok">{{ kpis.cerradas }}</span>
+        <span class="ah-kpi-hint">finalizadas</span>
+      </button>
+    </section>
 
-    <div v-if="error" class="ah-alert">{{ error }}</div>
+    <div class="ah-panel">
+      <div class="ah-panel-head">
+        <div>
+          <h2>Expedientes</h2>
+          <p class="ah-panel-sub">{{ filtrados.length }} de {{ filas.length }} expediente(s){{ idEvento ? ` · filtrado por evento RIDA #${idEvento}` : '' }}</p>
+        </div>
+      </div>
 
-    <!-- ═══════ FILTROS ═══════ -->
-    <div class="filtros-card">
-      <div class="filtros-row">
-        <div class="filtro-group">
-          <label>Estado</label>
-          <select v-model="filtroEtapa" class="input" @change="recargar">
+      <div class="ah-filtros">
+        <label class="ah-field ah-field--grow">
+          <span>Buscar</span>
+          <input v-model="q" type="search" class="ah-input" placeholder="Código RIDA, solicitud, municipio, tipo de evento…" />
+        </label>
+        <label class="ah-field">
+          <span>Estado</span>
+          <select v-model="estadoFiltro" class="ah-input">
             <option value="">Todos</option>
-            <option v-for="e in etapasOptions" :key="e.codigo" :value="e.codigo">
-              {{ e.nombre }}
-            </option>
+            <option v-for="e in estados" :key="e.codigo" :value="e.codigo">{{ e.nombre || e.codigo }}</option>
           </select>
-        </div>
-
-        <div class="filtro-group">
-          <label>Municipio</label>
-          <select v-model="filtroMunicipio" class="input" @change="recargar">
-            <option :value="null">Todos</option>
-            <option v-for="m in municipiosOptions" :key="m.id" :value="m.id">
-              {{ m.nombre }}
-            </option>
+        </label>
+        <label class="ah-field">
+          <span>Municipio</span>
+          <select v-model="municipioFiltro" class="ah-input">
+            <option value="">Todos</option>
+            <option v-for="m in municipios" :key="m" :value="m">{{ m }}</option>
           </select>
-        </div>
-
-        <div class="filtros-actions">
-          <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar</button>
-        </div>
+        </label>
+        <label class="ah-field">
+          <span>Orden</span>
+          <select v-model="orden" class="ah-input">
+            <option value="reciente">Más reciente</option>
+            <option value="antiguo">Más antiguo</option>
+            <option value="dias">Más días en estado</option>
+          </select>
+        </label>
       </div>
-    </div>
 
-    <div class="toolbar">
-      <div class="search-box">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input
-          v-model="busqueda"
-          type="text"
-          class="search-input"
-          placeholder="Buscar por código RIDA o municipio..."
-          @keyup.enter="buscar"
-        />
-        <button v-if="busqueda" type="button" class="search-clear" @click="buscar">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+      <div class="ah-chips">
+        <button type="button" class="ah-chip" :class="{ on: filtroRapido==='todos' }" @click="setFiltroRapido('todos')">Todos</button>
+        <button type="button" class="ah-chip" :class="{ on: filtroRapido==='accion' }" @click="setFiltroRapido('accion')">Requieren acción</button>
+        <button type="button" class="ah-chip" :class="{ on: filtroRapido==='proceso' }" @click="setFiltroRapido('proceso')">En proceso</button>
+        <button type="button" class="ah-chip" :class="{ on: filtroRapido==='observadas' }" @click="setFiltroRapido('observadas')">Observadas/Rechazadas</button>
+        <button type="button" class="ah-chip" :class="{ on: filtroRapido==='cerradas' }" @click="setFiltroRapido('cerradas')">Cerradas</button>
       </div>
-      <span class="result-count">{{ total }} solicitud{{ total === 1 ? '' : 'es' }}</span>
-    </div>
 
-    <!-- ═══════ TABLA ═══════ -->
-    <div v-if="cargando && !filas.length" class="ah-vacio-inline">Cargando solicitudes…</div>
+      <div v-if="cargando && !filas.length" class="ah-loading">
+        <div class="loading-spinner" style="width:28px;height:28px"></div>
+        <span>Cargando expedientes…</span>
+      </div>
 
-    <div v-else-if="!filas.length" class="ah-vacio">
-      <strong>No hay solicitudes con estos filtros</strong>
-      <p>Las solicitudes se crean al enviar la ayuda humanitaria desde un RIDA habilitado.</p>
-    </div>
+      <div v-else-if="error" class="ah-error">{{ error }}</div>
 
-    <div v-else class="ah-tabla-wrap">
-      <table class="ah-tabla">
-        <thead>
-          <tr>
-            <th>Código RIDA</th>
-            <th>Municipio / Evento</th>
-            <th>Modalidad</th>
-            <th>Fecha de solicitud</th>
-            <th>Estado</th>
-            <th class="ah-th-accion">Gestión</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in filas" :key="s.idSolicitud">
-            <td>
-              <strong class="ah-codigo">{{ codigoRida(s) }}</strong>
-              <span v-if="s.codigoEdan" class="ah-sub">{{ s.codigoEdan }}</span>
-            </td>
-            <td>
-              {{ s.nombreMunicipio || '—' }}
-              <span class="ah-sub">{{ s.nombreDepartamento || '' }}</span>
-            </td>
-            <td>{{ s.nombreModalidad || '—' }}</td>
-            <td class="ah-fecha">{{ fecha(s.fechaInicio) }}</td>
-            <td>
-              <span class="ah-badge" :class="`ah-badge--${tonoEtapa(s.etapa)}`">
-                {{ etiquetaEtapa(s.etapa) }}
-              </span>
-            </td>
-            <td class="ah-td-accion">
-              <div class="ah-acciones">
-                <button type="button" class="btn btn-sm btn-primary" :disabled="!s.idEventoRida" @click="gestionar(s)">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                  Gestionar
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+      <div v-else-if="!filtrados.length" class="ah-empty">
+        <p class="ah-empty-title">{{ filas.length ? 'Sin resultados' : 'No hay expedientes todavía' }}</p>
+        <p class="ah-empty-sub">{{ filas.length ? 'Prueba con otro filtro o búsqueda.' : 'Los expedientes de Ayuda Humanitaria se generan desde un evento RIDA.' }}</p>
+        <button v-if="!filas.length" type="button" class="btn btn-primary btn-sm" @click="router.push('/sinagersat/rida/eventos')">Ir a eventos RIDA</button>
+      </div>
 
-    <!-- ═══════ PAGINACIÓN ═══════ -->
-    <div v-if="filas.length && totalPaginas > 1" class="paginacion">
-      <button type="button" class="btn btn-ghost btn-sm" :disabled="paginaActual <= 1" @click="irPagina(paginaActual - 1)">
-        Anterior
-      </button>
-      <span class="result-count">Página {{ paginaActual }} de {{ totalPaginas }}</span>
-      <button
-        type="button"
-        class="btn btn-ghost btn-sm"
-        :disabled="paginaActual >= totalPaginas"
-        @click="irPagina(paginaActual + 1)"
-      >
-        Siguiente
-      </button>
+      <div v-else class="ah-list">
+        <article v-for="p in filtrados" :key="p.idSolicitud" class="ah-card" @click="abrir(p)">
+          <div class="ah-card-main">
+            <div class="ah-card-top">
+              <span class="ah-estado" :class="tonoClase(p)">{{ estadoNombre(p) }}</span>
+              <span class="ah-code">Solicitud #{{ p.idSolicitud }}</span>
+              <span v-if="p.codigoRida" class="ah-code ah-code--rida">{{ p.codigoRida }}</span>
+              <span v-if="diasEnEstado(p) != null" class="ah-days" :class="{ 'is-warn': (diasEnEstado(p) || 0) >= 7 }">{{ diasEnEstado(p) }} día(s) en estado</span>
+            </div>
+            <h3 class="ah-card-title">{{ p.nombreMunicipio || 'Municipio no definido' }}<span class="ah-sep">·</span><span class="ah-card-subtitle">{{ p.tipoEvento || p.nombreModalidad || 'Ayuda humanitaria' }}</span></h3>
+            <div class="ah-meta">
+              <span>{{ p.nombreDepartamento || '—' }}</span>
+              <span class="ah-meta-dot"></span>
+              <span>{{ fmtFecha(p.fechaSolicitud) }}</span>
+              <span v-if="p.nombreTecnico" class="ah-meta-dot"></span>
+              <span v-if="p.nombreTecnico">Técnico: {{ p.nombreTecnico }}</span>
+            </div>
+          </div>
+
+          <div class="ah-card-right">
+            <div class="ah-next">
+              <span class="ah-next-label">Siguiente paso</span>
+              <span class="ah-next-value">{{ siguientePaso(p) }}</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm ah-open" @click.stop="abrir(p)">Gestionar</button>
+          </div>
+        </article>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-/* Bandeja de Ayuda Humanitaria.
- * El listado sale del endpoint RIDA (`GET /api/v2/rida/solicitudes`, vía
- * `solicitudesService.listar`) filtrado por la modalidad «Ayuda humanitaria».
- * El id de la modalidad se resuelve del catálogo, nunca se asume.
- *
- * Filtros soportados por el endpoint: `etapa`, `id_municipio`, `id_modalidad`,
- * `q`, `skip`, `limit`, `todos` (más el alcance geográfico por rol).
- */
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import RidaKpiCard from '../components/rida/RidaKpiCard.vue'
-import { etiquetaEtapa, fecha, tonoEtapa } from '../utils/solicitudes'
-import { useSolicitudesStore } from '../stores/solicitudes'
-import type { Solicitud } from '../types/solicitud'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
+import type { Expediente, ExpedienteEstado } from '../types/ayudaHumanitaria'
 
+const route = useRoute()
 const router = useRouter()
-const store = useSolicitudesStore()
-const PAGE_SIZE = 20
-const NOMBRE_MODALIDAD = 'ayuda humanitaria'
 
-const filas = ref<Solicitud[]>([])
-const total = ref(0)
+const filas = ref<Expediente[]>([])
+const estados = ref<ExpedienteEstado[]>([])
 const cargando = ref(false)
 const error = ref('')
+const actualizadoAt = ref<Date | null>(null)
 
-const busqueda = ref('')
-const filtroEtapa = ref('')
-const filtroMunicipio = ref<number | null>(null)
-const skip = ref(0)
-const idModalidadAH = ref<number | null>(null)
+const q = ref('')
+const estadoFiltro = ref('')
+const municipioFiltro = ref('')
+const filtroRapido = ref<'todos' | 'accion' | 'proceso' | 'observadas' | 'cerradas'>('todos')
+const orden = ref<'reciente' | 'antiguo' | 'dias'>('reciente')
 
-/* ═══ Catálogos / opciones ═══ */
-const etapasOptions = computed(() => store.etapas)
-type OpcionMunicipio = { id: number; nombre: string }
-const municipiosOptions = ref<OpcionMunicipio[]>([])
+const idEvento = computed(() => {
+  const qv = route.query.evento
+  const v = Array.isArray(qv) ? qv[0] : qv
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
 
-function derivarOpciones(rows: Solicitud[]) {
-  const municipios = new Map<number, string>()
-  rows.forEach((s) => {
-    if (s.idMunicipio && s.nombreMunicipio) municipios.set(s.idMunicipio, s.nombreMunicipio)
-  })
-  municipiosOptions.value = Array.from(municipios.entries())
-    .map(([id, nombre]) => ({ id, nombre }))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+const actualizadoLabel = computed(() => actualizadoAt.value ? actualizadoAt.value.toLocaleString('es-BO', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '')
+
+function normEstado(p: Expediente): string {
+  return String(p.estado?.codigo || p.estado?.nombre || (p as any).etapa || '').toUpperCase()
+}
+function estadoNombre(p: Expediente): string {
+  return p.estado?.nombre || p.estado?.codigo || (p as any).etapa || 'Sin estado'
+}
+function tonoClase(p: Expediente): string {
+  const tono = (p.estado?.tono || '').toLowerCase()
+  if (tono === 'success') return 'is-ok'
+  if (tono === 'danger') return 'is-danger'
+  if (tono === 'warning') return 'is-warn'
+  if (tono === 'info') return 'is-info'
+  const c = normEstado(p)
+  if (c.includes('CERR')) return 'is-neutral'
+  if (c.includes('RECHAZ') || c.includes('OBSERV')) return 'is-danger'
+  if (c.includes('APROB') || c.includes('AUTORIZ')) return 'is-ok'
+  return 'is-info'
+}
+function diasEnEstado(p: Expediente): number | null {
+  const v = (p as any).diasEnEstado ?? (p as any).dias_en_estado
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+function fmtFecha(v: any): string {
+  if (!v) return '—'
+  const s = String(v)
+  const d = new Date(s)
+  return isNaN(d.getTime()) ? s.slice(0, 10) : d.toLocaleDateString('es-BO')
+}
+function esCerrada(p: Expediente) { return normEstado(p).includes('CERR') }
+function esObservada(p: Expediente) { const c = normEstado(p); return c.includes('OBSERV') || c.includes('RECHAZ') }
+function esProceso(p: Expediente) { return !esCerrada(p) && !esObservada(p) }
+function esAccion(p: Expediente) {
+  const c = normEstado(p)
+  return !esCerrada(p) && !esObservada(p) && (
+    c.includes('PEND') || c.includes('APROBACION') || c.includes('EN_APROBACION') || c.includes('BORRADOR') || c.includes('ENVIAD') || c.includes('PREPAR') || c.includes('DESPACH') || c.includes('AUTORIZ')
+  )
 }
 
-/* ═══ KPIs (desde una carga `todos=true`, con fallo silencioso) ═══ */
-const ICONO_RELOJ =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
-const ICONO_ALMACEN =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V8l8-5 8 5v12"/><path d="M9 20v-4h6v4"/></svg>'
-const ICONO_ENTREGA =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>'
-const ICONO_CIERRE =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>'
+function siguientePaso(p: Expediente): string {
+  const c = normEstado(p)
+  if (c.includes('CERR')) return 'Caso cerrado'
+  if (c.includes('RECHAZ')) return 'Revisar rechazo / definir reapertura'
+  if (c.includes('OBSERV')) return 'Corregir observaciones y reenviar'
+  if (c.includes('ENTREG')) return 'Registrar cierre y acta'
+  if (c.includes('DESPACH')) return 'Confirmar entrega / recepción'
+  if (c.includes('PREPAR')) return 'Despachar ayuda'
+  if (c.includes('AUTORIZ')) return 'Preparar en almacén / orden de despacho'
+  if (c.includes('APROB')) return 'Continuar aprobación / autorización'
+  if (c.includes('ENVIAD')) return 'Iniciar evaluación y flujo de aprobación'
+  return 'Revisar expediente'
+}
 
-const mostrarKpis = ref(false)
-const pilaCompleta = ref<Solicitud[]>([])
+const municipios = computed(() => [...new Set(filas.value.map(f => f.nombreMunicipio).filter(Boolean) as string[])].sort((a,b)=>a.localeCompare(b,'es')))
+
 const kpis = computed(() => {
-  const contar = (codigos: string[]) =>
-    pilaCompleta.value.filter((s) => codigos.includes(String(s.etapa || '').toUpperCase())).length
+  const all = filas.value
   return {
-    enTramite: contar(['BORRADOR', 'ENVIADA', 'EN_REVISION', 'OBSERVADA', 'CORREGIDA', 'VALIDADA', 'EN_APROBACION']),
-    aprobadas: contar(['APROBADA', 'AUTORIZADA']),
-    entrega: contar([
-      'EN_PREPARACION',
-      'PREPARADA',
-      'DESPACHADA',
-      'EN_TRANSITO',
-      'RECIBIDA',
-      'EN_DISTRIBUCION',
-      'ENTREGADA'
-    ]),
-    cerradas: contar(['CERRADA', 'RECHAZADA'])
+    accion: all.filter(esAccion).length,
+    proceso: all.filter(esProceso).length,
+    obs: all.filter(esObservada).length,
+    cerradas: all.filter(esCerrada).length
   }
 })
 
-const totalPaginas = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
-const paginaActual = computed(() => Math.floor(skip.value / PAGE_SIZE) + 1)
+const filtrados = computed(() => {
+  let rows = [...filas.value]
+  const qq = q.value.trim().toLowerCase()
+  if (qq) {
+    rows = rows.filter(p => {
+      const hay = [p.idSolicitud, p.codigoRida, p.nombreMunicipio, p.nombreDepartamento, p.tipoEvento, p.nombreModalidad, p.nombreTecnico, estadoNombre(p)]
+        .map(v => String(v ?? '').toLowerCase()).join(' ')
+      return hay.includes(qq)
+    })
+  }
+  if (estadoFiltro.value) rows = rows.filter(p => normEstado(p) === estadoFiltro.value.toUpperCase() || String(p.estado?.codigo||'').toUpperCase() === estadoFiltro.value.toUpperCase())
+  if (municipioFiltro.value) rows = rows.filter(p => p.nombreMunicipio === municipioFiltro.value)
+  if (filtroRapido.value === 'accion') rows = rows.filter(esAccion)
+  else if (filtroRapido.value === 'proceso') rows = rows.filter(esProceso)
+  else if (filtroRapido.value === 'observadas') rows = rows.filter(esObservada)
+  else if (filtroRapido.value === 'cerradas') rows = rows.filter(esCerrada)
 
-function codigoRida(s: Solicitud): string {
-  return s.eventoCodigo || s.codigoEdan || `#${s.idSolicitud}`
-}
-
-function normalizar(texto: string): string {
-  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
-}
-
-/* ═══ Cargas ═══ */
-async function cargarResumen() {
-  const { rows, bloqueo } = await store.listarFilas({
-    todos: true,
-    limit: 500,
-    idModalidad: idModalidadAH.value ?? undefined
+  rows.sort((a,b) => {
+    if (orden.value === 'dias') return (diasEnEstado(b) || 0) - (diasEnEstado(a) || 0)
+    const da = String(a.fechaSolicitud || '').slice(0, 19)
+    const db = String(b.fechaSolicitud || '').slice(0, 19)
+    return orden.value === 'antiguo' ? da.localeCompare(db) : db.localeCompare(da)
   })
-  if (bloqueo) {
-    pilaCompleta.value = []
-    mostrarKpis.value = false
-    return
-  }
-  pilaCompleta.value = rows
-  derivarOpciones(rows)
-  mostrarKpis.value = true
+  return rows
+})
+
+function setFiltroRapido(v: typeof filtroRapido.value) {
+  filtroRapido.value = filtroRapido.value === v && v !== 'todos' ? 'todos' : v
+  if (v !== 'todos') estadoFiltro.value = ''
 }
 
-function filtrosActuales() {
-  return {
-    etapa: filtroEtapa.value || null,
-    idMunicipio: filtroMunicipio.value ?? null,
-    idModalidad: idModalidadAH.value ?? null,
-    q: busqueda.value.trim() || null
-  }
-}
-
-async function cargar() {
-  cargando.value = true
+async function cargar(suave = false) {
+  if (!suave) cargando.value = true
   error.value = ''
-  const { rows, total: t, bloqueo } = await store.listarFilas({
-    ...filtrosActuales(),
-    skip: skip.value,
-    limit: PAGE_SIZE
-  })
-  filas.value = rows
-  total.value = t
-  error.value = bloqueo
-  cargando.value = false
-}
+  try {
+    // La API limita limit<=100; paginamos para no perder expedientes.
+    const pageLimit = 100
+    let skip = 0
+    let rows: Expediente[] = []
+    let total = Infinity
+    while (rows.length < total && skip < 2000) {
+      const res = await ayudaHumanitariaService.listar({ limit: pageLimit, skip } as any)
+      const chunk = (res.rows || []) as Expediente[]
+      total = Number(res.total ?? chunk.length)
+      rows = rows.concat(chunk)
+      if (!chunk.length) break
+      skip += pageLimit
+      if (chunk.length < pageLimit) break
+    }
+    let finalRows = rows
+    // filtro por evento si viene por query (?evento=)
+    if (idEvento.value) finalRows = finalRows.filter(r => Number(r.idEventoRida) === idEvento.value)
+    filas.value = finalRows
 
-function recargar() {
-  skip.value = 0
-  cargar()
-}
-
-function buscar() {
-  recargar()
-}
-
-function irPagina(pagina: number) {
-  skip.value = (pagina - 1) * PAGE_SIZE
-  cargar()
-}
-
-function limpiarFiltros() {
-  busqueda.value = ''
-  filtroEtapa.value = ''
-  filtroMunicipio.value = null
-  recargar()
-}
-
-async function resolverModalidad() {
-  await store.cargarCatalogos()
-  const lista = store.modalidades
-  const hit =
-    lista.find((m) => normalizar(m.nombre) === NOMBRE_MODALIDAD) ??
-    lista.find((m) => normalizar(m.nombre).includes(NOMBRE_MODALIDAD))
-  idModalidadAH.value = hit?.idModalidad ?? null
-}
-
-async function recargarTodo() {
-  await resolverModalidad()
-  error.value = ''
-  if (idModalidadAH.value == null) {
-    filas.value = []
-    total.value = 0
-    mostrarKpis.value = false
-    error.value = 'No se encontró la modalidad «Ayuda humanitaria» en el catálogo de solicitudes.'
-    return
+    const est = await ayudaHumanitariaService.estados().catch(() => [] as ExpedienteEstado[])
+    estados.value = est || []
+    actualizadoAt.value = new Date()
+  } catch (e: any) {
+    const d = e?.response?.data?.detail
+    error.value = Array.isArray(d) ? d.map((x: any) => x?.msg || JSON.stringify(x)).join(' · ') : (d || e?.message || 'No se pudieron cargar los expedientes.')
+  } finally {
+    cargando.value = false
   }
-  await cargarResumen()
-  await cargar()
 }
 
-function gestionar(s: Solicitud) {
-  if (!s.idEventoRida) return
-  router.push({
-    name: 'rida-evento-ayuda-humanitaria',
-    params: { id: String(s.idEventoRida) },
-    query: s.idSolicitud != null ? { solicitud: String(s.idSolicitud) } : undefined
-  })
+function abrir(p: Expediente) {
+  // Ruta existente de gestión (embebida en el detalle de evento RIDA)
+  router.push(`/sinagersat/rida/evento/${p.idEventoRida}/ayuda-humanitaria?solicitud=${p.idSolicitud}`)
 }
 
-onMounted(recargarTodo)
+watch(idEvento, () => cargar())
+onMounted(cargar)
 </script>
 
 <style scoped>
-.ah-page { display: flex; flex-direction: column; }
-.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.page-head-actions { display: flex; gap: 8px; align-items: center; }
-.page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
-.page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
+.ah-page { width: 100%; padding: 1rem 1.25rem 1.5rem; box-sizing: border-box; color: var(--gray-800); }
+.ah-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
+.ah-kicker { margin: 0 0 0.2rem; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray-500); }
+.ah-title { margin: 0; font-size: 1.45rem; color: var(--gray-900); }
+.ah-sub { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--gray-500); max-width: 760px; }
+.ah-top-actions { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.ah-updated { font-size: 0.72rem; color: var(--gray-400); }
 
-.ah-alert {
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
-  font-size: 13px;
-  margin-bottom: 14px;
-}
+.ah-kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.ah-kpi { background: #fff; border: 1px solid var(--gray-200); border-radius: 14px; padding: 0.9rem 1rem; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .1s; }
+.ah-kpi:hover { border-color: #B9D3B5; transform: translateY(-1px); }
+.ah-kpi.on { border-color: #1a5c14; box-shadow: 0 0 0 2px rgba(26,92,20,0.06); }
+.ah-kpi-label { display: block; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-500); margin-bottom: 0.35rem; }
+.ah-kpi-num { display: block; font-size: 1.8rem; line-height: 1; font-weight: 800; color: var(--gray-900); }
+.ah-kpi-num.is-warn { color: #B45309; }
+.ah-kpi-num.is-ok { color: #166534; }
+.ah-kpi-hint { display: block; margin-top: 0.35rem; font-size: 0.7rem; color: var(--gray-400); }
 
-.kpis-fila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
+.ah-panel { background: #fff; border: 1px solid var(--gray-200); border-radius: 16px; padding: 1rem; }
+.ah-panel-head { margin-bottom: 0.9rem; }
+.ah-panel-head h2 { margin: 0; font-size: 1rem; color: var(--gray-900); }
+.ah-panel-sub { margin: 0.25rem 0 0; font-size: 0.76rem; color: var(--gray-500); }
 
-.filtros-card {
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 14px 20px;
-  margin-bottom: 16px;
-}
-.filtros-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.filtro-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 150px; }
-.filtro-group label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--gray-500);
-}
-.filtro-group .input {
-  padding: 8px 12px;
-  font-size: 13px;
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-md);
-  color: var(--gray-800);
-}
-.filtro-group .input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
-.filtros-actions { display: flex; align-items: flex-end; gap: 8px; padding-bottom: 2px; }
+.ah-filtros { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 0.8rem; }
+.ah-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 170px; }
+.ah-field span { font-size: 0.68rem; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.04em; }
+.ah-field--grow { flex: 1; min-width: 240px; }
+.ah-input { width: 100%; box-sizing: border-box; border: 1px solid var(--gray-300); border-radius: 10px; padding: 0.58rem 0.75rem; font: inherit; font-size: 0.8rem; color: var(--gray-800); background: #fff; }
+.ah-input:focus { outline: none; border-color: #7FAF79; box-shadow: 0 0 0 3px rgba(26,92,20,0.06); }
 
-.toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  max-width: 420px;
-  padding: 8px 12px;
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-md);
-}
-.search-input {
-  flex: 1;
-  border: none;
-  outline: none;
-  font-size: 13px;
-  color: var(--gray-800);
-  background: transparent;
-}
-.search-clear { background: none; border: none; cursor: pointer; padding: 2px; display: inline-flex; color: var(--gray-400); }
-.result-count { font-size: 12.5px; color: var(--gray-500); }
+.ah-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.ah-chip { border: 1px solid var(--gray-200); background: #fff; color: var(--gray-600); padding: 0.4rem 0.75rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; cursor: pointer; }
+.ah-chip.on { background: #1a3d16; color: #fff; border-color: #1a3d16; }
 
-.ah-tabla-wrap {
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  overflow-x: auto;
-}
-.ah-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
-.ah-tabla thead th {
-  text-align: left;
-  padding: 11px 14px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-  color: var(--gray-500);
-  border-bottom: 1px solid var(--gray-200);
-  background: var(--gray-50);
-  white-space: nowrap;
-}
-.ah-tabla tbody td { padding: 12px 14px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); vertical-align: top; }
-.ah-tabla tbody tr:last-child td { border-bottom: none; }
-.ah-codigo { color: var(--gray-800); }
-.ah-sub { display: block; font-size: 11.5px; color: var(--gray-400); margin-top: 2px; }
-.ah-fecha { color: var(--gray-500); white-space: nowrap; }
-.ah-th-accion, .ah-td-accion { text-align: right; }
+.ah-loading { display: flex; align-items: center; gap: 0.75rem; padding: 1.5rem 0.5rem; color: var(--gray-500); font-size: 0.85rem; }
+.ah-error { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; padding: 0.75rem 0.9rem; border-radius: 10px; font-size: 0.8rem; }
+.ah-empty { padding: 2rem 1rem; text-align: center; border: 1px dashed var(--gray-200); border-radius: 14px; background: #FAFCFA; }
+.ah-empty-title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--gray-700); }
+.ah-empty-sub { margin: 0.35rem 0 0.9rem; font-size: 0.78rem; color: var(--gray-500); }
 
-.ah-badge {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.ah-badge--neutral { background: var(--gray-100); color: var(--gray-600); }
-.ah-badge--info { background: #DBEAFE; color: #1D4ED8; }
-.ah-badge--warning { background: #FEF3C7; color: #92400E; }
-.ah-badge--success { background: #DCFCE7; color: #15803D; }
-.ah-badge--danger { background: #FEE2E2; color: #B91C1C; }
+.ah-list { display: flex; flex-direction: column; }
+.ah-card { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 0.95rem 0.25rem; border-bottom: 1px solid var(--gray-100); cursor: pointer; border-radius: 10px; }
+.ah-card:hover { background: #FAFCFA; }
+.ah-card:last-child { border-bottom: 0; }
+.ah-card-main { min-width: 0; flex: 1; }
+.ah-card-top { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.ah-estado { display: inline-flex; padding: 0.18rem 0.55rem; border-radius: 999px; font-size: 0.63rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+.ah-estado.is-ok { background: #DCFCE7; color: #166534; }
+.ah-estado.is-warn { background: #FEF3C7; color: #92400E; }
+.ah-estado.is-danger { background: #FEE2E2; color: #B91C1C; }
+.ah-estado.is-info { background: #DBEAFE; color: #1D4ED8; }
+.ah-estado.is-neutral { background: #F3F4F6; color: #4B5563; }
+.ah-code { font-size: 0.72rem; color: var(--gray-500); font-weight: 600; }
+.ah-code--rida { color: #1a5c14; }
+.ah-days { margin-left: auto; font-size: 0.7rem; color: var(--gray-400); }
+.ah-days.is-warn { color: #B45309; font-weight: 700; }
+.ah-card-title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--gray-900); }
+.ah-sep { margin: 0 0.4rem; color: var(--gray-300); }
+.ah-card-subtitle { font-weight: 500; color: var(--gray-600); }
+.ah-meta { margin-top: 0.3rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.74rem; color: var(--gray-500); }
+.ah-meta-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--gray-300); flex-shrink: 0; }
 
-.paginacion { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; }
-.ah-vacio {
-  background: var(--white);
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-lg);
-  padding: 28px 22px;
-  text-align: center;
+.ah-card-right { display: flex; align-items: center; gap: 1rem; flex-shrink: 0; }
+.ah-next { text-align: right; min-width: 180px; }
+.ah-next-label { display: block; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--gray-400); margin-bottom: 0.2rem; }
+.ah-next-value { display: block; font-size: 0.76rem; color: var(--gray-700); font-weight: 500; line-height: 1.35; }
+.ah-open { white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .ah-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .ah-card { flex-direction: column; align-items: flex-start; }
+  .ah-card-right { width: 100%; justify-content: space-between; }
+  .ah-next { text-align: left; }
 }
-.ah-vacio strong { display: block; font-size: 14px; color: var(--gray-700); margin-bottom: 4px; }
-.ah-vacio p { margin: 0; font-size: 13px; color: var(--gray-500); }
-.ah-vacio-inline {
-  padding: 22px;
-  font-size: 13px;
-  color: var(--gray-500);
-  text-align: center;
+@media (max-width: 640px) {
+  .ah-kpis { grid-template-columns: 1fr; }
 }
 </style>

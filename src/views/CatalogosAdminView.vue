@@ -284,7 +284,7 @@ const cfg = computed<CatalogoDef>(() => CATALOGOS.find(c => c.key === activoKey.
 const CATALOGOS_GEOGRAFIA = ['departamentos', 'provincias', 'municipios']
 const CATALOGOS_AGRI_PECUARIO = ['cultivos', 'pecuario']
 
-const esSuperadmin = computed(() => auth.idRol === 1)
+const esSuperadmin = computed(() => auth.idRol === 1 || auth.idRol === 18)
 const esUgr = computed(() => auth.idRol === 6)
 
 /** Campos padre de ambito geografico: no-superadmin no puede reasignarlos. */
@@ -317,7 +317,7 @@ const puedeEliminar = computed(() => !esSoloLectura.value && (rolGestiona.value 
 /* Alcance geografico (mismo criterio acordado en el resto de la app). */
 const alcanceGeo = computed(() => {
   const r = auth.idRol
-  if (r === 1 || r === 2 || r === 3 || r === 4) return 'nacional'
+  if (r === 1 || r === 2 || r === 3 || r === 4 || r === 18) return 'nacional'
   if (r === 6 || r === 7 || r === 8) return 'municipio'
   return 'departamento'
 })

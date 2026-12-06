@@ -1,6 +1,11 @@
 import axios from 'axios'
+import { API_ENV, HOSTS, type ApiEnv } from '../src/api/apiEnv'
 
-const API_BASE_URL = 'https://api.climbat.net/api/v1'
+/* Config legado (raíz api/). Usa el entorno central de src/api/apiEnv.ts */
+export type { ApiEnv }
+export { API_ENV, HOSTS }
+
+const API_BASE_URL = `${HOSTS[API_ENV]}/api/v1`
 
 const api = axios.create({
   baseURL: API_BASE_URL,

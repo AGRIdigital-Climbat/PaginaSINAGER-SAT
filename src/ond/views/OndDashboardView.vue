@@ -17,6 +17,7 @@ import TabDeclaratorias from '../components/tabs/TabDeclaratorias.vue'
 import TabAtenciones from '../components/tabs/TabAtenciones.vue'
 import TabProyeccion from '../components/tabs/TabProyeccion.vue'
 import TabCalidad from '../components/tabs/TabCalidad.vue'
+import TabEdan from '../components/tabs/TabEdan.vue'
 
 /* ═══════════════════════════════════════════════════════════════════
    Dashboard OND — Reportes del Observatorio Nacional de Desastres.
@@ -28,6 +29,7 @@ const ond = useOndStore()
 const activo = computed(() => ond.tab)
 
 const tabs: Array<{ id: OndTabId; label: string; icon: string }> = [
+  { id: 'edan', label: 'Registro EDAN', icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>' },
   { id: 'situacion', label: 'Situación nacional', icon: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>' },
   { id: 'deptamento', label: 'Por departamento', icon: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>' },
   { id: 'evento', label: 'Por evento', icon: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>' },
@@ -134,6 +136,7 @@ async function excelCompleto() {
       <TabAtenciones v-else-if="activo === 'atenciones'" />
       <TabProyeccion v-else-if="activo === 'proyeccion'" />
       <TabCalidad v-else-if="activo === 'calidad'" />
+      <TabEdan v-else-if="activo === 'edan'" />
     </div>
   </div>
 </template>

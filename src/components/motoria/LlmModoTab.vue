@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { motoriaApi, motoriaTokenConfigurado } from '../../api/motoria'
+import { motoriaApi } from '../../api/motoria'
 import AppIcon from './AppIcon.vue'
 
 const modo = ref('')
@@ -25,7 +25,7 @@ async function cargarModo() {
     const r = await motoriaApi.llmModo()
     const d = await r.json()
     if (!r.ok) {
-      error.value = (r.status === 401 || r.status === 403) ? 'Token inválido. Configure VITE_MOTORIA_API_TOKEN en .env' : (d.detail || d.mensaje || 'Error al consultar el modo')
+      error.value = (r.status === 401 || r.status === 403) ? 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.' : (d.detail || d.mensaje || 'Error al consultar el modo')
       return
     }
     modo.value = d.modo || 'local'
@@ -45,7 +45,7 @@ async function guardarModo() {
     const r = await motoriaApi.cambiarModo({ modo: modo.value, persistir: persistir.value })
     const d = await r.json()
     if (!r.ok) {
-      error.value = (r.status === 401 || r.status === 403) ? 'Token inválido.' : (d.detail || d.mensaje || 'Error al cambiar el modo')
+      error.value = (r.status === 401 || r.status === 403) ? 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.' : (d.detail || d.mensaje || 'Error al cambiar el modo')
       return
     }
     ok.value = d.mensaje || d.message || `Modo cambiado a "${modo.value}"`
@@ -74,10 +74,6 @@ onMounted(() => cargarModo())
       </div>
     </header>
 
-    <div v-if="!motoriaTokenConfigurado()" class="mi-token-warn">
-      <AppIcon name="info" :size="16" />
-      No se ha configurado <code>VITE_MOTORIA_API_TOKEN</code> en <code>.env</code>. No podrá cambiar el modo.
-    </div>
 
     <div v-if="error" class="mi-alert mi-alert--error">{{ error }}</div>
     <div v-if="ok" class="mi-alert mi-alert--success">{{ ok }}</div>

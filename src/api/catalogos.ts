@@ -63,6 +63,13 @@ export const catalogosService = {
     return listar<Municipio>('/shared/municipios', { id_provincia: idProvincia, id_departamento: idDepartamento })
   },
 
+  /** Todos los municipios del país (sin paginar) — para el buscador
+   *  rápido de la barra de filtros OND. Cada fila trae su departamento
+   *  y provincia anidados, con lo que además indexa provincias. */
+  async getTodosMunicipios(): Promise<Municipio[]> {
+    return listar<Municipio>('/shared/municipios')
+  },
+
   async getTiposEvento(): Promise<TipoEvento[]> {
     return listar<TipoEvento>('/edan/tipo-evento')
   },

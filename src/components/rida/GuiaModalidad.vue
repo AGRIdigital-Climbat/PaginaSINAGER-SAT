@@ -175,7 +175,6 @@ import { umeeService } from '../../api/umee'
 import { umeePuenteService } from '../../api/respuestaInmediata'
 import { repositorioService, type RepositorioDoc } from '../../api/repositorio'
 import { useAuthStore } from '../../stores/auth'
-import { useRidaEventosStore } from '../../stores/ridaEventos'
 import { ridaEventosService } from '../../api/ridaEventos'
 import type { EventoRida } from '../../types/rida'
 import { GUIAS, descPara, FALLBACK_DOCS, DOCS_INICIALES_GUIA, repoDocsDeEvento, repoDocParaRequisito, uploaderDeRepoDoc, nombreDeRepoDoc, fechaDeRepoDoc } from '../../utils/guiaRida'
@@ -193,7 +192,6 @@ const props = defineProps<{
 }>()
 
 const auth = useAuthStore()
-const store = useRidaEventosStore()
 
 const emit = defineEmits<{
   (e: 'update:abierto', v: boolean): void

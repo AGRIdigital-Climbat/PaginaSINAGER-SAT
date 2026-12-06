@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useOndStore } from '../stores/ond'
 import { useCatalogosStore } from '../../stores/catalogos'
+import { catalogosService } from '../../api/catalogos'
 
 /* ═══════════════════════════════════════════════════════════════════
    Barra de filtros OND — MISMO tipo/estructura que la barra del
@@ -16,6 +17,7 @@ const catalogos = useCatalogosStore()
 onMounted(async () => {
   if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
   ond.cargarEventosFiltro()
+  cargarGeo()
 })
 
 async function onDeptoChange() {
@@ -50,13 +52,184 @@ function limpiar() {
   ond.limpiarFiltros()
   catalogos.provincias = []
   catalogos.municipios = []
+  q.value = ''
+  abierto.value = false
   recargar()
+}
+
+/* ═══ Búsqueda rápida con sugerencias (misma UX que en Registro EDAN) ═══
+   No reemplaza los selects: al elegir una sugerencia APLICA el filtro
+   global correspondiente (cascada de geo incluida) y recarga la
+   pestaña. Índice: municipios de todo el país (GET /shared/municipios,
+   público; trae depto/provincia anidados) + departamentos + eventos +
+   procedencias. Carga perezosa: los municipios se piden al primer foco. */
+const q = ref('')
+const abierto = ref(false)
+const actIdx = ref(-1)
+const todosMun = ref<any[]>([])
+let geoCargando = false
+
+function norm(s: string): string {
+  return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+async function cargarGeo() {
+  if (todosMun.value.length || geoCargando) return
+  geoCargando = true
+  try { todosMun.value = await catalogosService.getTodosMunicipios() }
+  catch { /* sin municipios en el índice: sigue funcionando con el resto */ }
+  finally { geoCargando = false }
+}
+
+const todasProv = computed(() => {
+  const m = new Map<number, any>()
+  for (const x of todosMun.value) {
+    const p = x.provincia
+    if (p?.id) m.set(p.id, p)
+  }
+  return [...m.values()]
+})
+
+interface Sugg { cat: string; val: string; sub: string; aplicar: () => void | Promise<void> }
+
+const sugerencias = computed<Sugg[]>(() => {
+  const n = norm(q.value.trim())
+  if (n.length < 2) return []
+  const out: Sugg[] = []
+  for (const d of catalogos.departamentos) {
+    if (norm(d.nombre).includes(n)) out.push({ cat: 'Departamento', val: String(d.nombre), sub: '', aplicar: () => aplicarDepto(d.id) })
+  }
+  for (const m of todosMun.value) {
+    if (norm(m.nombre).includes(n)) {
+      out.push({
+        cat: 'Municipio', val: String(m.nombre),
+        sub: [m.provincia?.nombre, m.departamento?.nombre].filter(Boolean).join(' · '),
+        aplicar: () => aplicarMunicipio(m.id, m.id_provincia, m.id_departamento)
+      })
+    }
+  }
+  for (const p of todasProv.value) {
+    if (norm(p.nombre).includes(n)) out.push({ cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvincia(p.id, p.id_departamento) })
+  }
+  for (const e of ond.eventosFiltro) {
+    if (norm(e.nombre).includes(n)) out.push({ cat: 'Evento', val: String(e.nombre), sub: '', aplicar: () => aplicarEvento(e.id, e.nombre) })
+  }
+  for (const [val, label] of [['sistema', 'Sistema'], ['excel_legacy', 'Excel histórico'], ['api_import', 'Importación API']] as const) {
+    if (norm(label).includes(n) || val.includes(n)) out.push({ cat: 'Procedencia', val: label, sub: '', aplicar: () => aplicarProcedencia(val, label) })
+  }
+  const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2, Evento: 3, Procedencia: 4 } as Record<string, number>)[c] ?? 5
+  out.sort((a, b) => {
+    const sa = norm(a.val).startsWith(n) ? 0 : 1
+    const sb = norm(b.val).startsWith(n) ? 0 : 1
+    return sa - sb || peso(a.cat) - peso(b.cat) || a.val.localeCompare(b.val, 'es')
+  })
+  return out.slice(0, 12)
+})
+
+async function aplicarDepto(id: number) {
+  ond.idDepartamento = id
+  ond.idProvincia = null
+  ond.idMunicipio = null
+  catalogos.municipios = []
+  ond.provMunicipioIds = null
+  await catalogos.fetchProvincias(id).catch(() => {})
+  recargar()
+}
+async function aplicarProvincia(id: number, idDepto: number) {
+  ond.idDepartamento = idDepto
+  ond.idProvincia = id
+  ond.idMunicipio = null
+  await Promise.all([
+    catalogos.fetchProvincias(idDepto).catch(() => {}),
+    catalogos.fetchMunicipios(id, idDepto).catch(() => {}),
+    ond.cargarProvMunicipios(id, idDepto)
+  ])
+  recargar()
+}
+async function aplicarMunicipio(id: number, idProv: number, idDepto: number) {
+  ond.idDepartamento = idDepto
+  ond.idProvincia = idProv
+  ond.idMunicipio = id
+  await Promise.all([
+    catalogos.fetchProvincias(idDepto).catch(() => {}),
+    catalogos.fetchMunicipios(idProv, idDepto).catch(() => {})
+  ])
+  recargar()
+}
+function aplicarEvento(id: number, nombre: string) {
+  ond.idTipoEvento = id
+  q.value = nombre
+  recargar()
+}
+function aplicarProcedencia(val: string, label: string) {
+  ond.procedencia = val
+  q.value = label
+  recargar()
+}
+
+function elegir(s: Sugg) {
+  abierto.value = false
+  actIdx.value = -1
+  /* Evento/Procedencia se etiquetan solos dentro de su aplicar(); los
+     demás muestran el nombre elegido en la caja. */
+  if (s.cat !== 'Evento' && s.cat !== 'Procedencia') q.value = s.val
+  s.aplicar()
+}
+
+function teclado(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') { abierto.value = false; return }
+  if (!abierto.value || !sugerencias.value.length) return
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); actIdx.value = Math.min(actIdx.value + 1, sugerencias.value.length - 1) }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); actIdx.value = Math.max(actIdx.value - 1, 0) }
+  else if (ev.key === 'Enter') { ev.preventDefault(); elegir(sugerencias.value[Math.max(0, actIdx.value)]) }
+}
+
+/** Trocea el valor en [antes, coincidente, después] para resaltar. */
+function partes(val: string): [string, string, string] {
+  const n = norm(q.value.trim())
+  const i = n ? norm(val).indexOf(n) : -1
+  if (i < 0) return [val, '', '']
+  return [val.slice(0, i), val.slice(i, i + n.length), val.slice(i + n.length)]
 }
 </script>
 
 <template>
   <div class="filtros-card">
     <div class="filtros-row">
+      <div class="filtro-group filtro-buscador">
+        <label>Búsqueda rápida</label>
+        <div class="fb-wrap">
+          <input
+            v-model="q"
+            type="text"
+            class="input"
+            placeholder="Dpto, provincia, municipio, evento…"
+            autocomplete="off"
+            role="combobox"
+            :aria-expanded="abierto && sugerencias.length > 0"
+            aria-controls="fb-sug-lista"
+            @focus="abierto = true; cargarGeo()"
+            @blur="abierto = false"
+            @input="abierto = true; actIdx = -1"
+            @keydown="teclado"
+          />
+          <ul v-if="abierto && sugerencias.length" id="fb-sug-lista" class="fb-sug">
+            <li
+              v-for="(s, i) in sugerencias"
+              :key="s.cat + '|' + s.val"
+              :class="{ 'fb-act': i === actIdx }"
+              @mousedown.prevent="elegir(s)"
+              @mouseenter="actIdx = i"
+            >
+              <span class="fb-cat" :data-cat="s.cat.toLowerCase()">{{ s.cat }}</span>
+              <span class="fb-txt">
+                <template v-for="(p, pi) in partes(s.val)" :key="pi"><b v-if="pi === 1" class="fb-hit">{{ p }}</b><template v-else>{{ p }}</template></template>
+                <i v-if="s.sub" class="fb-sub">{{ s.sub }}</i>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
       <div class="filtro-group">
         <label>Departamento</label>
         <select v-model="ond.idDepartamento" @change="onDeptoChange" class="input">
@@ -119,6 +292,56 @@ function limpiar() {
 .filtro-group .input:focus { outline: none; border-color: var(--primary, #1A365D); box-shadow: 0 0 0 3px rgba(26, 54, 93, .12); }
 .filtro-group .input:disabled { background: var(--gray-100, #f1f5f9); color: var(--gray-400, #94a3b8); cursor: not-allowed; }
 .filtro-fechas { min-width: 230px; }
+
+/* ── Búsqueda rápida (sugerencias) ── */
+.filtro-buscador { min-width: 240px; flex: 1 1 240px; max-width: 340px; }
+.fb-wrap { position: relative; }
+.fb-sug {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--gray-200, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  max-height: 300px;
+  overflow-y: auto;
+}
+.fb-sug li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--gray-800, #1e293b);
+}
+.fb-act { background: var(--primary-50, #eff6ff); }
+.fb-cat {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: var(--gray-100, #f1f5f9);
+  color: var(--gray-600, #475569);
+}
+.fb-cat[data-cat="departamento"] { background: #dcfce7; color: #15803d; }
+.fb-cat[data-cat="municipio"] { background: #dbeafe; color: #1d4ed8; }
+.fb-cat[data-cat="provincia"] { background: #dcfce7; color: #166534; }
+.fb-cat[data-cat="evento"] { background: #fef3c7; color: #92400e; }
+.fb-cat[data-cat="procedencia"] { background: #ede9fe; color: #6d28d9; }
+.fb-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-hit { background: #fde68a; border-radius: 3px; font-weight: 700; }
+.fb-sub { font-style: normal; margin-left: 6px; font-size: 11px; color: var(--gray-400, #94a3b8); }
 .fechas-inputs { display: flex; align-items: center; gap: 6px; }
 .fechas-inputs .input { flex: 1; min-width: 0; }
 .fechas-sep { color: var(--gray-400, #94a3b8); font-weight: 700; }

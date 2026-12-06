@@ -1,8 +1,10 @@
 ﻿import { API_MOTORIA_BASE_URL } from './config'
 import { deepFixMojibake, fixMojibake } from '../utils/camelCase'
 
-/** Token de autenticación de la API MotorIA (variable de entorno Vite). */
-const MOTORIA_API_TOKEN = (import.meta.env.VITE_MOTORIA_API_TOKEN as string | undefined) || ''
+/** Token de autenticación para escrituras MotorIA: JWT de sesión (rea_token). */
+function getJwtToken(): string {
+  return localStorage.getItem('rea_token') || ''
+}
 
 async function request(path: string, options: RequestInit = {}): Promise<Response> {
   const res = await fetch(API_MOTORIA_BASE_URL + path, options)
@@ -28,18 +30,20 @@ function jsonHeaders(extra: Record<string, string> = {}): Record<string, string>
   return { 'Content-Type': 'application/json', Accept: 'application/json', ...extra }
 }
 
-/** Cabeceras para endpoints de escritura/configuración que exigen X-API-Key. */
+/** Cabeceras para endpoints de escritura que exigen JWT (Bearer). */
 function authJsonHeaders(): Record<string, string> {
-  return jsonHeaders(MOTORIA_API_TOKEN ? { 'X-API-Key': MOTORIA_API_TOKEN } : {})
+  const token = getJwtToken()
+  return jsonHeaders(token ? { Authorization: `Bearer ${token}` } : {})
 }
 
-/** Solo el header X-API-Key (sin Content-Type) para multipart/form-data. */
+/** Solo Authorization (sin Content-Type) para multipart/form-data. */
 function authOnlyHeaders(): Record<string, string> {
-  return MOTORIA_API_TOKEN ? { 'X-API-Key': MOTORIA_API_TOKEN } : {}
+  const token = getJwtToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 export function motoriaTokenConfigurado(): boolean {
-  return !!MOTORIA_API_TOKEN
+  return !!getJwtToken()
 }
 
 export const motoriaApi = {
@@ -65,7 +69,7 @@ export const motoriaApi = {
   voz: (formData: FormData) => request('/voz', { method: 'POST', body: formData }),
 
   /* ── LLM: modo global ── */
-  llmModo: () => request('/llm/modo', { headers: authJsonHeaders() }),
+  llmModo: () => request('/llm/modo'),
   cambiarModo: (data: any) => request('/llm/modo', { method: 'POST', headers: authJsonHeaders(), body: JSON.stringify(data) }),
 
   /* ── LLM: proveedores externos ── */
@@ -82,7 +86,7 @@ export const motoriaApi = {
     if (desde) p.set('desde', desde)
     if (hasta) p.set('hasta', hasta)
     const q = p.toString()
-    return request(`/llm/uso/resumen${q ? `?${q}` : ''}`, { headers: authJsonHeaders() })
+    return request(`/llm/uso/resumen${q ? `?${q}` : ''}`)
   }
 }
 

@@ -248,7 +248,9 @@ export function bloqueosPaso(id: string, form: any, opts: OptsBloqueo): string[]
     }
 
     case 'poblacion': {
-      if (!(Number(form.totalFamiliasDamnificadas) > 0))
+      // Ref (edan_secciones_registry.dart bloqueosCamposPagina '02'):
+      // damnificadas se permite en 0 (solo se bloquea si < 0); afectadas y poblacion total si deben ser > 0.
+      if (Number(form.totalFamiliasDamnificadas) < 0)
         fuera.push('Página 2: ingrese las familias damnificadas')
       if (!(Number(form.totalFamiliasAfectadas) > 0))
         fuera.push('Página 2: ingrese las familias afectadas')

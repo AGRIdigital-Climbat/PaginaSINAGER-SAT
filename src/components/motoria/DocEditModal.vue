@@ -8,7 +8,7 @@ import AppIcon from './AppIcon.vue'
 const { state, closeDocEdit } = useModals()
 const { activos, loadTipos } = useTipos()
 
-const form = reactive({ titulo: '', tipo_id: '', fecha_publicacion: '' })
+const form = reactive({ titulo: '', tipo_id: '' })
 const guardando = ref(false)
 const mensaje = ref<any>(null)
 
@@ -16,7 +16,6 @@ watch(() => state.docEdit.doc, (doc) => {
   if (doc) {
     form.titulo = doc.titulo || ''
     form.tipo_id = doc.tipo_id ? String(doc.tipo_id) : ''
-    form.fecha_publicacion = doc.fecha_publicacion || ''
     mensaje.value = null; loadTipos()
   }
 })
@@ -26,7 +25,7 @@ async function guardar() {
   guardando.value = true; mensaje.value = null
   try {
     const r = await motoriaApi.editarDocumento(state.docEdit.doc.id, {
-      titulo: form.titulo.trim(), tipo_id: parseInt(form.tipo_id), fecha_publicacion: form.fecha_publicacion || null
+      titulo: form.titulo.trim(), tipo_id: parseInt(form.tipo_id)
     })
     const d = await r.json()
     if (r.ok) { mensaje.value = { tipo: 'success', texto: d.mensaje }; setTimeout(() => closeDocEdit(), 700) }
@@ -56,10 +55,7 @@ async function guardar() {
               <option v-for="t in activos" :key="t.id" :value="String(t.id)">{{ t.prioridad }} . {{ t.nombre }}</option>
             </select>
           </div>
-          <div class="mi-field">
-            <span class="mi-field-label">Fecha de publicación</span>
-            <input v-model="form.fecha_publicacion" type="date" class="mi-field-input" />
-          </div>
+
           <div v-if="mensaje" class="mi-alert" :class="mensaje.tipo === 'success' ? 'mi-alert--success' : 'mi-alert--error'" style="margin-top:6px">{{ mensaje.texto }}</div>
         </div>
         <div class="mi-modal-foot">

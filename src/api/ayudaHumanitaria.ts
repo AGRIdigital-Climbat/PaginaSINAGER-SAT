@@ -379,5 +379,112 @@ export const ayudaHumanitariaService = {
   ): Promise<ExpedienteDetalle> {
     const { data } = await apiV2.post(`${BASE}/${idSolicitud}/cerrar`, toSnakeCase(payload))
     return unwrap<ExpedienteDetalle>(data)
+  },
+
+  /* ═══════ Motor ÚNICO de asignación por necesidades (v2.85) ═══════ */
+
+  /** E1: calcula necesidades desde kit × empadronamiento (dry_run por defecto). */
+  async calcularNecesidadesKit(payload: Record<string, any>): Promise<any> {
+    const { data } = await apiV2.post('/ayuda-humanitaria/kits/calcular-necesidades', toSnakeCase(payload))
+    return toCamelCase(data?.data ?? data)
+  },
+
+  /** E2: preview de asignación (no persiste). */
+  async previewAsignacion(idSolicitud: number, payload: Record<string, any> = {}): Promise<any> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/asignacion/preview`, toSnakeCase(payload))
+    return toCamelCase(data?.data ?? data)
+  },
+
+  /** E2: confirmar asignación (persiste plan vigente + solicitudes de apoyo). */
+  async confirmarAsignacion(idSolicitud: number, payload: Record<string, any> = {}): Promise<any> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/asignacion/confirmar`, toSnakeCase(payload))
+    return toCamelCase(data?.data ?? data)
+  },
+
+  /** Reporte E1: qué se necesita (sin stock). */
+  async reporteQueSeNecesita(idEventoRida: number, params: Record<string, any> = {}): Promise<any> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/reportes/que-se-necesita/${idEventoRida}`, { params: limpiar(toSnakeCase(params)) })
+    return toCamelCase(data?.data ?? data)
+  },
+
+  /** Reporte E2: qué puedo entregar ya (con stock/brecha por nivel). */
+  async reporteQuePuedoEntregar(idEventoRida: number, params: Record<string, any> = {}): Promise<any> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/reportes/que-puedo-entregar/${idEventoRida}`, { params: limpiar(toSnakeCase(params)) })
+    return toCamelCase(data?.data ?? data)
+  },
+
+  /** Plan de abastecimiento (logística + pasos). */
+  async planAbastecimiento(idSolicitud: number, payload: Record<string, any> = {}): Promise<any> {
+    const { data } = await apiV2.post(`${BASE}/${idSolicitud}/plan-abastecimiento`, toSnakeCase(payload))
+    return toCamelCase(data?.data ?? data)
+  },
+
+  async listarPlanesAsignacion(idSolicitud: number, params: Record<string, any> = {}): Promise<any[]> {
+    const { data } = await apiV2.get(`${BASE}/${idSolicitud}/asignacion/planes`, { params: limpiar(toSnakeCase(params)) })
+    return unwrapList<any>(data)
+  },
+
+  async obtenerPlanAsignacion(idPlan: string): Promise<any> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/asignacion/planes/${idPlan}`)
+    return toCamelCase(data?.data ?? data)
+  },
+
+  async consolidadoPlan(idPlan: string): Promise<any[]> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/asignacion/planes/${idPlan}/consolidado`)
+    return unwrapList<any>(data)
+  },
+
+  async localidadesPlan(idPlan: string): Promise<any[]> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/asignacion/planes/${idPlan}/localidades`)
+    return unwrapList<any>(data)
+  },
+
+  async faltantesPlan(idPlan: string): Promise<any[]> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/asignacion/planes/${idPlan}/faltantes`)
+    return unwrapList<any>(data)
+  },
+
+  async listarSolicitudesApoyo(params: Record<string, any> = {}): Promise<any[]> {
+    const { data } = await apiV2.get('/ayuda-humanitaria/asignacion/solicitudes-apoyo', { params: limpiar(toSnakeCase(params)) })
+    return unwrapList<any>(data)
+  },
+
+  async actualizarSolicitudApoyo(id: number, payload: Record<string, any>): Promise<any> {
+    const { data } = await apiV2.put(`/ayuda-humanitaria/asignacion/solicitudes-apoyo/${id}`, toSnakeCase(payload))
+    return toCamelCase(data?.data ?? data)
+  },
+
+  async listarKits(params: Record<string, any> = {}): Promise<any[]> {
+    const { data } = await apiV2.get('/ayuda-humanitaria/kits', { params: limpiar(toSnakeCase(params)) })
+    return unwrapList<any>(data)
+  },
+
+  async obtenerKit(idKit: number): Promise<any> {
+    const { data } = await apiV2.get(`/ayuda-humanitaria/kits/${idKit}`)
+    return unwrap<any>(data)
+  },
+
+  async crearKit(payload: Record<string, any>): Promise<any> {
+    const { data } = await apiV2.post('/ayuda-humanitaria/kits', toSnakeCase(payload))
+    return unwrap<any>(data)
+  },
+
+  async actualizarKit(idKit: number, payload: Record<string, any>): Promise<any> {
+    const { data } = await apiV2.put(`/ayuda-humanitaria/kits/${idKit}`, toSnakeCase(payload))
+    return unwrap<any>(data)
+  },
+
+  async eliminarKit(idKit: number): Promise<void> {
+    await apiV2.delete(`/ayuda-humanitaria/kits/${idKit}`)
+  },
+
+  async listarZonas(params: Record<string, any> = {}): Promise<any[]> {
+    const { data } = await apiV2.get('/ayuda-humanitaria/zonas-geograficas', { params: limpiar(toSnakeCase(params)) })
+    return unwrapList<any>(data)
+  },
+
+  async listarParametrosPrioridad(params: Record<string, any> = {}): Promise<any[]> {
+    const { data } = await apiV2.get('/ayuda-humanitaria/parametros-prioridad', { params: limpiar(toSnakeCase(params)) })
+    return unwrapList<any>(data)
   }
 }

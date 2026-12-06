@@ -5,7 +5,7 @@
  *
  * Réplica fiel de `EdanSyncEngineV2.prepararPayloadCompleto()` de la app
  * Flutter de referencia (`temp-apprea`), verificado contra el servidor real
- * (api.climbat.net) con documentos creados por la app.
+ * con documentos creados por la app.
  *
  * Reglas que NO son opcionalidad de estilo — incumplirlas produce 400/422 o
  * duplicación de filas en el servidor:
@@ -1060,15 +1060,32 @@ export function parsearCompleto(data: any): DocumentoParseado {
     ['servicios', 'grup_servicios'], ['educacion', 'grup_educacion'], ['vivienda', 'grup_vivienda'],
     ['agropecuario', 'grup_agropecuario'], ['proteccion', 'grup_proteccion'], ['necesidades', 'grup_necesidades']
   ] as const
-  const hayGrup = gruposServer.some(([, k]) => k in cab)
+  // Fuente de flags: cabecera (server) y también la raíz/cuerpo por si la
+  // envoltura varía. `cab` gana sobre `cuerpo`.
+  const srcFlags: Record<string, any> = { ...cuerpo, ...cab }
+  const hayGrup = gruposServer.some(([, k]) => srcFlags[k] !== undefined && srcFlags[k] !== null)
   for (const [key, k] of gruposServer) {
-    if (hayGrup) impactos[key] = aBool(cab[k])
-    else {
-      // Sin `grup_*`: se derivan de las banderas gruesas o de las finas.
-      const gruesa = `imp_${key}`
-      impactos[key] = aBool(cab[gruesa]) ||
-        SECCIONES_V2.filter((s) => s.grupo === key).some((s) => aBool(cab[s.imp]))
-    }
+    const porGrupo = hayGrup ? aBool(srcFlags[k]) : false
+    const porImpFino = SECCIONES_V2.filter((s) => s.grupo === key).some((s) => aBool(srcFlags[s.imp]))
+    const porImpGruesa = aBool(srcFlags[`imp_${key}`])
+    // Prioridad: grup_* (server) cuando existen; pero se hace OR con imp_*
+    // para no perder marcas si la respuesta viene mixta/inconsistente.
+    impactos[key] = hayGrup ? (porGrupo || porImpFino || porImpGruesa) : (porImpGruesa || porImpFino)
+  }
+
+  // Fallback robusto (ref Flutter: gruposDesdeActivas / derivación por datos):
+  // si una sección trae datos reales, su grupo debe quedar marcado aunque los
+  // flags grup_*/imp_* no vengan. Esto reconstruye el wizard correctamente al
+  // editar (GET /formularios/{ref}/completo).
+  for (const sec of SECCIONES_V2) {
+    if (impactos[sec.grupo]) continue
+    const v = (form as any)[sec.campo]
+    const tiene = sec.tipo === '1:1'
+      ? (v && typeof v === 'object' && !Array.isArray(v) && filaConDatos(sec.campo, v))
+      : Array.isArray(v) && v.some((r: any) => filaConDatos(sec.campo, r))
+    // danosVivienda se guarda en form como array de 1 padre (1:1 en contrato).
+    const tieneViv = sec.campo === 'danosVivienda' && Array.isArray(v) && v.some((r: any) => filaConDatos('danosVivienda', r))
+    if (tiene || tieneViv) impactos[sec.grupo] = true
   }
 
   Object.assign(form, {

@@ -10,14 +10,16 @@
             <span v-if="codigoRida" class="ahx-title-rida">RIDA {{ codigoRida }}</span>
           </h1>
           <p class="ahx-sub">
-            <span class="ahx-sub-place">{{ nombreMunicipio || 'Sin municipio' }}</span>
-            <span class="ahx-sub-sep">·</span>
-            <span class="ahx-sub-event">{{ nombreDepartamento || 'Sin departamento' }}</span>
+            <span class="ahx-sub-place">{{ [nombreMunicipio, (eventoRida as any)?.provincia?.nombre, nombreDepartamento].filter(Boolean).join(' · ') || 'Sin ubicación' }}</span>
           </p>
           <div class="ahx-totales">
-            <span class="ahx-totales-item"><strong>{{ seguimiento?.diasEnEstado ?? '—' }}</strong> días en estado</span>
+            <span class="ahx-totales-item"><strong>{{ totalLocalidadesEvento }}</strong> localidades</span>
             <span class="ahx-totales-sep">·</span>
-            <span class="ahx-totales-item"><strong>{{ docsTotalRehab || seguimiento?.documentosTotal || 0 }}</strong> documentos</span>
+            <span class="ahx-totales-item"><strong>{{ totalFamiliasEvento }}</strong> familias</span>
+            <span class="ahx-totales-sep">·</span>
+            <span class="ahx-totales-item"><strong>{{ totalIntegrantesEvento }}</strong> integrantes</span>
+            <span class="ahx-totales-sep">·</span>
+            <span class="ahx-totales-item"><strong>{{ totalNecesidadesEvento }}</strong> necesidades</span>
           </div>
         </div>
         <div class="ahx-hero-actions">
@@ -35,6 +37,7 @@
         <div class="ahx-meta-item"><span class="ahx-meta-k">Evento RIDA</span><span class="ahx-meta-v">{{ idEventoRida ? ('#' + idEventoRida) : '—' }}</span></div>
         <div class="ahx-meta-item"><span class="ahx-meta-k">Departamento</span><span class="ahx-meta-v">{{ nombreDepartamento || '—' }}</span></div>
         <div class="ahx-meta-item"><span class="ahx-meta-k">Municipio</span><span class="ahx-meta-v">{{ nombreMunicipio || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Inicio</span><span class="ahx-meta-v">{{ fmtFechaHora((seguimiento as any)?.fechaInicio) }}</span></div>
         <div class="ahx-meta-item"><span class="ahx-meta-k">Días en estado</span><span class="ahx-meta-v">{{ seguimiento?.diasEnEstado ?? '—' }}</span></div>
         <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoRehabIndex + 1 }} de {{ pasosRehab.length }} · {{ pasosRehab[pasoRehabIndex]?.label }}</span></div>
       </div>
@@ -428,12 +431,17 @@ const nombreDeptoFallback = ref('')
 
 const nombreMunicipio = computed(() => {
   const ev: any = eventoRida.value
-  return seguimiento.value?.nombreMunicipio || op.value?.nombreMunicipio || ev?.nombreMunicipio || ev?.municipio?.nombre || ev?.municipio?.nombreMunicipio || nombreLugar.value || ''
+  return (seguimiento.value as any)?.nombreMunicipio || op.value?.nombreMunicipio || ev?.nombreMunicipio || ev?.municipio?.nombre || ev?.municipio?.nombreMunicipio || nombreLugar.value || ''
 })
 const nombreDepartamento = computed(() => {
   const ev: any = eventoRida.value
   return (seguimiento.value as any)?.nombreDepartamento || op.value?.nombreDepartamento || ev?.nombreDepartamento || ev?.departamento?.nombre || ev?.departamento?.nombreDepartamento || nombreDeptoFallback.value || ''
 })
+
+const totalLocalidadesEvento = computed(() => (eventoRida.value as any)?.numLocalidades ?? localidadesEvento.value.length)
+const totalFamiliasEvento = computed(() => (eventoRida.value as any)?.nFamilias ?? 0)
+const totalIntegrantesEvento = computed(() => (eventoRida.value as any)?.nIntegrantes ?? 0)
+const totalNecesidadesEvento = computed(() => (eventoRida.value as any)?.nNecesidades ?? 0)
 
 const actuando = ref(false)
 const msgAprob = ref('')

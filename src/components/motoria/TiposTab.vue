@@ -66,7 +66,7 @@ async function loadAdmin() {
   cargando.value = true; error.value = ''
   try {
     const r = await motoriaApi.tipos(true); const d = await r.json()
-    todos.value = d.tipos || []
+    todos.value = d.data || d.tipos || []
   } catch { error.value = 'Error al cargar los tipos de norma' }
   finally { cargando.value = false }
 }
@@ -82,10 +82,16 @@ async function borrar(t: any) {
   })
   if (!ok) return
   try {
-    const r = await motoriaApi.borrarTipo(t.id); const d = await r.json()
-    if (!r.ok) { alert(d.detail || d.mensaje || 'Error al eliminar el tipo'); return }
+    const r = await motoriaApi.borrarTipo(t.id)
+    const ct = r.headers.get('content-type') || ''
+    const d = ct.includes('application/json') ? await r.json().catch(() => null) : null
+    if (!r.ok) {
+      const fallback403 = !d ? `HTTP ${r.status}: respuesta no JSON (posible bloqueo WAF/Cloudflare o proxy). Revise Network.` : 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.'
+      alert((r.status === 401 || r.status === 403) ? (d?.detail || d?.mensaje || fallback403) : (d?.detail || d?.mensaje || `Error al eliminar el tipo (HTTP ${r.status})`))
+      return
+    }
     await loadTipos(); await loadAdmin()
-  } catch { alert('Error de conexion al eliminar el tipo') }
+  } catch (e: any) { alert('Error de conexión al eliminar el tipo: ' + (e?.message || '')) }
 }
 
 watch(() => state.tipo.show, (show) => { if (!show) loadAdmin() })

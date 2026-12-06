@@ -2,7 +2,7 @@
   <section v-if="esTurno" class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 4 · Evaluación nacional</h2>
+        <h2 class="ap-title">Paso 1 · Evaluación nacional</h2>
         <p class="ap-sub">
           Registra el técnico VIDECI a cargo y las observaciones de la evaluación. Al
           guardar, el nivel queda aprobado y se habilita la determinación de artículos.
@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-/* Paso 4 — «Evaluación nacional» del expediente de ayuda humanitaria
+/* Paso 1 — «Evaluación nacional» del expediente de ayuda humanitaria
  * (AYUDA_HUMANITARIA_BACKEND.md §1/§2.4). El nivel es el primero de la cadena:
  * al registrarse queda aprobado y el motor habilita la determinación.
  *

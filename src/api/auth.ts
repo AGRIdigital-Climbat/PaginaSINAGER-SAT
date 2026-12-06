@@ -5,8 +5,8 @@ import type { TokenResponse, Usuario } from '../types'
 /**
  * Diagnostico cuando el login responde 200 pero sin token: casi siempre la
  * peticion no llego al backend (p. ej. el servidor del dominio devuelve el
- * index.html de la propia SPA porque /api/* no esta proxiado a
- * api.climbat.net). Incluye que llego de verdad (URL, status, Content-Type
+ * index.html de la propia SPA porque /api/* no esta proxiado al backend
+ * configurado). Incluye que llego de verdad (URL, status, Content-Type
  * y un fragmento) para que el error se explique solo en pantalla.
  */
 function diagnosticoSinToken(res: any): string {
@@ -24,7 +24,7 @@ function diagnosticoSinToken(res: any): string {
   }
   const vinoHtml = esTexto || contentType.includes('text/html')
   const pista = vinoHtml
-    ? 'La respuesta no vino del backend (llego HTML de la propia web): verifique que /api/v1 y /api/v2 del dominio esten proxeados a https://api.climbat.net en el servidor web.'
+    ? 'La respuesta no vino del backend (llego HTML de la propia web): verifique que /api/v1 y /api/v2 del dominio esten proxeados al backend configurado en src/api/config.ts (API_ENV/API_HOST).'
     : 'El servidor respondio sin access_token/token en el cuerpo: revise la respuesta real en la pestana Network (F12).'
   return (
     `El servidor no devolvio un token valido (HTTP ${status}, ${tipo}, ${url}, Content-Type: ${contentType}). ` +

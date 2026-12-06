@@ -2,7 +2,7 @@
   <section v-if="esTurno" class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 6 · Autorización</h2>
+        <h2 class="ap-title">Paso 3 · Autorización</h2>
         <p class="ap-sub">
           La determinación de artículos fue aprobada. Autoriza la solicitud para habilitar
           el almacén y la orden de despacho, o recházala si no corresponde otorgar la ayuda.
@@ -67,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-/* Paso 6 — «Autorización» del expediente de ayuda humanitaria
+/* Paso 3 — «Autorización» del expediente de ayuda humanitaria
  * (AYUDA_HUMANITARIA_BACKEND.md §1, RIDA_FLUJOS.md §5.3).
  *
  * `POST /{id}/autorizar` → aprueba el nivel `autorizacion` y avanza el estado

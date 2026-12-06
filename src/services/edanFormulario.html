@@ -1107,15 +1107,25 @@
                     return (Array.isArray(lista) && lista.length) ? lista : [];
                 });
 
-                const protectionCatalog = [
-                    { id: 1, nombre: 'Niñas y Niños' },
-                    { id: 2, nombre: 'Adolescentes' },
-                    { id: 3, nombre: 'Mujeres Lactantes' },
-                    { id: 4, nombre: 'Mujeres Embarazadas' },
-                    { id: 5, nombre: 'Adultos Mayores' },
-                    { id: 6, nombre: 'Per. con Discapacidad' },
-                    { id: 7, nombre: 'Per. con Enfermedad Inhabilitante' }
+                // Catálogo fijo de respaldo (debe espejar PROTECCION_CATALOGO de
+                // edanFormularioHtml.ts; solo se usa si 'contenido.proteccion' no llega).
+                const PROTECTION_FALLBACK = [
+                    { id: 1, nombre: 'Niñas y niños 0-5 años' },
+                    { id: 2, nombre: 'Niñas y niños 6-12 años' },
+                    { id: 3, nombre: 'Adolescentes' },
+                    { id: 4, nombre: 'Mujeres lactantes' },
+                    { id: 5, nombre: 'Mujeres embarazadas' },
+                    { id: 6, nombre: 'Adultos mayores' },
+                    { id: 7, nombre: 'Personas con discapacidad' },
+                    { id: 8, nombre: 'Personas con enfermedad crónica' }
                 ];
+                // Fuente única: las filas de la tabla 10.1 salen del agregado
+                // (contenido.proteccion) para no desincronizar catálogo y datos.
+                const protectionCatalog = computed(() => {
+                    const pre = edanData.value.data?.contenido?.proteccion;
+                    if (Array.isArray(pre) && pre.length) return pre.map((g) => ({ id: g.id, nombre: g.nombre }));
+                    return PROTECTION_FALLBACK;
+                });
 
                 // Zoom controls
                 const zoomIn = () => { if (zoomLevel.value < 1.4) zoomLevel.value += 0.05; };

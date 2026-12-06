@@ -77,78 +77,113 @@
         <button type="button" class="btn btn-ghost btn-sm" @click="limpiarFiltros">Limpiar filtros</button>
       </div>
 
-      <div v-else class="rida-tabla-wrap">
-        <table class="rida-tabla">
-          <thead>
-            <tr>
-              <th>EDAN</th>
-              <th>Municipio</th>
-              <th>Tipo de evento</th>
-              <th>Habilitación</th>
-              <th class="rida-th-accion">Acción</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="e in filtrados" :key="e.idEdan" :class="{ busy: store.guardando }">
-              <td>
+      <div v-else class="rida-lista">
+        <article v-for="e in filtrados" :key="e.idEdan" class="rida-card" :class="{ busy: store.guardando }">
+          <div class="rida-card-main">
+            <div class="rida-card-identidad">
+              <div class="rida-card-topline">
                 <strong class="rida-codigo">{{ e.codigoEdan || `EDAN #${e.idEdan}` }}</strong>
-              </td>
-              <td>{{ e.municipioNombre || '—' }}</td>
-              <td>{{ e.tipoEventoNombre || '—' }}</td>
-              <td class="rida-fecha">
-                <span v-if="e.fechaHabilitacion">{{ fecha(e.fechaHabilitacion) }}</span>
-                <span v-else class="rida-sin-badge">—</span>
-              </td>
-              <td class="rida-td-accion">
-                <div class="rida-acciones">
-                  <!-- Sin RIDA: habilitar (POST /rida/evento/{id_edan}/habilitar) -->
-                  <button
-                    v-if="!e.idEventoRida"
-                    type="button"
-                    class="btn btn-sm btn-habilitar"
-                    :disabled="store.guardando"
-                    title="Habilitar RIDA para este EDAN"
-                    @click="habilitar(e)"
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    Habilitar
-                  </button>
+                <span v-if="e.idEventoRida" class="rida-rida-badge">RIDA #{{ e.idEventoRida }}</span>
+                <span class="rida-estado-chip" :class="estadoDe(e)">{{ estadoDe(e) === 'habilitado' ? 'Habilitado' : estadoDe(e) === 'atendido' ? 'Atendido' : estadoDe(e) === 'cerrado' ? 'Cerrado' : 'Sin habilitar' }}</span>
+              </div>
+              <div class="rida-card-meta">
+                <span class="rida-meta-item">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  {{ e.municipioNombre || '—' }}
+                </span>
+                <span class="rida-meta-sep">·</span>
+                <span class="rida-meta-item">{{ e.tipoEventoNombre || '—' }}</span>
+                <span v-if="e.fechaHabilitacion" class="rida-meta-sep">·</span>
+                <span v-if="e.fechaHabilitacion" class="rida-meta-item rida-meta-fecha">Habilitado {{ fecha(e.fechaHabilitacion) }}</span>
+              </div>
+            </div>
 
-                  <!-- RIDA habilitado: abrir y deshabilitar si no tiene datos -->
-                  <template v-else>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-success"
-                      :title="`Abrir RIDA #${e.idEventoRida}`"
-                      @click="abrir(e)"
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-                      Abrir
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-danger-outline"
-                      :disabled="store.guardando || deshabilitandoId === e.idEventoRida || conDatos(e)"
-                      :title="conDatos(e) ? 'Tiene datos registrados (familias, integrantes o necesidades): no se puede deshabilitar' : `Deshabilitar RIDA #${e.idEventoRida}`"
-                      @click="pedirDeshabilitar(e)"
-                    >
-                      <svg
-                        v-if="deshabilitandoId === e.idEventoRida"
-                        class="rida-spin"
-                        width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
-                      ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
-                      <svg
-                        v-else
-                        width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                      ><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                      Deshabilitar
-                    </button>
-                  </template>
+            <div class="rida-card-modalidades">
+              <p class="rida-block-label">Modalidades</p>
+              <template v-if="e.idEventoRida">
+                <div v-if="(modalidadesPorEvento.get(e.idEventoRida) || []).length" class="rida-mod-list">
+                  <span
+                    v-for="mod in (modalidadesPorEvento.get(e.idEventoRida) || [])"
+                    :key="mod.key"
+                    class="rida-mod-chip"
+                    :class="'is-' + mod.tono"
+                  >{{ mod.label }}</span>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                <span v-else class="rida-muted">Sin expedientes</span>
+              </template>
+              <span v-else class="rida-muted">Aún no habilitado</span>
+            </div>
+
+            <div class="rida-card-afectacion">
+              <p class="rida-block-label">Afectación</p>
+              <template v-if="e.idEventoRida && conteos.get(e.idEventoRida)">
+                <div class="rida-stats">
+                  <div class="rida-stat">
+                    <span class="rida-stat-num">{{ conteos.get(e.idEventoRida)?.numLocalidades ?? 0 }}</span>
+                    <span class="rida-stat-lbl">Localidades</span>
+                  </div>
+                  <div class="rida-stat">
+                    <span class="rida-stat-num">{{ conteos.get(e.idEventoRida)?.nFamilias ?? 0 }}</span>
+                    <span class="rida-stat-lbl">Familias</span>
+                  </div>
+                  <div class="rida-stat">
+                    <span class="rida-stat-num">{{ conteos.get(e.idEventoRida)?.nIntegrantes ?? 0 }}</span>
+                    <span class="rida-stat-lbl">Integrantes</span>
+                  </div>
+                  <div class="rida-stat">
+                    <span class="rida-stat-num">{{ conteos.get(e.idEventoRida)?.nNecesidades ?? 0 }}</span>
+                    <span class="rida-stat-lbl">Necesidades</span>
+                  </div>
+                </div>
+              </template>
+              <span v-else class="rida-muted">—</span>
+            </div>
+          </div>
+
+          <div class="rida-card-accion">
+            <button
+              v-if="!e.idEventoRida"
+              type="button"
+              class="btn btn-sm btn-habilitar"
+              :disabled="store.guardando"
+              title="Habilitar RIDA para este EDAN"
+              @click="habilitar(e)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Habilitar
+            </button>
+            <template v-else>
+              <button
+                type="button"
+                class="btn btn-sm btn-success"
+                :title="`Abrir RIDA #${e.idEventoRida}`"
+                @click="abrir(e)"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                Abrir
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-danger-outline"
+                v-if="!conDatos(e)"
+                :disabled="store.guardando || deshabilitandoId === e.idEventoRida"
+                :title="`Deshabilitar RIDA #${e.idEventoRida}`"
+                @click="pedirDeshabilitar(e)"
+              >
+                <svg
+                  v-if="deshabilitandoId === e.idEventoRida"
+                  class="rida-spin"
+                  width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                ><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+                <svg
+                  v-else
+                  width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                ><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                Deshabilitar
+              </button>
+            </template>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -196,6 +231,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import { ridaEventosService } from '../api/ridaEventos'
+import { procesosService } from '../api/procesos'
 import { mergeScopeParams } from '../utils/scope'
 import type { RidaEdanAprobado, RidaEventosFiltro } from '../types/rida'
 
@@ -214,11 +250,26 @@ const deshabEdan = ref<RidaEdanAprobado | null>(null)
 const deshabilitandoId = ref<number | null>(null)
 
 /**
- * Conteo de datos por RIDA (n_familias / n_integrantes / n_necesidades) de
+ * Conteo de datos por RIDA (localidades/familias/integrantes/necesidades) de
  * `GET /rida/eventos?todos=true`. Si la petición falla queda vacío y el
  * botón se queda habilitado: el backend es el que rechaza el 400 final.
  */
-const conteos = ref<Map<number, { nFamilias: number; nIntegrantes: number; nNecesidades: number }>>(new Map())
+const conteos = ref<Map<number, { numLocalidades: number; nFamilias: number; nIntegrantes: number; nNecesidades: number }>>(new Map())
+
+type ModChip = { key: string; label: string; tono: 'ah' | 'umee' | 'rehab' }
+/** Modalidades con expediente por RIDA (derivadas de /rida/procesos). */
+const modalidadesPorEvento = ref<Map<number, ModChip[]>>(new Map())
+
+function normalizarModalidad(row: any): ModChip | null {
+  const motor = String(row?.motor || row?.codigoMotor || '').toUpperCase()
+  const id = Number(row?.idModalidad ?? row?.id_modalidad)
+  if (motor.includes('AYUDA_HUMANITARIA') || id === 1) return { key: 'AH', label: 'Ayuda humanitaria', tono: 'ah' }
+  if (motor.includes('RESPUESTA_INMEDIATA') || id === 2) return { key: 'RI', label: 'Respuesta rápida (UMEE)', tono: 'umee' }
+  if (motor.includes('REHABILITACION') || id === 3) return { key: 'REHAB', label: 'Rehabilitación e insumos', tono: 'rehab' }
+  const nombre = String(row?.nombreModalidad || row?.nombreMotor || '').trim()
+  if (!nombre) return null
+  return { key: nombre, label: nombre, tono: 'ah' }
+}
 
 /** Un RIDA "tiene datos" si algún formulario ya registró familias/integrantes/necesidades. */
 function conDatos(e: RidaEdanAprobado): boolean {
@@ -231,10 +282,11 @@ function conDatos(e: RidaEdanAprobado): boolean {
 async function cargarConteos() {
   try {
     const lista = await ridaEventosService.listar(mergeScopeParams({ todos: true }) as RidaEventosFiltro)
-    const m = new Map<number, { nFamilias: number; nIntegrantes: number; nNecesidades: number }>()
+    const m = new Map<number, { numLocalidades: number; nFamilias: number; nIntegrantes: number; nNecesidades: number }>()
     for (const ev of lista) {
       if (ev.idEventoRida) {
         m.set(ev.idEventoRida, {
+          numLocalidades: Number((ev as any).numLocalidades) || 0,
           nFamilias: Number(ev.nFamilias) || 0,
           nIntegrantes: Number(ev.nIntegrantes) || 0,
           nNecesidades: Number(ev.nNecesidades) || 0
@@ -247,9 +299,35 @@ async function cargarConteos() {
   }
 }
 
+async function cargarModalidades() {
+  try {
+    const res = await procesosService.listar({ limit: 200 } as any)
+    const rows = Array.isArray((res as any)?.rows) ? (res as any).rows : Array.isArray(res) ? (res as any) : []
+    const m = new Map<number, ModChip[]>()
+    for (const row of rows) {
+      const idEv = Number((row as any).idEventoRida ?? (row as any).id_evento_rida)
+      if (!Number.isFinite(idEv) || idEv <= 0) continue
+      const chip = normalizarModalidad(row)
+      if (!chip) continue
+      const list = m.get(idEv) || []
+      if (!list.some((x) => x.key === chip.key)) list.push(chip)
+      m.set(idEv, list)
+    }
+    const orden: Record<string, number> = { AH: 1, RI: 2, REHAB: 3 }
+    for (const [k, list] of m.entries()) {
+      list.sort((a, b) => (orden[a.key] || 99) - (orden[b.key] || 99))
+      m.set(k, list)
+    }
+    modalidadesPorEvento.value = m
+  } catch {
+    /* Sin modalidades: se muestra "Sin expedientes". */
+  }
+}
+
 function actualizar() {
   store.cargarEdanAprobados()
   cargarConteos()
+  cargarModalidades()
 }
 
 const edanes = computed<RidaEdanAprobado[]>(() => store.edanAprobados)
@@ -418,6 +496,86 @@ onMounted(() => actualizar())
   border-radius: 999px;
   background: var(--gray-200);
   color: var(--gray-600);
+
+/* Lista tipo tarjeta */
+.rida-lista { display: flex; flex-direction: column; gap: 12px; }
+.rida-card {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+.rida-card.busy { opacity: .7; }
+.rida-card-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.1fr) minmax(220px, 1fr) minmax(280px, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
+.rida-card-identidad { min-width: 0; }
+.rida-card-topline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.rida-rida-badge {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE;
+}
+.rida-estado-chip {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em;
+  background: #F3F4F6; color: #6B7280; border: 1px solid #E5E7EB;
+}
+.rida-estado-chip.habilitado { background: #ECFDF5; color: #166534; border-color: #BBF7D0; }
+.rida-estado-chip.atendido { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+.rida-estado-chip.cerrado { background: #F5F3FF; color: #6D28D9; border-color: #DDD6FE; }
+.rida-estado-chip.disponible { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+.rida-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--gray-600); }
+.rida-meta-item { display: inline-flex; align-items: center; gap: 5px; }
+.rida-meta-sep { color: var(--gray-300); }
+.rida-meta-fecha { color: var(--gray-500); }
+
+.rida-block-label { margin: 0 0 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--gray-400); }
+
+/* Modalidades por RIDA */
+.rida-modalidades { min-width: 0; }
+.rida-mod-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.rida-mod-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.rida-mod-chip.is-ah { background: #ECFDF5; color: #0F766E; border-color: #A7F3D0; }
+.rida-mod-chip.is-umee { background: #FEF2F2; color: #C8102E; border-color: #FECACA; }
+.rida-mod-chip.is-rehab { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+.rida-muted { color: var(--gray-400); font-size: 12px; }
+
+/* Afectación */
+.rida-afectacion { min-width: 0; }
+.rida-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rida-stat { background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.rida-stat-num { display: block; font-size: 18px; line-height: 1.1; font-weight: 800; color: var(--gray-800); }
+.rida-stat-lbl { display: block; margin-top: 3px; font-size: 10px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: .03em; }
+
+.rida-card-accion { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; justify-content: center; flex-shrink: 0; min-width: 120px; }
+
+@media (max-width: 1200px) {
+  .rida-card-main { grid-template-columns: 1fr; gap: 12px; }
+  .rida-card { flex-direction: column; }
+  .rida-card-accion { flex-direction: row; align-items: center; justify-content: flex-start; }
+}
+@media (max-width: 700px) {
+  .rida-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
   font-size: 11px;
   font-weight: 700;
 }

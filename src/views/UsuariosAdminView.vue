@@ -57,7 +57,7 @@
           </select>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn btn-ghost btn-sm" @click="clearGeograficos" title="Limpiar filtros">Limpiar</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearAllFilters" title="Limpiar todos los filtros">Limpiar</button>
         </div>
       </div>
     </div>
@@ -261,7 +261,7 @@
                   <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.orden }}. {{ r.nombre }}</option>
                 </select>
                 <p class="rol-hint">Solo puede existir un Superadmin en el sistema.</p>
-                <p v-if="form.id_rol === 1 && superadminsActivos.length >= 1 && editingUser?.id_rol !== 1" class="rol-hint rol-hint-error">
+                <p v-if="(form.id_rol === 1 || form.id_rol === 18) && superadminsActivos.length >= 1 && ![1, 18].includes(editingUser?.id_rol ?? -1)" class="rol-hint rol-hint-error">
                   Ya existe un Superadmin: {{ superadminsActivos[0]?.nombre }}.
                 </p>
               </div>
@@ -406,13 +406,13 @@ const catalogos = useCatalogosStore()
 const auth = useAuthStore()
 
 const isUgrMunicipio = computed(() => auth.idRol === 6)
-const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9)
-const esSuperadmin = computed(() => auth.idRol === 1)
+const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9 || auth.idRol === 18)
+const esSuperadmin = computed(() => auth.idRol === 1 || auth.idRol === 18)
 const puedeCrear = computed(() => esAdminGlobal.value || isUgrMunicipio.value)
 
 const alcanceGeo = computed(() => {
   const r = auth.idRol
-  if (r === 1 || r === 2 || r === 3 || r === 4) return 'nacional'
+  if (r === 1 || r === 2 || r === 3 || r === 4 || r === 18) return 'nacional'
   if (r === 6 || r === 7 || r === 8) return 'municipio'
   return 'departamento'
 })
@@ -431,7 +431,7 @@ function puedeToggle(u: Usuario): boolean {
 }
 
 const superadminsActivos = computed(() =>
-  usuarios.value.filter(u => u.id_rol === 1 && u.activo !== false)
+  usuarios.value.filter(u => (u.id_rol === 1 || u.id_rol === 18) && u.activo !== false)
 )
 
 const usuarios = ref<Usuario[]>([])
@@ -580,6 +580,8 @@ function clearAllFilters() {
   filtroDepto.value = null
   filtroProv.value = null
   filtroMun.value = null
+  catalogos.provincias = []
+  catalogos.municipios = []
   currentPage.value = 1
 }
 
@@ -597,12 +599,6 @@ async function onProvChange() {
 }
 
 function onMunChange() {}
-
-function clearGeograficos() {
-  filtroDepto.value = null
-  filtroProv.value = null
-  filtroMun.value = null
-}
 
 // Exportar a CSV
 function exportToCSV() {
@@ -652,7 +648,7 @@ const roles = computed(() => {
 
 const rolesCreables = computed(() => {
   if (isUgrMunicipio.value) return roles.value.filter(r => r.id === 7 || r.id === 8)
-  if (!esSuperadmin.value) return roles.value.filter(r => r.id !== 1)
+  if (!esSuperadmin.value) return roles.value.filter(r => r.id !== 1 && r.id !== 18)
   return roles.value
 })
 
@@ -686,7 +682,7 @@ async function loadUsuarios() {
   try {
     const rol = auth.idRol
     let data: Usuario[]
-    if (rol === 1 || rol === 2 || rol === 3 || rol === 4) {
+    if (rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 18) {
       data = await usuariosService.getUsuarios()
     } else if (rol === 5) {
       data = await usuariosService.getUsuarios({ id_departamento: auth.idDepartamento ?? undefined })
@@ -848,22 +844,23 @@ async function handleSubmit() {
     formError.value = 'Ese rol no esta disponible en SINAGERSAT (acceso exclusivo SIN-B).'
     return
   }
-  const objetivoEsSuperadmin = editingUser.value?.id_rol === 1
-  if (!esSuperadmin.value && nuevoRol === 1) {
-    formError.value = 'Solo el Superadministrador puede crear o asignar el rol Superadmin.'
+  const objetivoEsSuperadmin = editingUser.value?.id_rol === 1 || editingUser.value?.id_rol === 18
+  const nuevoEsSuperadmin = nuevoRol === 1 || nuevoRol === 18
+  if (!esSuperadmin.value && nuevoEsSuperadmin) {
+    formError.value = 'Solo el Superadministrador puede crear o asignar roles Superadmin/Sistemas.'
     return
   }
   if (editingUser.value) {
-    if (nuevoRol === 1 && !objetivoEsSuperadmin && superadminsActivos.value.length >= 1) {
-      formError.value = 'Ya existe un Superadmin. Solo puede existir uno.'
+    if (nuevoEsSuperadmin && !objetivoEsSuperadmin && superadminsActivos.value.length >= 1) {
+      formError.value = 'Ya existe un usuario con rol Superadmin/Sistemas activo. Solo puede existir uno.'
       return
     }
-    if (objetivoEsSuperadmin && nuevoRol !== 1 && superadminsActivos.value.length === 1) {
-      formError.value = 'No puede dejar el sistema sin Superadmin.'
+    if (objetivoEsSuperadmin && !nuevoEsSuperadmin && superadminsActivos.value.length === 1) {
+      formError.value = 'No puede dejar el sistema sin un Superadmin/Sistemas activo.'
       return
     }
-  } else if (nuevoRol === 1 && superadminsActivos.value.length >= 1) {
-    formError.value = 'Ya existe un Superadmin. Solo puede existir uno.'
+  } else if (nuevoEsSuperadmin && superadminsActivos.value.length >= 1) {
+    formError.value = 'Ya existe un usuario con rol Superadmin/Sistemas activo. Solo puede existir uno.'
     return
   }
   submitting.value = true
@@ -929,8 +926,8 @@ async function confirmToggle() {
   const user = toggleUser.value
   if (!user || toggleSubmitting.value) return
   const willDeactivate = user.activo !== false
-  if (willDeactivate && user.id_rol === 1 && superadminsActivos.value.length === 1) {
-    toggleError.value = 'No puede desactivar al único Superadmin.'
+  if (willDeactivate && (user.id_rol === 1 || user.id_rol === 18) && superadminsActivos.value.length === 1) {
+    toggleError.value = 'No puede desactivar al único Superadmin/Sistemas activo.'
     return
   }
   toggleSubmitting.value = true

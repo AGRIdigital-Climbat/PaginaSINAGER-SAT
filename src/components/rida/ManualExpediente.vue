@@ -215,7 +215,7 @@ const MANUAL_PAGE_SAFE = 20
 let manualResizeObserver: ResizeObserver | null = null
 let manualResizeTimer: any = null
 let lastManualW = 0
-let lastManualH = 0
+let lastManualH = 0; void lastManualH
 let manualResizing = false
 
 function bookArticles(el: HTMLElement): HTMLElement[] {

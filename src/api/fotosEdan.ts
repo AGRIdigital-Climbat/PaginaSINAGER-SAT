@@ -38,7 +38,7 @@ export async function listarFotos(
 
 /**
  * Normaliza `url_descarga` al origen actual (en dev el proxy Vite vive bajo
- * `/api-climbat`; una URL relativa `/api/v2/...` se reescribe al prefijo).
+ * `/api-proxy`; una URL relativa `/api/v2/...` se reescribe al prefijo).
  */
 function resolverUrlDescarga(url: string): string {
   if (!url) return ''

@@ -1,7 +1,7 @@
 <template>
-  <BandejaRidaBase :rol="7" />
+  <BandejaPanel :rol="7" />
 </template>
 
 <script setup lang="ts">
-import BandejaRidaBase from '../../components/solicitudes/BandejaRidaBase.vue'
+import BandejaPanel from '../../components/solicitudes/BandejaPanel.vue'
 </script>

@@ -15,7 +15,7 @@ const { activos, loadTipos } = useTipos()
 const { confirmar } = useConfirm()
 const auth = useAuthStore()
 const { mostrar: mostrarPermiso } = usePermiso()
-const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4)
+const isAdmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 18)
 
 const docs = ref<any[]>([])
 const cargando = ref(false)
@@ -76,7 +76,7 @@ function tipoStyle(doc: any) {
 
 async function loadDocumentos() {
   cargando.value = true; error.value = ''
-  try { const r = await motoriaApi.documentos(); const d = await r.json(); docs.value = d.documentos || [] }
+  try { const r = await motoriaApi.documentos(); const d = await r.json(); docs.value = d.data || d.documentos || [] }
   catch { error.value = 'Error al cargar los documentos' }
   finally { cargando.value = false }
 }
@@ -91,15 +91,24 @@ async function eliminar(doc: any) {
   if (!ok) return
   try {
     const r = await motoriaApi.borrarDocumento(doc.id)
-    const d = await r.json()
-    if (!r.ok) { alert(d.detail || d.mensaje || 'Error al eliminar'); return }
+    const ct = r.headers.get('content-type') || ''
+    const d = ct.includes('application/json') ? await r.json().catch(() => null) : null
+    if (!r.ok) {
+      const fallback403 = !d ? `HTTP ${r.status}: respuesta no JSON (posible bloqueo WAF/Cloudflare o proxy). Revise Network.` : 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.'
+      if (r.status === 401 || r.status === 403) {
+        alert(d?.detail || d?.mensaje || fallback403)
+      } else {
+        alert(d?.detail || d?.mensaje || `Error al eliminar (HTTP ${r.status})`)
+      }
+      return
+    }
     await loadDocumentos()
-  } catch { alert('Error de conexion al eliminar el documento') }
+  } catch (e: any) { alert('Error de conexión al eliminar el documento: ' + (e?.message || '')) }
 }
 
-function onSubido() { mostrarUpload.value = false; loadDocumentos() }
+function onSubido() { loadDocumentos() }
 function onSubirClick() {
-  if (auth.idRol !== 1) {
+  if (auth.idRol !== 1 && auth.idRol !== 18) {
     mostrarPermiso({ mensaje: 'Solo el Superadministrador puede subir información.' })
     return
   }
@@ -120,7 +129,7 @@ onMounted(async () => { await loadTipos(); await loadDocumentos() })
         <button class="mi-btn mi-btn-ghost mi-btn-sm" @click="loadDocumentos" title="Actualizar">
           <AppIcon name="refresh" :size="16" />
         </button>
-        <button class="mi-btn mi-btn-primary" :class="{ 'btn-no-permiso': auth.idRol !== 1 }" @click="onSubirClick">
+        <button class="mi-btn mi-btn-primary" :class="{ 'btn-no-permiso': auth.idRol !== 1 && auth.idRol !== 18 }" @click="onSubirClick">
           <AppIcon name="upload" :size="16" />
           Subir documento
         </button>

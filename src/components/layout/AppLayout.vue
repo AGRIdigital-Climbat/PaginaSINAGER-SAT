@@ -208,7 +208,6 @@ import { PREFIJO_BANDEJA, perfilBandeja, rutaBandeja } from '../../utils/bandeja
 import { useBandejaConteo } from '../../composables/useBandejaConteo'
 
 const auth = useAuthStore()
-const rol = auth.idRol
 const { conteo: bandejaConteo, actualizar: actualizarConteoBandeja } = useBandejaConteo(() => auth.idRol)
 
 watch(() => auth.idRol, (nuevo) => {
@@ -341,6 +340,7 @@ const pageTitle = computed(() => {
   if (path.endsWith('/sinagersat/almacenes/reportes')) return ''
   if (path.match(/\/sinagersat\/almacenes\/[^/]+$/)) return ''
   if (path === '/sinagersat/ayuda-humanitaria') return 'Ayuda humanitaria'
+  if (path === '/sinagersat/ayuda-humanitaria/kits') return 'Kits de ayuda'
   if (path === '/sinagersat/almacenes') return 'Almacenes municipales'
   if (path.endsWith('/rida/personas')) return 'Buscar Personas RIDA'
   if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA habilitados'
@@ -484,33 +484,19 @@ const menuSections = computed(() => {
       visible: canRida || canSolicitudes || perfilBandeja(rol) != null,
       items: [
         {
-          to: '/sinagersat/rida/personas',
-          match: ['/sinagersat/rida/personas'],
-          label: 'Buscar Personas',
-          visible: canRida,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><circle cx="11" cy="11" r="3"/></svg>'
-        },
-        {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
           to: rutaBandeja(rol),
           match: [PREFIJO_BANDEJA],
           label: 'Mi bandeja',
           visible: perfilBandeja(rol) != null,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
         },
         {
           to: '/sinagersat/rida/eventos',
           match: ['/sinagersat/rida/eventos', '/sinagersat/rida/evento', '/sinagersat/rida/formulario'],
           label: 'RIDA habilitados',
           visible: canRida,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
-        },
-        {
-          to: '/sinagersat/umee',
-          match: ['/sinagersat/umee'],
-          label: 'Respuesta inmediata',
-          visible: canSolicitudes,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
         },
         {
           /* Work Queue VIDECI: listado maestro de expedientes de ayuda humanitaria. */
@@ -518,21 +504,42 @@ const menuSections = computed(() => {
           match: ['/sinagersat/ayuda-humanitaria'],
           label: 'Ayuda humanitaria',
           visible: canSolicitudes,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>'
         },
         {
-          to: '/sinagersat/rehabilitacion-insumos',
-          match: ['/sinagersat/rehabilitacion-insumos'],
+          to: '/sinagersat/umee',
+          match: ['/sinagersat/umee'],
+          label: 'Respuesta inmediata',
+          visible: canSolicitudes,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+        },
+        {
+          to: '/sinagersat/rehabilitacion',
+          match: ['/sinagersat/rehabilitacion'],
           label: 'Rehabilitación e insumos',
           visible: canSolicitudes,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>'
         },
         {
           to: '/sinagersat/almacenes',
           match: ['/sinagersat/almacenes'],
           label: 'Almacenes',
           visible: rol === 1 || rol === 6,
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M9 22V12h6v10"/><path d="M3 9h18"/></svg>'
+        },
+        {
+          to: '/sinagersat/ayuda-humanitaria/kits',
+          match: ['/sinagersat/ayuda-humanitaria/kits'],
+          label: 'Kits de ayuda',
+          visible: rol === 1 || rol === 2 || rol === 6,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg>'
+        },
+        {
+          to: '/sinagersat/rida/personas',
+          match: ['/sinagersat/rida/personas'],
+          label: 'Buscar Personas',
+          visible: canRida,
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><circle cx="17" cy="17" r="3"/><path d="m21 21-1.9-1.9"/></svg>'
         }
       ]
     },
@@ -616,6 +623,7 @@ function isActive(item: { to: string; match?: string[] }) {
     if (item.to === '/sinagersat/ayuda-humanitaria') return true
     if (item.to === '/sinagersat/rida/eventos') return false
   }
+  if (item.to === '/sinagersat/ayuda-humanitaria' && route.path.startsWith('/sinagersat/ayuda-humanitaria/kits')) return false
   const bases = item.match?.length ? item.match : [item.to.split('?')[0]]
   return bases.some((base) => route.path === base || route.path.startsWith(`${base}/`))
 }

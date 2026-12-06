@@ -8,12 +8,13 @@ import type {
 } from '../types'
 
 /* ═══════════════════════════════════════════════════════════════════
-   Cliente PÚBLICO del grupo `OND > Reportes` (api.climbat.net v2).
+   Cliente PÚBLICO del grupo `OND > Reportes` (API v2).
    Ningún endpoint de este grupo exige token: la instancia NO manda
    Authorization y NO redirige a /login en 401 — el dashboard OND es
    accesible desde la landing sin autenticarse. Solo se conserva el
    arreglo de mojibake (la base trae acentos corruptos, p. ej.
    "Tormenta elǸctrica").
+   Host/entorno activo: ver src/api/config.ts (API_ENV).
    ═══════════════════════════════════════════════════════════════════ */
 const ondHttp = axios.create({
   baseURL: `${API_V2_BASE_URL}/ond`,
@@ -129,12 +130,20 @@ export const ondApi = {
   /* 13 · Historial de cortes publicados */
   cortes(q: Qafectacion & { todos?: boolean } = {}) {
     return get<OndFilaDinamica[]>('/cortes', { todos: true, ...q })
+  },
+
+  /* 14 · EDANs consolidados (cabecera + localidades con las 14 secciones).
+     Espejo PÚBLICO de GET /edan/detallado: misma forma de respuesta, sin
+     token y sin scope por rol (nacional). El alias /edanes/detallado ya
+     fuerza modo=detallado. */
+  edanesDetallado(q: Qafectacion & { incluir_historico?: boolean; todos?: boolean } = {}) {
+    return get<any[]>('/edanes/detallado', { todos: true, ...q })
   }
 }
 
 /* ── URL pública lista para copiar (Excel "Obtener datos > Desde web",
       Power BI, R `jsonlite`, Python `requests`, curl…) ───────────────
-   Siempre devuelve el host real api.climbat.net (no el proxy de dev). */
+   Siempre devuelve el host real del entorno activo (no el proxy de dev). */
 export function ondApiUrl(path: string, q: Record<string, any> = {}): string {
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(limpia(q))) params.set(k, String(v))

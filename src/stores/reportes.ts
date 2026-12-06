@@ -31,7 +31,7 @@ const isSyncing = ref(false)
   const totalAllReportes = computed(() => allReportes.value.length)
   const isMunicipalUser = computed(() => {
     const auth = useAuthStore()
-    return auth.idRol === 6 || auth.idRol === 1
+    return auth.idRol === 6 || auth.idRol === 1 || auth.idRol === 18
   })
 
   const allReportesFiltrados = computed(() => {
@@ -444,7 +444,7 @@ const isSyncing = ref(false)
       let localidades: any[]
       if (auth.idRol === 6 && auth.idMunicipio) {
         localidades = await edanV2Service.getByMunicipio(auth.idMunicipio)
-      } else if (auth.idRol === 1) {
+      } else if (auth.idRol === 1 || auth.idRol === 18) {
         localidades = await edanV2Service.listarMisReportes({})
       } else {
         localidades = await edanV2Service.listarMisReportes({ idUsuario: auth.userId })

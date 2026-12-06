@@ -177,6 +177,47 @@ export const edanV2Service = {
     return out
   },
 
+  /**
+   * GET /edan/detallado (v2): lista EDANs completos con filtros server-side
+   * (scope geográfico forzado; roles 6/7 ven solo sus EDAN). Devuelve cabecera
+   * + localidades (modo detallado = 14 secciones; compacto = solo con datos).
+   * Convención de listados: limit+skip+todos, orden id_edan DESC.
+   */
+  async listarEdanesDetallado(params: Record<string, any> = {}) {
+    const q: Record<string, any> = {}
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== null && v !== undefined && v !== '') q[k] = v
+    })
+    // todos=true → una sola llamada sin paginación
+    if (q.todos) {
+      const { data } = await apiV2.get('/edan/detallado', { params: q })
+      const body = data?.data ?? data
+      const rawItems = Array.isArray(body)
+        ? body
+        : body?.items ?? body?.localidades ?? body?.results ?? body?.records ?? body?.data
+      const items = Array.isArray(rawItems) ? rawItems : []
+      return items.map(toCamelCase)
+    }
+    const out: any[] = []
+    const chunk = 500
+    const maxItems = 10000
+    let skip = 0
+    while (skip < maxItems) {
+      const { data } = await apiV2.get('/edan/detallado', {
+        params: { skip, limit: chunk, ...q }
+      })
+      const body = data?.data ?? data
+      const rawItems = Array.isArray(body)
+        ? body
+        : body?.items ?? body?.localidades ?? body?.results ?? body?.records ?? body?.data
+      const items = Array.isArray(rawItems) ? rawItems : []
+      out.push(...items.map(toCamelCase))
+      if (!items.length || items.length < chunk) break
+      skip += items.length
+    }
+    return out
+  },
+
   /** Lista ligera de estados de mis EDANs (para badges). */
   async misEstados() {
     const { data } = await apiV2.get('/edan/mis-estados')

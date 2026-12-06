@@ -502,7 +502,7 @@ function puedeEditarReporte(r: any): boolean {
 function puedeEliminarReporte(r: any): boolean {
   if (!esBorrador(r)) return false
   const rol = auth.idRol ?? -1
-  return rol !== 1 && ![2, 3, 4, 9].includes(rol)
+  return rol !== 1 && rol !== 18 && ![2, 3, 4, 9].includes(rol)
 }
 
 /** Motivo del rechazo UGR (`observacion_estado`, ya viene en GET filtrar/detalle). */

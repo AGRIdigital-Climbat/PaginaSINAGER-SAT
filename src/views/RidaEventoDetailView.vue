@@ -323,7 +323,7 @@
                 <p class="ahx-steps-label">Pasos de gestión</p>
                 <div class="ahx-stepper">
                   <button
-                    v-for="(p, i) in pasosAyuda"
+                    v-for="p in pasosAyuda"
                     :key="p.key"
                     type="button"
                     class="ahx-step"
@@ -351,10 +351,20 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('determinacion')">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Completado' : estadoPasoAyuda('determinacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'determinacion'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('determinacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
-                  <div class="ahx-note">Orden recomendado: 1) calcular necesidades, 2) revisar artículos/cantidades, 3) guardar/aprobar determinación.</div>
-                  <DeterminacionNecesidades :key="`necesidades-${timelineKey}`" :id-solicitud="idSolicitudAyuda" />
-                  <DeterminacionArticulos :key="`determinacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                  <div v-if="estadoPasoAyuda('determinacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar el plan vigente y la trazabilidad.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar el plan vigente si existe.' }}</div>
+                  <div v-if="[1, 2, 6].includes(Number(auth.idRol))" class="ahx-kits-cta">
+                    <div class="ahx-kits-cta-copy">
+                      <p class="ahx-kits-cta-title">Kits de ayuda (E1)</p>
+                      <p class="ahx-kits-cta-text">Los kits definen los artículos y cantidades que el motor usa para calcular necesidades.</p>
+                    </div>
+                    <router-link class="btn btn-secondary btn-sm ahx-kits-cta-btn" to="/sinagersat/ayuda-humanitaria/kits">Configurar kits</router-link>
+                  </div>
+                  <AsignacionNecesidades
+                    :key="`asignacion-${timelineKey}`"
+                    :id-solicitud="idSolicitudAyuda"
+                    :id-evento-rida="evento?.idEventoRida ?? null"
+                    @actualizado="timelineKey++; cargarExpedienteAyuda()"
+                  />
                 </div>
               </div>
 
@@ -457,7 +467,9 @@
                       <template v-if="idx === 0">
                         <div class="ahx-cover">
                           <p class="ahx-cover-kicker">SINAGER-SAT</p>
-                          <img class="ahx-cover-logo" src="/images/LOGO_VIDECI_2026_BLANCO.png" alt="VIDECI" />
+                          <div class="ahx-cover-logo-wrap">
+                            <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
+                          </div>
                           <div class="ahx-cover-badge">RIDA</div>
                           <p class="ahx-cover-system">Ayuda Humanitaria</p>
                           <h3 class="ahx-cover-title">Manual del<br>expediente</h3>
@@ -1097,7 +1109,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { PageFlip } from 'page-flip'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
@@ -1116,8 +1128,7 @@ import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
 import { repoDocsDeEvento, uploaderDeRepoDoc } from '../utils/guiaRida'
 import type { EventoIntegrantes, EventoReporte, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
-import DeterminacionArticulos from '../components/ayuda/DeterminacionArticulos.vue'
-import DeterminacionNecesidades from '../components/ayuda/DeterminacionNecesidades.vue'
+import AsignacionNecesidades from '../components/ayuda/AsignacionNecesidades.vue'
 import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
 import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
 import EntregaAyuda from '../components/ayuda/EntregaAyuda.vue'
@@ -1252,7 +1263,8 @@ function seleccionarPasoAyuda(key: string) {
   })
   irAManualPaso(key)
 }
-const ctaAyuda = computed(() => {
+/* unused by template now: */
+const _ctaAyuda = computed(() => {
   const c = estadoAyudaCodigo.value
   const ex: any = expedienteAyuda.value || {}
   const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
@@ -1267,7 +1279,7 @@ const ctaAyuda = computed(() => {
   }
   return { label: 'Completar determinación', hint: 'Calcula necesidades, define artículos y avanza la aprobación.' }
 })
-const ayudaContextoAbierto = ref(false)
+const _ayudaContextoAbierto = ref(false)
 function fmtFechaCorta(v: any): string {
   if (!v) return '—'
   const s = String(v)
@@ -2079,7 +2091,7 @@ async function prepararMotor(): Promise<number | null> {
   return null
 }
 
-async function abrirMotorCalculo() {
+async function _abrirMotorCalculo() {
   if (motorCargando.value) return
 
   motorModalAbierto.value = true
@@ -2154,7 +2166,7 @@ async function descargarEstimado(calc: CalculoPreview): Promise<void> {
 }
 
 /** Botón de cabecera: ejecuta el motor y descarga el PDF del estimado. */
-async function generarPdfEstimado() {
+async function _generarPdfEstimado() {
   if (motorCargando.value || pdfCargando.value) return
 
   pdfCargando.value = true
@@ -2931,14 +2943,15 @@ const manualPages = computed<ManualPage[]>(() => {
     blocks: [
       { title: 'Regla general', kind: 'rule', text: 'El proceso es secuencial: un paso habilita al siguiente. Si falta información, devuelve con observación clara (motivo ≥ 10 caracteres). No cierres el caso.' },
       { title: 'Prerrequisito real (antes de iniciar motor)', kind: 'rule', text: 'La solicitud debe estar en etapa ENVIADA y el checklist de instancia 1 debe estar completo (documentos válidos). Luego se inicia el motor (POST /iniciar). No existe un paso aparte de "validar solicitud" (v2.60.0).' },
+      { title: 'Kits y necesidades (E1/E2)', kind: 'rule', text: 'El cálculo de necesidades usa kits configurados por territorio (municipal/departamental/zona/nacional). Los kits se gestionan en "Kits de ayuda". En el Paso 2, E1 muestra qué se necesita (kit × empadronamiento) y E2 muestra qué se puede entregar según stock real.' },
       {
         title: 'Qué te corresponde',
         items: perfil === 'ugr'
-          ? ['Registras el evento, empadronamiento y la solicitud con documentos (checklist instancia 1) y la dejas en ENVIADA.', 'Iniciado el motor, das seguimiento y atiendes observaciones/devoluciones corrigiendo datos o documentos.', 'Participas en Entrega/acta de recepción (nivel 6): confirmas recepción territorial y evidencia/acta cuando corresponda.']
+          ? ['Registras el evento, empadronamiento y la solicitud con documentos (checklist instancia 1) y la dejas en ENVIADA.', 'Configuras/verificas el kit de ayuda de tu municipio cuando corresponda (Kits de ayuda).', 'Iniciado el motor, das seguimiento y atiendes observaciones/devoluciones corrigiendo datos o documentos.', 'Participas en Entrega/acta de recepción (nivel 6): confirmas recepción territorial y evidencia/acta cuando corresponda.']
           : perfil === 'videci3'
-          ? ['Participas en la revisión técnica y en el inicio/aprobación según corresponda (motor BD).', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Entrega y Cierre (según cadena BD).', 'Verifica gates (checklist, cálculo operativo, orden, despacho, acta) antes de aprobar.']
+          ? ['Participas en la revisión técnica y en el inicio/aprobación según corresponda (motor BD).', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Entrega y Cierre (según cadena BD).', 'Verifica gates (checklist, cálculo operativo, orden, despacho, acta) antes de aprobar. Revisa E1/E2 en Determinación.']
           : perfil === 'videci9'
-          ? ['Participas en revisión técnica/territorial y aprobaciones según cadena BD.', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Despacho, Entrega y Cierre (según cadena BD).', 'En niveles departamentales aplica alcance por departamento.']
+          ? ['Participas en revisión técnica/territorial y aprobaciones según cadena BD.', 'Te corresponde aprobar: Evaluación, Determinación, Autorización, Almacén/preparación de orden, Despacho, Entrega y Cierre (según cadena BD).', 'En niveles departamentales aplica alcance por departamento. Revisa E1/E2 en Determinación.']
           : perfil === 'almacen'
           ? ['Te corresponde: Almacén/preparación de orden (nivel 4) y Despacho (nivel 5) según cadena BD.', 'Debes cumplir gates: orden de despacho/PECOSA y despacho registrado con salida SALIDA en almacén.', 'Actúa cuando la solicitud ya esté autorizada; la entrega/cierre corresponden a otros roles.']
           : ['Este manual muestra el flujo real con el rol responsable de cada paso.', 'Los roles pueden variar según la configuración del motor (workflow) en BD.', 'Si tu rol no aparece como responsable en un paso, tu acción es dar seguimiento.']
@@ -2975,15 +2988,15 @@ const manualPages = computed<ManualPage[]>(() => {
     {
       key: 'determinacion', step: 'Paso 2 de 6', title: 'Determinación de necesidades y artículos',
       when: 'Cuándo inicia: la Evaluación fue aprobada.',
-      prereq: 'Gate: cálculo operativo persistido (calculo_operativo).',
+      prereq: 'Prerequisito: kit configurado para el territorio y empadronamiento registrado. Gate BD: cálculo operativo persistido (calculo_operativo).',
       hacer: [
-        'Ejecuta el cálculo de necesidades (motor kits/reglas).',
-        'Revisa el cálculo y el consolidado de artículos/cantidades.',
-        'Comprueba artículos y cantidades; ajusta solo con justificación si corresponde.',
-        'Confirma/guarda la determinación operativa y aprueba el nivel.',
+        'Verifica/configura el kit de ayuda del territorio (botón "Configurar kits").',
+        'En E1 ("Qué se necesita"), consulta el reporte: muestra necesidades calculadas por kit × empadronamiento.',
+        'En E2 ("Qué puedo entregar"), previsualiza la asignación contra stock real para ver cobertura y faltantes.',
+        'Revisa el consolidado de artículos/cantidades y aprueba el nivel cuando corresponda.',
       ],
-      resultado: 'Necesidades/artículos determinados y persistidos; se habilita Autorización.',
-      ejemplo: '10 familias afectadas: se ejecuta el cálculo, se revisa el consolidado y se guarda la determinación operativa.'
+      resultado: 'Necesidades y artículos determinados (con referencia de kit y cobertura de stock); se habilita Autorización.',
+      ejemplo: '10 familias afectadas: se consulta E1 (kit × empadronamiento), se revisa E2 para ver stock disponible/faltantes y se aprueba la determinación.'
     },
     {
       key: 'autorizacion', step: 'Paso 3 de 6', title: 'Autorización',
@@ -3036,12 +3049,13 @@ const manualPages = computed<ManualPage[]>(() => {
 
   const detalle: ManualPage[] = []
 
-  const blockWeight = (b: ManualPage['blocks'][number]) => {
+  const _blockWeight = (b: ManualPage['blocks'][number]) => {
     const itemsLen = (b.items || []).reduce((n, it) => n + Math.ceil(String(it).length / 42), 0)
     const textLen = Math.ceil(String(b.text || '').length / 46)
     const base = b.kind === 'rule' ? 2 : 2
     return base + itemsLen + textLen + (b.items?.length ? Math.ceil(b.items.length * 0.8) : 0)
   }
+  void _blockWeight
 
   for (const p of pasos) {
     const mio = esMiPaso(p.key)
@@ -3096,8 +3110,8 @@ const manualPages = computed<ManualPage[]>(() => {
 const manualRenderPages = ref<ManualPage[]>([])
 const effectiveManualPages = computed(() => manualRenderPages.value.length ? manualRenderPages.value : manualPages.value)
 const manualTotal = computed(() => effectiveManualPages.value.length)
-const manualContentTotal = computed(() => effectiveManualPages.value.filter((p, i) => i > 1 && !p.blank).length)
-const manualContentPage = computed(() => {
+const _manualContentTotal = computed(() => effectiveManualPages.value.filter((p, i) => i > 1 && !p.blank).length)
+const _manualContentPage = computed(() => {
   const n = effectiveManualPages.value.slice(0, manualPage.value).filter((p, i) => i > 1 && !p.blank).length
   return Math.max(1, n)
 })
@@ -3107,7 +3121,8 @@ const manualCanNext = computed(() => manualPage.value < manualTotal.value)
 let manualResizeObserver: ResizeObserver | null = null
 let manualResizeTimer: any = null
 let lastManualW = 0
-let lastManualH = 0
+let _lastManualH = 0
+void [_ctaAyuda, _ayudaContextoAbierto, _abrirMotorCalculo, _generarPdfEstimado, _manualContentTotal, _manualContentPage, _lastManualH]
 let manualResizing = false
 /** Último paso del motor al que se llevó el manual automáticamente. */
 let manualAutoStep = ''
@@ -3297,7 +3312,7 @@ async function initManualBook() {
     const containerW = Math.round((container?.getBoundingClientRect().width || el.getBoundingClientRect().width || 800))
     const h = measureManualHeight()
     lastManualW = containerW
-    lastManualH = h
+    _lastManualH = h
     await nextTick()
     const shell2 = manualBookEl.value?.parentElement as HTMLElement | null
     const st2 = shell2 ? getComputedStyle(shell2) : null
@@ -4548,8 +4563,8 @@ onMounted(async () => {
 .ahx-sub-sep { color:var(--gray-400); font-size:.8rem; line-height:1; }
 .ahx-sub-event { color:var(--gray-600); }
 .ahx-hero-actions { display:flex; align-items:center; gap:.55rem; margin-left:auto; flex-wrap:wrap; }
-.ahx-btn-manual { background:#C81E45; color:#fff; border:1px solid #C81E45; font-weight:700; }
-.ahx-btn-manual:hover { background:#B0193D; border-color:#B0193D; color:#fff; }
+.ahx-btn-manual { background:#0F766E; color:#fff; border:1px solid #0F766E; font-weight:700; }
+.ahx-btn-manual:hover { background:#0D6B63; border-color:#0D6B63; color:#fff; }
 .ahx-totales { margin-top: .55rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; font-size: .82rem; color: #64748b; }
 .ahx-totales-item strong { color: #0f172a; font-weight: 800; }
 .ahx-totales-sep { color: #cbd5e1; }
@@ -4610,6 +4625,12 @@ onMounted(async () => {
 .ahx-panel-body { padding:.75rem .9rem; display:flex; flex-direction:column; gap:.7rem; }
 .ahx-note { padding:.6rem .75rem; background:#FAFAFA; border:1px solid var(--gray-200); border-radius:10px; font-size:.76rem; color:var(--gray-600); }
 .ahx-note-warn { background:#FFFBEB; border-color:#FDE68A; color:#92400E; }
+.ahx-kits-cta { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:.75rem .9rem; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:10px; }
+.ahx-kits-cta-copy { min-width:0; }
+.ahx-kits-cta-title { margin:0; font-size:.8rem; font-weight:700; color:#1F2937; }
+.ahx-kits-cta-text { margin:2px 0 0; font-size:.74rem; color:#64748B; }
+.ahx-kits-cta-btn { white-space:nowrap; text-decoration:none; display:inline-flex; align-items:center; padding:.45rem .8rem; border-radius:8px; border:1px solid #CBD5E1; background:#fff; color:#334155; font-size:.76rem; font-weight:600; }
+.ahx-kits-cta-btn:hover { background:#F8FAFC; border-color:#94A3B8; }
 
 .ahx-dl { margin:0; display:flex; flex-direction:column; gap:.65rem; }
 .ahx-dl > div { display:flex; justify-content:space-between; gap:1rem; padding-bottom:.55rem; border-bottom:1px dashed var(--gray-100); }
@@ -4639,10 +4660,11 @@ onMounted(async () => {
 .ahx-book-page { background:#FFFEFC; border:1px solid #E7E5E4; box-shadow: inset 0 0 0 1px rgba(255,255,255,.6); overflow:hidden; }
 .ahx-book-page.is-cover-page { background:#B91C3C; border:1px solid #9F1634; box-shadow:none; overflow:hidden; }
 .ahx-book-page.is-cover-page .ahx-book-page-inner { padding:0; }
-.ahx-cover { height:100%; min-height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:2.2rem 2rem; background:#C81E45; color:#fff; position:relative; }
+.ahx-cover { height:100%; min-height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:2.2rem 2rem; background:#0F766E; color:#fff; position:relative; }
 .ahx-cover-kicker { margin:0 0 1rem; font-size:.72rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:rgba(255,255,255,.85); }
-.ahx-cover-logo { width:120px; max-width:70%; height:auto; margin:0 0 1rem; object-fit:contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.12)); }
-.ahx-cover-badge { display:inline-flex; align-items:center; justify-content:center; padding:.55rem 1.1rem; border-radius:999px; background:#fff; color:#C81E45; font-size:.95rem; font-weight:900; letter-spacing:.1em; margin-bottom:1.2rem; }
+.ahx-cover-logo-wrap { width:132px; height:132px; border-radius:999px; background:#fff; display:flex; align-items:center; justify-content:center; margin:0 0 1rem; box-shadow:0 4px 14px rgba(0,0,0,.12); padding:14px; flex-shrink:0; }
+.ahx-cover-logo { width:100%; height:100%; object-fit:contain; display:block; }
+.ahx-cover-badge { display:inline-flex; align-items:center; justify-content:center; padding:.55rem 1.1rem; border-radius:999px; background:#fff; color:#0F766E; font-size:.95rem; font-weight:900; letter-spacing:.1em; margin-bottom:1.2rem; }
 .ahx-cover-system { margin:0 0 .5rem; font-size:.9rem; font-weight:700; color:rgba(255,255,255,.92); text-transform:uppercase; letter-spacing:.08em; }
 .ahx-cover-title { margin:0; font-size:2.4rem; line-height:1.08; color:#fff; font-weight:900; max-width:340px; }
 .ahx-cover-line { width:90px; height:4px; background:rgba(255,255,255,.75); margin:1.2rem 0; border-radius:2px; }

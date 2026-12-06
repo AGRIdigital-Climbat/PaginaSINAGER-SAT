@@ -23,7 +23,7 @@ export const useReportesStore = defineStore('reportes', () => {
   const totalAllReportes = computed(() => allReportes.value.length)
   const isMunicipalUser = computed(() => {
     const auth = useAuthStore()
-    return auth.alcance === 'municipio' || auth.idRol === 1
+    return auth.alcance === 'municipio' || auth.idRol === 1 || auth.idRol === 18
   })
 
   const allReportesFiltrados = computed(() => {
@@ -259,7 +259,7 @@ export const useReportesStore = defineStore('reportes', () => {
       // Fall back to legacy reports while the locality endpoint is unavailable.
     }
 
-    if (auth.idRol === 1) {
+    if (auth.idRol === 1 || auth.idRol === 18) {
       isLoading.value = true
       error.value = null
       try {
@@ -407,7 +407,7 @@ export const useReportesStore = defineStore('reportes', () => {
     isLoading.value = true
     error.value = null
     try {
-      if (auth.idRol === 1) {
+      if (auth.idRol === 1 || auth.idRol === 18) {
         reportes.value = await reportesService.getReportesAll()
       } else if (auth.alcance === 'municipio' && auth.idMunicipio) {
         reportes.value = await reportesService.getReportesMunicipio(auth.idMunicipio)

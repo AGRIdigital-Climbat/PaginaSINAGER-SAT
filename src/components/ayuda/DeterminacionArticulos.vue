@@ -2,7 +2,7 @@
   <section v-if="esTurnoDeterminacion" class="det-card">
     <div class="det-bar">
       <div class="det-bar-titulos">
-        <h2 class="det-title">Paso 5 · Determinación de artículos</h2>
+        <h2 class="det-title">Paso 2 · Determinación de artículos</h2>
         <p class="det-sub">
           El motor calcula los artículos a partir del empadronamiento. Revisa, ajusta
           cantidades y aprueba la determinación para habilitar la autorización.
@@ -156,7 +156,7 @@
 </template>
 
 <script setup lang="ts">
-/* Pantalla 1 — Paso 5 «Determinación de artículos» del expediente de ayuda
+/* Pantalla 1 — Paso 2 «Determinación de artículos» del expediente de ayuda
  * humanitaria (AYUDA_HUMANITARIA_BACKEND.md §2.6/§5.4, v2.57.0).
  *
  * El panel solo se muestra cuando el nivel activo del motor es `determinacion`,
@@ -276,7 +276,7 @@ function mensajeError(e: any, fallback = 'No se pudo ejecutar el cálculo.'): st
 function resolverTurno(): boolean {
   for (const n of cadena) {
     /* El paso 4 (Evaluación) no se muestra en esta vista: se omite para que
-       el turno pase directo al paso 5 (Determinación). */
+       el turno pase directo al paso 2 (Determinación). */
     if (n === 'evaluacion') continue
     if (estados[n] !== 'aprobado') return n === 'determinacion'
   }

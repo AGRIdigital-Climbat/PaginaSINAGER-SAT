@@ -292,3 +292,128 @@ export interface AprobacionRequestAyuda {
   aprobado: boolean
   observacion?: string | null
 }
+
+/* ═══════ Motor ÚNICO de asignación por necesidades (v2.85) ═══════ */
+
+export type AlcanceKit = 'MUNICIPAL' | 'DEPARTAMENTAL' | 'ZONA' | 'NACIONAL'
+export type UnidadBaseKit = 'POR_PERSONA' | 'POR_FAMILIA'
+export type CondicionKit = 'TODOS' | 'GESTANTE' | 'LACTANTE' | 'NNA_0_5' | 'NNA_6_12' | 'ADULTO_MAYOR' | 'DISCAPACIDAD' | 'SEXO_F' | 'SEXO_M'
+
+export interface KitDetalle {
+  idDetalle?: number
+  idKit?: number
+  idArticulo: number
+  articulo?: string | null
+  cantidadBase: number | string
+  unidadBase: UnidadBaseKit
+  condicion: CondicionKit
+  unidad?: string | null
+}
+
+export interface KitGeografico {
+  idKit: number
+  codigo: string
+  nombre: string
+  alcance: AlcanceKit
+  idMunicipio?: number | null
+  idDepartamento?: number | null
+  idZona?: number | null
+  objetivo?: string | null
+  activo?: boolean
+  baseNormativa?: string | null
+  prioridadResolucion?: number | null
+  detalles: KitDetalle[]
+}
+
+export interface ParametroPrioridad {
+  idParametro?: number
+  clave: string
+  peso: number
+  descripcion?: string | null
+  activo?: boolean
+}
+
+export interface AsignacionTotales {
+  familias?: number
+  personas?: number
+  personasBase?: number
+  requerido?: number | string
+  asignado?: number | string
+  faltante?: number | string
+  coberturaPct?: number | string
+  asignadoMunicipal?: number | string
+  asignadoDepartamental?: number | string
+  asignadoNacional?: number | string
+  coberturaPctMunicipal?: number | string
+  pesoKg?: number | string
+  volumenM3?: number | string
+  pesoTotalKg?: number | string
+  volumenTotalM3?: number | string
+  perfilesVulnerablesFamilias?: Record<string, number>
+  perfilesVulnerablesPersonas?: Record<string, number>
+  [k: string]: any
+}
+
+export interface AsignacionLinea {
+  idNecesidad?: number | null
+  idFamilia?: number | null
+  idArticulo?: number | null
+  articulo?: string | null
+  localidad?: string | null
+  idEdanLocalidad?: number | null
+  prioridad?: number | null
+  prioridadNecesidad?: number | null
+  scoreVulnerabilidad?: number | null
+  personasBase?: number | null
+  requerido?: number | string | null
+  atendidoPrevio?: number | string | null
+  brecha?: number | string | null
+  asignado?: number | string | null
+  faltante?: number | string | null
+  asignadoMunicipal?: number | string | null
+  asignadoDepartamental?: number | string | null
+  asignadoNacional?: number | string | null
+  idAlmacen?: number | null
+  almacen?: string | null
+  nivelOrigen?: string | null
+  estadoLinea?: string | null
+  motivoFaltante?: string | null
+  vulnerabilidades?: string[]
+  resaltar?: boolean
+  [k: string]: any
+}
+
+export interface AsignacionResultado {
+  idSolicitud?: number | null
+  idEventoRida?: number | null
+  idPlan?: string | null
+  modo?: string | null
+  rida?: any
+  municipio?: any
+  evento?: any
+  parametros?: any
+  totales?: AsignacionTotales
+  consolidado?: any[]
+  porLocalidad?: any[]
+  solicitudesApoyo?: any[]
+  detalle?: AsignacionLinea[]
+  familias?: any[]
+  alertas?: any[]
+  brechaPorNivel?: any
+  estimacionLogistica?: any
+  pasosOperativos?: any[]
+  planVigente?: any
+  persistidas?: number | null
+  [k: string]: any
+}
+
+export interface PlanAsignacionResumen {
+  idPlan: string
+  idSolicitud?: number | null
+  idEventoRida?: number | null
+  modo?: string | null
+  estado?: string | null
+  fechaCreacion?: string | null
+  totales?: AsignacionTotales
+  [k: string]: any
+}

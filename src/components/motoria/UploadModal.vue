@@ -9,7 +9,7 @@ const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ close: []; subido: [id: number] }>()
 
 const { activos } = useTipos()
-const form = reactive({ titulo: '', tipo_id: '', fecha_publicacion: '', archivo: null as File | null })
+const form = reactive({ titulo: '', tipo_id: '', archivo: null as File | null })
 const enviando = ref(false)
 const resultado = ref<any>(null)
 const metadatos = ref<[string, any][]>([])
@@ -32,15 +32,16 @@ async function onSubmit() {
   enviando.value = true
   try {
     const fd = new FormData()
-    fd.append('titulo', form.titulo.trim()); fd.append('tipo_id', form.tipo_id)
-    fd.append('fecha_publicacion', form.fecha_publicacion || ''); fd.append('archivo', form.archivo)
+    fd.append('titulo', form.titulo.trim())
+    fd.append('tipo_id', form.tipo_id)
+    fd.append('archivo', form.archivo)
     const r = await motoriaApi.subir(fd); const d = await r.json()
     if (r.ok) {
       resultado.value = { tipo: 'success', texto: `"${d.titulo}" procesado: ${d.total_chunks} secciones y ${d.num_paginas} páginas indexadas.` }
       if (d.verificacion) verificacion.value = d.verificacion
       const det = await (await motoriaApi.documento(d.documento_id)).json()
       if (det.metadatos && Object.keys(det.metadatos).length) metadatos.value = Object.entries(det.metadatos)
-      form.titulo = ''; form.tipo_id = ''; form.fecha_publicacion = ''; form.archivo = null
+      form.titulo = ''; form.tipo_id = ''; form.archivo = null
       if (fileInput.value) fileInput.value.value = ''
       emit('subido', d.documento_id)
     } else { resultado.value = { tipo: 'error', texto: d.detail || 'Error al procesar' } }
@@ -65,18 +66,12 @@ async function onSubmit() {
               <span class="mi-field-label">Título del documento</span>
               <input v-model="form.titulo" class="mi-field-input" placeholder="Ej: Ley de Gestión de Riesgos" />
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-              <div class="mi-field">
-                <span class="mi-field-label">Tipo de norma</span>
-                <select v-model="form.tipo_id" class="mi-field-input">
-                  <option value="">Seleccione...</option>
-                  <option v-for="t in activos" :key="t.id" :value="t.id">{{ t.prioridad }} . {{ t.nombre }}</option>
-                </select>
-              </div>
-              <div class="mi-field">
-                <span class="mi-field-label">Fecha de publicación</span>
-                <input v-model="form.fecha_publicacion" type="date" class="mi-field-input" />
-              </div>
+            <div class="mi-field">
+              <span class="mi-field-label">Tipo de norma</span>
+              <select v-model="form.tipo_id" class="mi-field-input">
+                <option value="">Seleccione...</option>
+                <option v-for="t in activos" :key="t.id" :value="t.id">{{ t.prioridad }} . {{ t.nombre }}</option>
+              </select>
             </div>
             <div class="mi-field">
               <span class="mi-field-label">Archivo PDF</span>

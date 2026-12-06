@@ -2,7 +2,7 @@
   <section v-if="esTurno" class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 8 · Entrega y acta de recepción</h2>
+        <h2 class="ap-title">Paso 5 · Entrega y acta de recepción</h2>
         <p class="ap-sub">
           Registra el acta de recepción firmada por los beneficiarios. Al guardar,
           el nivel <b>entrega</b> queda aprobado y solo resta el cierre de la solicitud.
@@ -52,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-/* Paso 8 — «Entrega / acta de recepción» (AYUDA_HUMANITARIA_BACKEND.md §1/§2.4).
+/* Paso 5 — «Entrega / acta de recepción» (AYUDA_HUMANITARIA_BACKEND.md §1/§2.4).
  *
  * `POST /{id}/acta-recepcion` guarda `acta_recepcion` y aprueba el nivel
  * `entrega`. El acta se sube previamente al repositorio de documentos; aquí se

@@ -2,7 +2,7 @@
   <section v-if="esTurno" class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 9 · Cierre</h2>
+        <h2 class="ap-title">Paso 6 · Cierre</h2>
         <p class="ap-sub">
           Todo el despacho y la entrega fueron aprobados. Cierra la solicitud para
           finalizar el flujo de ayuda humanitaria.
@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-/* Paso 9 — «Cierre» del expediente de ayuda humanitaria
+/* Paso 6 — «Cierre» del expediente de ayuda humanitaria
  * (AYUDA_HUMANITARIA_BACKEND.md §1 y tabla de endpoints §5.3).
  *
  * `POST /{id}/cerrar` → aprueba el nivel `cierre` y deja la solicitud `CERRADA`.

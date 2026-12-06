@@ -81,7 +81,7 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
    */
   function alcance(): Pick<SolicitudesFiltro, 'idDepartamento' | 'idMunicipio'> {
     const rol = Number(auth.idRol)
-    if (rol === 6 || rol === 7 || rol === 8) {
+    if (rol === 6 || rol === 8) {
       return { idMunicipio: auth.idMunicipio ?? undefined, idDepartamento: auth.idDepartamento ?? undefined }
     }
     if (rol === 5 || rol === 9) {
@@ -106,7 +106,7 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
         ? 'Tu usuario no tiene departamento asignado: no se pueden mostrar las solicitudes.'
         : ''
     }
-    if (rol === 6 || rol === 7 || rol === 8) {
+    if (rol === 6 || rol === 8) {
       return auth.idMunicipio == null
         ? 'Tu usuario no tiene municipio asignado: no se pueden mostrar las solicitudes.'
         : ''
@@ -591,7 +591,7 @@ export const useSolicitudesStore = defineStore('solicitudes', () => {
   /** Requisitos de tipo documento pendientes, para el contador del checklist. */
   const requisitosPendientes = computed(() => checklist.value.filter((r) => r.esDocumento !== false && !r.completado))
 
-  const puedeCargarDocumentos = computed(() => esBorrador.value && [6, 7, 8].includes(Number(auth.idRol)))
+  const puedeCargarDocumentos = computed(() => esBorrador.value && [6, 8].includes(Number(auth.idRol)))
 
   function limpiar() {
     solicitud.value = null

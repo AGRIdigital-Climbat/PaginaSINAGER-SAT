@@ -33,10 +33,11 @@ const TAB_MAP: Record<string, any> = {
 
 const currentTab = computed(() => {
   const sub = route.params.tab as string
-  if (sub === 'tipos' && auth.idRol !== 1) return DocumentosTab
-  if (sub === 'llm' && auth.idRol !== 1) return DocumentosTab
-  if (sub === 'proveedores' && auth.idRol !== 1) return DocumentosTab
-  if (sub === 'uso' && auth.idRol !== 1) return DocumentosTab
+  const esSuperadmin = auth.idRol === 1 || auth.idRol === 18
+  if (sub === 'tipos' && !esSuperadmin) return DocumentosTab
+  if (sub === 'llm' && !esSuperadmin) return DocumentosTab
+  if (sub === 'proveedores' && !esSuperadmin) return DocumentosTab
+  if (sub === 'uso' && !esSuperadmin) return DocumentosTab
   return TAB_MAP[sub] || BusquedaTab
 })
 </script>

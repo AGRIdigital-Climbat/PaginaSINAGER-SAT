@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
-import { motoriaApi, motoriaTokenConfigurado } from '../../api/motoria'
+import { motoriaApi } from '../../api/motoria'
 import { useConfirm } from '../../composables/useConfirm'
 import AppIcon from './AppIcon.vue'
 
@@ -54,6 +54,15 @@ const modal = reactive({
 
 const probandoId = ref<number | null>(null)
 
+const toast = ref<{ visible: boolean; message: string; error?: boolean }>({ visible: false, message: '' })
+let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+function toastShow(message: string, error?: boolean) {
+  if (toastTimer) clearTimeout(toastTimer)
+  toast.value = { visible: true, message, error }
+  toastTimer = setTimeout(() => { toast.value.visible = false }, 3500)
+}
+
 function limpiarModal() {
   modal.show = false; modal.editando = false; modal.id = null
   modal.nombre = ''; modal.base_url = ''; modal.modelo_base = ''; modal.apikey = ''
@@ -78,7 +87,7 @@ async function cargar() {
   try {
     const r = await motoriaApi.proveedores(); const d = await r.json()
     if (!r.ok) { error.value = d.detail || d.mensaje || 'Error al cargar proveedores'; return }
-    proveedores.value = d.proveedores || []
+    proveedores.value = d.data || d.proveedores || []
   } catch (e: any) { error.value = 'Error de conexion: ' + (e?.message || '') }
   finally { cargando.value = false }
 }
@@ -98,7 +107,7 @@ async function guardar() {
     const r = modal.editando ? await motoriaApi.editarProveedor(modal.id!, payload) : await motoriaApi.crearProveedor(payload)
     const d = await r.json()
     if (!r.ok) {
-      modal.err = (r.status === 401 || r.status === 403) ? 'Token invalido. Configure VITE_MOTORIA_API_TOKEN en .env' : (d.detail || d.mensaje || 'Error al guardar')
+      modal.err = (r.status === 401 || r.status === 403) ? 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.' : (d.detail || d.mensaje || 'Error al guardar')
       return
     }
     modal.ok = d.mensaje || d.message || (modal.editando ? 'Proveedor actualizado' : 'Proveedor creado')
@@ -128,13 +137,13 @@ async function probar(p: any) {
   try {
     const r = await motoriaApi.probarProveedor(p.id); const d = await r.json()
     if (!r.ok) {
-      alert((r.status === 401 || r.status === 403) ? 'Token invalido.' : (d.detail || d.mensaje || 'Error al probar'))
+      toastShow((r.status === 401 || r.status === 403) ? 'Sesión inválida o sin permisos. Vuelva a iniciar sesión.' : (d.detail || d.mensaje || 'Error al probar el proveedor'), true)
     } else {
-      const ok = d.estado_modelo === true || d.estado_modelo === false
-      alert(`${p.nombre}: modelo ${ok && d.estado_modelo ? 'OK - responde correctamente' : 'FALLO - no responde'}`)
+      const modeloOk = d.estado_modelo === true
+      toastShow(`${p.nombre}: ${modeloOk ? 'modelo OK — responde correctamente' : 'modelo en FALLO — no responde'}`, !modeloOk)
     }
     await cargar()
-  } catch { alert('Error de conexion al probar') }
+  } catch { toastShow('Error de conexión al probar el proveedor', true) }
   finally { probandoId.value = null }
 }
 
@@ -162,10 +171,6 @@ onMounted(cargar)
       </div>
     </header>
 
-    <div v-if="!motoriaTokenConfigurado()" class="mi-token-warn">
-      <AppIcon name="info" :size="16" />
-      No se ha configurado <code>VITE_MOTORIA_API_TOKEN</code> en <code>.env</code>. No podra crear, editar, probar ni eliminar proveedores.
-    </div>
 
     <div v-if="error" class="mi-alert mi-alert--error">{{ error }}</div>
 
@@ -305,10 +310,21 @@ onMounted(cargar)
         </div>
       </div>
     </Transition>
+
+    <Transition name="toast-fade">
+      <div v-if="toast.visible" class="prov-toast" :class="{ 'is-error': toast.error }">
+        <AppIcon :name="toast.error ? 'info' : 'check'" :size="16" />
+        <span>{{ toast.message }}</span>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .fade-enter-active, .fade-leave-active { transition: opacity .15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+.prov-toast { position: fixed; bottom: 24px; right: 24px; z-index: 300; background: var(--success, #16a34a); color: #fff; padding: 14px 18px; border-radius: 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,.2); max-width: min(420px, calc(100vw - 32px)); }
+.prov-toast.is-error { background: var(--danger, #dc2626); }
+.toast-fade-enter-active, .toast-fade-leave-active { transition: all .25s ease; }
+.toast-fade-enter-from, .toast-fade-leave-to { opacity: 0; transform: translateY(12px); }
 </style>

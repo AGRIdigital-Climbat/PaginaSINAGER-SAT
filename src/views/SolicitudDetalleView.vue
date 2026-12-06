@@ -313,6 +313,12 @@
     </Transition>
 
     <ConfirmDialog />
+
+    <!-- Bitácora rica (motor/nivel/metadata/usuario+rol) -->
+    <section class="sol-bitacora-rica">
+      <h3>Bitácora del expediente</h3>
+      <ProcesoBitacora :eventos="bitacoraRica" :loading="bitacoraRicaCargando" />
+    </section>
   </div>
 </template>
 
@@ -328,6 +334,7 @@ import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import SolicitudDamnificados from '../components/solicitudes/SolicitudDamnificados.vue'
 import SolicitudDocumentosEdan from '../components/solicitudes/SolicitudDocumentosEdan.vue'
 import ProcesoSolicitud from '../components/solicitudes/ProcesoSolicitud.vue'
+import ProcesoBitacora from '../components/procesos/ProcesoBitacora.vue'
 import ValidacionNecesidades from '../components/solicitudes/ValidacionNecesidades.vue'
 import DeterminacionNecesidades from '../components/ayuda/DeterminacionNecesidades.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
@@ -371,6 +378,9 @@ const motorCargando = ref(false)
 const motorError = ref('')
 const motorIdSolicitud = ref<number | null>(null)
 
+const bitacoraRica = ref<any[]>([])
+const bitacoraRicaCargando = ref(false)
+
 async function cargarFormularios() {
   const det = s.value
   idsFormulario.value = []
@@ -387,6 +397,29 @@ async function cargarFormularios() {
     ]
   } catch {
     idsFormulario.value = []
+  }
+}
+
+async function cargarBitacoraRica() {
+  bitacoraRicaCargando.value = true
+  try {
+    const rows = await solicitudesService.bitacora(id.value)
+    bitacoraRica.value = (rows || []).map((r: any) => ({
+      fecha: r.fecha,
+      tipoEvento: r.tipoEvento ?? r.accion,
+      motor: r.motor,
+      nivel: r.nivel,
+      accion: r.accion,
+      estadoResultante: r.estadoResultante,
+      observaciones: r.observaciones,
+      usuarioNombre: r.usuarioNombre,
+      usuarioRolNombre: r.usuarioRolNombre,
+      metadata: r.metadata
+    }))
+  } catch {
+    bitacoraRica.value = []
+  } finally {
+    bitacoraRicaCargando.value = false
   }
 }
 
@@ -588,6 +621,7 @@ async function cargar() {
   await Promise.all([store.cargarDetalle(id.value), cargarAprobacion()])
   await cargarFormularios()
   await cargarMotorArticulos()
+  await cargarBitacoraRica()
 }
 
 watch(id, cargar)

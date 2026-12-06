@@ -8,7 +8,6 @@
           y evitar duplicados.
         </p>
       </div>
-      <button type="button" class="btn btn-ghost" @click="limpiar">Limpiar</button>
     </div>
 
     <section class="rida-panel">
@@ -72,6 +71,7 @@
           <template v-if="buscando">Buscando…</template>
           <template v-else-if="buscado">{{ total }} resultado{{ total === 1 ? '' : 's' }}</template>
         </span>
+        <button type="button" class="btn btn-ghost" :disabled="buscando" @click="limpiar" title="Reiniciar la búsqueda">Limpiar</button>
         <button type="button" class="btn btn-primary" :disabled="buscando" @click="buscar">Buscar</button>
       </div>
     </section>

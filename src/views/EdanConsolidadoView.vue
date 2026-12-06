@@ -122,6 +122,36 @@
       />
     </div>
 
+    <!-- ═══════ SELECTOR DE VISTA (tarjetas / tabla) ═══════ -->
+    <div v-if="!loading && !loadError && edanes.length" class="vista-bar">
+      <div class="vista-toggle" role="group" aria-label="Selector de vista">
+        <button
+          type="button"
+          class="vista-btn"
+          :class="{ active: vista === 'tarjetas' }"
+          @click="vista = 'tarjetas'"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Tarjetas
+        </button>
+        <button
+          type="button"
+          class="vista-btn"
+          :class="{ active: vista === 'tabla' }"
+          @click="vista = 'tabla'"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          Tabla
+        </button>
+      </div>
+      <div v-if="vista === 'tabla'" class="vista-acciones">
+        <button type="button" class="btn btn-excel" :disabled="!filtered.length" @click="tablaRef?.descargarExcel?.()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Descargar Excel
+        </button>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading-area">
       <div class="loading-spinner" style="width: 36px; height: 36px"></div>
     </div>
@@ -141,6 +171,14 @@
       <p class="empty-state-title">{{ hayFiltrosActivos ? 'Sin resultados para los filtros' : (query.trim() ? 'Sin resultados para la búsqueda' : 'No hay EDANs en este municipio') }}</p>
       <p class="empty-state-text">{{ hayFiltrosActivos ? 'Ajuste los filtros para ver más resultados' : (query.trim() ? 'Intente con otro término' : 'Los EDANs consolidados aparecerán aquí') }}</p>
     </div>
+
+    <EdanConsolidadoTabla
+      ref="tablaRef"
+      v-else-if="vista === 'tabla'"
+      :edanes="filtered"
+      :docs-por-edan="docsPorEdan"
+      :nombre-estado="estadoNombre"
+    />
 
     <div v-else class="cards-list">
       <div
@@ -272,6 +310,7 @@ import { useCatalogosStore } from '../stores/catalogos'
 import { mergeScopeParams } from '../utils/scope'
 import { parseFechaLocal, fechaEdanBruta, rangoUltimoAnio } from '../utils/fechas'
 import AprobacionMini from '../components/edan/AprobacionMini.vue'
+import EdanConsolidadoTabla from '../components/edan/EdanConsolidadoTabla.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -297,6 +336,10 @@ const filtroTipoEvento = ref<number | null>(null)
 const filtroDesde = ref(rangoUltimoAnio().desde)
 const filtroHasta = ref(rangoUltimoAnio().hasta)
 const filtroEstado = ref<string>('todos')
+
+/* ── Vista: tarjetas (default) o tabla con todas las columnas ── */
+const vista = ref<'tarjetas' | 'tabla'>('tarjetas')
+const tablaRef = ref<{ descargarExcel?: () => void } | null>(null)
 
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
@@ -401,7 +444,14 @@ function safeStr(v: any, fallback = ''): string {
 
 function estadoNombre(e: any): string {
   const s = e.estado
-  if (s == null) return 'Sin estado'
+  if (s == null) {
+    const ed = e.estadoEdan ?? e.estado_edan
+    if (ed && typeof ed === 'object') {
+      return estadosCatalog.value.find((x: any) => x.idEstado === Number(ed.idEstado ?? ed.id_estado))?.nombre
+        || safeStr(ed.nombre, 'Sin estado')
+    }
+    return 'Sin estado'
+  }
   if (typeof s === 'number') {
     return estadosCatalog.value.find((x: any) => x.idEstado === s)?.nombre || 'Sin estado'
   }
@@ -428,7 +478,10 @@ function municipio(e: any): string {
 }
 
 function departamento(e: any): string {
-  return safeStr(e.departamento?.nombre ?? e.departamentoNombre ?? e.departamento?.name ?? '')
+  return safeStr(
+    e.departamento?.nombre ?? e.departamentoNombre ?? e.departamento?.name
+      ?? e.municipio?.departamento?.nombre ?? e.provincia?.departamento?.nombre ?? ''
+  )
 }
 
 function ubicacion(e: any): string {
@@ -449,7 +502,8 @@ function estadoColor(e: any): string {
 function estadoId(e: any): number {
   const v = e.estado
   if (typeof v === 'number' && v > 0) return v
-  const id = e.idEstado ?? e.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id
+  const ed = e.estadoEdan ?? e.estado_edan
+  const id = e.idEstado ?? e.id_estado ?? v?.idEstado ?? v?.id_estado ?? v?.id ?? ed?.idEstado ?? ed?.id_estado ?? ed?.id
   return Number.isFinite(Number(id)) && Number(id) > 0 ? Number(id) : 0
 }
 
@@ -610,7 +664,10 @@ async function load() {
   }
   try {
     const params = mergeScopeParams(filtrosServer())
-    edanes.value = await edanV2Service.listarEdanes(params)
+    // GET /edan/detallado: mismos filtros/scope que GET /edan/ + items estilo
+    // nuevo (cabecera con JSON recursivo, uuid_edan, num_localidades) y
+    // localidades[] con las 14 secciones completas (modo detallado).
+    edanes.value = await edanV2Service.listarEdanesDetallado({ ...params, modo: 'detallado' })
     cargarCatalogosYDocumentos()
   } catch (e: any) {
     loadError.value = e.response?.data?.detail || e.message || 'Error al cargar los EDANs del municipio.'
@@ -1059,4 +1116,216 @@ onUnmounted(() => {
   cursor: pointer;
 }
 .fill-cta:hover { text-decoration: underline; }
+
+/* ═══════ SELECTOR DE VISTA + TABLA ═══════ */
+.vista-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.vista-toggle {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  padding: 4px;
+  box-shadow: var(--shadow-sm);
+}
+.vista-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.vista-btn:hover { color: var(--gray-700); background: var(--gray-50); }
+.vista-btn.active { background: var(--gray-800); color: #fff; }
+.vista-acciones { display: flex; align-items: center; gap: 8px; }
+
+.btn-excel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid #bbf7d0;
+  border-radius: var(--radius);
+  background: #f0fdf4;
+  color: #15803d;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.btn-excel:hover:not(:disabled) { background: #dcfce7; border-color: #15803d; }
+.btn-excel:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.tabla-wrap {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.tabla-scroll { overflow: auto; max-height: 640px; }
+.tabla-edan { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tabla-edan thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8fafc;
+  border-bottom: 2px solid var(--gray-200);
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--gray-500);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.tabla-edan thead th:hover { color: var(--primary); background: #eff6ff; }
+.tabla-edan thead th.th-ord { color: var(--primary); }
+.ord-flecha { font-size: 9px; }
+.tabla-edan tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--gray-800);
+  white-space: nowrap;
+}
+.tabla-edan tbody tr { cursor: default; }
+.tabla-edan tbody tr:hover { background: #f8fafc; }
+
+/* Encabezado en dos niveles (grupos del PDF + columnas) */
+.tabla-edan thead tr.grupo-row th {
+  top: 0;
+  z-index: 4;
+  background: var(--gray-800, #1f2937);
+  color: #fff;
+  text-align: center;
+  padding: 5px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: default;
+}
+.tabla-edan thead tr.grupo-row th:hover { color: #fff; background: var(--gray-800, #1f2937); }
+.tabla-edan thead tr.cols-row th { top: 26px; }
+.tabla-edan thead th.th-num { text-align: right; }
+.tabla-edan tbody td.td-num { text-align: right; font-variant-numeric: tabular-nums; }
+.tabla-edan th.sticky-col { left: 0; z-index: 5; }
+.tabla-edan td.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--white);
+  font-weight: 600;
+  box-shadow: 1px 0 0 var(--gray-200);
+}
+.tabla-edan tbody tr:hover td.sticky-col { background: #f8fafc; }
+
+/* pestañas de secciones 1:N */
+.tabs-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 8px 10px 0;
+  border-bottom: 2px solid var(--gray-200);
+  background: #f8fafc;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--gray-500);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  margin-bottom: -2px;
+}
+.tab-btn:hover { color: var(--gray-800); background: #eef2f7; }
+.tab-btn.active {
+  background: var(--white);
+  color: var(--primary);
+  border-color: var(--gray-200);
+  box-shadow: inset 0 2px 0 var(--primary);
+}
+.tab-n {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--gray-200);
+  color: var(--gray-600);
+}
+.tab-btn.active .tab-n { background: var(--primary); color: #fff; }
+.tabla-edan thead tr.cols-row.solo th { top: 0; }
+.tabla-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--gray-200);
+  background: #f8fafc;
+}
+.pie-rango { font-size: 12px; color: var(--gray-500); font-weight: 500; }
+.pag { display: flex; align-items: center; gap: 6px; }
+.pag-tam {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--gray-500);
+}
+.pag-select {
+  padding: 4px 6px;
+  border: 1px solid var(--gray-200);
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--white);
+  color: var(--gray-700);
+  cursor: pointer;
+}
+.tpg {
+  width: 28px; height: 28px;
+  border: 1px solid var(--gray-200);
+  border-radius: 7px;
+  background: var(--white);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--gray-600);
+}
+.tpg:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.tpg:disabled { opacity: 0.4; cursor: not-allowed; }
+.tpg-info { font-size: 12px; font-weight: 700; color: var(--gray-700); padding: 0 6px; }
 </style>

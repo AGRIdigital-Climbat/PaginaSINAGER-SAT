@@ -1,10 +1,12 @@
 import axios from 'axios'
 import { deepFixMojibake } from '../../utils/camelCase'
+import { API_HOST } from '../../api/config'
 
 /* Cliente API independiente del módulo Repositorio Nacional.
-   Token propio: repo_token/repo_user (no toca rea_* ni sinb_*). */
+   Token propio: repo_token/repo_user (no toca rea_* ni sinb_*).
+   Host de producción centralizado en src/api/config.ts (API_ENV). */
 
-export const REPO_API_HOST = import.meta.env.DEV ? '' : 'https://api.climbat.net'
+export const REPO_API_HOST = import.meta.env.DEV ? '' : API_HOST
 export const REPO_API_BASE_URL = `${REPO_API_HOST}/api/v2`
 
 export const REPO_STORAGE_TOKEN = 'repo_token'

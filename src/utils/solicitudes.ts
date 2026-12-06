@@ -39,14 +39,13 @@ export const ROL_VIDECI_REGIONAL = 3
 export const ROL_UGR_SECTORES = 4
 export const ROL_DGR = 5
 export const ROL_UGR_MUNICIPIO = 6
-export const ROL_RESPONSABLE_LOCAL = 7
 export const ROL_ALCALDE = 8
 export const ROL_VIDECI_DEPARTAMENTAL = 9
 
 /** Consultation: rol 2 entra como supervisor de solo lectura. */
-export const ROLES_CONSULTA_SOLICITUDES = [1, 2, 3, 5, 6, 7, 8, 9]
+export const ROLES_CONSULTA_SOLICITUDES = [1, 2, 3, 5, 6, 8, 9]
 /** Crear solicitudes, editarlas en BORRADOR y cargar requisitos. */
-export const ROLES_GESTION_SOLICITUDES = [6, 7, 8]
+export const ROLES_GESTION_SOLICITUDES = [6, 8]
 /** Revisión institucional previa a las aprobaciones. */
 export const ROLES_REVISION_SOLICITUDES = [3, 9]
 

@@ -98,6 +98,13 @@ export interface SolicitudBitacora {
   observaciones: string | null
   idUsuario: number | null
   fecha: string | null
+  motor: string | null
+  idWorkflow: number | null
+  nivel: string | null
+  tipoEvento: string | null
+  metadata: any
+  usuarioNombre: string | null
+  usuarioRolNombre: string | null
 }
 
 /**

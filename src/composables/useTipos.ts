@@ -10,7 +10,7 @@ export function useTipos() {
     try {
       const r = await motoriaApi.tipos()
       const d = await r.json()
-      tipos.value = d.tipos || []
+      tipos.value = d.data || d.tipos || []
       loaded.value = true
     } catch {
       loaded.value = true
