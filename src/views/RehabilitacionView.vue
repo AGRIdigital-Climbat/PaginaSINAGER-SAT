@@ -6,13 +6,13 @@
         <div>
           <p class="ahx-kicker">Expediente de rehabilitación e insumos (RIDA)</p>
           <h1 class="ahx-title">
-            <span class="ahx-title-main">{{ op?.nombreMunicipio || nombreLugar || 'Expediente de rehabilitación' }}</span>
+            <span class="ahx-title-main">Solicitud #{{ seguimiento?.idSolicitud ?? idSolicitud }}</span>
             <span v-if="codigoRida" class="ahx-title-rida">RIDA {{ codigoRida }}</span>
           </h1>
           <p class="ahx-sub">
-            <span class="ahx-sub-place">{{ op?.nombreDepartamento || 'Sin departamento' }}</span>
+            <span class="ahx-sub-place">{{ nombreMunicipio || 'Sin municipio' }}</span>
             <span class="ahx-sub-sep">·</span>
-            <span class="ahx-sub-event">Solicitud #{{ seguimiento?.idSolicitud ?? idSolicitud }}</span>
+            <span class="ahx-sub-event">{{ nombreDepartamento || 'Sin departamento' }}</span>
           </p>
           <div class="ahx-totales">
             <span class="ahx-totales-item"><strong>{{ seguimiento?.diasEnEstado ?? '—' }}</strong> días en estado</span>
@@ -23,6 +23,7 @@
         <div class="ahx-hero-actions">
           <span v-if="seguimiento" class="ahx-estado" :class="'is-' + estadoTono">{{ seguimiento.estadoGlobal }}</span>
           <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
+          <button type="button" class="btn btn-primary btn-sm" @click="irADocumentos">Agregar documento</button>
           <router-link v-if="idEventoRida" class="btn btn-ghost btn-sm" :to="`/sinagersat/rida/evento/${idEventoRida}`">Ver evento RIDA</router-link>
           <button v-if="puedeEnviar" class="btn btn-primary btn-sm" :disabled="actuando" @click="enviarSolicitud">Enviar a revisión</button>
           <button class="btn btn-ghost btn-sm" :disabled="cargando" @click="cargarTodo">Actualizar</button>
@@ -30,14 +31,12 @@
       </div>
 
       <div class="ahx-meta">
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Solicitud</span><span class="ahx-meta-v">#{{ seguimiento?.idSolicitud ?? idSolicitud }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Código RIDA</span><span class="ahx-meta-v">{{ codigoRida || '—' }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Municipio</span><span class="ahx-meta-v">{{ op?.nombreMunicipio || nombreLugar || '—' }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Departamento</span><span class="ahx-meta-v">{{ op?.nombreDepartamento || '—' }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Evento RIDA</span><span class="ahx-meta-v">{{ idEventoRida ? `#${idEventoRida}` : '—' }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Estado global</span><span class="ahx-meta-v">{{ seguimiento?.estadoGlobal || '—' }}</span></div>
-        <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoRehabIndex + 1 }} de {{ pasosRehab.length }} · {{ pasosRehab[pasoRehabIndex]?.label }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Modalidad</span><span class="ahx-meta-v">Rehabilitación e insumos</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Evento RIDA</span><span class="ahx-meta-v">{{ idEventoRida ? ('#' + idEventoRida) : '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Departamento</span><span class="ahx-meta-v">{{ nombreDepartamento || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Municipio</span><span class="ahx-meta-v">{{ nombreMunicipio || '—' }}</span></div>
         <div class="ahx-meta-item"><span class="ahx-meta-k">Días en estado</span><span class="ahx-meta-v">{{ seguimiento?.diasEnEstado ?? '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoRehabIndex + 1 }} de {{ pasosRehab.length }} · {{ pasosRehab[pasoRehabIndex]?.label }}</span></div>
       </div>
 
       <div class="ahx-cta ahx-cta-timeline" id="rh-hero-timeline">
@@ -154,13 +153,14 @@
                     <div v-else-if="requisitos.length" class="req-list">
                       <div v-for="r in requisitos" :key="getReqKey(r)" class="req-row">
                         <div class="req-main">
-                          <div class="req-name">{{ r.nombre || r.codigo || ('Requisito #' + (r.idRequisito ?? '')) }}</div>
+                          <div class="req-name">{{ r.nombrePaso || r.nombre || r.codigo || ('Requisito #' + (r.idRequisito ?? '')) }}</div>
                           <div class="req-meta">
-                            <span>{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
-                            <span v-if="r.cumplido != null" :class="r.cumplido ? 'oktxt' : 'warntxt'">{{ r.cumplido ? 'Cumplido' : 'Pendiente' }}</span>
+                            <span>{{ r.esDocumento ? 'Documento' : 'Hito' }}</span>
+                            <span v-if="r.instancia">· Instancia {{ r.instancia }}</span>
+                            <span v-if="(r.completado ?? r.cumplido) != null" :class="(r.completado ?? r.cumplido) ? 'oktxt' : 'warntxt'">{{ (r.completado ?? r.cumplido) ? 'Completado' : 'Pendiente' }}</span>
                           </div>
                         </div>
-                        <div class="req-actions">
+                        <div v-if="r.esDocumento !== false" class="req-actions">
                           <input class="input file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" @change="onFileChange(r, $event)" />
                           <button class="btn btn-primary btn-sm" :disabled="subiendoDoc || !files[getReqKey(r)]" @click="subirReq(r)">Subir</button>
                         </div>
@@ -423,6 +423,16 @@ const seguimiento = ref<ProcesoSeguimiento | null>(null)
 const aprobacion = ref<any>(null)
 const op = ref<any>(null)
 const nombreLugar = ref('')
+const nombreDeptoFallback = ref('')
+
+const nombreMunicipio = computed(() => {
+  const ev: any = eventoRida.value
+  return seguimiento.value?.nombreMunicipio || op.value?.nombreMunicipio || ev?.nombreMunicipio || ev?.municipio?.nombre || ev?.municipio?.nombreMunicipio || nombreLugar.value || ''
+})
+const nombreDepartamento = computed(() => {
+  const ev: any = eventoRida.value
+  return (seguimiento.value as any)?.nombreDepartamento || op.value?.nombreDepartamento || ev?.nombreDepartamento || ev?.departamento?.nombre || ev?.departamento?.nombreDepartamento || nombreDeptoFallback.value || ''
+})
 
 const actuando = ref(false)
 const msgAprob = ref('')
@@ -617,6 +627,7 @@ async function cargarTodo() {
           if (row) break
         }
         if (row?.nombreMunicipio) nombreLugar.value = row.nombreMunicipio
+        if (row?.nombreDepartamento) nombreDeptoFallback.value = row.nombreDepartamento
         if (row?.idEventoRida && !op.value?.idEventoRida) op.value = { ...(op.value || {}), idEventoRida: row.idEventoRida }
       } catch {}
     }
@@ -858,84 +869,124 @@ const manualPalette = ['#C81E45', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED', '#
 const rehabManualSteps = [
   {
     title: 'Validación',
-    when: 'la solicitud municipal está registrada y con documentos iniciales',
+    rol: 'VIDECI Departamental / técnico designado',
+    when: 'la solicitud municipal está registrada y los documentos iniciales fueron cargados',
+    prereq: 'Expediente creado desde el evento RIDA y documentos iniciales en el repositorio (Formulario RIDA, EDAN, informe técnico, informe financiero, declaratoria, solicitud MAE municipal).',
     hacer: [
-      'Revisar el expediente municipal y que la solicitud esté sustentada.',
-      'Verificar que los documentos iniciales estén completos.',
-      'Validar para habilitar el siguiente nivel.'
+      'Revisar el expediente municipal y confirmar que la solicitud esté sustentada por el evento RIDA/EDAN.',
+      'Verificar que los documentos iniciales obligatorios estén completos y legibles en el repositorio.',
+      'Comprobar coherencia básica: municipio, evento, tipo de apoyo solicitado y fechas.',
+      'Si falta información, devolver con observación concreta; si está completo, validar para habilitar el siguiente nivel.'
     ],
-    resultado: 'el expediente pasa a aprobación superior.',
-    gate: 'documentos iniciales completos.'
+    registro: 'Revisión en el expediente; aprobación/devolución en el motor de aprobación de la cabecera; documentos en la sección “Documentos y evidencia”.',
+    resultado: 'El expediente queda validado y pasa a revisión del Viceministro.',
+    gate: 'Documentos iniciales completos y solicitud sustentada.',
+    errores: ['Validar sin revisar el EDAN/RIDA vinculado.', 'Aprobar con documentos faltantes o ilegibles.', 'Devolver sin una observación específica.']
   },
   {
     title: 'Viceministro',
-    when: 'la validación fue aprobada',
+    rol: 'Viceministro (autoridad competente)',
+    when: 'la validación técnica/departamental fue aprobada',
+    prereq: 'Nivel de validación aprobado y expediente con sustento documental.',
     hacer: [
-      'Revisar la pertinencia y el sustento de la solicitud.',
-      'Aprobar o devolver con una observación concreta.'
+      'Revisar la pertinencia y el sustento de la solicitud de rehabilitación/insumos.',
+      'Confirmar que la solicitud corresponde a la afectación reportada.',
+      'Aprobar o devolver con una observación concreta y verificable.'
     ],
-    resultado: 'se habilita la revisión de la DGPR.',
-    gate: 'aprobación de autoridad registrada.'
+    registro: 'Decisión en el motor de aprobación (Aprobar / Devolver con observación).',
+    resultado: 'Se habilita la revisión de la DGPR.',
+    gate: 'Aprobación de autoridad registrada en el motor.',
+    errores: ['Aprobar sin sustento suficiente.', 'Devolver sin indicar qué debe corregirse.']
   },
   {
     title: 'DGPR',
+    rol: 'DGPR',
     when: 'la aprobación del Viceministro fue registrada',
+    prereq: 'Aprobación del Viceministro en el motor.',
     hacer: [
-      'Verificar el respaldo técnico y administrativo.',
-      'Confirmar la pertinencia del requerimiento.'
+      'Verificar el respaldo técnico y administrativo del requerimiento.',
+      'Confirmar la pertinencia del apoyo solicitado (insumos/maquinaria/rehabilitación).',
+      'Aprobar o devolver con observación técnica/administrativa.'
     ],
-    resultado: 'se habilita la revisión operativa.',
-    gate: 'visación técnica/administrativa.'
+    registro: 'Decisión en el motor de aprobación.',
+    resultado: 'Se habilita la revisión operativa previa al suministro.',
+    gate: 'Visación técnica/administrativa registrada.',
+    errores: ['Omitir la verificación administrativa.', 'No dejar constancia de la observación al devolver.']
   },
   {
     title: 'Revisión',
+    rol: 'Viceministro / instancia de control definida por flujo',
     when: 'la DGPR concluyó su visación',
+    prereq: 'Visación DGPR aprobada.',
     hacer: [
       'Confirmar que la operación de rehabilitación puede ejecutarse.',
-      'Revisar que no falte respaldo documental.'
+      'Revisar que no falte respaldo documental ni observaciones pendientes.',
+      'Aprobar para habilitar el suministro o devolver para corrección.'
     ],
-    resultado: 'se habilita el suministro.',
-    gate: 'control previo a la operación concluido.'
+    registro: 'Decisión en el motor de aprobación.',
+    resultado: 'Se habilita el suministro (PECOSA/maquinaria).',
+    gate: 'Control previo a la operación concluido.',
+    errores: ['Pasar a suministro con observaciones abiertas.', 'No revisar la consistencia del expediente.']
   },
   {
     title: 'Suministro',
+    rol: 'Unidad de suministro / almacén / logística',
     when: 'la revisión operativa fue aprobada',
+    prereq: 'Nivel de revisión aprobado en el motor.',
     hacer: [
-      'Registrar la PECOSA y/o los insumos requeridos.',
-      'Registrar la maquinaria necesaria para la rehabilitación.'
+      'Registrar la PECOSA y/o los insumos requeridos (número, fecha, detalle).',
+      'Registrar la maquinaria necesaria para la rehabilitación cuando corresponda.',
+      'Verificar cantidades y detalle antes de confirmar el registro.'
     ],
-    resultado: 'el expediente queda listo para despacho.',
-    gate: 'PECOSA e insumos registrados.'
+    registro: 'Panel “Suministro” del flujo: formulario PECOSA/insumos y formulario de maquinaria.',
+    resultado: 'El expediente queda listo para despacho.',
+    gate: 'PECOSA e insumos registrados (y maquinaria si aplica).',
+    errores: ['Registrar PECOSA sin detalle de insumos.', 'No registrar maquinaria requerida para la intervención.', 'Guardar datos incompletos (sin número/fecha).']
   },
   {
     title: 'Despacho',
+    rol: 'VIDECI Departamental / logística',
     when: 'el suministro fue registrado',
+    prereq: 'PECOSA/insumos registrados en el paso de Suministro.',
     hacer: [
-      'Coordinar la salida y el despacho de insumos y maquinaria.',
-      'Verificar la orden de despacho y el transporte.'
+      'Coordinar la salida y el despacho de insumos y maquinaria al municipio.',
+      'Verificar la orden de despacho y el transporte.',
+      'Confirmar en el motor cuando el despacho esté efectivamente realizado.'
     ],
-    resultado: 'el apoyo queda listo para entrega municipal.',
-    gate: 'orden o registro de despacho emitido.'
+    registro: 'Aprobación/confirmación en el motor de aprobación; referencia a PECOSA y maquinaria registradas en Suministro.',
+    resultado: 'El apoyo queda en tránsito o listo para entrega municipal.',
+    gate: 'Orden/registro de despacho emitido y confirmado.',
+    errores: ['Confirmar despacho sin PECOSA registrada.', 'No coordinar transporte/recepción con el municipio.']
   },
   {
     title: 'Entrega',
+    rol: 'UGR Municipio / responsable receptor',
     when: 'el despacho fue realizado',
+    prereq: 'Despacho aprobado/confirmado.',
     hacer: [
-      'Registrar la entrega y el receptor en el municipio.',
-      'Adjuntar el acta o constancia de recepción cuando corresponda.'
+      'Registrar la entrega en territorio y el responsable receptor.',
+      'Registrar número de acta, fecha y detalle de lo entregado.',
+      'Adjuntar/respaldar el acta o constancia de recepción cuando corresponda.'
     ],
-    resultado: 'se habilita el descargo.',
-    gate: 'acta de entrega registrada.'
+    registro: 'Panel “Entrega municipal” del flujo: formulario de acta/entrega.',
+    resultado: 'Se habilita el descargo y cierre.',
+    gate: 'Acta de entrega registrada.',
+    errores: ['Cerrar entrega sin receptor identificado.', 'No registrar fecha o número de acta.', 'No respaldar la constancia de recepción.']
   },
   {
     title: 'Descargo / cierre',
+    rol: 'VIDECI Regional / Departamental / responsable de cierre',
     when: 'la entrega municipal fue confirmada',
+    prereq: 'Entrega registrada y documentación de respaldo disponible.',
     hacer: [
-      'Registrar la carpeta de descargo con su respaldo.',
+      'Registrar la carpeta de descargo (número, fecha, detalle).',
+      'Verificar que la bitácora y los documentos de respaldo estén completos.',
       'Cerrar el expediente con la trazabilidad completa.'
     ],
-    resultado: 'caso cerrado con trazabilidad.',
-    gate: 'carpeta de descargo registrada.'
+    registro: 'Panel “Descargo / cierre”: formulario de descargo y revisión de bitácora.',
+    resultado: 'Caso cerrado con trazabilidad.',
+    gate: 'Carpeta de descargo registrada y expediente trazable.',
+    errores: ['Cerrar sin descargo documental.', 'Dejar bitácora incompleta o sin evidencia de entrega.']
   }
 ]
 
@@ -949,8 +1000,8 @@ const manualPages = computed<ManualPagina[]>(() => {
         {
           title: 'Marco normativo',
           items: [
-            'Ley N° 602 de Gestión de Riesgos: rehabilitación y recuperación para restituir las condiciones afectadas.',
-            'DS N° 2342 (Reglamento de la Ley 602): respaldo documental y procedimental; Art. 63 como sustento de la solicitud y atención.',
+            'Ley N° 602 de Gestión de Riesgos: rehabilitación y recuperación para restituir las condiciones afectadas por emergencias/desastres.',
+            'DS N° 2342 (Reglamento de la Ley 602): sustento procedimental y documental; el Art. 63 respalda la solicitud y atención.',
             'Normativa operativa VIDECI/SINAGER: coordinación, validación, autorización, suministro y descargo con trazabilidad.'
           ]
         },
@@ -965,7 +1016,18 @@ const manualPages = computed<ManualPagina[]>(() => {
         },
         {
           title: 'Cómo usar este manual',
-          text: 'Usa los botones Anterior y Siguiente o las flechas laterales del libro para navegar. Cada paso indica cuándo inicia, qué hacer, el resultado esperado y el gate que debes verificar.'
+          text: 'Usa los botones Anterior y Siguiente o las flechas laterales. Cada paso indica cuándo inicia, qué hacer, dónde se registra, el resultado y el gate que debes verificar.'
+        }
+      ]
+    },
+    {
+      kicker: 'Mapa del flujo',
+      title: 'Secuencia de 8 pasos',
+      lead: 'El flujo de Rehabilitación e Insumos tiene 8 niveles. La aprobación/devolución se realiza en el motor de la cabecera; los formularios operativos se registran en los pasos de Suministro, Entrega y Descargo.',
+      blocks: [
+        {
+          title: 'Pasos',
+          items: rehabManualSteps.map((s, i) => `${i + 1}. ${s.title} — ${s.gate}`)
         }
       ]
     }
@@ -980,25 +1042,41 @@ const manualPages = computed<ManualPagina[]>(() => {
       isStepStart: true,
       accent: manualPalette[i % manualPalette.length],
       blocks: [
+        { title: 'Responsable', text: step.rol },
+        { title: 'Prerrequisito', text: step.prereq },
         { title: 'Qué hacer', items: step.hacer },
-        { title: 'Resultado', text: step.resultado },
-        { title: 'Gate / verificación', text: step.gate }
+        { title: 'Dónde se registra', text: step.registro },
+        { title: 'Resultado esperado', text: step.resultado },
+        { title: 'Gate / verificación', text: step.gate },
+        { title: 'Errores comunes', items: step.errores }
       ]
     })
   })
 
   pages.push({
     kicker: 'Cierre',
-    title: 'Roles y responsabilidades',
+    title: 'Roles y trazabilidad',
     lead: 'Cada acción del flujo tiene un responsable. Si tu rol no aparece en un paso, tu tarea es dar seguimiento y verificar que el gate se cumpla.',
     blocks: [
       {
         title: 'Roles en el flujo de rehabilitación',
         items: [
-          'UGR Municipio · Alcalde: registra la solicitud y sustenta el requerimiento.',
-          'VIDECI Regional · VIDECI Departamental: revisa, valida y aprueba los niveles del motor.',
-          'Viceministro · DGPR: autorización y visación técnica según corresponda.',
-          'Almacén · Suministro: PECOSA, despacho de insumos y maquinaria, entrega y descargo.'
+          'UGR Municipio / Alcalde: registra la solicitud y sustenta el requerimiento con documentos.',
+          'VIDECI Departamental: valida el expediente y coordina la operación logística.',
+          'Viceministro / DGPR: autorización y visación técnica/administrativa según corresponda.',
+          'Suministro / Almacén: registra PECOSA, insumos y maquinaria.',
+          'UGR Municipio: recepciona la entrega y firma/gestiona el acta.',
+          'VIDECI Regional / Departamental: verifica descargo y cierre con trazabilidad.'
+        ]
+      },
+      {
+        title: 'Trazabilidad mínima',
+        items: [
+          'Solicitud y evento RIDA vinculados.',
+          'Documentos iniciales en repositorio (EDAN/RIDA).',
+          'Decisiones del motor por nivel (quién, cuándo, observación).',
+          'PECOSA/insumos y maquinaria registrados.',
+          'Acta de entrega y carpeta de descargo.'
         ]
       },
       {
@@ -1014,6 +1092,15 @@ const manualPages = computed<ManualPagina[]>(() => {
 function irAlManual() {
   const el = document.getElementById('rh-manual')
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function irADocumentos() {
+  const det = document.getElementById('rh-docs') as HTMLDetailsElement | null
+  if (det) det.open = true
+  requestAnimationFrame(() => {
+    const el = document.getElementById('rh-docs')
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
 }
 
 onMounted(() => { if (idSolicitud.value) void cargarTodo() })
