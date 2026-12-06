@@ -31,6 +31,7 @@
           <div class="aw-top-actions">
             <button type="button" class="btn btn-ghost btn-sm" @click="cargarTodo()" :disabled="cargandoRefresco">{{ cargandoRefresco ? 'Actualizando…' : 'Actualizar' }}</button>
             <router-link class="btn btn-ghost btn-sm" to="/sinagersat/almacenes/reportes">Reportes</router-link>
+            <button type="button" class="btn btn-ghost btn-sm aw-btn-manual" @click="mostrarManual = true" title="Ver manual del almacén">Manual</button>
           </div>
         </div>
       </header>
@@ -558,6 +559,21 @@
       @cerrar="pecosaDetalle = null"
       @cambio="onPecosaCambio"
     />
+
+    <!-- Manual del almacén (modal libro estándar: mascota + doble logo) -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPages"
+      sistema="Red logística de ayuda humanitaria"
+      :perfil="manualPerfil"
+      badge="ALMACÉN"
+      portada-sub="Guía de inventario, NEA, PECOSA y entregas"
+      accent="#4338CA"
+      anchor-id="alm-manual-libro"
+      titulo="Manual del almacén"
+      titulo-line1="Manual del"
+      titulo-line2="almacén"
+    />
   </div>
 </template>
 
@@ -572,7 +588,12 @@ import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
 import { f, detalleError, hoy, idAlm, nombreGeo } from '../utils/almUtils'
 import { almacenesPuedeGestionar, almacenesSoloLectura, scopeAlmacenesParams } from '../utils/almacenesPermisos'
 import { scopeParamsPorRol } from '../utils/scope'
+import { useAuthStore } from '../stores/auth'
 import PecosaDetalleModal from '../components/almacenes/PecosaDetalleModal.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
+
+const auth = useAuthStore()
 
 const route = useRoute()
 const selId = computed(() => Number(route.params.idAlmacen || 0))
@@ -1013,6 +1034,431 @@ function abrirModalPecosa() {
   if (!requiereGestion()) return
   mPecosa.value = { on: true, guardando: false, error: '', idSolicitud: null, fecha: hoy(), recibe: '', despachar: false, detalle: [{ idArticulo: null, cantidad: 1, lote: '' }] }
 }
+/* ═══════════════════ MANUAL DEL ALMACÉN (modal libro) ═══════════════════ */
+
+const mostrarManual = ref(false)
+
+const manualPerfil = computed(() => {
+  const fromAuth = String(auth.rol ?? '').trim()
+  if (fromAuth) return fromAuth
+  const map: Record<number, string> = { 1: 'Superadministrador', 6: 'UGR Municipio' }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+/** Nivel del almacén abierto (nacional / departamental / municipal) para el "Qué te corresponde". */
+type NivelPerfil = 'nacional' | 'departamental' | 'municipal'
+const nivelPerfil = computed<NivelPerfil>(() => {
+  const niv = String(f(almacen.value, 'nivel') || '').toLowerCase()
+  if (niv.includes('nacion')) return 'nacional'
+  if (niv.includes('depar')) return 'departamental'
+  return 'municipal'
+})
+
+const almTuyoPorNivel: Record<NivelPerfil, string[]> = {
+  nacional: [
+    'Abastece a todo el país: registras COMPRAS centrales y DONACIONES de organismos internacionales, y emites TRANSFERENCIAS hacia almacenes departamentales/municipales.',
+    'Tus salidas suelen ser TRANSFERENCIA (no reparto a familia). El reparto lo cierra el almacén municipal de destino.',
+    'Potencia: usa "Volumen unit. (m³)" y el "Volumen total estimado" del ingreso para planear bodega/camiones; y exporta Excel para el inventario nacional consolidado.',
+    'El Superadministrador (rol 1) entra en MODO LECTURA aquí: ve todo el stock y kardex, pero no registra movimientos; la operación nacional la hace el rol autorizado.'
+  ],
+  departamental: [
+    'Punto medio: recibes TRANSFERENCIAS del nacional y DONACIONES departamentales, y redistribuyes a los municipios de tu departamento.',
+    'Antes de despachar, usa el KPI "Stock bajo" y el filtro "Vencidos / por vencer" para priorizar FEFO (vence primero, sale primero) entre municipios.',
+    'Vincula cada ingreso/salida al RIDA o a la solicitud de ayuda para trazabilidad departamental.',
+    'Reportes → "Abrir reportes globales" para ver cobertura de necesidades de tus almacenes municipales de un vistazo.'
+  ],
+  municipal: [
+    'Es el almacén que entrega a las familias: aquí sí cierras el ciclo con PECOSA → reparto → acta de descargo / acta al municipio.',
+    'Tú (UGR Municipio, rol 6) puedes registrar ingresos, solicitudes, órdenes, entregas y cierres. Es el único rol con gestión completa.',
+    'Al crear una orden de despacho usa "Despachar ahora" para descontar stock y luego registra cada familia con su foto en "Gestionar reparto".',
+    'Antes de aprobar un pedido revisa el Inventario: si el artículo está agotado o vencido, transfiérelo desde el departamental en vez de aprobar en cero.'
+  ]
+}
+
+const manualPages = computed<ManualPagina[]>(() => {
+  const niv = nivelPerfil.value
+  const gestiona = puedeGestionar.value
+  return [
+    {
+      kicker: 'Empecemos',
+      title: '¿Qué es este workspace de almacén?',
+      lead: `Es la pantalla de operación de ${nombreAlmacen.value} (nivel ${niv}). Aquí se controla el stock físico y todo el ciclo logístico de la ayuda humanitaria: registrar mercadería que entra, pedir/aprobar salidas, despachar, repartir a las familias y dejar evidencia.`,
+      blocks: [
+        {
+          title: 'Cuatro secciones (pestañas)',
+          items: [
+            'RESUMEN: la cola operativa (qué aprobar, qué despachar, qué va en reparto) + accesos rápidos.',
+            'INVENTARIO: el estado de cada artículo y lote (disponible, bajo, vencido).',
+            'MOVIMIENTOS (kardex): historial de entradas y salidas con sus motivos.',
+            'REPORTES: métricas del almacén y enlace a los reportes globales.'
+          ]
+        },
+        {
+          title: 'El ciclo completo, en una frase',
+          kind: 'rule',
+          text: 'INGRESO (NEA) → STOCK → SOLICITUD → APROBACIÓN → ORDEN (PECOSA) → DESPACHO → REPARTO a familia → ACTA/CIERRE. Cada paso deja su huella en el kardex.'
+        },
+        {
+          title: 'Ejemplo de para qué sirve',
+          kind: 'example',
+          text: 'Llega un donativo de 200 carpas. En "Registrar ingreso" sube el stock; cuando un municipio pide ayuda, creas una solicitud, la apruebas, generas la orden de despacho con "Despachar ahora" (descuenta 200 carpas) y, al repartir, marcas familia por familia con foto y cierras con el acta.'
+        }
+      ],
+      hint: 'Todo lo que hagas aquí alimenta los expedientes del evento (RIDA): el motor y los actas toman estos datos.',
+      accent: '#4338CA'
+    },
+    {
+      kicker: 'La pantalla',
+      title: 'Cabecera y KPIs (los 4 números que son botones)',
+      lead: 'La parte superior te dice DÓNDE estás y QUÉ necesita atención. Cada tarjeta KPI es un botón que te lleva directo a la lista filtrada.',
+      blocks: [
+        {
+          title: 'Cabecera',
+          items: [
+            'Nombre del almacén + dos etiquetas: ESTADO (ACTIVO / INACTIVO / MANTENIMIENTO, en color) y NIVEL (nacional/departamental/municipal).',
+            'Subtítulo: ubicación geográfica y dirección si existen.',
+            '"Actualizar": recarga todo (stock, pedidos, kardex). Muestra "Actualizado DD/MM HH:MM" a un lado.',
+            '"Reportes": abre los reportes globales. "Manual": abre este libro.'
+          ]
+        },
+        {
+          title: 'Los 4 KPIs y a dónde te llevan al pulsarlos',
+          items: [
+            'ARTÍCULOS ("en inventario") → pestaña Inventario.',
+            'STOCK BAJO / AGOTADO ("requieren atención") → Inventario con filtro "Agotado / bajo" (se pinta de ámbar si hay >0).',
+            'VENCIDOS / POR VENCER ("lotes a revisar") → Inventario con filtro "Vencidos / por vencer" (rojo si hay >0).',
+            'PEDIDOS PENDIENTES ("solicitudes por aprobar") → Resumen con la cola en "Pedidos" (ámbar si hay >0).'
+          ]
+        },
+        {
+          title: 'Franja de alertas',
+          text: 'Justo debajo aparecen "chips" de alerta (agotados, vencidos, solicitudes que esperan) cada uno con su acción ("Ver inventario", "Revisar", "Ver pedidos"). Son atajos: pulsarlos mueve la pestaña y el filtro por ti.'
+        },
+        {
+          title: 'Ejemplo',
+          kind: 'example',
+          text: 'Ves "Vencidos / por vencer = 3" en rojo. Lo pulsas → Inventario filtrado a los lotes que vencen. Ordenas por "Vencimiento" y ves primero el que expira antes: lo despachas cuanto antes (FEFO).'
+        }
+      ],
+      accent: '#4338CA'
+    },
+    {
+      kicker: 'Resumen',
+      title: 'Pestaña Resumen: la cola operativa',
+      lead: 'Es tu tablero de trabajo. Unos "chips" filtran la cola y tres acciones rápidas crean movimientos. Si solo ves (rol 1), las acciones aparecen ocultas o en modo lectura.',
+      blocks: [
+        {
+          title: 'Chips de la cola',
+          items: [
+            'TODO · PEDIDOS (N) · POR DESPACHAR (N) · EN REPARTO (N): cada uno muestra su contador.',
+            'PEDIDOS = solicitudes de salida pendientes de aprobación. Botones por ítem: "Aprobar" y "Rechazar".',
+            'POR DESPACHAR = órdenes (PECOSA) creadas que aún no descuentan stock. Botones: "Ver orden" y "Despachar".',
+            'EN REPARTO = órdenes ya despachadas, en curso. Botón: "Gestionar reparto" (abre el detalle con las familias).'
+          ]
+        },
+        {
+          title: 'Acciones rápidas (solo si gestionas)',
+          items: [
+            '"Registrar ingreso" (verde +): suma mercadería al stock (NEA).',
+            '"Nueva solicitud de salida" (violeta): pide mercadería; queda pendiente de aprobación.',
+            '"Nueva orden de despacho" (azul): salida directa; descuenta stock al despachar.'
+          ]
+        },
+        {
+          title: 'Entradas recientes',
+          items: [
+            'Tabla con tus últimos ingresos (fecha, tipo, proveedor/donante, N° artículos).',
+            '"Ver" abre el detalle de ese ingreso con sus líneas. "+ Registrar ingreso" repite el alta rápida.',
+            'El estado vacío útil: "Todo al día" cuando no hay nada que aprobar/despachar.'
+          ]
+        },
+        {
+          title: 'Ejemplo de Aprobar/Rechazar',
+          kind: 'example',
+          text: 'Llega "SOL-45: 40 kit de higiene". "Aprobar" la pasa a disponible para despacho. Si no hay stock o el pedido está mal, "Rechazar" pide un motivo obligatorio (no puede quedar vacío).'
+        }
+      ],
+      hint: 'Aprobar ≠ despachar: aprobar habilita la salida; despachar es lo que realmente descuenta el stock.',
+      accent: '#6D28D9'
+    },
+    {
+      kicker: 'Ingresos (NEA)',
+      title: 'Registrar ingreso: alta de mercadería',
+      lead: 'Es el formulario más completo. Suma stock, deja una ENTRADA en el kardex y puede vincularse a un evento/solicitud y a un donante. Abre con "+ Registrar ingreso".',
+      blocks: [
+        {
+          title: 'Cabecera del ingreso',
+          items: [
+            '"Cómo llegó" (obligatorio): COMPRA · DONACION · TRANSFERENCIA · DEVOLUCION.',
+            'Fecha (obligatoria) y Hora (opcional).',
+            '"Vincular a RIDA" (opcional): el evento al que pertenece este lote.',
+            '"Vincular a solicitud de ayuda" (opcional): deja trazado el expediente origen.'
+          ]
+        },
+        {
+          title: 'Donante / proveedor (todo opcional pero valioso)',
+          items: [
+            'Nombre (ej. "Cruz Roja Boliviana", "PDIS", "Gobernación").',
+            'Tipo de donante: ONG · GOBIERNO · EMPRESA · PERSONA · ORGANISMO INTERNACIONAL · OTRO.',
+            'NIT y Contacto (nombre y teléfono) para auditoría.'
+          ]
+        },
+        {
+          title: 'Artículos que entran (obligatorio ≥1)',
+          items: [
+            'Por línea: Artículo (del catálogo), Cantidad (>0), Unidad (se precarga con la del catálogo; verás "(ref.)").',
+            'Lote: N° de partida impreso en el empaque (ej. "PAN-2026-03"). Da trazabilidad y control de vencimiento.',
+            'Vence: fecha de vencimiento del lote. Valor unit. (Bs) y Vol. unit. (m³): el catálogo los precarga si los tiene.',
+            'Cada línea muestra su "Total línea: X m³"; abajo, el "Volumen total estimado" de todo el ingreso.',
+            '"Observaciones" por artículo + "Observaciones generales" del ingreso.'
+          ]
+        },
+        {
+          title: 'Ejemplo con números',
+          kind: 'example',
+          text: 'DONACION, 20/06/2026, donante "ACNUR" (ORGANISMO INTERNACIONAL). Artículo "Carpa familiar": cantidad 200, unidad "unidad", lote "CAR-2026-A", vence 20/06/2031, valor 120 Bs, vol. unit. 0,15 m³ → Total línea 30 m³. Guardar → +200 en inventario y una ENTRADA en el kardex.'
+        },
+        {
+          title: 'Validaciones',
+          kind: 'rule',
+          text: 'Faltan tipo o fecha → "Tipo y fecha son obligatorios". Ninguna línea con artículo y cantidad>0 → "Agrega al menos un artículo con cantidad". Un error del servidor se muestra en rojo dentro del modal.'
+        }
+      ],
+      hint: 'Registrar ingreso NO crea ayuda entregada: solo sube stock. La entrega se hace después con la orden de despacho.',
+      accent: '#0F766E'
+    },
+    {
+      kicker: 'Salidas',
+      title: 'Solicitudes, PECOSA y el "Despachar ahora"',
+      lead: 'Dos caminos para que salga mercadería. Ambos se convierten en una orden (PECOSA); la diferencia es si pasa o no por aprobación.',
+      blocks: [
+        {
+          title: 'Camino A · Solicitud de salida (con aprobación)',
+          items: [
+            'Creador pide artículos y cantidades con un Motivo (obligatorio).',
+            'Queda PENDIENTE en la cola "Pedidos"; otro usuario (o tú) la "Aprueba" o la "Rechaza" (con motivo).',
+            'Al aprobarse, se convierte en una orden lista para despachar.',
+            'Sirve para separar quien NECESITA de quien AUTORIZA (control interno).'
+          ]
+        },
+        {
+          title: 'Camino B · Orden de despacho directa (PECOSA)',
+          items: [
+            '"Nueva orden de despacho": Fecha*, Quién recibe/destino* (nombre, comunidad o referencia).',
+            'Opcional "Solicitud aprobada" para tomar una solicitud ya aprobada.',
+            'Casilla "Despachar ahora": si la marcas, el stock se descuenta al guardar (botón "Crear y despachar"); si no, queda "Por despachar".',
+            'Líneas con Artículo, Cantidad y (opcional) Lote: si despachas un lote concreto, anótalo para mantener FEFO.'
+          ]
+        },
+        {
+          title: 'Qué es FEFO',
+          kind: 'rule',
+          text: 'FEFO = "First Expired, First Out": lo que vence antes sale primero. Al crear una orden escribe en "Lote" el lote más próximo a vencer, así no se echa a perder stock.'
+        },
+        {
+          title: 'Ejemplo de salida',
+          kind: 'example',
+          text: 'Orden para la comunidad "Rio Grande": recibe "Junta vecinal Rio Grande", 30 kit de alimentos (lote KIT-ALIM-2026-B, vence 2026-11) y 50 bidones de agua. Marcas "Despachar ahora" → el stock baja de inmediato y la orden pasa a "En reparto".'
+        }
+      ],
+      accent: '#B45309'
+    },
+    {
+      kicker: 'Inventario',
+      title: 'Pestaña Inventario: el estado de cada lote',
+      lead: 'Es tu stock por artículo y lote. Se busca, se filtra y se ordena; y se exporta a Excel.',
+      blocks: [
+        {
+          title: 'Filtros y orden',
+          items: [
+            '"Buscar": artículo, código o lote.',
+            '"Estado": Todos · Con stock · Agotado / bajo · Vencidos / por vencer.',
+            '"Orden": Nombre · Cantidad · Vencimiento (para FEFO, ordena por vencimiento).',
+            '"Exportar Excel": baja un .xlsx con Artículo, Código, Lote, Vencimiento, Cantidad, Unidad y Estado.'
+          ]
+        },
+        {
+          title: 'Etiquetas de estado (cómo leer los colores)',
+          items: [
+            'Disponible (verde): hay stock y no vence pronto.',
+            'Vence en 30 días / Por vencer (ámbar/rojo): dentro de 30 o 90 días según la etiqueta.',
+            'Vencido (rojo): la fecha ya pasó; no debería despacharse.',
+            'Agotado (rojo): cantidad ≤ 0; hay que reabastecer (transferencia o ingreso).'
+          ]
+        },
+        {
+          title: 'Ejemplo',
+          kind: 'example',
+          text: 'Un municipio pide frazadas en pleno invierno. Buscas "frazada": ves 2 lotes, uno "Vence en 30 días". Ordenas por vencimiento y despachas primero ese lote (FEFO) antes de que quede "Vencido".'
+        },
+        {
+          title: 'Estados vacíos',
+          kind: 'rule',
+          text: '"Inventario vacío" + "Registra el primer ingreso" cuando no hay nada. "Sin resultados …" cuando el filtro no casa con nada (prueba otro texto o estado).'
+        }
+      ],
+      accent: '#0E7490'
+    },
+    {
+      kicker: 'Kardex',
+      title: 'Pestaña Movimientos: el kardex completo',
+      lead: 'Historial de ENTRADAS, SALIDAS y AJUSTES. Es la prueba auditable de por qué el stock vale lo que vale.',
+      blocks: [
+        {
+          title: 'Filtros',
+          items: [
+            '"Tipo": Todos · Entrada · Salida · Ajuste.',
+            '"Desde" y "Hasta": rango de fechas. "Aplicar" ejecuta el filtro.',
+            'Si el servidor no acepta el filtro, la web lo aplica localmente y te avisa con una nota suave ("Filtro aplicado localmente…"): los datos no se pierden.',
+            '"Exportar Excel": baja Fecha, Tipo, Artículo, Cantidad y Motivo.'
+          ]
+        },
+        {
+          title: 'Cómo se lee',
+          items: [
+            'Cada fila: fecha, etiqueta de tipo (verde ENTRADA, ámbar SALIDA), artículo, cantidad con signo (+ verde / − rojo) y motivo/referencia.',
+            'El signo viene del tipo: una salida resta, una entrada suma.'
+          ]
+        },
+        {
+          title: 'Ejemplo',
+          kind: 'example',
+          text: 'Filtrar Tipo=Salida, Desde=01/06/2026 → ves todas las entregas de junio con su motivo (SOL-/PECOSA-). Sumas las cantidades para justificar ante auditoría por qué bajó el stock.'
+        }
+      ],
+      hint: 'Un ajuste manual (AJUSTE) sirve para corregir diferencias de conteo físico: entra o sale sin ser pedido/aprobación.',
+      accent: '#0891B2'
+    },
+    {
+      kicker: 'Reportes',
+      title: 'Pestaña Reportes del almacén',
+      lead: 'Métricas de este almacén y enlace a la comparación global.',
+      blocks: [
+        {
+          title: 'Tarjetas de resumen',
+          items: [
+            'Unidades en stock · Artículos agotados (rojo si >0) · Lotes vencidos/por vencer (ámbar si >0).',
+            'Entradas registradas · Órdenes de despacho · Solicitudes pendientes (ámbar si >0).'
+          ]
+        },
+        {
+          title: 'Últimos movimientos',
+          items: [
+            'Mini-tabla con los 10 movimientos más recientes + botón "Exportar kardex".'
+          ]
+        },
+        {
+          title: 'Reportes globales',
+          kind: 'rule',
+          text: '"Abrir reportes globales" (o el botón Reportes de la cabecera) compara todos tus almacenes: cobertura de necesidades por archivo RIDA, con opción de incluir/excluir cerradas.'
+        }
+      ],
+      accent: '#7C3AED'
+    },
+    {
+      kicker: 'Reparto',
+      title: 'Gestionar reparto: familia por familia y actas',
+      lead: 'Desde un pedido (PECOSA) despachado se abre "Gestionar reparto". Aquí se registra la entrega real y se cierra el ciclo con evidencia.',
+      blocks: [
+        {
+          title: 'Qué verás',
+          items: [
+            'Estado: POR DESPACHAR · EN REPARTO · CERRADA. Si aún no se despachó, verás la advertencia de que no hay entregas ni descuento de stock.',
+            'Progreso de reparto: barra con cuántas familias entregadas y cuántas pendientes.',
+            'Artículos: columna "Solicitado" vs "Entregado" (con mini-barra de avance por artículo).',
+            'Entregas: tabla con Jefe de familia, CI, estado, fecha/hora y foto (📷 si hay evidencia).'
+          ]
+        },
+        {
+          title: 'Acciones (solo si gestionas)',
+          items: [
+            '"+ Registrar entrega a familia": abre el formulario de entregas y evidencias (foto, firma) por familia.',
+            '"Acta de descargo" y "Acta al municipio": generan/firman el documento de cierre (piden quién firma y su cargo).',
+            '"Cerrar orden": fija que no se registrarán más entregas. Después de cerrar, ya no se puede repartir en esa orden.'
+          ]
+        },
+        {
+          title: 'Ejemplo',
+          kind: 'example',
+          text: 'De 30 familias, llevas 12 entregadas (barra al 40%). Registras la 13ª con su foto y firma. Al terminar las 30, firmas el "Acta de descargo", luego el "Acta al municipio" y pulsas "Cerrar orden" → el expediente queda completo y auditable.'
+        }
+      ],
+      hint: 'Despachar (bajar stock) y repartir (entregar a familias) son momentos distintos: primero despachas, luego repartes y cierras.',
+      accent: '#C026D3'
+    },
+    {
+      kicker: 'Permisos',
+      title: 'Qué puedes hacer según tu rol',
+      lead: 'El módulo distingue dos niveles de acceso. La barra "Modo lectura (Superadministrador)" te avisa si solo puedes ver.',
+      blocks: [
+        {
+          title: 'Roles del módulo almacenes',
+          items: [
+            'UGR Municipio (rol 6): GESTIÓN COMPLETA — registra ingresos, solicitudes, órdenes, despachos, entregas y actas. Es quien opera.',
+            'Superadministrador (rol 1): VISUALIZAR todo (alcance nacional), pero MODO LECTURA: no crea ni mueve mercadería desde aquí.',
+            'Otros roles: en general no acceden a este módulo (o lo ven según su alcance geográfico).',
+            'Si intentas una acción sin permiso verás: "Tu rol tiene acceso de solo lectura a almacenes."'
+          ]
+        },
+        {
+          title: 'Alcance geográfico automático',
+          kind: 'rule',
+          text: 'La web filtra los almacenes por tu territorio: municipal (roles 6/7/8) → tu municipio; departamental (roles 5/9) → tu departamento; nacional (rol 1) → vista libre. Por eso algunos KPIs o almacenes no aparecen si no son de tu alcance.'
+        },
+        {
+          title: 'Ejemplo',
+          kind: 'example',
+          text: 'Como UGR de tu municipio solo ves tu almacén municipal y puedes operar al 100%. El Superadmin ve todos los almacenes del país pero no puede registrar un ingreso: para eso debe entrar el rol 6 del municipio correspondiente.'
+        }
+      ],
+      accent: '#DC2626'
+    },
+    {
+      kicker: 'Tu rol',
+      title: 'Qué te corresponde en ESTE almacén',
+      lead: `Personalizado según el nivel de ${nombreAlmacen.value} (${niv}) y tu perfil: ${manualPerfil.value}.`,
+      blocks: [{ title: 'Acciones y responsabilidades según tu nivel', items: almTuyoPorNivel[niv] }],
+      hint: 'Si tu nivel no aparece como responsable en un paso, tu labor es verificar el gate (aprobación o despacho) antes de seguir.',
+      accent: '#475569'
+    },
+    {
+      kicker: 'Potencia',
+      title: 'Buenas prácticas y casos límite',
+      lead: 'Trucos para sacarle partido al workspace y qué hacer cuando algo se complica.',
+      blocks: [
+        {
+          title: 'Trazabilidad que conviene siempre',
+          items: [
+            'Usa SIEMPRE el lote en artículos con vencimiento: es lo que permite FEFO y retiradas.',
+            'Vincula ingresos y órdenes al RIDA/solicitud: conecta almacén ↔ expediente sin pasos extra.',
+            'Registra donante y NIT: facilita el acta y la rendición ante el financiador.',
+            'Aprovecha "Volumen unit. (m³)" y el total estimado para planear transporte y bodega.'
+          ]
+        },
+        {
+          title: 'Errores frecuentes y cómo resolverlos',
+          kind: 'rule',
+          items: [
+            'Aprobaste pero falta stock → transfiere desde el nacional/departamental (ingreso tipo TRANSFERENCIA) y luego despacha.',
+            '"No se encontró el almacén" → no existe o no es de tu alcance geográfico (revisa rol/alcance).',
+            'El filtro del kardex no cambió nada → probablemente se aplicó localmente; revisa la nota o amplía el rango de fechas.',
+            'Despachaste sin marcar lote → corrige con un AJUSTE de salida del lote correcto y uno de entrada del que separaste por error.'
+          ]
+        },
+        {
+          title: 'Ejemplo extremo (devolución)',
+          kind: 'example',
+          text: 'Se entregaron 100 kit pero 3 familias no estaban. Cierras la orden con 97 entregadas y registras una DEVOLUCION de 3 kit (ingreso) con lote: el stock vuelve a subir y el kardex queda cuadrado (97 salidas netas).'
+        }
+      ],
+      hint: 'Antes de una auditoría: Exporta Excel el inventario y el kardex; cuadran casi automáticamente si usaste lote y vínculos RIDA.',
+      accent: '#15803D'
+    }
+  ]
+})
+
+/* ═══════════════════ /MANUAL DEL ALMACÉN ═══════════════════ */
+
 async function guardarPecosa() {
   if (!requiereGestion()) return
   const m = mPecosa.value
@@ -1113,6 +1559,9 @@ function exportarKardex() {
 .aw-sub-sep { margin: 0 0.35rem; color: var(--gray-300); }
 .aw-top-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; margin-left: auto; }
 .aw-top-actions { display: flex; gap: 0.5rem; align-items: center; }
+/* Botón Manual: mismo color de acento que el modal del manual del almacén (#4338CA) */
+.aw-btn-manual { background: #4338CA !important; color: #fff !important; border: 1px solid #4338CA !important; }
+.aw-btn-manual:hover:not(:disabled) { background: #3730A3 !important; border-color: #3730A3 !important; }
 .aw-readonly { margin: 0; font-size: 0.72rem; font-weight: 700; color: #92400E; background: #FEF3C7; border: 1px solid #FDE68A; padding: 0.3rem 0.65rem; border-radius: 999px; }
 .aw-updated { margin: 0; font-size: 0.72rem; color: var(--gray-400); }
 

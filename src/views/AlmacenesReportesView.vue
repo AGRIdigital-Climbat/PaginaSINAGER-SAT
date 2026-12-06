@@ -15,6 +15,7 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Exportar Excel
         </button>
+        <button type="button" class="btn btn-ghost arp-btn-manual" @click="mostrarManual = true" title="Ver manual de reportes de almacenes">Manual</button>
       </div>
     </div>
 
@@ -222,6 +223,21 @@
         </template>
       </section>
     </template>
+
+    <!-- Manual de reportes (modal libro estándar) -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPages"
+      sistema="Métricas logísticas consolidadas"
+      :perfil="manualPerfil"
+      badge="REPORTES"
+      portada-sub="Guía de KPIs, gráficos y cobertura RIDA"
+      accent="#4338CA"
+      anchor-id="arp-manual-libro"
+      titulo="Manual de reportes de almacenes"
+      titulo-line1="Manual de reportes"
+      titulo-line2="de almacenes"
+    />
   </div>
 </template>
 
@@ -233,6 +249,11 @@ import { ridaEventosService } from '../api/ridaEventos'
 import { f, detalleError, idAlm } from '../utils/almUtils'
 import { scopeAlmacenesParams } from '../utils/almacenesPermisos'
 import { scopeParamsPorRol } from '../utils/scope'
+import { useAuthStore } from '../stores/auth'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
+
+const auth = useAuthStore()
 
 type FilaAlmacen = {
   id: number
@@ -554,6 +575,222 @@ async function cargarCobertura() {
   }
 }
 
+/* ═══════════════ MANUAL DE REPORTES DE ALMACENES (modal libro) ═══════════════ */
+
+const mostrarManual = ref(false)
+
+const manualPerfil = computed(() => {
+  const from = String(auth.rol ?? '').trim()
+  if (from) return from
+  const map: Record<number, string> = { 1: 'Superadministrador', 2: 'Admin', 5: 'VIDECI Departamental', 6: 'UGR Municipio', 9: 'VIDECI Regional' }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+type PerfilReportes = 'admin' | 'ugr' | 'depart' | 'general'
+const perfilReportes = computed<PerfilReportes>(() => {
+  const id = Number(auth.idRol)
+  if (id === 1 || id === 2) return 'admin'
+  if (id === 6) return 'ugr'
+  if (id === 5 || id === 9) return 'depart'
+  return 'general'
+})
+
+const repTuyoPorPerfil: Record<PerfilReportes, string[]> = {
+  admin: [
+    'Ves todo el país en modo lectura: ideal para el informe nacional y para detectar rojos/ámbar lejanos.',
+    'No operas mercadería desde aquí: identifica el almacén problemático, pulsa "Abrir" y coordina la acción con su UGR.',
+    'Exporta el Excel comparativo como anexo mensual de gestión o para el informe a Videcid.'
+  ],
+  ugr: [
+    'Tu alcance te muestra el almacén de tu municipio: revisa tu semáforo antes de la operación diaria.',
+    'Si apareces rojo por vencimientos, arma la orden de despacho con FEFO desde el workspace (el lote que vence antes, sale antes).',
+    'Cierra repartos con acta de descargo y acta al municipio: así tu cobertura RIDA sube de % de forma real.'
+  ],
+  depart: [
+    'Usa la tabla comparativa para decidir re-asignaciones entre municipios: un municipio verde con cobertura baja puede necesitar apoyo del almacén departamental.',
+    'En "Cobertura de necesidades RIDA", compara los archivos de tu departamento y prioriza el de menor %.',
+    'Tus exportaciones Excel sirven de insumo para las reuniones departamentales.'
+  ],
+  general: [
+    'Tu acceso depende del alcance geográfico asignado: verás solo los almacenes de tu territorio.',
+    'La lectura sugerida es: semáforos → KPIs de alerta → cobertura del RIDA que te interesa.',
+    'Para operar stock (ingresos, despachos, entregas) se necesita el rol UGR Municipio (6).'
+  ]
+}
+
+const manualPages = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'Manual',
+    title: '¿Para qué sirve esta pantalla?',
+    lead: 'Es el tablero consolidado de los almacenes dentro de tu alcance: métricas de inventario, movimientos y órdenes de despacho, calculadas a partir del stock, el kardex y las salidas de cada almacén.',
+    blocks: [
+      {
+        title: 'Qué responde de un vistazo',
+        items: [
+          '¿Cuánta ayuda hay almacenada y en qué estado? (filas de KPIs grandes).',
+          '¿Cómo se movió la mercadería en los últimos 12 meses? (gráfico entradas vs salidas).',
+          '¿Cuántas órdenes están por despachar, en reparto o cerradas? (gráfico de dona).',
+          '¿Qué almacén necesita atención hoy? (tabla comparativa con semáforo).',
+          '¿Hasta dónde llegó la ayuda de cada evento? (cobertura de necesidades por RIDA).'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Semana post-inundación: abres Reportes y ves "lotes por vencer (90d) = 6" en rojo y el almacén de Santa Cruz con semáforo ámbar por 3 pedidos en espera. Pulsas "Abrir" en esa fila, vas al workspace, despachas con FEFO y el semáforo vuelve a verde.'
+      }
+    ],
+    hint: 'No es una pantalla de operación: aquí se detecta y prioriza; se actúa dentro de cada almacén.',
+    accent: '#4338CA'
+  },
+  {
+    kicker: 'KPIs',
+    title: 'Los 7 números grandes (y sus colores)',
+    lead: 'Cada tarjeta es un agregado de todos los almacenes visibles para ti:',
+    blocks: [
+      {
+        title: 'Qué mide cada una',
+        items: [
+          'ALMACENES: cuántos almacenes entran en tu alcance geográfico.',
+          'ARTÍCULOS DISTINTOS: ítems únicos con filas de stock en el conjunto.',
+          'UNIDADES EN STOCK: suma de cantidades (formato local: 12.500).',
+          'EN ESPERA DE ACCIÓN: solicitudes pendientes + órdenes por despachar (ámbar si >0).',
+          'LOTES POR VENCER (90D): vencidos o próximos a vencer en 90 días (rojo si >0).',
+          'ARTÍCULOS AGOTADOS: filas con cantidad ≤ 0 (rojo si >0).',
+          'REPARTOS EN CURSO: PECOSA despachadas que aún no se cierran (azul).'
+        ]
+      },
+      {
+        title: 'Ejemplo de lectura',
+        kind: 'example',
+        text: '"Artículos agotados = 4" en rojo significa que hay ítems sin stock: no podrán salir en próximos despachos hasta reabastecer o recibir una TRANSFERENCIA.'
+      }
+    ],
+    accent: '#3730A3'
+  },
+  {
+    kicker: 'Gráficos',
+    title: 'Entradas vs salidas y órdenes por estado',
+    blocks: [
+      {
+        title: 'Barras: últimos 12 meses',
+        items: [
+          'Verde = unidades que ENTRARON ese mes (NEA: compras, donaciones, transferencias, devoluciones).',
+          'Rojo = unidades que SALIERON (despachos y transferencias a otros almacenes).',
+          'Pasa el cursor sobre las barras para ver el valor exacto del mes.'
+        ]
+      },
+      {
+        title: 'Dona: estado de las órdenes',
+        items: [
+          'Por despachar (ámbar) · En reparto (azul) · Cerradas (verde). Solo dibuja los estados con valores >0.'
+        ]
+      },
+      {
+        title: 'Cómo interpretarlos',
+        kind: 'rule',
+        items: [
+          'Pico de salidas sin pico de entradas previo: el stock cae rápido, planifica reposición ya.',
+          'Muchas "por despachar" acumuladas: cuello de botella (aprobaste y no despachas).',
+          'Pocas "cerradas" frente a muchas "en reparto": repartos a medias, empuja entregas y actas.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Ene–Mar: entradas 12.000 (donaciones de verano) y salidas 3.000: el almacén queda cargado; es buen momento para despachar antes de que los lotes se acerquen al vencimiento.'
+      }
+    ],
+    accent: '#6D28D9'
+  },
+  {
+    kicker: 'Comparativa',
+    title: 'Tabla por almacén: el semáforo',
+    lead: 'Una fila por almacén con su carga operativa; el punto de color junto al nombre resume su urgencia:',
+    blocks: [
+      {
+        title: 'Colores del semáforo',
+        items: [
+          'ROJO: tiene lotes por vencer o vencidos (prioridad 1: es ayuda que se pierde).',
+          'ÁMBAR: tiene pedidos en espera u órdenes por despachar (atraso operativo).',
+          'VERDE: sin pendientes ni vencimientos cerca.'
+        ]
+      },
+      {
+        title: 'Columnas',
+        text: 'Artículos · Unidades · En espera · Por despachar · En reparto · Por vencer · Agotados (con resaltados en ámbar/rojo cuando >0). El pie "Total" suma todo tu alcance. "Abrir" navega al workspace de ese almacén.'
+      },
+      {
+        title: 'Ejemplo de uso diario',
+        kind: 'example',
+        text: 'Orden mental sugerido: atiende primero los rojos (vencimientos), luego los ámbar con muchos pendientes, y al final confirma que los verdes sigan verdes.'
+      }
+    ],
+    accent: '#B45309'
+  },
+  {
+    kicker: 'Cobertura',
+    title: 'Cobertura de necesidades por RIDA',
+    lead: 'Mide cuánta de la necesidad calculada (motor E1) ya fue cubierta con stock real (motor E2), agrupada por archivo RIDA.',
+    blocks: [
+      {
+        title: 'Cómo recorrerla',
+        items: [
+          'Pestañas por RIDA: código, municipio, N° de necesidades y estado; las cerradas se ocultan por defecto (casilla "Incluir RIDA cerradas").',
+          'KPIs del RIDA elegido: necesidades, con pendiente, unidades pendientes y % de cobertura (verde ≥100, ámbar ≥50, rojo <50).',
+          'Tabla por necesidad: Requerido · Cubierto · Pendiente y barra de avance con %.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'RIDA-015 (inundación): 300 kits requeridos, 180 cubiertos, 120 pendientes → 60% en ámbar. El plan: una PECOSA de 120 kits desde el almacén con ese stock y, al cerrar entregas, el % subirá a 100.'
+      },
+      {
+        title: 'Si sale una nota técnica',
+        kind: 'rule',
+        text: 'Mensajes como "El endpoint devuelve la cobertura mezclada…" o "el servidor devolvió exactamente lo mismo para todos…" indican que el backend aún no separa por archivo RIDA: lee la cifra como total y no por evento.'
+      }
+    ],
+    accent: '#0E7490'
+  },
+  {
+    kicker: 'Herramientas',
+    title: 'Actualizar y Exportar Excel',
+    blocks: [
+      {
+        title: 'Botones de la cabecera',
+        items: [
+          '"Actualizar": recalcula todo (recorre almacenes, kardex, órdenes y cobertura). Verás "Calculando métricas de los almacenes…" mientras trabaja.',
+          '"Exportar Excel": descarga la comparativa completa (Almacén, Estado, Artículos, Unidades, En espera, Por despachar, En reparto, Cerradas, Por vencer, Agotados) para actas e informes.',
+          '"Manual": este libro.'
+        ]
+      },
+      {
+        title: 'Estados que verás',
+        items: [
+          '"No hay almacenes municipales en tu alcance…": tu rol/territorio no tiene almacenes visibles.',
+          '"Sin movimientos registrados en el período": el gráfico de barras queda vacío (no es error).',
+          'Las métricas se calculan en el cliente consultando cada almacén: con muchos almacenes tarda unos segundos.'
+        ]
+      }
+    ],
+    hint: 'Exporta el Excel ANTES de resolver: documenta el estado del día para la auditoría.',
+    accent: '#15803D'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde',
+    lead: `Según tu perfil: ${manualPerfil.value}. El alcance geográfico ya filtra automáticamente qué almacenes y RIDA ves.`,
+    blocks: [{ title: 'Cómo sacarle partido según tu rol', items: repTuyoPorPerfil[perfilReportes.value] }],
+    hint: 'Regla de oro: un semáforo rojo hoy es ayuda que mañana se vence. Atiéndelo primero.',
+    accent: '#475569',
+    end: true
+  }
+])
+
+/* ═══════════════ /MANUAL ═══════════════ */
+
 function exportar() {
   const head = ['Almacén', 'Estado', 'Artículos', 'Unidades', 'En espera', 'Por despachar', 'En reparto', 'Cerradas', 'Por vencer (90d)', 'Agotados']
   const rows = filas.value.map((r) => [r.nombre, r.estado, r.items, r.unidades, r.pendientes, r.porDespachar, r.enReparto, r.cerradas, r.venc90, r.agotados])
@@ -583,6 +820,9 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Botón Manual: mismo color de acento que el modal del manual de reportes (#4338CA) */
+.arp-btn-manual { background:#4338CA; color:#fff; border:1px solid #4338CA; }
+.arp-btn-manual:hover { background:#3730A3; border-color:#3730A3; color:#fff; }
 .arp-page { width: 100%; padding: 1rem 1.25rem 1.5rem; box-sizing: border-box; color: var(--gray-800); }
 .arp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .arp-kicker { margin: 0 0 0.2rem; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray-500); }
