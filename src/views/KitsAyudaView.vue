@@ -9,6 +9,7 @@
       <div class="kits-top-actions">
         <button class="btn btn-secondary" @click="cargar" :disabled="cargando">{{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
         <button class="btn btn-primary" @click="abrirNuevo" :disabled="!puedeGestionar">+ Nuevo kit</button>
+        <button class="btn btn-secondary kits-btn-manual" @click="mostrarManual = true" title="Ver manual de kits de ayuda humanitaria">Manual</button>
       </div>
     </div>
 
@@ -251,6 +252,21 @@
         </div>
       </div>
     </div>
+
+    <!-- Manual de kits (modal libro estandar: mascota + doble logo) -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPages"
+      sistema="Motor de cálculo E1"
+      :perfil="manualPerfil"
+      badge="KITS"
+      portada-sub="Guía operativa de configuración BOM"
+      accent="#047857"
+      anchor-id="kits-manual-libro"
+      titulo="Manual de kits de ayuda humanitaria"
+      titulo-line1="Manual de kits"
+      titulo-line2="de ayuda humanitaria"
+    />
   </div>
 </template>
 
@@ -261,6 +277,8 @@ import { catalogosService } from '../api/catalogos'
 import { apiV2 } from '../api/config'
 import { useAuthStore } from '../stores/auth'
 import { toCamelCase } from '../utils/camelCase'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
 
 const auth = useAuthStore()
 const cargando = ref(false)
@@ -519,6 +537,260 @@ async function eliminar(k: any) {
     error.value = e?.response?.data?.detail || e?.message || 'No se pudo eliminar el kit.'
   }
 }
+
+/* ═══════ Manual de kits (modal libro estándar) ═══════ */
+
+const mostrarManual = ref(false)
+
+const manualPerfil = computed(() => {
+  const fromAuth = String(auth.rol ?? '').trim()
+  if (fromAuth) return fromAuth
+  const map: Record<number, string> = { 1: 'Superadmin', 2: 'Admin', 6: 'UGR Municipio' }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+type PerfilKits = 'admin' | 'ugr' | 'visor'
+const perfilKits = computed<PerfilKits>(() => {
+  const id = Number(auth.idRol)
+  if (id === 1 || id === 2) return 'admin'
+  if (id === 6) return 'ugr'
+  return 'visor'
+})
+
+const kitsTuyoPorPerfil: Record<PerfilKits, string[]> = {
+  admin: [
+    'Puedes crear, editar y eliminar kits de cualquier alcance (municipal, departamental, zona o nacional) y territorio.',
+    'Antes de crear un kit departamental/zona/nacional, revisa en la tabla si ya existe un kit ACTIVO que cubra ese territorio: evita dos kits ambiguos para el mismo alcance.',
+    'Verifica periódicamente que cada municipio con expedientes activos tenga su kit municipal vigente; si falta, créalo o desactiva el obsoleto.',
+    'Documenta en "Base normativa" la fuente de cada cantidad (resolución, ficha técnica VIDECI): facilita auditorías.'
+  ],
+  ugr: [
+    'Tu municipio queda FIJADO: el alcance se bloquea en "Municipal" y el municipio se precarga con el tuyo (el servidor solo te devuelve tus kits).',
+    'Te corresponde crear y mantener el kit de TU municipio: artículos, cantidades, unidad base y condiciones coherentes con la realidad local.',
+    'Mantén SIEMPRE un kit ACTIVO para tu municipio: si lo desactivas o eliminas, E1 no tendrá con qué calcular las necesidades de tus eventos.',
+    'Si la ayuda debe cubrir un alcance mayor (varios municipios), coordina el kit departamental/zona con VIDECI; no lo dupliques desde tu municipio.'
+  ],
+  visor: [
+    'Tu rol consulta los kits y su configuración (código, alcance, territorio, artículos, estado), pero no puede crear, editar ni eliminar.',
+    'Usa esta pantalla para verificar qué kit aplica a un evento ANTES de autorizar o visar una solicitud en el expediente.',
+    'Si detectas una cantidad o artículo incorrecto, repórtalo al Admin/Superadmin (roles 1-2) o a la UGR del municipio correspondiente.'
+  ]
+}
+
+const manualPages = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'Manual de kits',
+    title: '¿Qué es un kit de ayuda humanitaria?',
+    lead: 'Un kit es la "receta" oficial de ayuda: los artículos y cantidades que VIDECI entrega por persona o por familia tras un evento adverso. El motor E1 lo multiplica por el empadronamiento para calcular las necesidades de cada expediente.',
+    blocks: [
+      {
+        title: 'Ejemplo rápido',
+        kind: 'example',
+        text: 'Kit "agua segura": 4 litros de agua por persona. Si el empadronamiento del evento tiene 45 personas, E1 calcula 45 × 4 = 180 litros como necesidad.'
+      },
+      {
+        title: 'Clave',
+        kind: 'rule',
+        text: 'Un kit NO es una entrega ni un despacho: es la base de cálculo. Solo los kits ACTIVOS y del territorio correcto alimentan a E1; los inactivos quedan jubilados sin borrar el historial.'
+      }
+    ],
+    hint: 'Las cantidades que definas aquí impactan directamente en las necesidades, PECOSAs y entregas de los expedientes RIDA: registra solo lo respaldado por la normativa (Ley N° 602, DS 2342).',
+    accent: '#047857'
+  },
+  {
+    kicker: 'La pantalla',
+    title: 'Qué puedes hacer en esta ruta',
+    lead: 'Funcionalidades web de "Kits de ayuda humanitaria":',
+    blocks: [
+      {
+        title: 'Listado y filtros',
+        items: [
+          'Tabla de kits: código, nombre (con su base normativa como subtítulo), alcance, territorio, N° de artículos del BOM, estado Activo/Inactivo y acciones.',
+          '"Buscar": localiza por código o nombre (Enter o botón "Filtrar").',
+          '"Alcance": filtra por Municipal, Departamental, Zona o Nacional.',
+          '"Actualizar": recarga los kits y también los catálogos (departamentos, municipios, zonas y artículos).'
+        ]
+      },
+      {
+        title: 'Gestión',
+        items: [
+          '"+ Nuevo kit": abre el formulario de registro (habilitado solo para roles 1, 2 y 6).',
+          '"Editar" / "Eliminar" por fila: deshabilitados si el kit no es de tu municipio (rol 6) o si tu rol es solo consulta.',
+          'Eliminar pide confirmación; para "jubilar" un kit sin borrarlo es mejor desmarcarlo como inactivo.',
+          'Colores de estado: verde = Activo (participa del cálculo), rojo = Inactivo.'
+        ]
+      }
+    ],
+    hint: 'El contador bajo el título ("N kit(s)") avisa si estás viendo el listado filtrado o completo.',
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Formulario',
+    title: 'Datos del kit: qué llenar en "Nuevo kit"',
+    lead: 'Campos de la primera sección del modal, con ejemplos:',
+    blocks: [
+      {
+        title: 'Identificación',
+        items: [
+          'Código (obligatorio): identificador único y legible. Ej.: "KIT-SCZ-01", "KIT-SOR-HELADA-01".',
+          'Nombre (obligatorio): describir evento/uso. Ej.: "Kit inundación Santa Cruz".',
+          'Base normativa (opcional): Ej.: "Ley 602 art. 5; DS 2342 art. 61". Se muestra bajo el nombre en la tabla.'
+        ]
+      },
+      {
+        title: 'Alcance y territorio',
+        items: [
+          'Municipal → selecciona el municipio (obligatorio). Es el kit que usará E1 para los eventos de ese municipio.',
+          'Departamental → selecciona el departamento (obligatorio).',
+          'Zona → selecciona la zona geográfica (obligatorio).',
+          'Nacional → sin selector: aplica a todo el país (usa "Todo el país" en la tabla).'
+        ]
+      },
+      {
+        title: 'Objetivo y estado',
+        items: [
+          'Objetivo de referencia (opcional): "Por persona" o "Por familia" como orientación general del kit; cada artículo del BOM define su propia unidad.',
+          'Kit activo (casilla): marcado = participa del cálculo; desmarcado = queda fuera sin eliminarlo.'
+        ]
+      }
+    ],
+    hint: 'Convención recomendada: KIT-<Departamento>-[EVENTO]-<NN> — así el buscador y los reportes se ordenan solos.',
+    accent: '#0E7490'
+  },
+  {
+    kicker: 'Formulario',
+    title: 'Artículos del kit (BOM): cómo armarlo bien',
+    lead: 'Cada fila del BOM = un artículo con cantidad base, unidad base y condición. El motor E1 multiplica según la unidad y filtra según la condición.',
+    blocks: [
+      {
+        title: 'Unidad base (con cuentas de ejemplo)',
+        items: [
+          'Por persona: total = cantidad base × personas empadronadas. Ej.: 1 colchón × 45 personas = 45 colchones.',
+          'Por familia: total = cantidad base × familias. Ej.: 1 kit de cocina × 10 familias = 10 kits.',
+          'Admite decimales: 2.5 kg de arroz por familia es válido (útil para raciones).'
+        ]
+      },
+      {
+        title: 'Condición (a quién aplica el artículo)',
+        items: [
+          'Todos: aplica a todo el empadronamiento (agua, alimentos, refugio).',
+          'Gestante / Lactante / NNA 0-5 / NNA 6-12 / Adulto mayor / Discapacidad: suma solo las personas marcadas con esa condición (leche fortificada, pañales, ayudas de movilidad).',
+          'Sexo F / Sexo M: suma solo ese sexo. Ej.: kit de higiene femenina, 1 por persona Sexo F.'
+        ]
+      },
+      {
+        title: 'Ejemplo mezclado',
+        kind: 'example',
+        text: 'Kit con 3 filas: agua 4 L por persona (Todos), kit de higiene femenina 1 por persona (Sexo F), pañales 2 por persona (NNA 0-5). Con 45 personas empadronadas, 22 del sexo femenino y 6 menores de 5: E1 calcula 180 L, 22 kits de higiene y 12 pañales.'
+      }
+    ],
+    hint: 'Usa "+ Agregar artículo" por cada ítem y "Quitar" para borrar filas; "Selecciona el artículo en todas las filas" si alguna quedó vacía.',
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Ejemplos',
+    title: 'Ejemplos de armado por tipo de evento',
+    lead: 'Recetas típicas para inspirarte (ajusta cantidades a tu normativa y realidad territorial):',
+    blocks: [
+      {
+        title: 'Inundación — KIT-SCZ-01 (Municipal, por familia)',
+        kind: 'example',
+        items: [
+          'Carpas familiares 1 por familia (Todos) · Colchones 1 por persona (Todos)',
+          'Agua embotellada 4 L por persona (Todos) · Alimentos no perecederos 1 kit por familia (Todos)',
+          'Kit de higiene 1 por familia (Todos) + kit de higiene femenina 1 por persona (Sexo F)'
+        ]
+      },
+      {
+        title: 'Helada — KIT-SOR-HELADA-01 (Municipal, por familia)',
+        kind: 'example',
+        items: [
+          'Mantas 2 por familia (Todos) · Ropa de abrigo 1 por persona (NNA 0-5 y Adulto mayor: en dos filas)',
+          'Cocinilla a gas 1 por familia · Recarga de gas 1 por familia'
+        ]
+      },
+      {
+        title: 'Sequía — KIT-CHQ-SEQ-01 (Departamental, por persona)',
+        kind: 'example',
+        items: [
+          'Agua para consumo 8 L por persona (Todos): en sequía la necesidad de agua sube',
+          'Alimento para ganado 50 kg por familia (Todos) · Sales minerales 1 por familia'
+        ]
+      },
+      {
+        title: 'Sismo — KIT-CBA-SISMO-01 (Zona, por familia)',
+        kind: 'example',
+        items: [
+          'Botiquín de primeros auxilios 1 por familia · Faros/linternas 1 por familia',
+          'Alimentos listos para comer 3 raciones por persona (Todos) · Lonas 1 por familia'
+        ]
+      }
+    ],
+    hint: 'Cubre las necesidades básicas: refugio, descanso, agua, alimentos, higiene y abrigo. Usa artículos que existan en el catálogo con su unidad real.',
+    accent: '#B45309'
+  },
+  {
+    kicker: 'Integración',
+    title: 'Cómo usan los kits los expedientes del evento',
+    lead: 'En el detalle de un evento (Ayuda Humanitaria), el motor E1 calcula necesidades con kit × empadronamiento, y E2 asigna contra stock real de almacén.',
+    blocks: [
+      {
+        title: 'Dónde se ve',
+        items: [
+          'Panel "Kits y necesidades (E1/E2)": la caja "Kit usado para el cálculo (E1)" muestra las etiquetas código — nombre de los kits aplicados.',
+          'Si el reporte no devuelve el detalle, verás "Por territorio": el cálculo usó el kit configurado para el territorio del evento (municipal, departamental, zona o nacional).',
+          'En la tabla de artículos de E1, la columna "Kit" indica de qué kit salió cada necesidad.'
+        ]
+      },
+      {
+        title: 'Cómo llegar',
+        items: [
+          'Desde el expediente hay un botón "Configurar kits" que trae directo a esta pantalla.',
+          'El cálculo puede ejecutarse primero en simulación (dry run): revisa el resultado y luego aplica el cálculo operativo para que quede persistido en el expediente.'
+        ]
+      }
+    ],
+    hint: 'Si a un evento le faltan necesidades calculadas o salen en cero, la primera causa suele ser un kit inactivo o mal apuntado al municipio: verifica aquí.',
+    accent: '#1D4ED8'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde',
+    lead: `Personalizado según tu rol: ${manualPerfil.value}.`,
+    blocks: [{ title: 'Acciones según tu rol en la gestión de kits', items: kitsTuyoPorPerfil[perfilKits.value] }],
+    hint: 'Roles 1-2 gestionan todo el país; rol 6 solo su municipio; los demás consultan. Las reglas completas están en la pantalla y en el Manual del expediente del evento.',
+    accent: '#475569'
+  },
+  {
+    kicker: 'Cierre',
+    title: 'Validaciones y buenas prácticas',
+    lead: 'El modal bloquea el guardado hasta que el kit esté completo y coherente.',
+    blocks: [
+      {
+        title: 'Validaciones al guardar',
+        items: [
+          'Código, nombre y alcance obligatorios.',
+          'Territorio obligatorio según alcance: municipio, departamento o zona.',
+          'Al menos un artículo en el BOM; todos los artículos deben estar seleccionados.',
+          'Cantidad base mayor a 0 en todas las filas (sin filas en blanco).',
+          'Si el servidor rechaza algo, el error aparece en rojo dentro del modal: corrige y reintenta.'
+        ]
+      },
+      {
+        title: 'Buenas prácticas',
+        items: [
+          'Prefiere desactivar antes que eliminar: los cálculos históricos referencian el kit usado.',
+          'Un kit ACTIVO por municipio con expedientes; evita duplicados ambiguos en el mismo alcance y territorio.',
+          'Revisa los kits cada gestión o cuando cambien los artículos del catálogo (unidades y nombres).',
+          'Anota la base normativa: la UGR y las auditorías la piden al verificar el cálculo.'
+        ]
+      }
+    ],
+    hint: 'Para el flujo completo de aprobación de ayuda, usa el "Manual del expediente" dentro del evento (RIDA · Ayuda Humanitaria).',
+    accent: '#0F766E',
+    end: true
+  }
+])
 
 onMounted(async () => {
   await Promise.all([cargar(), cargarCatalogos()])
