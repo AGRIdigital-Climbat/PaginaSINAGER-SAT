@@ -472,8 +472,9 @@ function formatoFechaModificada(date: Date | null | undefined) {
 
 <style scoped>
 .firma-digital-page {
-  max-width: 1400px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 .page-header {

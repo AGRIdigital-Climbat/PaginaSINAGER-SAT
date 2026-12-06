@@ -1719,7 +1719,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.detail-page { max-width: 1400px; margin: 0 auto; }
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .edan-estado-badge {
   background: #fff;
   color: var(--gray-700);

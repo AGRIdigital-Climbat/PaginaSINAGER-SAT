@@ -205,6 +205,7 @@ import { useEdanStore } from '../../stores/edan'
 import { useCatalogosStore } from '../../stores/catalogos'
 import { useRidaStore } from '../../stores/rida'
 import { PREFIJO_BANDEJA, perfilBandeja, rutaBandeja } from '../../utils/bandejasRida'
+import { puedeAccederRida } from '../../utils/roles'
 import { useBandejaConteo } from '../../composables/useBandejaConteo'
 
 const auth = useAuthStore()
@@ -270,6 +271,11 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/censo',
   '/sinagersat/almacenes',
   '/sinagersat/ayuda-humanitaria',
+  '/sinagersat/ayuda-humanitaria/kits',
+  '/sinagersat/umee',
+  '/sinagersat/rehabilitacion',
+  '/sinagersat/reportes',
+  '/sinagersat/solicitudes',
   '/sinagersat/perfil'
 ])
 
@@ -306,6 +312,18 @@ const pageCrumbs = computed<Crumb[]>(() => {
   if (path.match(/\/sinagersat\/almacenes\/[^/]+$/)) {
     return [{ label: 'Almacenes', to: '/sinagersat/almacenes' }, { label: `Almacén #${route.params.idAlmacen}` }]
   }
+  if (route.name === 'umee-expediente' || path.match(/\/sinagersat\/umee\/expediente\//)) {
+    return [
+      { label: 'Respuesta inmediata', to: '/sinagersat/umee' },
+      { label: `Solicitud #${route.params.id}` }
+    ]
+  }
+  if (route.name === 'rehabilitacion-detalle' || path.match(/\/sinagersat\/rehabilitacion\/[^/]+$/)) {
+    return [
+      { label: 'Rehabilitaci\u00f3n e insumos', to: '/sinagersat/rehabilitacion' },
+      { label: `Solicitud #${route.params.id}` }
+    ]
+  }
   return []
 })
 
@@ -337,10 +355,14 @@ const pageTitle = computed(() => {
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
   if (path.match(/\/sinagersat\/rida\/formulario\//)) return ''
   if (path.match(/\/sinagersat\/rida\/evento\//)) return ''
+  if (path.match(/\/sinagersat\/umee\/expediente\//)) return ''
+  if (path.match(/\/sinagersat\/rehabilitacion\/[^/]+$/)) return ''
   if (path.endsWith('/sinagersat/almacenes/reportes')) return ''
   if (path.match(/\/sinagersat\/almacenes\/[^/]+$/)) return ''
   if (path === '/sinagersat/ayuda-humanitaria') return 'Ayuda humanitaria'
   if (path === '/sinagersat/ayuda-humanitaria/kits') return 'Kits de ayuda'
+  if (path === '/sinagersat/umee') return 'Respuesta inmediata'
+  if (path === '/sinagersat/rehabilitacion') return 'Rehabilitación e insumos'
   if (path === '/sinagersat/almacenes') return 'Almacenes municipales'
   if (path.endsWith('/rida/personas')) return 'Buscar Personas RIDA'
   if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA habilitados'
@@ -353,6 +375,16 @@ const pageTitle = computed(() => {
   if (path.endsWith('/ajustes/catalogos')) return 'Catálogos del sistema'
   if (path.endsWith('/censo')) return 'Datos Censo 2024'
   if (path.endsWith('/perfil')) return 'Mi Perfil'
+  if (path.endsWith('/reportes')) return 'Historial de reportes'
+  if (path.match(/\/sinagersat\/reporte\/nuevo/)) return 'Nuevo reporte'
+  if (path.match(/\/sinagersat\/reporte\/preview/)) return 'Vista previa reporte'
+  if (path.match(/\/sinagersat\/reporte\/[^/]+$/)) return 'Detalle reporte'
+  if (path.match(/\/sinagersat\/solicitudes\/consolidado/)) return 'Consolidado de solicitudes'
+  if (path.endsWith('/solicitudes')) return 'Solicitudes'
+  if (path.match(/\/sinagersat\/solicitud\//)) return 'Detalle de solicitud'
+  if (path.match(/\/sinagersat\/proceso\//)) return 'Detalle de proceso'
+  if (path.match(/\/sinagersat\/rida\/bandeja/)) return 'Mi bandeja'
+  if (path === '/sinagersat' || path === '/sinagersat/') return 'Inicio'
   return ''
 })
 
@@ -414,6 +446,8 @@ const menuSections = computed(() => {
   // Solicitudes de ayuda: el rol 2 entra como supervisor de solo lectura y el
   // 5 (DGR Gobernación) visará su nivel en la cadena de aprobación.
   const canSolicitudes = rol === 1 || rol === 2 || rol === 3 || rol === 5 || rol === 6 || rol === 8 || rol === 9 || rol === 18
+  // El bloque RIDA (eventos + modalidades + motores) es visible solo para roles participantes. Rol 7 queda fuera.
+  const canBloqueRida = puedeAccederRida(rol)
 
   const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
     {
@@ -481,7 +515,7 @@ const menuSections = computed(() => {
     },
     {
       title: 'RIDA',
-      visible: canRida || canSolicitudes || perfilBandeja(rol) != null,
+      visible: canBloqueRida,
       items: [
         {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */

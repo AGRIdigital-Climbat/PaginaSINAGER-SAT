@@ -434,111 +434,7 @@
             
       </div>
 
-      <div class="ahx-manual-full" id="ahx-manual">
-        <section class="ahx-manual-section">
-          <section class="ahx-card ahx-guide">
-            <div class="ahx-card-head">
-              <div>
-                <h2 class="ahx-card-title">Manual del expediente</h2>
-                <p class="ahx-card-sub">Guía paso a paso para gestionar la ayuda humanitaria. Personalizada según tu rol ({{ rolActualNombre }}).</p>
-              </div>
-            </div>
-
-            <div class="ahx-manual-wrap">
-              <div class="ahx-manual-toolbar">
-                <span class="ahx-manual-page">Página {{ manualPage }} / {{ manualTotal }}</span>
-                <div class="ahx-manual-nav">
-                  <button type="button" class="btn btn-ghost btn-sm" @click="speakManualPage(manualPage, $event)">{{ speakingPage === manualPage ? 'Pausar audio' : 'Escuchar' }}</button>
-                  <button type="button" class="btn btn-ghost btn-sm" @click="manualPrev" :disabled="!manualCanPrev">Anterior</button>
-                  <button type="button" class="btn btn-secondary btn-sm" @click="manualNext" :disabled="!manualCanNext">Siguiente</button>
-                </div>
-              </div>
-
-              <div class="ahx-manual-book-shell">
-                <button type="button" class="ahx-book-side-btn is-prev" @click="manualPrev" :disabled="!manualCanPrev" aria-label="Página anterior">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                </button>
-                <button type="button" class="ahx-book-side-btn is-next" @click="manualNext" :disabled="!manualCanNext" aria-label="Página siguiente">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
-                </button>
-                <div ref="manualBookEl" class="ahx-manual-book" :class="{ 'is-cover-open': manualPage <= 1 }" :style="{ height: manualHeight + 'px' }">
-                  <article v-for="(page, idx) in effectiveManualPages" :key="idx" class="ahx-book-page" :class="{ 'is-cover-page': idx === 0, 'is-step-start': !!page.isStepStart, 'is-step-page': !!page.stepKey }" :data-density="idx === 0 ? 'hard' : 'soft'" :style="page.accent ? { '--step-accent': page.accent } as any : undefined">
-                    <div class="ahx-book-page-inner" :class="{ 'is-cover-inner': idx === 0 }">
-                      <template v-if="idx === 0">
-                        <div class="ahx-cover">
-                          <p class="ahx-cover-kicker">SINAGER-SAT</p>
-                          <div class="ahx-cover-logo-wrap">
-                            <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
-                          </div>
-                          <div class="ahx-cover-badge">RIDA</div>
-                          <p class="ahx-cover-system">Ayuda Humanitaria</p>
-                          <h3 class="ahx-cover-title">Manual del<br>expediente</h3>
-                          <div class="ahx-cover-line"></div>
-                          <p class="ahx-cover-sub">Guía operativa del flujo de gestión</p>
-                          <div class="ahx-cover-meta">
-                            <p class="ahx-cover-meta-label">Perfil</p>
-                            <p class="ahx-cover-role">{{ rolActualNombre }}</p>
-                          </div>
-                          <p class="ahx-cover-hint">Abre la siguiente página para comenzar</p>
-                        </div>
-                      </template>
-                      <template v-else-if="page.blank">
-                        <div class="ahx-book-blank">
-                          <p class="ahx-book-blank-kicker">SINAGER-SAT</p>
-                          <p class="ahx-book-blank-title">Manual del expediente</p>
-                          <p class="ahx-book-blank-sub">Ayuda humanitaria · RIDA</p>
-                          <p class="ahx-book-blank-note">Este manual acompaña el expediente y explica el flujo paso a paso.</p>
-                        </div>
-                      </template>
-                      <template v-else>
-                        <div v-if="page.stepKey" class="ahx-book-stepbar" :style="{ background: page.accent || '#6B7280' }"></div>
-                        <div v-if="page.isStepStart" class="ahx-book-step-badge" :style="{ color: page.accent || '#374151', borderColor: page.accent || '#D1D5DB', background: '#fff' }">
-                          <span class="ahx-book-step-dot" :style="{ background: page.accent || '#6B7280' }"></span>
-                          Nuevo paso
-                        </div>
-                        <div v-else-if="page.stepKey" class="ahx-book-step-badge" :style="{ color: page.accent || '#374151', borderColor: page.accent || '#D1D5DB', background: '#fff' }">
-                          <span class="ahx-book-step-dot" :style="{ background: page.accent || '#6B7280' }"></span>
-                          Continuación
-                        </div>
-                        <p v-if="page.kicker" class="ahx-book-kicker">{{ page.kicker }}</p>
-                        <h3 v-if="page.title" class="ahx-book-title" :style="page.accent ? { color: page.accent } : undefined">{{ page.title }}</h3>
-                        <p v-if="page.lead" class="ahx-book-lead" :class="{ 'is-cont': !page.isStepStart && !!page.stepKey }">{{ page.lead }}</p>
-                        <p v-if="page.when" class="ahx-book-when"><strong>Cuándo inicia:</strong> {{ page.when.replace('Cuándo inicia: ', '') }}</p>
-
-                        <template v-for="(block, bIdx) in page.blocks" :key="bIdx">
-                          <div v-if="block.kind === 'rule'" class="ahx-book-rule">
-                            <p class="ahx-book-rule-title">{{ block.title }}</p>
-                            <p>{{ block.text }}</p>
-                          </div>
-                          <div v-else-if="block.kind === 'example'" class="ahx-book-block ahx-book-example">
-                            <p class="ahx-book-block-title">{{ block.title }}</p>
-                            <p>{{ block.text }}</p>
-                          </div>
-                          <div v-else-if="block.kind === 'role'" class="ahx-book-block ahx-book-role">
-                            <p class="ahx-book-block-title">{{ block.title }}</p>
-                            <p>{{ block.text }}</p>
-                          </div>
-                          <div v-else class="ahx-book-block">
-                            <p class="ahx-book-block-title">{{ block.title }}</p>
-                            <ul v-if="block.items && block.items.length">
-                              <li v-for="(it, i) in block.items" :key="i">{{ it }}</li>
-                            </ul>
-                            <p v-else>{{ block.text }}</p>
-                          </div>
-                        </template>
-
-                        <p v-if="page.hint" class="ahx-book-hint">{{ page.hint }}</p>
-                        <p v-if="page.end" class="ahx-book-end">Fin del manual</p>
-                      </template>
-                    </div>
-                    <span v-if="idx > 1 && !page.blank" class="ahx-book-num">{{ idx - 1 }}</span>
-                  </article>
-                </div>
-              </div>
-            </div>
-          </section>
-        </section>
-      </div>
+      <!-- Manual del expediente: se muestra en el modal libro (ManualModal) -->
 
       <div v-if="store.mensaje" class="rida-toast" :class="store.mensajeTipo">{{ store.mensaje }}</div>
       <div v-if="store.error" class="rida-alert">{{ store.error }}</div>
@@ -1105,12 +1001,24 @@
       @actualizado="cargarFaseEstados"
     />
 
+    <!-- Manual del expediente (modal libro reutilizable) -->
+    <ManualModal
+      v-model="mostrarManualRida"
+      :pages="manualPages"
+      sistema="Ayuda Humanitaria - RIDA"
+      :perfil="rolActualNombre"
+      badge="RIDA"
+      portada-sub="Guía operativa del flujo de gestión"
+      accent="#C81E45"
+      anchor-id="ahx-manual-libro"
+      :step-key="pasoManualRida"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { PageFlip } from 'page-flip'
+import ManualModal from '../components/rida/ManualModal.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
@@ -2732,7 +2640,7 @@ function cerrarPdfVer() {
 
 /* ═══════ Fotograma del evento (fotos del EDAN vinculado) ═══════
  * El RIDA no guarda fotos propias: se leen del EDAN del que nace usando la
- * API v2 uuid-first (`GET /edan/fotografias?id_edan_localidad=id|uuid`) y
+ * API v2 uuid-first (`GET /edan/fotografias?_edan_localidad=id|uuid`) y
  * los bytes se bajan con la cola/caché de api/fotosEdan. La sección y el
  * grupo de impacto se derivan del `tipo_entidad` de cada foto
  * (utils/fotoItems → referenciaFoto). Solo lectura.
@@ -2814,32 +2722,6 @@ watch(
   { immediate: true }
 )
 
-type ManualPage = {
-  kicker: string
-  title: string
-  lead?: string
-  when?: string
-  blocks: Array<{ title: string; items?: string[]; text?: string; kind?: 'rule' | 'example' | 'role' }>
-  hint?: string
-  end?: boolean
-  accent?: string
-  stepKey?: string
-  isStepStart?: boolean
-  blank?: boolean
-}
-
-const manualBookEl = ref<HTMLElement | null>(null)
-let pageFlip: any = null
-const manualPage = ref(1)
-const manualHeight = ref(700)
-
-function measureManualHeight(): number {
-  // Altura fija (cabe en pantalla) para forzar reparto del contenido en páginas.
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800
-  const h = Math.max(520, Math.min(760, Math.floor(vh * 0.74)))
-  manualHeight.value = h
-  return h
-}
 
 const rolActualId = computed(() => {
   const v = (auth as any).idRol ?? (auth as any).id_rol ?? (auth as any).user?.idRol ?? (auth as any).user?.id_rol ?? null
@@ -2895,48 +2777,11 @@ function uiKeyForManualStep(stepKey: string): string {
   return stepKey === 'despacho' ? 'almacen' : stepKey
 }
 
-function manualPageForStep(stepKey: string): number {
-  const manualKey = manualKeyForStep(stepKey)
-  const pages = effectiveManualPages.value
-  // Siempre la PRIMERA hoja del paso (isStepStart), nunca una continuación.
-  const firstStepPage = pages.findIndex(p => p.stepKey === manualKey && p.isStepStart)
-  return firstStepPage >= 0 ? (firstStepPage + 1) : 3
-}
-
-function stepForManualPage(pageNumber: number): string | null {
-  const p = effectiveManualPages.value[pageNumber - 1]
-  return p?.stepKey ? uiKeyForManualStep(p.stepKey) : null
-}
-
-/** Paso visible en la doble hoja: si la hoja derecha inicia un paso nuevo,
- *  ese es el paso que se muestra (aunque la izquierda sea una continuación). */
-function stepForSpread(leftPageNumber: number): string | null {
-  const pages = effectiveManualPages.value
-  const right = pages[leftPageNumber]
-  if (right?.isStepStart && right.stepKey) return uiKeyForManualStep(right.stepKey)
-  return stepForManualPage(leftPageNumber)
-}
-
-function irAManualPaso(stepKey: string) {
-  const page = manualPageForStep(stepKey)
-  try { pageFlip?.flip?.(page - 1) } catch { /* noop */ }
-}
-
-const manualPages = computed<ManualPage[]>(() => {
+const manualPages = computed<ManualPagina[]>(() => {
   const perfil = perfilManual.value
   const nombre = rolActualNombre.value
 
-  const portada: ManualPage = {
-    kicker: 'SINAGER-SAT · RIDA',
-    title: 'Manual del expediente',
-    lead: `Ayuda humanitaria — Guía para ${nombre}`,
-    blocks: [
-      { title: 'Tipo de documento', kind: 'rule', text: 'Manual operativo por rol. Explica el flujo del expediente y las acciones que corresponden a cada responsable.' },
-    ],
-    hint: 'Abre el manual para ver el resumen y los pasos.'
-  }
-
-  const resumen: ManualPage = {
+  const resumen: ManualPagina = {
     kicker: 'Manual del expediente',
     title: `Guía para ${nombre}`,
     lead: 'Este cuaderno explica el flujo real de ayuda humanitaria (motor BD) y marca qué te corresponde según tu rol.',
@@ -3047,9 +2892,9 @@ const manualPages = computed<ManualPage[]>(() => {
     },
   ]
 
-  const detalle: ManualPage[] = []
+  const detalle: ManualPagina[] = []
 
-  const _blockWeight = (b: ManualPage['blocks'][number]) => {
+  const _blockWeight = (b: ManualPagina['blocks'][number]) => {
     const itemsLen = (b.items || []).reduce((n, it) => n + Math.ceil(String(it).length / 42), 0)
     const textLen = Math.ceil(String(b.text || '').length / 46)
     const base = b.kind === 'rule' ? 2 : 2
@@ -3062,7 +2907,7 @@ const manualPages = computed<ManualPage[]>(() => {
     const responsable = rolApruebaPaso(p.key)
     const accent = colorPasoAyuda(p.key)
 
-    const blocks: ManualPage['blocks'] = [
+    const blocks: ManualPagina['blocks'] = [
       { title: 'Rol que aprueba este paso', kind: 'role', text: responsable + (mio ? ' (te corresponde).' : ' (no te corresponde).') },
     ]
     if (p.prereq) blocks.push({ title: 'Prerrequisito', kind: 'rule', text: p.prereq })
@@ -3090,354 +2935,39 @@ const manualPages = computed<ManualPage[]>(() => {
     })
   }
 
-  const vacia: ManualPage = {
-    kicker: '',
-    title: '',
-    lead: '',
-    blocks: [],
-    hint: '',
-    end: false,
-    blank: true,
-  }
-
-  // portada + hoja vacía detrás de tapa + contenido (resumen inicia como página 1)
-  const pages = [portada, { ...vacia }, resumen, ...detalle]
-  // Hoja vacía al final para cerrar el libro en dos lados (número par de páginas)
-  if (pages.length % 2 !== 0) pages.push({ ...vacia })
-  return pages
+  // Solo contenido: ManualExpediente agrega tapa frontal, contraportada y tapa trasera.
+  return [resumen, ...detalle]
 })
 
-const manualRenderPages = ref<ManualPage[]>([])
-const effectiveManualPages = computed(() => manualRenderPages.value.length ? manualRenderPages.value : manualPages.value)
-const manualTotal = computed(() => effectiveManualPages.value.length)
-const _manualContentTotal = computed(() => effectiveManualPages.value.filter((p, i) => i > 1 && !p.blank).length)
-const _manualContentPage = computed(() => {
-  const n = effectiveManualPages.value.slice(0, manualPage.value).filter((p, i) => i > 1 && !p.blank).length
-  return Math.max(1, n)
-})
-const manualCanPrev = computed(() => manualPage.value > 1)
-const manualCanNext = computed(() => manualPage.value < manualTotal.value)
 
-let manualResizeObserver: ResizeObserver | null = null
-let manualResizeTimer: any = null
-let lastManualW = 0
-let _lastManualH = 0
-void [_ctaAyuda, _ayudaContextoAbierto, _abrirMotorCalculo, _generarPdfEstimado, _manualContentTotal, _manualContentPage, _lastManualH]
-let manualResizing = false
-/** Último paso del motor al que se llevó el manual automáticamente. */
-let manualAutoStep = ''
-
-/** Lleva el libro a la primera hoja del paso activo del motor de aprobaciones. */
-function irAInicioPasoMotor() {
-  if (!pageFlip) return
-  const activeStep = pasosAyuda[pasoAyudaIndex.value]?.key
-  if (!activeStep) return
-  if (activeStep === manualAutoStep) return
-  manualAutoStep = activeStep
-  pasoAyudaAbierto.value = activeStep
-  const target = manualPageForStep(activeStep)
-  if (target > 1) {
-    try { pageFlip?.flip?.(target - 1) } catch { /* noop */ }
-  }
-}
-
-function destroyManualBook() {
-  stopManualSpeech()
-  try { pageFlip?.destroy?.() } catch { /* noop */ }
-  pageFlip = null
-}
-
-function setupManualResizeObserver() {
-  if (manualResizeObserver) return
-  if (typeof ResizeObserver === 'undefined') return
-  manualResizeObserver = new ResizeObserver(() => {
-    if (!modoAyuda.value || manualResizing) return
-    const container = manualBookEl.value?.parentElement as HTMLElement | null
-    if (!container) return
-    const w = Math.round(container.getBoundingClientRect().width)
-    if (Math.abs(w - lastManualW) < 10) return
-    clearTimeout(manualResizeTimer)
-    manualResizeTimer = setTimeout(() => {
-      void initManualBook()
-    }, 200)
-  })
-  const target = manualBookEl.value?.parentElement || manualBookEl.value
-  if (target) manualResizeObserver.observe(target)
-}
-
-/** Margen seguro inferior para que el contenido nunca quede pegado al borde. */
-const MANUAL_PAGE_SAFE = 20
-
-function bookArticles(el: HTMLElement): HTMLElement[] {
-  return Array.from(el.querySelectorAll<HTMLElement>('.ahx-book-page'))
-}
-
-function applyMeasureBoxes(pages: HTMLElement[], pageW: number, pageH: number) {
-  for (const p of pages) {
-    p.style.width = `${pageW}px`
-    p.style.height = `${pageH}px`
-  }
-}
-
-function clearMeasureBoxes(pages: HTMLElement[]) {
-  for (const p of pages) {
-    p.style.width = ''
-    p.style.height = ''
-  }
-}
-
-/** Índice del bloque que ya no cabe en la hoja, o -1 si todo entra. */
-function overflowBlockIndex(pageEl: HTMLElement): number {
-  const inner = pageEl.querySelector<HTMLElement>('.ahx-book-page-inner')
-  if (!inner) return -1
-  const padB = parseFloat(getComputedStyle(inner).paddingBottom) || 0
-  const limit = inner.getBoundingClientRect().bottom - padB - MANUAL_PAGE_SAFE
-  const blocks = Array.from(inner.querySelectorAll<HTMLElement>(':scope > .ahx-book-rule, :scope > .ahx-book-block'))
-  for (let i = 0; i < blocks.length; i++) {
-    if (blocks[i].getBoundingClientRect().bottom > limit) return i
-  }
-  // Pistas/cierre que empujan el contenido fuera de la hoja
-  const children = Array.from(inner.children).filter(el => !el.classList.contains('ahx-book-stepbar'))
-  let lastBottom = 0
-  for (const child of children) lastBottom = Math.max(lastBottom, child.getBoundingClientRect().bottom)
-  if (blocks.length && lastBottom > limit) return blocks.length - 1
-  return -1
-}
-
-function continuationTitle(title: string): string {
-  const base = String(title || '').replace(/\s*\(continuación\)\s*$/i, '')
-  return base ? `${base} (continuación)` : 'Continuación'
-}
-
-function continuationPage(page: ManualPage, blocks: ManualPage['blocks']): ManualPage {
-  return {
-    kicker: page.kicker,
-    title: continuationTitle(page.title),
-    lead: page.lead ? `${String(page.lead).replace(/\s*·?\s*continuación\s*$/i, '')} · continuación` : 'Continuación',
-    blocks,
-    accent: page.accent,
-    stepKey: page.stepKey,
-    isStepStart: false,
-    hint: page.hint,
-    end: page.end,
-  }
-}
-
-/** Parte una hoja por bloques completos (nunca corta un bloque a mitad). */
-function splitManualPage(page: ManualPage, blockIndex: number): [ManualPage, ManualPage] {
-  const first: ManualPage = { ...page, blocks: page.blocks.slice(0, blockIndex), hint: undefined, end: false }
-  const cont = continuationPage(page, page.blocks.slice(blockIndex))
-  return [first, cont]
-}
-
-/** Caso extremo: una lista completa no cabe. Reparte sus ítems sin perder texto. */
-function splitLongItemBlock(page: ManualPage, pageEl: HTMLElement): [ManualPage, ManualPage] | null {
-  const firstBlock = page.blocks[0]
-  if (!firstBlock?.items || firstBlock.items.length < 2) return null
-  const inner = pageEl.querySelector<HTMLElement>('.ahx-book-page-inner')
-  const blockEl = inner?.querySelector<HTMLElement>(':scope > .ahx-book-block, :scope > .ahx-book-rule')
-  const lis = blockEl ? Array.from(blockEl.querySelectorAll<HTMLElement>('li')) : []
-  if (!inner || !lis.length) return null
-  const padB = parseFloat(getComputedStyle(inner).paddingBottom) || 0
-  const limit = inner.getBoundingClientRect().bottom - padB - MANUAL_PAGE_SAFE
-  let take = 0
-  for (const li of lis) {
-    if (take < firstBlock.items.length && li.getBoundingClientRect().bottom <= limit) take++
-    else break
-  }
-  if (take <= 0 || take >= firstBlock.items.length) return null
-  const first: ManualPage = {
-    ...page,
-    blocks: [{ ...firstBlock, items: firstBlock.items.slice(0, take) }, ...page.blocks.slice(1)],
-    hint: undefined,
-    end: false,
-  }
-  const restBlock = { ...firstBlock, title: `${firstBlock.title} (continuación)`, items: firstBlock.items.slice(take) }
-  const cont = continuationPage(page, [restBlock, ...page.blocks.slice(1)])
-  return [first, cont]
-}
-
-/**
- * Paginación inteligente: mide el alto real de cada hoja y crea continuaciones
- * automáticas solo cuando el contenido excede la hoja. Cada paso nuevo inicia
- * siempre en una hoja limpia; los bloques nunca se cortan a mitad.
- */
-async function paginateManualPages(pageW: number, pageH: number): Promise<HTMLElement[]> {
-  const el = manualBookEl.value
-  if (!el) return []
-  manualRenderPages.value = []
-  await nextTick()
-
-  let pages = manualPages.value
-  for (let pass = 0; pass < 10; pass++) {
-    manualRenderPages.value = pages
-    await nextTick()
-    const nodes = bookArticles(el)
-    applyMeasureBoxes(nodes, pageW, pageH)
-    const updates: Array<{ index: number; pair: [ManualPage, ManualPage] | null }> = []
-    nodes.forEach((node, i) => {
-      const data = pages[i]
-      if (!data || data.blank) return
-      const blockIndex = overflowBlockIndex(node)
-      if (blockIndex < 0) return
-      if (blockIndex === 0 && !data.isStepStart) {
-        updates.push({ index: i, pair: splitLongItemBlock(data, node) })
-        return
-      }
-      updates.push({ index: i, pair: splitManualPage(data, blockIndex) })
-    })
-    if (!updates.length || updates.every(u => !u.pair)) break
-    for (const u of updates.sort((a, b) => b.index - a.index)) {
-      if (!u.pair) continue
-      pages = [...pages.slice(0, u.index), u.pair[0], u.pair[1], ...pages.slice(u.index + 1)]
-    }
-  }
-
-  manualRenderPages.value = pages
-  await nextTick()
-  const finalNodes = bookArticles(el)
-  clearMeasureBoxes(finalNodes)
-  return finalNodes
-}
-
-async function initManualBook() {
-  await nextTick()
-  if (manualResizing) return
-  manualResizing = true
-  try {
-    destroyManualBook()
-    const el = manualBookEl.value
-    if (!el || !modoAyuda.value) return
-    const container = el.parentElement as HTMLElement | null
-    const containerW = Math.round((container?.getBoundingClientRect().width || el.getBoundingClientRect().width || 800))
-    const h = measureManualHeight()
-    lastManualW = containerW
-    _lastManualH = h
-    await nextTick()
-    const shell2 = manualBookEl.value?.parentElement as HTMLElement | null
-    const st2 = shell2 ? getComputedStyle(shell2) : null
-    const padX2 = st2 ? (parseFloat(st2.paddingLeft) || 0) + (parseFloat(st2.paddingRight) || 0) : 16
-    const pageW = Math.max(220, Math.min(520, Math.floor((containerW - padX2 - 16) / 2)))
-    const pages = await paginateManualPages(pageW, h)
-    if (!pages.length) return
-    pageFlip = new (PageFlip as any)(el, {
-      width: pageW,
-      height: h,
-      size: 'fixed',
-      minWidth: 280,
-      maxWidth: 520,
-      minHeight: 400,
-      maxHeight: 1400,
-      maxShadowOpacity: 0.15,
-      showCover: true,
-      usePortrait: false,
-      mobileScrollSupport: true,
-      useMouseEvents: false,
-      swipeDistance: 30,
-      clickEventForward: true,
-      flippingTime: 700,
-      startPage: 0,
-      drawShadow: true,
-    })
-    pageFlip.loadFromHTML(pages)
-    manualPage.value = 1
-    pageFlip.on('flip', (e: any) => {
-      manualPage.value = Number(e?.data ?? 0) + 1
-      stopManualSpeech()
-      const step = stepForSpread(manualPage.value)
-      if (step) pasoAyudaAbierto.value = step
-    })
-    // abrir SIEMPRE en la primera hoja del paso activo del motor
-    manualAutoStep = ''
-    irAInicioPasoMotor()
-    setupManualResizeObserver()
-  } finally {
-    manualResizing = false
-  }
-}
-
-function manualPrev() { pageFlip?.flipPrev?.() }
-function manualNext() { pageFlip?.flipNext?.() }
+/* Manual del expediente: libro en modal (ManualModal/ManualExpediente). */
+const mostrarManualRida = ref(false)
+const pasoManualRida = ref<string | null>(null)
 
 function irAlManual() {
-  const el = document.getElementById('ahx-manual')
-  if (!el) return
-  // buscar contenedor scrollable real (el layout usa main.content con overflow)
-  let scroller: HTMLElement | null = el.parentElement as HTMLElement | null
-  while (scroller) {
-    const st = getComputedStyle(scroller)
-    if ((st.overflowY === 'auto' || st.overflowY === 'scroll' || st.overflowY === 'overlay') && scroller.scrollHeight > scroller.clientHeight + 10) break
-    scroller = scroller.parentElement as HTMLElement | null
-  }
-  if (scroller) {
-    const top = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 16
-    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
-  } else {
-    const top = el.getBoundingClientRect().top + window.scrollY - 90
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
-  }
+  mostrarManualRida.value = true
 }
 
-const speakingPage = ref<number | null>(null)
-
-function stopManualSpeech() {
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-  speakingPage.value = null
+/** Lleva el libro (si ? abierto) a la primera hoja del paso indicado. */
+function irAManualPaso(stepKey: string) {
+  pasoManualRida.value = manualKeyForStep(stepKey)
 }
 
-function speakManualPage(pageNumber: number, evt?: Event) {
-  evt?.stopPropagation()
-  if (!('speechSynthesis' in window)) return
-  if (speakingPage.value === pageNumber) {
-    stopManualSpeech()
-    return
-  }
-  const page = manualBookEl.value?.querySelectorAll<HTMLElement>('.ahx-book-page')[pageNumber - 1]
-  if (!page) return
-  const text = Array.from(page.querySelectorAll('h3,p,li'))
-    .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('. ')
-  stopManualSpeech()
-  const utter = new SpeechSynthesisUtterance(text)
-  utter.lang = 'es-BO'
-  const voices = window.speechSynthesis.getVoices()
-  const esVoice = voices.find(v => v.lang?.toLowerCase().startsWith('es-bo'))
-    || voices.find(v => v.lang?.toLowerCase().startsWith('es'))
-  if (esVoice) utter.voice = esVoice
-  utter.rate = 1
-  utter.onend = () => { if (speakingPage.value === pageNumber) speakingPage.value = null }
-  utter.onerror = () => { if (speakingPage.value === pageNumber) speakingPage.value = null }
-  speakingPage.value = pageNumber
-  window.speechSynthesis.speak(utter)
-}
+/** El motor avanz? de nivel: marca el paso activo en el manual (hoja inicial
+ *  del paso, nunca continuación) sin forzar la apertura del modal. */
+let manualAutoStep = ''
 
-watch(perfilManual, async () => {
-  if (modoAyuda.value) await initManualBook()
-})
-
-/** El motor avanzó de nivel (aprobación automática/recalculada): abrir la
- *  primera hoja del nuevo paso activo, nunca una hoja de continuación. */
-watch(pasoAyudaActual, async () => {
+/** El motor avanz? de nivel: sincroniza el paso del manual del modal. */
+watch(pasoAyudaActual, () => {
   if (!modoAyuda.value) return
-  if (!pageFlip) return
-  await nextTick()
-  irAInicioPasoMotor()
+  const activeStep = pasosAyuda[pasoAyudaIndex.value]?.key
+  if (!activeStep || activeStep === manualAutoStep) return
+  manualAutoStep = activeStep
+  pasoAyudaAbierto.value = activeStep
+  pasoManualRida.value = manualKeyForStep(activeStep)
 })
-
-function onWindowResizeManual() {
-  if (!modoAyuda.value) return
-  clearTimeout(manualResizeTimer)
-  manualResizeTimer = setTimeout(() => { void initManualBook() }, 220)
-}
-window.addEventListener('resize', onWindowResizeManual)
 
 onUnmounted(() => {
-  destroyManualBook()
-  try { manualResizeObserver?.disconnect() } catch {}
-  manualResizeObserver = null
-  clearTimeout(manualResizeTimer)
-  window.removeEventListener('resize', onWindowResizeManual)
   limpiarFotoCache()
 })
 
@@ -3447,7 +2977,6 @@ onMounted(async () => {
     await resolverSolicitudAyuda()
     await cargarDocumentos()
     void cargarFaseEstados()
-    if (modoAyuda.value) void initManualBook()
     const pendienteRaw = sessionStorage.getItem(PENDIENTE_RIDA_KEY)
     if (pendienteRaw && evento.value) {
       sessionStorage.removeItem(PENDIENTE_RIDA_KEY)
@@ -3465,6 +2994,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  width: 100%;
 }
 
 /* ═══════ Cabecera ═══════ */

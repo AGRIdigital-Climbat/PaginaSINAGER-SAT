@@ -681,7 +681,11 @@ function onPorPaginaChange(e: Event) {
 </script>
 
 <style scoped>
-.historial-page { max-width: 1400px; margin: 0 auto; }
+.historial-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .page-head {
   display: flex;

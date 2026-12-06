@@ -142,7 +142,11 @@ async function excelCompleto() {
 </template>
 
 <style scoped>
-.ond-dash { max-width: 1400px; margin: 0 auto; }
+.ond-dash {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .dash-head h1 { margin: 0; font-size: 23px; font-weight: 800; color: var(--gray-900, #0f172a); letter-spacing: -0.02em; }
 .dash-head p { margin: 3px 0 0; font-size: 12.5px; color: var(--gray-500, #64748b); }

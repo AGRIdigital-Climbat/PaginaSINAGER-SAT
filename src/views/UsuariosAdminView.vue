@@ -959,7 +959,11 @@ function getRolBadgeClass(id?: number) {
 </script>
 
 <style scoped>
-.usuarios-page { max-width: 1400px; margin: 0 auto; }
+.usuarios-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 /* ═══════ FILTROS CARD (GEOGRAFIA) ═══════ */
 .filtros-card {

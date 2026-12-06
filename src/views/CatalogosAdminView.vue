@@ -748,7 +748,11 @@ function extraerError(e: any): string {
 </script>
 
 <style scoped>
-.catalogos-page { max-width: 1400px; margin: 0 auto; }
+.catalogos-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 /* ═══════ MENU HORIZONTAL ═══════ */
 .catalog-menu {

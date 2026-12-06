@@ -400,7 +400,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.ah-page { min-height: 100%; }
+.ah-page {
+  display: flex;
+  flex-direction: column; min-height: 100%;
+  width: 100%;
+}
 .ah-top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
 .ah-kicker { margin:0 0 4px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#2563eb; }
 .ah-title { margin:0; font-size:24px; font-weight:800; color:#0f172a; letter-spacing:-.02em; }

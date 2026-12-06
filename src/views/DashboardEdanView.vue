@@ -134,7 +134,11 @@ async function exportarExcelGlobal() {
 </script>
 
 <style scoped>
-.dashboard { max-width: 1400px; margin: 0 auto; }
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .welcome-section {
   display: flex; align-items: center; justify-content: space-between;

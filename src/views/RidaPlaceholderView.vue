@@ -23,6 +23,8 @@
   align-items: center;
   justify-content: center;
   min-height: 60vh;
+  width: 100%;
+  flex-direction: column;
 }
 .placeholder-card {
   text-align: center;

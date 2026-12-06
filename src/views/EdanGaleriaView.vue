@@ -729,8 +729,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .galeria {
-  max-width: 1400px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 .galeria-header { margin-bottom: 20px; }
 .galeria-header h1 {

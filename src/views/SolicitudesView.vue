@@ -463,7 +463,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.sol-page { display: flex; flex-direction: column; }
+.sol-page { display: flex; flex-direction: column;
+  width: 100%;
+}
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .page-head-actions { display: flex; gap: 8px; align-items: center; }
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }

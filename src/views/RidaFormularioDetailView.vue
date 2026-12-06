@@ -331,6 +331,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  width: 100%;
 }
 
 /* ═══════ Cabecera ═══════ */

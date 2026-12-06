@@ -398,7 +398,9 @@ onMounted(async () => {
 </script>
 
 ﻿<style scoped>
-.ah-page { width: 100%; padding: 1rem 1.25rem 1.5rem; box-sizing: border-box; color: var(--gray-800); }
+.ah-page { width: 100%;
+  display: flex;
+  flex-direction: column; padding: 1rem 1.25rem 1.5rem; box-sizing: border-box; color: var(--gray-800); }
 .ah-top { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1rem; }
 .ah-kicker { margin: 0 0 0.2rem; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray-500); }
 .ah-title { margin: 0; font-size: 1.45rem; color: var(--gray-900); }

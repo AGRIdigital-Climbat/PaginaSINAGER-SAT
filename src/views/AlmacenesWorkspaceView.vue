@@ -355,7 +355,7 @@
     <div v-else class="aw-empty">
       <p class="aw-empty-title">No se encontró el almacén</p>
       <p class="aw-empty-sub">{{ error || 'El almacén no existe o no tienes acceso.' }}</p>
-      <router-link class="btn btn-ghost btn-sm" to="/sinagersat/almacenes">Volver a la lista</router-link>
+
     </div>
 
     <!-- MODAL: INGRESO (NEA) -->

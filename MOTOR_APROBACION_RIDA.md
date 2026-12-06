@@ -515,7 +515,7 @@ stateDiagram-v2
 
 | Paso | Roles |
 |---|---:|
-| Iniciar motor | 1, 2, 6, 7, 9 |
+| Iniciar motor | 1, 2, 6, 9 |
 | Evaluación / determinación | 3, 9 |
 | Autorizar | 3, 9 |
 | Orden / almacén | 14, 3, 9 |

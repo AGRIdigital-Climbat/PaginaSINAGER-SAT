@@ -66,9 +66,9 @@ const currentTab = computed(() => {
 
 <style scoped>
 .mi-pane {
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
   padding-bottom: 40px;
 }
 </style>

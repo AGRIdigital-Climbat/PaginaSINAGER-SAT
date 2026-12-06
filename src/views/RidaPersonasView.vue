@@ -209,7 +209,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.rida-page { display: flex; flex-direction: column; gap: 20px; }
+.rida-page { display: flex; flex-direction: column; gap: 20px;
+  width: 100%;
+}
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .page-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: var(--rida-dark); }
 .page-subtitle { font-size: 13px; color: var(--gray-500); margin-top: 4px; max-width: 78ch; }

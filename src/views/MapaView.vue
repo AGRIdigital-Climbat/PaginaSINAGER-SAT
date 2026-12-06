@@ -1313,6 +1313,7 @@ function poligonosFitBounds() {
   min-height: 100%;
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 
 /* ═══════ FILTROS CARD (GEOGRAFÍA / TIPO / FECHAS) ═══════ */

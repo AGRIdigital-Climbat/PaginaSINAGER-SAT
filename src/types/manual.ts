@@ -19,4 +19,6 @@ export interface ManualPagina {
   stepKey?: string
   isStepStart?: boolean
   blank?: boolean
+  /** Tapa trasera del libro (última página). Nunca lleva contenido. */
+  backCover?: boolean
 }

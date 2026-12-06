@@ -629,7 +629,9 @@ onMounted(cargar)
 </script>
 
 <style scoped>
-.sol-page { display: flex; flex-direction: column; }
+.sol-page { display: flex; flex-direction: column;
+  width: 100%;
+}
 
 /* Cabecera */
 .sol-hero {

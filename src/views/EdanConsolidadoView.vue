@@ -737,7 +737,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.consolidado-page { max-width: 1400px; margin: 0 auto; }
+.consolidado-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .consolidado-aviso {
   display: flex;

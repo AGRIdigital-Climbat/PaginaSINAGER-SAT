@@ -77,7 +77,9 @@ onMounted(cargar)
 </script>
 
 <style scoped>
-.ond-view { display: flex; flex-direction: column; gap: 1rem; }
+.ond-view { display: flex; flex-direction: column; gap: 1rem;
+  width: 100%;
+}
 .ond-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
 .br-seccion { background: var(--white); border: 1px solid var(--gray-100); border-radius: var(--radius-lg, 12px); padding: 1rem; }
 .br-seccion-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }

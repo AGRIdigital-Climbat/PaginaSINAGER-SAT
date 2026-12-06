@@ -23,20 +23,20 @@
             v-for="(page, idx) in effectiveManualPages"
             :key="idx"
             class="ahx-book-page"
-            :class="{ 'is-cover-page': idx === 0, 'is-step-start': !!page.isStepStart, 'is-step-page': !!page.stepKey }"
-            :data-density="idx === 0 ? 'hard' : 'soft'"
+            :class="{ 'is-cover-page': idx === 0 || !!page.backCover, 'is-step-start': !!page.isStepStart, 'is-step-page': !!page.stepKey }"
+            :data-density="idx === 0 || page.backCover ? 'hard' : 'soft'"
             :style="page.accent ? ({ '--step-accent': page.accent } as any) : undefined"
           >
-            <div class="ahx-book-page-inner" :class="{ 'is-cover-inner': idx === 0 }">
+            <div class="ahx-book-page-inner" :class="{ 'is-cover-inner': idx === 0 || !!page.backCover }">
               <template v-if="idx === 0">
-                <div class="ahx-cover" :style="{ background: accent }">
+                <div class="ahx-cover" :style="{ '--cover-accent': accent } as any">
                   <p class="ahx-cover-kicker">SINAGER-SAT</p>
                   <div class="ahx-cover-logo-wrap">
                     <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
                   </div>
                   <div class="ahx-cover-badge" :style="{ color: accent }">{{ badge }}</div>
                   <p class="ahx-cover-system">{{ sistema }}</p>
-                  <h3 class="ahx-cover-title">Manual del<br />expediente</h3>
+                  <h3 class="ahx-cover-title">{{ props.tituloLine1 }}<br />{{ props.tituloLine2 }}</h3>
                   <div class="ahx-cover-line"></div>
                   <p class="ahx-cover-sub">{{ portadaSub }}</p>
                   <div class="ahx-cover-meta">
@@ -46,12 +46,19 @@
                   <p class="ahx-cover-hint">Abre la siguiente página para comenzar</p>
                 </div>
               </template>
+              <template v-else-if="page.backCover">
+                <div class="ahx-cover ahx-cover-back" :style="{ '--cover-accent': accent } as any">
+                  <div class="ahx-cover-logo-wrap ahx-cover-logo-wrap-back">
+                    <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
+                  </div>
+                  <div class="ahx-cover-line"></div>
+                </div>
+              </template>
               <template v-else-if="page.blank">
                 <div class="ahx-book-blank">
                   <p class="ahx-book-blank-kicker">SINAGER-SAT</p>
-                  <p class="ahx-book-blank-title">Manual del expediente</p>
-                  <p class="ahx-book-blank-sub">{{ sistema }} · RIDA</p>
-                  <p class="ahx-book-blank-note">Este manual acompaña el expediente y explica el flujo paso a paso.</p>
+                  <p class="ahx-book-blank-title">{{ props.titulo }}</p>
+                  <p class="ahx-book-blank-note">Página en blanco</p>
                 </div>
               </template>
               <template v-else>
@@ -117,12 +124,18 @@ const props = withDefaults(defineProps<{
   activeStep?: string | null
   accent?: string
   anchorId?: string
+  titulo?: string
+  tituloLine1?: string
+  tituloLine2?: string
 }>(), {
   badge: 'RIDA',
   portadaSub: 'Guía operativa del flujo de gestión',
   activeStep: null,
   accent: '#C81E45',
-  anchorId: 'manual-expediente'
+  anchorId: 'manual-expediente',
+  titulo: 'Manual del expediente',
+  tituloLine1: 'Manual del',
+  tituloLine2: 'expediente'
 })
 
 const emit = defineEmits<{
@@ -141,18 +154,49 @@ function measureManualHeight(): number {
   return h
 }
 
+/**
+ * Invariantes del libro (page-flip con showCover=true; verificado en su fuente:
+ * createSpread deja [0] suelta y agrupa desde 1): el total debe ser PAR para
+ * que la última hoja —la TAPA trasera— quede SUELTA y se voltee como cubierta
+ * dura. SIEMPRE devuelve un arreglo NUEVO: `manualRenderPages` es un ref y, si
+ * se reasigna la MISMA referencia (mutación in-place), Vue no re-renderiza el
+ * v-for, page-flip recibe nodos desincronizados y la tapa final quedaba
+ * huérfana fuera del wrapper (sin animación).
+ * ESTRUCTURA: [0]=tapa frontal, [1]=contraportada blank, contenido...,
+ * última=tapa trasera backCover. Nunca contenido en las tapas.
+ */
+function asegurarTapas(input: ManualPagina[]): ManualPagina[] {
+  const vacia: ManualPagina = { kicker: '', title: '', blocks: [], blank: true }
+  // Copia superficial con el último elemento clonado (se le marca backCover).
+  const pages = input.map((p, i) => (i === input.length - 1 ? { ...p } : p))
+  // Última página = tapa trasera (blank), nunca contenido.
+  const last = pages[pages.length - 1]
+  if (!last?.backCover) {
+    if (last?.blank) last.backCover = true
+    else pages.push({ ...vacia, blank: true, backCover: true })
+  }
+  // Paridad: si falta, insertar blank ANTES de la tapa para que la tapa
+  // trasera siga siendo la última hoja suelta.
+  if (pages.length % 2 !== 0) pages.splice(pages.length - 1, 0, { ...vacia })
+  return pages
+}
+
 const manualPages = computed<ManualPagina[]>(() => {
   const portada: ManualPagina = {
-    kicker: 'SINAGER-SAT · RIDA',
-    title: 'Manual del expediente',
-    lead: `${props.sistema} · Guía para ${props.perfil}`,
+    kicker: `SINAGER-SAT / ${props.badge}`,
+    title: props.titulo,
+    lead: `${props.sistema} — Guía para ${props.perfil}`,
     blocks: [],
     hint: 'Abre el manual para ver el resumen y los pasos.'
   }
   const vacia: ManualPagina = { kicker: '', title: '', blocks: [], blank: true }
-  const pages: ManualPagina[] = [portada, { ...vacia }, ...props.pages]
-  if (pages.length % 2 !== 0) pages.push({ ...vacia })
-  return pages
+  // ESTRUCTURA DEL LIBRO (no cambiar sin revisar):
+  // - index 0 = TAPA frontal (portada). NUNCA contenido.
+  // - index 1 = contraportada interior (blank). NUNCA contenido.
+  // - ...props.pages... = contenido real del manual.
+  // - última página = TAPA trasera (backCover). NUNCA contenido.
+  // El total debe ser par (requisito de page-flip / spreads) → asegurarTapas().
+  return asegurarTapas([portada, { ...vacia }, ...props.pages])
 })
 
 const manualRenderPages = ref<ManualPagina[]>([])
@@ -218,8 +262,16 @@ let lastManualW = 0
 let lastManualH = 0; void lastManualH
 let manualResizing = false
 
+/**
+ * Hojas del libro = hijos DIRECTOS de .ahx-manual-book. Se usa ':scope >' a
+ * propósito: tras page-flip, las hojas viven dentro de `.stf__wrapper`
+ * (descendientes). Un `querySelectorAll('.ahx-book-page')` sin scope contaría
+ * tanto las hojas nuevas del v-for (hijos directos) como los fantasmas dentro
+ * del wrapper → la tapa final quedaba fuera de la lista pasada a
+ * `loadFromHTML` (sin `stf__item`, estática, sin animación).
+ */
 function bookArticles(el: HTMLElement): HTMLElement[] {
-  return Array.from(el.querySelectorAll<HTMLElement>('.ahx-book-page'))
+  return Array.from(el.querySelectorAll<HTMLElement>(':scope > .ahx-book-page'))
 }
 
 function applyMeasureBoxes(pages: HTMLElement[], pageW: number, pageH: number) {
@@ -346,6 +398,9 @@ async function paginateManualPages(pageW: number, pageH: number): Promise<HTMLEl
       }
     }
 
+    // Tras partir hojas, la lista puede quedar impar o con la tapa trasera
+    // desplazada: re-asegurar paridad + tapa final antes de renderizar.
+    pages = asegurarTapas(pages)
     manualRenderPages.value = pages
     await nextTick()
     manualPaginating.value = false
@@ -428,6 +483,19 @@ function destroyManualBook() {
     block.style.minWidth = ''
     block.style.minHeight = ''
     block.style.display = ''
+  }
+  // Limpiar restos del libro anterior: las hojas quedan dentro de
+  // `.stf__wrapper` tras page-flip. Se devuelven como hijos directos del
+  // contenedor (así las espera el v-for de Vue) y se elimina el wrapper; si
+  // no, el siguiente init mediría hojas fantasma y la tapa final perdería su
+  // posición/animación.
+  const book = manualBookEl.value || (block ? block.querySelector<HTMLElement>('.ahx-manual-book') : null)
+  if (book) {
+    const wrappers = Array.from(book.querySelectorAll<HTMLElement>(':scope > .stf__wrapper'))
+    for (const w of wrappers) {
+      for (const child of Array.from(w.children)) book.appendChild(child)
+      w.remove()
+    }
   }
 }
 
@@ -533,9 +601,9 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 <style scoped>
 .ahx-manual-full { display: block; }
 .ahx-manual-wrap { display: flex; flex-direction: column; gap: 0.55rem; max-width: 100%; }
-.ahx-manual-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 100%; padding: 0.1rem 0 0.35rem; border-bottom: 1px solid var(--gray-100); margin-bottom: 0.25rem; }
-.ahx-manual-page { font-size: 0.82rem; color: var(--gray-800); font-weight: 700; }
-.ahx-manual-nav { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.ahx-manual-toolbar { display: flex; align-items: center; justify-content: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; max-width: 100%; padding: 0; border-bottom: none; margin: 0 0 0.35rem; }
+.ahx-manual-page { font-size: 0.76rem; color: var(--gray-600); font-weight: 700; }
+.ahx-manual-nav { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 .ahx-manual-book-shell { border: 1px solid var(--gray-200); border-radius: 10px; background: #F7F7F5; padding: 8px 52px; overflow: visible; max-width: 100%; width: 100%; position: relative; box-sizing: border-box; }
 .ahx-book-side-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 72px; border: 1px solid #D8D8D8; background: rgba(255, 255, 255, 0.96); color: #555; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 8; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 .ahx-book-side-btn:hover:not(:disabled) { background: #fff; color: #222; border-color: #BDBDBD; }
@@ -546,19 +614,25 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-book-page { background: #FFFEFC; border: 1px solid #E7E5E4; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); overflow: hidden; }
 .ahx-book-page.is-cover-page { background: #B91C3C; border: 1px solid #9F1634; box-shadow: none; overflow: hidden; }
 .ahx-book-page.is-cover-page .ahx-book-page-inner { padding: 0; }
-.ahx-cover { height: 100%; min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2.2rem 2rem; background: #C81E45; color: #fff; position: relative; }
-.ahx-cover-kicker { margin: 0 0 1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
-.ahx-cover-logo-wrap { width: 132px; height: 132px; border-radius: 999px; background: #fff; display: flex; align-items: center; justify-content: center; margin: 0 0 1rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 14px; flex-shrink: 0; }
+.ahx-cover { height: 100%; min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2.4rem 2.2rem; background: linear-gradient(165deg, color-mix(in srgb, var(--cover-accent, #C81E45) 82%, #ffffff 18%) 0%, var(--cover-accent, #C81E45) 38%, color-mix(in srgb, var(--cover-accent, #C81E45) 78%, #000000 22%) 100%); color: #fff; position: relative; overflow: hidden; box-shadow: inset 12px 0 20px -12px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.18), inset 0 0 0 10px rgba(255,255,255,.04); }
+.ahx-cover::before { content: ''; position: absolute; top: 14px; left: 14px; right: 14px; bottom: 14px; border: 1px solid rgba(255,255,255,.28); border-radius: 4px; pointer-events: none; }
+.ahx-cover::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 15%, rgba(255,255,255,.20), transparent 45%), radial-gradient(ellipse at 70% 85%, rgba(0,0,0,.18), transparent 50%), repeating-linear-gradient(135deg, rgba(255,255,255,.015) 0px, rgba(255,255,255,.015) 2px, transparent 2px, transparent 8px); pointer-events: none; }
+.ahx-cover > * { position: relative; z-index: 1; }
+.ahx-cover-kicker { margin: 0 0 1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(255,255,255,.88); }
+.ahx-cover-logo-wrap { width: 136px; height: 136px; border-radius: 999px; background: linear-gradient(180deg,#ffffff,#f3f4f6); display: flex; align-items: center; justify-content: center; margin: 0 0 1rem; box-shadow: 0 10px 24px rgba(0,0,0,.22), 0 0 0 6px rgba(255,255,255,.10); padding: 16px; flex-shrink: 0; }
 .ahx-cover-logo { width: 100%; height: 100%; object-fit: contain; display: block; }
-.ahx-cover-badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.55rem 1.1rem; border-radius: 999px; background: #fff; font-size: 0.95rem; font-weight: 900; letter-spacing: 0.1em; margin-bottom: 1.2rem; }
-.ahx-cover-system { margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 700; color: rgba(255, 255, 255, 0.92); text-transform: uppercase; letter-spacing: 0.08em; }
-.ahx-cover-title { margin: 0; font-size: 2.4rem; line-height: 1.08; color: #fff; font-weight: 900; max-width: 340px; }
-.ahx-cover-line { width: 90px; height: 4px; background: rgba(255, 255, 255, 0.75); margin: 1.2rem 0; border-radius: 2px; }
-.ahx-cover-sub { margin: 0; font-size: 0.95rem; color: rgba(255, 255, 255, 0.92); line-height: 1.6; max-width: 320px; }
-.ahx-cover-meta { margin-top: 1.2rem; }
-.ahx-cover-meta-label { margin: 0 0 0.2rem; font-size: 0.62rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.72); }
-.ahx-cover-role { margin: 0; font-size: 1rem; font-weight: 800; color: #fff; line-height: 1.4; }
-.ahx-cover-hint { margin-top: auto; padding-top: 1.6rem; font-size: 0.72rem; color: rgba(255, 255, 255, 0.78); font-style: italic; }
+.ahx-cover-badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.5rem 1.2rem; border-radius: 999px; background: rgba(255,255,255,.96); font-size: 0.9rem; font-weight: 900; letter-spacing: 0.12em; margin-bottom: 1.1rem; box-shadow: 0 4px 10px rgba(0,0,0,.12); }
+.ahx-cover-system { margin: 0 0 0.45rem; font-size: 0.84rem; font-weight: 700; color: rgba(255,255,255,.92); text-transform: uppercase; letter-spacing: 0.1em; }
+.ahx-cover-title { margin: 0; font-size: 2.35rem; line-height: 1.08; color: #fff; font-weight: 900; max-width: 340px; text-shadow: 0 2px 10px rgba(0,0,0,.18); }
+.ahx-cover-line { width: 90px; height: 3px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); margin: 1.1rem 0; border-radius: 2px; }
+.ahx-cover-sub { margin: 0; font-size: 0.9rem; color: rgba(255,255,255,.92); line-height: 1.65; max-width: 320px; }
+.ahx-cover-meta { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid rgba(255,255,255,.18); min-width: 180px; }
+.ahx-cover-meta-label { margin: 0 0 0.2rem; font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(255,255,255,.72); }
+.ahx-cover-role { margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; line-height: 1.4; }
+.ahx-cover-hint { margin-top: auto; padding-top: 1.4rem; font-size: 0.7rem; color: rgba(255,255,255,.75); font-style: italic; letter-spacing: .02em; }
+.ahx-cover-back { justify-content: center; align-items: center; gap: 1.4rem; }
+.ahx-cover-back .ahx-cover-logo-wrap-back { width: 170px; height: 170px; margin: 0; }
+.ahx-cover-back .ahx-cover-line { width: 80px; margin: 0; }
 .ahx-book-page,
 .ahx-book-page-inner,
 .ahx-manual-book .stf__item,
@@ -605,4 +679,8 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
   .ahx-book-side-btn { display: none; }
   .ahx-manual-book-shell { padding: 8px; }
 }
+
+.ahx-cover-back { justify-content: center; align-items: center; gap: 1.2rem; }
+.ahx-cover-back .ahx-cover-logo-wrap-back { width: 180px; height: 180px; margin: 0; }
+.ahx-cover-back .ahx-cover-line { width: 72px; margin: 0; }
 </style>

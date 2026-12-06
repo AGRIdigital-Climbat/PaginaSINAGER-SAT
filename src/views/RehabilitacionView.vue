@@ -370,25 +370,18 @@
         </div>
       </div>
 
-      <!-- ═══════ MANUAL DEL EXPEDIENTE (libro reutilizable) ═══════ -->
-      <section id="rh-manual" class="ahx-card ahx-guide">
-        <div class="ahx-card-head">
-          <div>
-            <h2 class="ahx-card-title">Manual del expediente</h2>
-            <p class="ahx-card-sub">Guía paso a paso para gestionar la rehabilitación e insumos (RIDA). Personalizada según tu rol ({{ rolNombre }}).</p>
-          </div>
-        </div>
-        <ManualExpediente
-          ref="manualRef"
-          :pages="manualPages"
-          sistema="Rehabilitación e insumos · RIDA"
-          :perfil="rolNombre"
-          badge="RIDA"
-          portada-sub="Guía operativa del flujo de gestión"
-          anchor-id="rh-manual-libro"
-          accent="#B45309"
-        />
-      </section>
+          <!-- Manual del expediente (modal libro reutilizable) -->
+    <ManualModal
+      v-model="mostrarManualRehab"
+      :pages="manualPages"
+      sistema="Rehabilitación e insumos - RIDA"
+      :perfil="rolNombre"
+      badge="REHAB"
+      portada-sub="Guía operativa del flujo de gestión"
+      accent="#B45309"
+      anchor-id="rh-manual-libro"
+      :step-key="pasoManualRehab"
+    />
     </template>
   </div>
 </template>
@@ -400,7 +393,7 @@ import { procesosService, type ProcesoSeguimiento } from '../api/procesos'
 import { rehabilitacionService } from '../api/rehabilitacion'
 import { solicitudesService } from '../api/solicitudes'
 import ProcesoTimeline from '../components/procesos/ProcesoTimeline.vue'
-import ManualExpediente from '../components/rida/ManualExpediente.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
 import DocumentosExpediente from '../components/expediente/DocumentosExpediente.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { ridaEventosService } from '../api/ridaEventos'
@@ -552,11 +545,12 @@ const pasoRehabAbierto = ref('')
 const pasoRehabVisible = computed(() => pasoRehabAbierto.value || pasoRehabActual.value)
 function togglePasoRehab(key: string) { pasoRehabAbierto.value = pasoRehabVisible.value === key ? '' : key }
 
-const manualRef = ref<any>(null)
+const mostrarManualRehab = ref(false)
+const pasoManualRehab = ref<string | null>(null)
 function seleccionarPasoRehab(key: string) {
   pasoRehabAbierto.value = key
   const paso = pasosRehab.find((p) => p.key === key)
-  if (paso) manualRef.value?.goToStep?.(`paso-${paso.num}`)
+  if (paso) pasoManualRehab.value = `paso-${paso.num}`
   requestAnimationFrame(() => {
     const el = document.getElementById(`rh-panel-${key}`)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -875,6 +869,75 @@ async function cargarFotograma() {
 /* ═══════ Manual tipo libro (componente reutilizable compartido) ═══════ */
 const manualPalette = ['#C81E45', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED', '#BE123C', '#475569', '#15803D']
 
+type PerfilRehab = 'ugr' | 'videci3' | 'videci9' | 'almacen' | 'vmdc' | 'dgpr' | 'general'
+const perfilRehab = computed<PerfilRehab>(() => {
+  const id = Number(auth.idRol)
+  if (id === 6 || id === 7 || id === 8) return 'ugr'
+  if (id === 3) return 'videci3'
+  if (id === 9) return 'videci9'
+  if (id === 14 || id === 17) return 'almacen'
+  if (id === 15) return 'vmdc'
+  if (id === 19) return 'dgpr'
+  return 'general'
+})
+
+/** Qué te corresponde según tu rol en el flujo de Rehabilitación e Insumos. */
+const rhTuyoPorPerfil: Record<PerfilRehab, string[]> = {
+  ugr: [
+    'Paso 1 (Validación): tu municipio registró la solicitud; VIDECI Departamental valida. Prepara el respaldo: solicitud, EDAN, totales y documentos.',
+    'Paso 7 (Entrega): te corresponde — recepciona los insumos en territorio, registra el responsable receptor y gestiona/firma el acta.',
+    'Paso 8 (Descargo/Cierre): aporta la evidencia de recepción y custodia la trazabilidad para auditoría; el cierre lo conduce VIDECI.',
+    'Si un documento es devuelto: corrígelo y vuelve a enviarlo; no intentes aprobar niveles que no te corresponden.'
+  ],
+  videci3: [
+    'Te corresponde la verificación final: revisa descargos y trazabilidad en el Paso 8 (Descargo/Cierre).',
+    'Antes de aprobar cada nivel que te toque en la cadena, verifica su gate: documentos, PECOSA, despacho y acta.',
+    'Si falta información, devuelve con observación concreta (mínimo 10 caracteres); no cierres el caso.',
+    'Tu alcance es regional: coordina con VIDECI Departamental cuando el nivel exige alcance departamental.'
+  ],
+  videci9: [
+    'Paso 1 (Validación): te corresponde — valida la solicitud municipal y los documentos iniciales antes de habilitar la cadena.',
+    'Paso 6 (Despacho): coordina la logística del despacho con la unidad de suministro.',
+    'Paso 8 (Descargo/Cierre): verifica el descargo con trazabilidad completa.',
+    'Aprueba solo cuando el gate del nivel esté cumplido en los paneles y documentos.'
+  ],
+  almacen: [
+    'Paso 5 (Suministro): te corresponde — registra la solicitud de salida, la PECOSA, los insumos/maquinaria y el descuento de stock.',
+    'Antes de registrar: verifica cantidades autorizadas, lotes disponibles y vencimientos.',
+    'Coordinación con el Paso 6: despachar la PECOSA para habilitar la entrega en territorio.',
+    'Conserva el respaldo logístico (salida, entrega, recepción y descargo) para la trazabilidad final.'
+  ],
+  vmdc: [
+    'Paso 2 (Viceministro): te corresponde — autoriza o devuelve el nivel tras la validación departamental.',
+    'Paso 4 (Revisión): participa la instancia de control definida por el flujo; verifica que la autorización tenga sustento completo.',
+    'Antes de autorizar: revisa el sustento documental, la PECOSA proyectada y la coherencia con el evento.',
+    'Devuelve con observación concreta cuando falte evidencia; el expediente regresará al paso observado.'
+  ],
+  dgpr: [
+    'Paso 3 (DGPR): te corresponde — visado técnico/administrativo posterior al viceministro.',
+    'Verifica el sustento presupuestario y normativo antes de visar.',
+    'Si hay observaciones, devuélvelas con motivo claro para su corrección en el paso de origen.',
+    'Tras tu visado continúa la revisión y la ejecución logística; conserva la trazabilidad de tu aprobación.'
+  ],
+  general: [
+    'Este manual muestra el flujo real con el responsable de cada paso.',
+    'Los responsables pueden variar según la cadena configurada en el motor (workflow).',
+    'Si tu rol no aparece como responsable en un paso, tu acción es dar seguimiento y verificar el gate.'
+  ]
+}
+
+/** Perfiles que actúan (ejecución o verificación/aprobación) en cada uno de los 8 pasos. */
+const rhActoresPaso: PerfilRehab[][] = [
+  ['videci9', 'ugr'],        // 1 Validación
+  ['vmdc'],                  // 2 Viceministro
+  ['dgpr'],                  // 3 DGPR
+  ['vmdc'],                  // 4 Revisión (instancia de control)
+  ['almacen'],               // 5 Suministro
+  ['videci9', 'almacen'],    // 6 Despacho
+  ['ugr'],                   // 7 Entrega
+  ['videci3', 'videci9']     // 8 Descargo/Cierre
+]
+
 const rehabManualSteps = [
   {
     title: 'Validación',
@@ -1030,6 +1093,14 @@ const manualPages = computed<ManualPagina[]>(() => {
       ]
     },
     {
+      kicker: 'Tu rol',
+      title: 'Qué te corresponde',
+      lead: `Personalizado según tu rol: ${rolNombre.value}. La cadena tiene 8 niveles y tu participación se marca además en cada paso.`,
+      blocks: [{ title: 'Acciones y aprobaciones según tu rol', items: rhTuyoPorPerfil[perfilRehab.value] }],
+      hint: 'Si un paso no te corresponde, da seguimiento y verifica su gate antes de la siguiente aprobación.',
+      accent: '#475569',
+    },
+    {
       kicker: 'Mapa del flujo',
       title: 'Secuencia de 8 pasos',
       lead: 'El flujo de Rehabilitación e Insumos tiene 8 niveles. La aprobación/devolución se realiza en el motor de la cabecera; los formularios operativos se registran en los pasos de Suministro, Entrega y Descargo.',
@@ -1052,6 +1123,7 @@ const manualPages = computed<ManualPagina[]>(() => {
       accent: manualPalette[i % manualPalette.length],
       blocks: [
         { title: 'Responsable', text: step.rol },
+        ...(rhActoresPaso[i]?.includes(perfilRehab.value) ? [{ title: 'Te corresponde', kind: 'rule' as const, text: 'Tu rol participa en este paso (ejecución o verificación/aprobación): revisa sus acciones y su gate.' }] : []),
         { title: 'Prerrequisito', text: step.prereq },
         { title: 'Qué hacer', items: step.hacer },
         { title: 'Dónde se registra', text: step.registro },
@@ -1099,8 +1171,7 @@ const manualPages = computed<ManualPagina[]>(() => {
 })
 
 function irAlManual() {
-  const el = document.getElementById('rh-manual')
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  mostrarManualRehab.value = true
 }
 
 function irADocumentos() {

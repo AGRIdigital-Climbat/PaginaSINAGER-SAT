@@ -540,7 +540,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.documentos-view { padding: 24px; max-width: 1400px; margin: 0 auto; }
+.documentos-view {
+  display: flex;
+  flex-direction: column; padding: 24px;
+  width: 100%;
+}
 
 .doc-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
 .doc-header h2 { font-size: 22px; font-weight: 800; color: var(--primary-dark); }

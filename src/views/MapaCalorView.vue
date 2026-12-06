@@ -500,6 +500,7 @@ watch(scopeGeo, () => { void refrescarCapa() })
   flex-direction: column;
   overflow: hidden;
   gap: 14px;
+  width: 100%;
 }
 
 /* ─── Filtros ─── */

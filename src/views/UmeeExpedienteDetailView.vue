@@ -429,29 +429,18 @@
       </div>
     </div>
 
-    <!-- ═══════ MANUAL DEL EXPEDIENTE (libro reutilizable, fuera del flujo como en AH) ═══════ -->
-    <div class="ahx-manual-full" id="um-manual">
-      <section class="ahx-manual-section">
-        <section class="ahx-card ahx-guide">
-          <div class="ahx-card-head">
-            <div>
-              <h2 class="ahx-card-title">Manual del expediente</h2>
-              <p class="ahx-card-sub">Guía paso a paso para gestionar la respuesta inmediata (UMEE). Personalizada según tu rol ({{ rolUmeeNombre }}).</p>
-            </div>
-          </div>
-          <ManualExpediente
-            ref="manualRef"
-            :pages="manualPages"
-            sistema="Respuesta Inmediata · UMEE"
-            :perfil="rolUmeeNombre"
-            badge="RIDA"
-            portada-sub="Guía operativa del flujo de gestión"
-            anchor-id="um-manual-libro"
-            accent="#C8102E"
-          />
-        </section>
-      </section>
-    </div>
+        <!-- MANUAL DEL EXPEDIENTE (modal libro reutilizable) -->
+    <ManualModal
+      v-model="mostrarManualUmee"
+      :pages="manualPages"
+      sistema="Respuesta Inmediata - UMEE"
+      :perfil="rolUmeeNombre"
+      badge="UMEE"
+      portada-sub="Guía operativa del flujo de gestión"
+      anchor-id="um-manual-libro"
+      accent="#C8102E"
+      :step-key="pasoManualUmee"
+    />
   </div>
 </template>
 
@@ -467,7 +456,7 @@ import { almacenesService } from '../api/almacenes'
 import { useUmeeStore } from '../stores/umee'
 import { umeeService } from '../api/umee'
 import { useAuthStore } from '../stores/auth'
-import ManualExpediente from '../components/rida/ManualExpediente.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
 import DocumentosExpediente from '../components/expediente/DocumentosExpediente.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { ridaEventosService } from '../api/ridaEventos'
@@ -622,12 +611,13 @@ function togglePasoUmee(key: string) {
   pasoUmeeAbierto.value = pasoUmeeVisible.value === key ? '' : key
 }
 
-const manualRef = ref<any>(null)
+const mostrarManualUmee = ref(false)
+const pasoManualUmee = ref<string | null>(null)
 
 function seleccionarPasoUmee(key: string) {
   pasoUmeeAbierto.value = key
   const paso = pasosUmee.find((p) => p.key === key)
-  if (paso) manualRef.value?.goToStep?.(`paso-${paso.num}`)
+  if (paso) pasoManualUmee.value = `paso-${paso.num}`
   requestAnimationFrame(() => {
     const el = document.getElementById(`um-panel-${key}`)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -914,6 +904,63 @@ const rolUmeeNombre = computed(() => {
   return Number.isFinite(idRol) && map[idRol] ? map[idRol] : 'Usuario'
 })
 
+type PerfilUmee = 'ugr' | 'videci3' | 'videci9' | 'almacen' | 'general'
+const perfilUmee = computed<PerfilUmee>(() => {
+  const id = Number(auth.idRol)
+  if (id === 6) return 'ugr'
+  if (id === 3) return 'videci3'
+  if (id === 9) return 'videci9'
+  if (id === 14) return 'almacen'
+  return 'general'
+})
+
+/** Qué te corresponde según tu rol en el flujo UMEE (motor BD, 8 niveles). */
+const umTuyoPorPerfil: Record<PerfilUmee, string[]> = {
+  ugr: [
+    'Pasos 1-4 (Validación, Conformación, Requerimiento, Factibilidad): preparas y sustentas ? completa el checklist de instancia 1, sube documentos válidos, envía a aprobación, registra el comando de incidente, prioriza necesidades y apoya la verificación de stock.',
+    'Paso 5 (Autorización): decide la autoridad configurada en el motor; tu tarea es atender observaciones y corregir lo devuelto.',
+    'Paso 6 (Suministro): da seguimiento a la salida/PECOSA; la ejecución corresponde a Almacén.',
+    'Paso 7 (Entrega): te corresponde ? confirma la recepción en territorio, registra receptor y acta con evidencia.',
+    'Paso 8 (Cierre): conserva evidencia y bitácora; el cierre lo hace VIDECI.'
+  ],
+  videci3: [
+    'Te corresponde validar y aprobar niveles en la cadena del motor: revisa checklist, comando, requerimiento, factibilidad, PECOSA, entrega y acta antes de aprobar.',
+    'Paso 4 (Factibilidad): verifica stock real, lotes y faltantes antes de aprobar.',
+    'Paso 7 (Entrega): valida la recepción y su respaldo documental.',
+    'Paso 8 (Cierre): revisa la bitácora completa y cierra el expediente.',
+    'Si falta algo: devuelve con observación concreta (mínimo 10 caracteres); no cierres el caso.'
+  ],
+  videci9: [
+    'Te corresponde validar y aprobar niveles (igual que Regional) con alcance departamental.',
+    'Paso 1 (Validación): revisa que el checklist de instancia 1 ? completo y válido antes de habilitar el envado.',
+    'Paso 6 (Suministro): verifica que lo despachado coincida con lo autorizado (PECOSA DESPACHADA + salida).',
+    'Paso 8 (Cierre): aprueba el cierre con trazabilidad completa.',
+    'Cada aprobación exige revisar el gate del paso en los paneles y documentos.'
+  ],
+  almacen: [
+    'Te corresponde el Paso 6 (Suministro y despacho): crea la solicitud de salida (almacén, tipo, motivo, artículo/cantidad), genera/verifica la PECOSA EQUIPAMIENTO_UMEE y despacha cuando ? GENERADA.',
+    'Antes de despachar: confirma stock disponible, lotes sin vencer y cantidades autorizadas.',
+    'Verifica que el stock se descuente y la PECOSA quede DESPACHADA; es el gate del Paso 7 (Entrega).',
+    'Entrega y cierre corresponden a UGR Municipio y VIDECI: tu acción es asegurar el respaldo logístico.'
+  ],
+  general: [
+    'Este manual muestra el flujo real con el responsable de cada paso.',
+    'Los responsables pueden variar según la cadena configurada en el motor (workflow).',
+    'Si tu rol no aparece como responsable en un paso, tu acción es dar seguimiento y verificar el gate.'
+  ]
+}
+
+/** Perfiles que actúan (responsable o verificación/aprobación) en cada uno de los 8 pasos. */
+const umActoresPaso: PerfilUmee[][] = [
+  ['ugr', 'videci3', 'videci9'],
+  ['ugr', 'videci3', 'videci9'],
+  ['ugr', 'videci3', 'videci9'],
+  ['ugr', 'almacen', 'videci3', 'videci9'],
+  ['videci3', 'videci9'],
+  ['almacen', 'videci3', 'videci9'],
+  ['ugr', 'videci3', 'videci9'],
+  ['videci3', 'videci9']
+]
 const manualPalette = ['#C81E45', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED', '#BE123C', '#475569', '#15803D']
 
 interface PasoManualUmee {
@@ -1133,6 +1180,14 @@ const manualPages = computed<ManualPagina[]>(() => {
       ]
     },
     {
+      kicker: 'Tu rol',
+      title: 'Qué te corresponde',
+      lead: `Personalizado según tu rol: ${rolUmeeNombre.value}.`,
+      blocks: [{ title: 'Acciones y aprobaciones según tu rol', items: umTuyoPorPerfil[perfilUmee.value] }],
+      hint: 'Si un paso no te corresponde, da seguimiento y verifica su gate antes de la siguiente aprobación.',
+      accent: '#475569',
+    },
+    {
       kicker: 'Mapa del proceso',
       title: 'Ruta completa en 8 pasos',
       lead: 'La cadena avanza de Validación a Cierre. Cada paso tiene un responsable y un gate que debes verificar antes de aprobar.',
@@ -1214,6 +1269,7 @@ const manualPages = computed<ManualPagina[]>(() => {
     const blocks: ManualPagina['blocks'] = [
       { title: 'Responsable y rol', kind: 'role', text: step.rol }
     ]
+    if (umActoresPaso[i]?.includes(perfilUmee.value)) blocks.push({ title: 'Te corresponde', kind: 'rule', text: 'Tu rol participa en este paso (ejecución o verificación/aprobación): revisa sus acciones y su gate.' })
     if (step.prereq) blocks.push({ title: 'Prerrequisito', kind: 'rule', text: step.prereq })
     blocks.push({ title: 'Qué debes hacer', items: step.hacer })
     blocks.push({ title: 'Dónde se registra', items: step.pantallas })
@@ -1269,8 +1325,7 @@ const manualPages = computed<ManualPagina[]>(() => {
 })
 
 function irAlManualUmee() {
-  const el = document.getElementById('um-manual')
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  mostrarManualUmee.value = true
 }
 
 onMounted(() => {

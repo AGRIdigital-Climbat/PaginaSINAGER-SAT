@@ -1803,7 +1803,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.censo-page { max-width: 1400px; margin: 0 auto; }
+.censo-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .page-header {
   display: flex; align-items: flex-start; justify-content: space-between;

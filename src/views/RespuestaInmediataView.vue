@@ -68,7 +68,9 @@ onMounted(cargar)
 </script>
 
 <style scoped>
-.modalidad-view { display: flex; flex-direction: column; gap: 1rem; }
+.modalidad-view { display: flex; flex-direction: column; gap: 1rem;
+  width: 100%;
+}
 .modalidad-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
 .modalidad-header h2 { font-size: 1.25rem; font-weight: 800; color: var(--gray-900); margin: 0; }
 .modalidad-actions { margin-bottom: 1rem; }

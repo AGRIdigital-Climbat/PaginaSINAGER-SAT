@@ -51,11 +51,20 @@ export function getAlcance(idRol: number | null): Alcance {
   }
 }
 
+export const ROLES_RIDA: readonly number[] = [1, 2, 3, 4, 5, 6, 8, 9, 14, 15, 16, 17, 18, 19]
+
+/** Roles que participan en RIDA / motores de aprobaci\u00f3n (excluye rol 7 Responsable Local). */
+export function puedeAccederRida(idRol: number | null | undefined): boolean {
+  if (idRol === null || idRol === undefined) return false
+  return ROLES_RIDA.includes(Number(idRol))
+}
+
 export function getHomeRoute(idRol: number | null): string {
   if (idRol === 1 || idRol === 2 || idRol === 3 || idRol === 4 || idRol === 9 || idRol === 18) return '/sinagersat/ajustes/usuarios'
-  // El 5 (DGR Gobernación) no entra a 'EDAN Localidad' ni a 'ajustes': su
+  // El 5 (DGR Gobernaci\u00f3n) no entra a 'EDAN Localidad' ni a 'ajustes': su
   // bandeja es la de solicitudes de ayuda del RIDA.
   if (idRol === 5) return '/sinagersat/solicitudes'
+  // Rol 7 (Responsable Local) no participa en RIDA: aterriza en EDAN Localidad.
   return '/sinagersat/edanlocal/graficos'
 }
 

@@ -291,8 +291,9 @@ function goToPreview() {
 
 <style scoped>
 .report-form-page {
-  max-width: 1400px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 .form-layout {

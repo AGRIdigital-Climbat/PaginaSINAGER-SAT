@@ -20,7 +20,7 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
       </div>
       <div>
-        <p class="note-title">?C?mo se usa?</p>
+        <p class="note-title">¿Cómo se usa?</p>
         <p class="note-text">
           Cada kit indica qué artículos y cantidades corresponden por <b>persona</b> o por <b>familia</b>, según su territorio (municipal, departamental, zona o nacional).
           <span v-if="esRolMunicipal"> Como UGR Municipal, puedes gestionar únicamente el kit de tu municipio.</span>

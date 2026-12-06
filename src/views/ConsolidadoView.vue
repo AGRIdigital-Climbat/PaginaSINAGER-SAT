@@ -215,8 +215,9 @@ function formatDate(d?: string | null) {
 </script>
 <style scoped>
 .consolidado-page {
-  max-width: 1400px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 .filters-bar {
   display: flex;

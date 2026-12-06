@@ -6,6 +6,7 @@ import sinbRouteList from '../sinb/router'
 import repoRouteList from '../repositorio_nacional/router'
 import ondRouteList from '../ond/router'
 import { rutaBandeja } from '../utils/bandejasRida'
+import { ROLES_RIDA } from '../utils/roles'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -162,34 +163,40 @@ const router = createRouter({
         {
           path: 'rida',
           name: 'rida',
-          redirect: '/sinagersat/rida/eventos'
+          redirect: '/sinagersat/rida/eventos',
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/nuevo',
           name: 'rida-nuevo',
-          redirect: '/sinagersat/rida/eventos'
+          redirect: '/sinagersat/rida/eventos',
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           // Ruta legacy: el query ?nuevo=1 se descarta aquí y ya no dispara ninguna acción.
           path: 'rida/historial',
           name: 'rida-historial',
-          redirect: { path: '/sinagersat/rida/eventos' }
+          redirect: { path: '/sinagersat/rida/eventos' },
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/eventos',
           name: 'rida-eventos',
-          component: () => import('../views/RidaEventosView.vue')
+          component: () => import('../views/RidaEventosView.vue'),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/personas',
           name: 'rida-personas',
-          component: () => import('../views/RidaPersonasView.vue')
+          component: () => import('../views/RidaPersonasView.vue'),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/evento/:id',
           name: 'rida-evento-detalle',
           component: () => import('../views/RidaEventoDetailView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           // Detalle de "Ayuda humanitaria": mismo detalle del RIDA, pero sin botones
@@ -197,13 +204,15 @@ const router = createRouter({
           path: 'rida/evento/:id/ayuda-humanitaria',
           name: 'rida-evento-ayuda-humanitaria',
           component: () => import('../views/RidaEventoDetailView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/formulario/:id',
           name: 'rida-formulario-detalle',
           component: () => import('../views/RidaFormularioDetailView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           // Resumen municipal: la misma información del RIDA a nivel municipio,
@@ -211,7 +220,8 @@ const router = createRouter({
           path: 'rida/municipio/:id',
           name: 'rida-municipio-resumen',
           component: () => import('../views/RidaMunicipioResumenView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
 
         /* ── Ayuda humanitaria (Work Queue VIDECI) ── */
@@ -233,7 +243,8 @@ const router = createRouter({
         {
           path: 'rida/bandeja',
           name: 'rida-bandeja',
-          redirect: () => rutaBandeja(useAuthStore().idRol)
+          redirect: () => rutaBandeja(useAuthStore().idRol),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rida/bandeja/admin',
@@ -289,18 +300,21 @@ const router = createRouter({
         {
           path: 'solicitudes',
           name: 'solicitudes',
-          component: () => import('../views/SolicitudesView.vue')
+          component: () => import('../views/SolicitudesView.vue'),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'solicitud/:id',
           name: 'solicitud-detalle',
           component: () => import('../views/SolicitudDetalleView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'solicitudes/consolidado',
           name: 'solicitudes-consolidado',
-          component: () => import('../views/SolicitudesConsolidadoView.vue')
+          component: () => import('../views/SolicitudesConsolidadoView.vue'),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
 
         /* Procesos / Rehabilitacion / Respuesta inmediata / UMEE */
@@ -308,13 +322,14 @@ const router = createRouter({
           path: 'proceso/:id',
           name: 'proceso-detalle',
           component: () => import('../views/ProcesoDetalleView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rehabilitacion',
           name: 'rehabilitacion',
           component: () => import('../views/RehabilitacionListView.vue'),
-          meta: { soloRoles: [1, 2, 3, 6, 7] }
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'rehabilitacion/:id',
@@ -331,13 +346,15 @@ const router = createRouter({
         {
           path: 'umee',
           name: 'umee-list',
-          component: () => import('../views/UmeeListView.vue')
+          component: () => import('../views/UmeeListView.vue'),
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
         {
           path: 'umee/expediente/:id',
           name: 'umee-expediente',
           component: () => import('../views/UmeeExpedienteDetailView.vue'),
-          props: true
+          props: true,
+          meta: { soloRoles: [...ROLES_RIDA] }
         },
 
         /* Reportes */

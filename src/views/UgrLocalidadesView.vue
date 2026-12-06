@@ -16,6 +16,10 @@ import UgrLocalidadesPanel from '../components/ugr/UgrLocalidadesPanel.vue'
 </script>
 
 <style scoped>
-.ugr-localidades-page { max-width: 1400px; margin: 0 auto; }
+.ugr-localidades-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .edan-theme { }
 </style>

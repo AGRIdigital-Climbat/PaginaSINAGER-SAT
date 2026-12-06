@@ -910,7 +910,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.detail-page { max-width: 1400px; margin: 0 auto; }
+.detail-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .detail-layout { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
 .detail-main { min-width: 0; }
 .detail-document { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; }

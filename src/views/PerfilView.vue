@@ -224,7 +224,11 @@ function handleLogout() {
 </script>
 
 <style scoped>
-.perfil-page { max-width: 1400px; margin: 0 auto; }
+.perfil-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .perfil-layout {
   display: grid;

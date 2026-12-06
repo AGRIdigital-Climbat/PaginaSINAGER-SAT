@@ -240,7 +240,11 @@ async function submitEdan() {
 </script>
 
 <style scoped>
-.preview-page { max-width: 1400px; margin: 0 auto; }
+.preview-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 .preview-document { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden; margin-bottom: 24px; }
 .doc-header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 20px 24px; }
 .doc-header h2 { font-size: 16px; font-weight: 800; }

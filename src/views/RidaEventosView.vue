@@ -612,6 +612,7 @@ onMounted(async () => {
 .rida-page {
   display: flex;
   flex-direction: column;
+  width: 100%;
 }
 .page-head {
   display: flex;

@@ -187,7 +187,9 @@ onMounted(cargar)
 </template>
 
 <style scoped>
-.sol-page { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.sol-page { display: flex; flex-direction: column; gap: 16px; padding: 20px;
+  width: 100%;
+}
 .sol-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sol-page-head h1 { margin: 0; font-size: 20px; font-weight: 700; color: var(--gray-800, #1f2937); }
 .sol-page-sub { margin: 4px 0 0; font-size: 13px; color: var(--gray-500, #6b7280); }

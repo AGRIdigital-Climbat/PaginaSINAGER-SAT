@@ -892,7 +892,11 @@ function vistaPreviaConsolidacion() {
 </script>
 
 <style scoped>
-.consolidar-page { max-width: 1400px; margin: 0 auto; }
+.consolidar-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 /* ═══════ HEADER ═══════ */
 

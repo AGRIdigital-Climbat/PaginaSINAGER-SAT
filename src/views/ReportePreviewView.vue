@@ -393,7 +393,11 @@ async function confirmSend() {
 </script>
 
 <style scoped>
-.preview-page { max-width: 1400px; margin: 0 auto; }
+.preview-page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
 
 .preview-layout {
   display: grid;

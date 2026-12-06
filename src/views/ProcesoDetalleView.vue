@@ -14,7 +14,7 @@
         </div>
         <div class="hero-acciones">
           <button type="button" class="btn btn-ghost" :disabled="loading" @click="cargar">Actualizar</button>
-          <button type="button" class="btn btn-ghost" @click="router.back()">Volver</button>
+
         </div>
       </div>
 
@@ -225,7 +225,7 @@ onMounted(cargar)
 
 <style scoped>
 /* ═══════ mismo vocabulario visual que RidaEventoDetailView (modo ayuda) ═══════ */
-.rida-page { display: flex; flex-direction: column; gap: 16px; max-width: 1180px; margin: 0 auto; width: 100%; }
+.rida-page { display: flex; flex-direction: column; gap: 16px; width: 100%; }
 
 .rida-hero { background: var(--white); border: 1px solid var(--gray-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 20px 22px; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 28px; flex-wrap: wrap; }

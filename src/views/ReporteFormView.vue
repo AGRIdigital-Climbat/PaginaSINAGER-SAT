@@ -13,6 +13,10 @@
           <template v-else-if="saveState === 'error'">Error al guardar</template>
         </span>
         <button type="button" class="btn btn-ghost" :disabled="saving" @click="onCancelar">Salir</button>
+        <button type="button" class="btn manual-btn" @click="mostrarManual = true" title="Ver manual del formulario EDAN">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
         <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar" @click="guardarBorrador">Guardar borrador</button>
         <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving" @click="abrirEnviar">Enviar</button>
       </div>
@@ -1002,6 +1006,21 @@
         <button type="button" class="foto-lightbox-close" @click="fotoGrandeUrl = null">x</button>
       </div>
     </div>
+    <!-- Manual del formulario EDAN (modal libro reutilizable) -->
+    <!-- cspell:ignore ManualModal -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="EDAN"
+      :perfil="manualPerfil"
+      badge="EDAN"
+      portada-sub="Guía operativa para el llenado del formulario en campo"
+      accent="#2563EB"
+      anchor-id="manual-edan-local"
+      titulo="Manual del formulario EDAN"
+      titulo-line1="Manual del"
+      titulo-line2="formulario EDAN"
+    />
   </div>
 </template>
 
@@ -1061,6 +1080,8 @@ import WizardModal from '../components/wizard/WizardModal.vue'
 import WizardFotoItem from '../components/wizard/WizardFotoItem.vue'
 import EdanAviso from '../components/wizard/EdanAviso.vue'
 import CatalogoAviso from '../components/wizard/CatalogoAviso.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
+import { manualEdanLocalPages } from '../utils/manualEdanLocal'
 import {
   cargarFrecuenciaEventos,
   guardarFrecuenciaEventos,
@@ -1136,6 +1157,9 @@ const toast = reactive<{ message: string; error: boolean; visible: boolean }>({
   visible: false
 })
 const fotoGrandeUrl = ref<string | null>(null)
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.rol?.nombre || auth.nombre || 'Usuario')
+const manualPaginas = manualEdanLocalPages
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
 function toastShow(message: string, error = false) {
@@ -1437,8 +1461,8 @@ const responsableFilas = computed(() => [
  *
  * Réplica de `edan_page01.dart` (rama feat/ajustes-finales-2026-11-15):
  *  - Ámbito Urbano/Rural, default RURAL, transitorio (no viaja al payload).
- *  - Urbana → `censo/manzanos/por-nombre?id_municipio` (clave `poblacion`)
- *    Rural → `comunidades?id_municipio&limit=500` (clave `personas`)
+ *  - Urbana → `censo/manzanos/por-nombr?_municipio` (clave `poblacion`)
+ *    Rural → `comunidades?_municipio&limit=500` (clave `personas`)
  *    La app lee `personas ?? poblacion`; aquí igual, porque los dos listados
  *    difieren en ese nombre (verificado en vivo el 2026-11-15).
  *  - Se baja el municipio COMPLETO una vez y la búsqueda es local (tope de
@@ -3179,8 +3203,9 @@ onMounted(async () => {
 
 <style scoped>
 .rea-form-page {
-  max-width: 1400px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 .page-header {
   display: flex;
@@ -3886,4 +3911,6 @@ onMounted(async () => {
 .foto-lightbox-card{position:relative;max-width:min(96vw,1200px);max-height:90vh}
 .foto-lightbox-img{max-width:min(96vw,1200px);max-height:90vh;object-fit:contain;border-radius:10px;display:block;background:#111827}
 .foto-lightbox-close{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border:none;border-radius:999px;background:#fff;color:#111827;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+
+.manual-btn{display:inline-flex;align-items:center;gap:8px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-weight:700}.manual-btn:hover{background:#DBEAFE;color:#1E40AF}
 </style>
