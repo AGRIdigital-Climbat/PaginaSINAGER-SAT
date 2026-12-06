@@ -145,7 +145,8 @@ const props = withDefaults(defineProps<{
   titulo?: string
   tituloLine1?: string
   tituloLine2?: string
-  /** Mostrar una mascota (personajes de la guía EDAN) en la tapa frontal. */
+  /** Mascota de la guía + doble logo institucional en la tapa. Formato ESTÁNDAR
+   *  de los modales; pasar `false` para la tapa institucional clásica. */
   portadaMascota?: boolean
 }>(), {
   badge: 'RIDA',
@@ -156,7 +157,7 @@ const props = withDefaults(defineProps<{
   titulo: 'Manual del expediente',
   tituloLine1: 'Manual del',
   tituloLine2: 'expediente',
-  portadaMascota: false
+  portadaMascota: true
 })
 
 const emit = defineEmits<{
@@ -664,13 +665,13 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-cover-meta-label { margin: 0 0 0.2rem; font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(255,255,255,.72); }
 .ahx-cover-role { margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; line-height: 1.4; }
 .ahx-cover-hint { margin-top: auto; padding-top: 1.4rem; font-size: 0.7rem; color: rgba(255,255,255,.75); font-style: italic; letter-spacing: .02em; }
-/* Tapa con mascota (opt-in `portadaMascota`, solo EDAN): F1 logos institucio-
-   nales en círculos blancos pequeños pegados a los extremos (SINAGER izq.,
-   VIDECI der.), F2 texto "SINAGER-SAT", F3 la mascota aleatoria (personajes de
-   la guía del wizard) en el lugar del círculo grande. Sin `portadaMascota` la
-   tapa queda idéntica a siempre (kicker + círculo grande VIDECI), así que
-   UMEE/REHAB/RIDA no cambian. `con-mascota` comprime márgenes/tamaños para que
-   todo quepa en la hoja sin recortes (portada centrada + overflow:hidden). */
+/* Tapa con mascota (formato ESTÁNDAR de los modales, `portadaMascota` por defecto):
+   F1 logos institucionales en círculos blancos pequeños pegados a los extremos
+   (SINAGER izq., VIDECI der.), F2 texto "SINAGER-SAT", F3 la mascota aleatoria
+   (personajes de la guía) en el lugar del círculo grande. Con
+   `:portada-mascota="false"` la tapa queda como la institucional clásica
+   (kicker + círculo grande VIDECI). `con-mascota` comprime márgenes/tamaños
+   para que todo quepa en la hoja sin recortes (portada centrada + overflow:hidden). */
 .ahx-cover-logos { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: -0.15rem -0.55rem 0.35rem; }
 .ahx-cover-logo-mini { width: 46px; height: 46px; border-radius: 999px; background: linear-gradient(180deg, #ffffff, #f3f4f6); display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.10); padding: 6px; flex: none; }
 .ahx-cover-logo-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }

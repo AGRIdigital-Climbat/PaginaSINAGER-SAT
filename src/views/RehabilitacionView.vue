@@ -374,7 +374,7 @@
     <ManualModal
       v-model="mostrarManualRehab"
       :pages="manualPages"
-      sistema="Rehabilitación e insumos - RIDA"
+      sistema="Rehabilitación e insumos"
       :perfil="rolNombre"
       badge="REHAB"
       portada-sub="Guía operativa del flujo de gestión"

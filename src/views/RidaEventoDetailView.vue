@@ -1005,7 +1005,7 @@
     <ManualModal
       v-model="mostrarManualRida"
       :pages="manualPages"
-      sistema="Ayuda Humanitaria - RIDA"
+      sistema="Ayuda Humanitaria"
       :perfil="rolActualNombre"
       badge="RIDA"
       portada-sub="Guía operativa del flujo de gestión"

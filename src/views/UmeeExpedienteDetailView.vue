@@ -433,7 +433,7 @@
     <ManualModal
       v-model="mostrarManualUmee"
       :pages="manualPages"
-      sistema="Respuesta Inmediata - UMEE"
+      sistema="Respuesta Inmediata"
       :perfil="rolUmeeNombre"
       badge="UMEE"
       portada-sub="Guía operativa del flujo de gestión"
