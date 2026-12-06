@@ -45,9 +45,9 @@
           </h3>
 
           <p v-if="motor === 'RESPUESTA_INMEDIATA'" class="guia-nota">
-            La instancia 1 de la UMEE no exige PDFs: el <strong>«Evento adverso»</strong> se registra
-            como comando dentro del expediente. Los documentos (informe de necesidades,
-            factibilidad, solicitudes de salida) se suben en las etapas siguientes del flujo.
+            La instancia 1 de la UMEE no exige PDFs en esta guía: el <strong>«Evento adverso»</strong> se registra
+            como comando dentro del expediente. Los documentos de respaldo (informe de necesidades,
+            factibilidad, solicitud de salida/PECOSA y otros) se gestionan en las etapas siguientes del flujo, según la normativa operativa.
           </p>
 
           <p v-if="!tieneEvento" class="guia-nota">
@@ -57,80 +57,39 @@
           </p>
 
           <ul v-if="docs.length" class="guia-docs">
-            <template v-for="d in docs" :key="d.idRequisito ?? d.nombre">
-              <!-- Documentos consolidados (REHAB): cada sub-item es una fila independiente -->
-              <template v-if="d.subItems.length">
-                <li class="guia-doc guia-doc--seccion">
-                  <div class="doc-info">
-                    <span class="doc-nombre">{{ d.nombre }}</span>
-                    <span class="doc-desc">{{ d.desc }}</span>
-                  </div>
-                  <div class="doc-accion">
-                    <template v-if="d.repoDoc">
-                      <span class="doc-ok doc-ok--repo" :title="d.repoInfo">✓ Ya en repositorio</span>
-                      <label
-                        v-if="d.esUploader && puedeSubir"
-                        class="doc-btn doc-btn--ghost"
-                        title="Solo quien lo subió puede reemplazarlo"
-                      >
-                        Reemplazar
-                        <input type="file" accept="application/pdf,.pdf" hidden @change="reemplazarRepo(d, $event)" />
-                      </label>
-                    </template>
-                  </div>
-                </li>
-                <li v-for="s in d.subItems" :key="s" class="guia-doc guia-doc--sub" :class="{ listo: d.subItemsSubidos.has(s) }">
-                  <div class="doc-info">
-                    <span class="doc-nombre">
-                      {{ s }}
-                      <em class="doc-obligatorio">obligatorio</em>
-                    </span>
-                  </div>
-                  <div class="doc-accion">
-                    <span v-if="d.subItemsSubidos.has(s)" class="doc-ok">✓ Subido</span>
-                    <template v-else-if="puedeSubir && catalogoOk && !d.repoDoc">
-                      <label class="doc-btn">
-                        Subir PDF
-                        <input type="file" accept="application/pdf,.pdf" hidden @change="onSubFile(d, s, $event)" />
-                      </label>
-                    </template>
-                    <span v-else class="doc-pendiente">Pendiente</span>
-                  </div>
-                </li>
-              </template>
-              <!-- Documentos individuales (AH y otros): fila normal -->
-              <li v-else class="guia-doc" :class="{ listo: d.listo }">
-                <div class="doc-info">
-                  <span class="doc-nombre">
-                    {{ d.nombre }}
-                    <em class="doc-obligatorio">obligatorio</em>
-                  </span>
-                  <span class="doc-desc">{{ d.desc }}</span>
-                </div>
-                <div class="doc-accion">
-                  <template v-if="d.listo && d.repoDoc">
-                    <span class="doc-ok doc-ok--repo" :title="d.repoInfo">✓ Ya en repositorio</span>
-                    <label
-                      v-if="d.esUploader && puedeSubir"
-                      class="doc-btn doc-btn--ghost"
-                      title="Solo quien lo subió puede reemplazarlo"
-                    >
-                      Reemplazar
-                      <input type="file" accept="application/pdf,.pdf" hidden @change="reemplazarRepo(d, $event)" />
-                    </label>
-                  </template>
-                  <span v-else-if="d.listo" class="doc-ok">✓ Subido</span>
-                  <template v-else-if="puedeSubir && catalogoOk">
-                    <label class="doc-btn">
-                      {{ d.file ? 'Cambiar PDF' : 'Subir PDF' }}
-                      <input type="file" accept="application/pdf,.pdf" hidden @change="onFile(d, $event)" />
-                    </label>
-                    <span v-if="d.file" class="doc-file" :title="d.file.name">{{ d.file.name }}</span>
-                  </template>
-                  <span v-else class="doc-pendiente">Pendiente</span>
-                </div>
-              </li>
-            </template>
+            <li v-for="d in docs" :key="d.idTipoDocumento ?? d.nombre" class="guia-doc" :class="{ listo: d.listo }">
+              <div class="doc-info">
+                <span class="doc-nombre">
+                  {{ d.nombre }}
+                  <em class="doc-obligatorio">{{ d.bloqueante ? 'obligatorio' : 'referencia' }}</em>
+                </span>
+                <span class="doc-desc">{{ d.desc }}</span>
+                <span v-if="d.listo && d.repoDoc" class="doc-file" :title="d.repoInfo">En repositorio: {{ d.repoInfo }}</span>
+              </div>
+              <div class="doc-accion">
+                <template v-if="d.listo && d.repoDoc">
+                  <span class="doc-ok doc-ok--repo" :title="d.repoInfo">✓ Ya en repositorio</span>
+                  <button type="button" class="doc-btn doc-btn--ghost" @click="verRepoDoc(d)">Ver</button>
+                  <label
+                    v-if="d.esUploader && puedeSubir"
+                    class="doc-btn doc-btn--ghost"
+                    title="Solo quien lo subio puede reemplazarlo"
+                  >
+                    Reemplazar
+                    <input type="file" accept="application/pdf,.pdf" hidden @change="reemplazarRepo(d, $event)" />
+                  </label>
+                </template>
+                <span v-else-if="d.listo" class="doc-ok">✓ Subido</span>
+                <template v-else-if="puedeSubir && catalogoOk">
+                  <label class="doc-btn">
+                    {{ d.file ? 'Cambiar PDF' : 'Subir PDF' }}
+                    <input type="file" accept="application/pdf,.pdf" hidden @change="onFile(d, $event)" />
+                  </label>
+                  <span v-if="d.file" class="doc-file" :title="d.file.name">{{ d.file.name }}</span>
+                </template>
+                <span v-else class="doc-pendiente">Pendiente</span>
+              </div>
+            </li>
           </ul>
           <p v-else-if="cargando" class="doc-pendiente">Consultando documentos requeridos…</p>
 
@@ -217,7 +176,9 @@ import { umeePuenteService } from '../../api/respuestaInmediata'
 import { repositorioService, type RepositorioDoc } from '../../api/repositorio'
 import { useAuthStore } from '../../stores/auth'
 import { useRidaEventosStore } from '../../stores/ridaEventos'
-import { GUIAS, descPara, FALLBACK_DOCS, repoDocsDeEvento, repoDocParaRequisito, uploaderDeRepoDoc, nombreDeRepoDoc, fechaDeRepoDoc } from '../../utils/guiaRida'
+import { ridaEventosService } from '../../api/ridaEventos'
+import type { EventoRida } from '../../types/rida'
+import { GUIAS, descPara, FALLBACK_DOCS, DOCS_INICIALES_GUIA, repoDocsDeEvento, repoDocParaRequisito, uploaderDeRepoDoc, nombreDeRepoDoc, fechaDeRepoDoc } from '../../utils/guiaRida'
 
 type Motor = 'AYUDA_HUMANITARIA' | 'RESPUESTA_INMEDIATA' | 'REHABILITACION_INSUMOS'
 
@@ -249,13 +210,11 @@ interface DocCfg {
   file: File | null; listo: boolean
   /** Doc del repositorio (evento/EDAN) que ya satisface este requisito. */
   repoDoc: RepositorioDoc | null
-  /** Quién lo subió: solo ese usuario puede reemplazarlo (MD: cadena cerrada = nadie). */
+  /** Quien lo subio: solo ese usuario puede reemplazarlo. */
   esUploader: boolean
   repoInfo: string
-  /** Sub-documentos agrupados dentro de este PDF consolidado (solo informativo). */
-  subItems: string[]
-  /** Sub-documentos ya subidos individualmente. */
-  subItemsSubidos: Set<string>
+  /** true = exigido por el boton crear/subir/enviar */
+  bloqueante: boolean
   subiendo: boolean
   error: string
 }
@@ -267,6 +226,7 @@ const tieneEvento = computed(() => Number(props.idEventoRida) > 0)
 
 /* ═══ Expediente y documentos ═══ */
 const expediente = ref<ProcesoBandeja | null>(null)
+const eventoRida = ref<EventoRida | null>(null)
 const docs = ref<DocCfg[]>([])
 const cargando = ref(false)
 const catalogoOk = ref(true)
@@ -284,27 +244,6 @@ const enEdicion = computed(() => {
   return !e || e === 'BORRADOR' || e === 'ENVIADA'
 })
 /** Sub-documentos agrupados dentro de un PDF consolidado (solo informativo). */
-function subItemsPara(nombre: string): string[] {
-  const n = nombre.toLowerCase()
-  if (n.includes('documentación inicial') || n.includes('documentacion inicial')) {
-    return [
-      'Formulario EDAN del municipio (daños a infraestructura y vías)',
-      'Informe técnico del municipio (descripción de daños)',
-      'Informe legal del municipio (fundamento jurídico)',
-      'Informe técnico financiero (costos de rehabilitación)',
-      'Certificación presupuestaria del municipio',
-      'Declaratoria de desastre del municipio'
-    ]
-  }
-  if (n.includes('documentación social') || n.includes('documentacion social')) {
-    return [
-      'Fotograma del evento (fotos de daños)',
-      'Lista de familias damnificadas',
-      'Solicitud MAE (Ministerio de Medio Ambiente y Agua)'
-    ]
-  }
-  return []
-}
 const cerrado = computed(() =>
   ['CERRADA', 'APROBADA'].includes(estadoGlobal.value)
 )
@@ -312,7 +251,7 @@ const cerrado = computed(() =>
 /** Editable mientras no haya entrado al motor. */
 const puedeSubir = computed(() => enEdicion.value && tieneEvento.value && !cerrado.value)
 
-const docsObligatorios = computed(() => docs.value.filter((d) => d.instancia === 1))
+const docsObligatorios = computed(() => docs.value.filter((d) => d.bloqueante))
 const subidosCount = computed(() => docsObligatorios.value.filter((d) => d.listo || d.file).length)
 const faltanDocs = computed(() => docsObligatorios.value.some((d) => !d.listo && !d.file))
 
@@ -401,31 +340,24 @@ async function cargar() {
     } catch { /* no existe todavía: guía en modo "por iniciar" */ }
   }
 
-  // Documentos del catálogo + repositorio (evento + EDAN) en paralelo.
+  // Documentos del catalogo + repositorio (evento + EDAN) en paralelo.
   let requisitos: any[] = []
   let repoDocs: RepositorioDoc[] = []
   try {
-    [requisitos, repoDocs] = await Promise.all([
+    const [reqs, repo, ev] = await Promise.all([
       solicitudesService.requisitos(cfg.value.idModalidad),
-      repoDocsDeEvento(tieneEvento.value ? props.idEventoRida : null, props.idEdan)
+      repoDocsDeEvento(tieneEvento.value ? props.idEventoRida : null, props.idEdan),
+      tieneEvento.value ? ridaEventosService.obtener(props.idEventoRida).catch(() => null) : Promise.resolve(null)
     ])
+    requisitos = reqs
+    repoDocs = repo
+    eventoRida.value = ev
   } catch { requisitos = []; repoDocs = [] }
 
   catalogoOk.value = requisitos.length > 0
   const IDS_BLOQUEANTES_AH = new Set([6, 74, 2, 3, 18])
-  let docsApi = requisitos.filter((x) => x.esDocumento && Number(x.instancia) === 1)
-  // Ayuda Humanitaria: en la guía solo se muestran los 5 documentos del modal;
-  // el resto se gestiona después en la vista de detalle.
-  if (props.motor === 'AYUDA_HUMANITARIA') {
-    const filtrados = docsApi.filter((x: any) => x.idTipoDocumento != null && IDS_BLOQUEANTES_AH.has(Number(x.idTipoDocumento)))
-    if (filtrados.length > 0) docsApi = filtrados
-    // "Formulario RIDA" (id 74) contiene el listado de personas damnificadas del RIDA;
-    // si el catalogo no lo devuelve, se agrega manualmente para que se pueda subir.
-    if (!docsApi.some((x: any) => Number(x.idTipoDocumento) === 74)) {
-      docsApi.push({ nombrePaso: 'Formulario RIDA', idRequisito: null, idTipoDocumento: 74, esDocumento: true, instancia: 1 })
-    }
-  }
-  const mkDoc = (nombre: string, desc: string, idRequisito: number | null, idTipoDocumento: number | null): DocCfg => {
+
+  const mkDoc = (nombre: string, desc: string, idRequisito: number | null, idTipoDocumento: number | null, bloqueante = true): DocCfg => {
     const repoDoc = idTipoDocumento ? repoDocParaRequisito({ idTipoDocumento }, repoDocs) : null
     return {
       nombre, desc, instancia: 1, idRequisito, idTipoDocumento,
@@ -433,17 +365,41 @@ async function cargar() {
       repoDoc,
       esUploader: !!repoDoc && uploaderDeRepoDoc(repoDoc!) === auth.userId,
       repoInfo: repoDoc ? `${nombreDeRepoDoc(repoDoc)} · ${fechaDeRepoDoc(repoDoc)}` : '',
-      subItems: subItemsPara(nombre),
-      subItemsSubidos: new Set(),
+      bloqueante,
       subiendo: false,
       error: ''
     }
   }
-  docs.value = docsApi.length
-    ? docsApi.map((x) => mkDoc(x.nombrePaso, descPara(x.nombrePaso), x.idRequisito, x.idTipoDocumento ?? null))
-    : catalogoOk.value
-      ? []
-      : FALLBACK_DOCS[props.motor].map((d) => mkDoc(d.nombre, d.desc, null, null))
+
+  if (props.motor === 'REHABILITACION_INSUMOS') {
+    // Rehabilitacion: filas planas (formato AH). Los 5 equivalentes a AH + Solicitud MAE son bloqueantes.
+    const reqPorTipo = new Map<number, any>()
+    for (const r of requisitos) {
+      const t = Number(r.idTipoDocumento ?? r.id_tipo_documento)
+      if (Number.isFinite(t) && t > 0) reqPorTipo.set(t, r)
+    }
+    const cfgDocs = DOCS_INICIALES_GUIA.REHABILITACION_INSUMOS
+    docs.value = cfgDocs.map((d) => {
+      const req = reqPorTipo.get(d.idTipoDocumento)
+      return mkDoc(d.nombre, d.desc, req?.idRequisito ?? null, d.idTipoDocumento, d.bloqueante)
+    })
+    catalogoOk.value = true
+  } else {
+    let docsApi = requisitos.filter((x: any) => x.esDocumento && Number(x.instancia) === 1)
+    // Ayuda Humanitaria: solo los 5 documentos iniciales.
+    if (props.motor === 'AYUDA_HUMANITARIA') {
+      const filtrados = docsApi.filter((x: any) => x.idTipoDocumento != null && IDS_BLOQUEANTES_AH.has(Number(x.idTipoDocumento)))
+      if (filtrados.length > 0) docsApi = filtrados
+      if (!docsApi.some((x: any) => Number(x.idTipoDocumento) === 74)) {
+        docsApi.push({ nombrePaso: 'Formulario RIDA', idRequisito: null, idTipoDocumento: 74, esDocumento: true, instancia: 1 })
+      }
+    }
+    docs.value = docsApi.length
+      ? docsApi.map((x: any) => mkDoc(x.nombrePaso, descPara(x.nombrePaso), x.idRequisito, x.idTipoDocumento ?? null, true))
+      : catalogoOk.value
+        ? []
+        : FALLBACK_DOCS[props.motor].map((d) => mkDoc(d.nombre, d.desc, null, null, true))
+  }
 
   // ¿Qué documentos ya están subidos en el expediente (borrador previo)?
   const idSol = expediente.value?.idSolicitud
@@ -466,6 +422,15 @@ watch(() => [props.abierto, props.motor], ([ab]) => { if (ab) void cargar() }, {
 
 
 /* ═══ Acciones ═══ */
+function numId(v: any): number | null {
+  if (v && typeof v === 'object') {
+    const n = Number(v.id ?? v.idDepartamento ?? v.idProvincia ?? v.idMunicipio)
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
 function cerrar() { emit('update:abierto', false) }
 
 function navegar(idSol: number) {
@@ -474,7 +439,7 @@ function navegar(idSol: number) {
   } else if (props.motor === 'RESPUESTA_INMEDIATA') {
     router.push(`/sinagersat/umee/expediente/${idSol}`)
   } else {
-    router.push(`/sinagersat/proceso/${idSol}`)
+    router.push(`/sinagersat/rehabilitacion/${idSol}`)
   }
 }
 
@@ -490,33 +455,17 @@ function onFile(d: DocCfg, ev: Event) {
   if (f) { d.file = f; if (!d.listo) d.listo = false }
 }
 
-/** Sube un sub-documento al requisito consolidado del padre. */
-async function onSubFile(d: DocCfg, sub: string, ev: Event) {
-  const f = (ev.target as HTMLInputElement).files?.[0]
-  if (!f) return
-  // Subir este sub-documento al requisito consolidado del padre
-  d.subiendo = true
-  d.error = ''
-  ;(async () => {
-    try {
-      const idSol = await asegurarExpediente()
-      if (!idSol) throw new Error('No se pudo crear la solicitud.')
-      await solicitudesService.subirDocumento(idSol, {
-        file: f,
-        idRequisito: d.idRequisito!,
-        fechaDocumento: new Date().toISOString().slice(0, 10),
-        nombreDocumento: f.name.replace(/\.[^.]+$/, '')
-      })
-      d.listo = true
-      d.subItemsSubidos.add(sub)
-      store.notificar(`${sub} subido correctamente.`, 'ok')
-    } catch (e: any) {
-      const msg = e?.response?.data?.detail || e?.message || 'Error al subir el documento.'
-      store.notificar(msg, 'error')
-    } finally {
-      d.subiendo = false
-    }
-  })()
+async function verRepoDoc(d: DocCfg) {
+  const id = Number((d.repoDoc as any)?.id_documento ?? (d.repoDoc as any)?.idDocumento ?? 0)
+  if (!id) return
+  try {
+    const blob = await repositorioService.descargarDocumento(id)
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank', 'noopener')
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (e: any) {
+    errorText.value = mensajeError(e, 'No se pudo abrir el documento.')
+  }
 }
 
 /** Reemplaza un doc que ya está en el repositorio (solo el uploader, en BORRADOR). */
@@ -535,10 +484,14 @@ async function reemplazarRepo(d: DocCfg, ev: Event) {
         fechaDocumento: hoy
       })
     } else {
+      const ev = eventoRida.value
       await repositorioService.subirDocumentoEventoRida({
         idEventoRida: Number(repoDoc.id_evento_rida ?? repoDoc.idEventoRida ?? props.idEventoRida),
         file, idTipoDocumento: idTipo, nombreDocumento: nombre,
-        fechaDocumento: hoy
+        fechaDocumento: hoy,
+        idDepartamento: numId((ev as any)?.departamento),
+        idProvincia: numId((ev as any)?.provincia),
+        idMunicipio: numId((ev as any)?.municipio)
       })
     }
     // Recargar repo docs para actualizar metadata
@@ -576,28 +529,43 @@ async function asegurarExpediente(): Promise<number | null> {
 
 async function subirPendientes(idSol: number) {
   const hoy = new Date().toISOString().slice(0, 10)
-  const pendientes = docs.value.filter((d) => d.file && !d.listo && d.idRequisito)
+  const pendientes = docs.value.filter((d) => d.file && !d.listo)
   let i = 0
   for (const d of docs.value) {
-    if (!d.file || d.listo || !d.idRequisito) continue
+    if (!d.file || d.listo) continue
     i++
-    progreso.value = `Subiendo documento ${i} de ${pendientes.length}: ${d.nombre}…`
+    progreso.value = `Subiendo documento ${i} de ${pendientes.length}: ${d.nombre}...`
     if (props.motor === 'RESPUESTA_INMEDIATA') {
       const fd = new FormData()
       fd.append('file', d.file)
       fd.append('id_requisito', String(d.idRequisito))
       fd.append('id_tipo_documento', String(d.idTipoDocumento ?? ''))
       await umeeService.subirDocumento(idSol, fd)
+      d.listo = true
+      d.file = null
     } else {
-      await solicitudesService.subirDocumento(idSol, {
+      // AH y REHAB: subir al repositorio del evento (igual que Ayuda Humanitaria).
+      const ev = eventoRida.value
+      await repositorioService.subirDocumentoEventoRida({
+        idEventoRida: Number(props.idEventoRida),
         file: d.file,
-        idRequisito: d.idRequisito,
+        idTipoDocumento: Number(d.idTipoDocumento),
+        nombreDocumento: d.file.name.replace(/\.[^.]+$/, ''),
         fechaDocumento: hoy,
-        nombreDocumento: d.file.name.replace(/\.[^.]+$/, '')
+        idDepartamento: numId((ev as any)?.departamento),
+        idProvincia: numId((ev as any)?.provincia),
+        idMunicipio: numId((ev as any)?.municipio),
+        observaciones: `Documento inicial ${d.nombre}`
       })
+      // refrescar repo para marcar el estado real
+      const repoDocs = await repoDocsDeEvento(tieneEvento.value ? props.idEventoRida : null, props.idEdan)
+      const nuevo = d.idTipoDocumento ? repoDocParaRequisito({ idTipoDocumento: d.idTipoDocumento }, repoDocs) : null
+      d.repoDoc = nuevo
+      d.repoInfo = nuevo ? `${nombreDeRepoDoc(nuevo)} · ${fechaDeRepoDoc(nuevo)}` : d.repoInfo
+      d.esUploader = !!nuevo && uploaderDeRepoDoc(nuevo) === auth.userId
+      d.listo = !!nuevo
+      d.file = null
     }
-    d.listo = true
-    d.file = null
   }
 }
 
