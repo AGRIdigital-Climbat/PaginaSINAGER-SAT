@@ -6,10 +6,16 @@
         <h1 class="page-title">Localidades</h1>
         <p class="page-subtitle">{{ resumen.total }} localidad{{ resumen.total === 1 ? '' : 'es' }} · {{ resumen.sinConsolidar }} sin consolidar · {{ resumen.consolidadas }} consolidada{{ resumen.consolidadas === 1 ? '' : 's' }}</p>
       </div>
-      <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': [2, 3, 4, 9].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
+      <div class="head-actions">
+        <button type="button" class="btn eh-btn-manual btn-head" @click="mostrarManual = true" title="Ver manual de verificación y consolidación">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+          Manual
+        </button>
+        <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': [2, 3, 4, 9].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-        Consolidar EDAN
-      </button>
+          Consolidar EDAN
+        </button>
+      </div>
     </div>
 
     <!-- ═══════ FILTROS GEOGRAFÍA / TIPO EVENTO / FECHAS ═══════ -->
@@ -315,6 +321,21 @@
         </label>
       </div>
     </div>
+
+    <!-- Manual de verificación y consolidación (modal libro estándar) -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPages"
+      sistema="EDAN Local → EDAN Municipal"
+      :perfil="manualPerfil"
+      badge="UGR"
+      portada-sub="Guía de verificación y consolidación"
+      accent="#7C3AED"
+      anchor-id="consol-manual-libro"
+      titulo="Manual de consolidación"
+      titulo-line1="Manual de"
+      titulo-line2="consolidación"
+    />
   </div>
 </template>
 
@@ -329,6 +350,8 @@ import { useCatalogosStore } from '../stores/catalogos'
 import { usePermiso } from '../composables/usePermiso'
 import { edanV2Service } from '../api/edanV2'
 import { listarFotos } from '../api/fotosEdan'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
 
 const router = useRouter()
 const store = useUgrStore()
@@ -889,6 +912,346 @@ function vistaPreviaConsolidacion() {
   store.idsSeleccionados = new Set(seleccionadas.value)
   router.push({ name: 'edanmunicipal-consolidado-preview' })
 }
+
+/* ═══════════ MANUAL DE VERIFICACIÓN Y CONSOLIDACIÓN (modal libro) ═══════════ */
+
+const mostrarManual = ref(false)
+
+const manualPerfil = computed(() => {
+  const from = String(auth.rol ?? '').trim()
+  if (from) return from
+  const map: Record<number, string> = {
+    1: 'Superadministrador', 2: 'Admin', 3: 'VIDECI Regional', 5: 'VIDECI Departamental',
+    6: 'UGR Municipio', 7: 'Responsable Local', 8: 'Alcalde', 9: 'VIDECI Departamental'
+  }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+type PerfilConsol = 'ugr' | 'municip' | 'nacional' | 'visor' | 'reporter'
+const perfilConsol = computed<PerfilConsol>(() => {
+  const id = Number(auth.idRol)
+  if (id === 6) return 'ugr'
+  if (id === 8) return 'municip'
+  if (id === 1 || id === 2) return 'nacional'
+  if (id === 7) return 'reporter'
+  return 'visor'
+})
+
+const consolTuyoPorPerfil: Record<PerfilConsol, string[]> = {
+  ugr: [
+    'Eres el rol clave de esta pantalla: verificar, aprobar o rechazar cada EDAN Local y consolidar los aprobados.',
+    'Aprueba solo después de corroborar en el lugar: fotografías con coordenadas, totales coherentes y impactos reales.',
+    'Al rechazar, escribe una observación clara (mínimo 10 caracteres): es la guía con la que el Responsable Local corrige y reenvía.',
+    'Consolida por tipo de evento y el mismo día que apruebas: así el Alcalde firma pronto el EDAN Municipal.'
+  ],
+  municip: [
+    'Tu papel sigue en "EDAN Municipal": revisa el consolidado, aprovalo como Alcalde y firma el documento.',
+    'Si detectas datos dudosos, coordina con la UGR antes de firmar: el consolidado tiene efecto de declaración jurada.',
+    'Aquí puedes usar la pantalla como consulta: los chips de estado te muestran la carga de trabajo de tu UGR.'
+  ],
+  nacional: [
+    'Ves el flujo completo de cualquier territorio (filtros de departamento, provincia y municipio libres).',
+    'Puedes entrar al modo consolidación para supervisión, pero la aprobación/rechazo por tarjeta está reservado a la UGR (rol 6).',
+    'Úsala para auditoría: verifica que no haya localidades "Enviado UGR" acumuladas sin revisar en tu alcance.'
+  ],
+  visor: [
+    'Tu rol (VIDECI Regional/Departamental u otros) tiene acceso de consulta con su alcance geográfico.',
+    'El botón "Consolidar EDAN" está limitado: el sistema avisa "Solo la UGR puede consolidar EDANs, luego de verificar y revisar la información."',
+    'Aun así es útil: los chips por estado y el banner de pendientes te dicen dónde se está atrasando la verificación municipal.'
+  ],
+  reporter: [
+    'Tu lugar de trabajo es el EDAN Local (crear, corregir y enviar): aquí solo consultas el estado de tus localidades.',
+    'Si una localidad aparece "Rechazado UGR": abre el detalle, corrige lo indicado en la observación y vuelve a enviar; entrará de nuevo a la cola de la UGR.',
+    'Una vez "Consolidada", el dato ya es parte del EDAN Municipal: cualquier corrección posterior se gestiona hablando con la UGR.'
+  ]
+}
+
+const manualPages = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'Empecemos',
+    title: 'Qué es esta pantalla y por qué importa',
+    lead: 'Es el escritorio de la UGR: recibe los EDAN que se llenaron en cada localidad afectada, los VERIFICA en sitio, los aprueba y, recién entonces, los CONSOLIDA en un EDAN Municipal.',
+    blocks: [
+      {
+        title: 'El ciclo de un EDAN',
+        items: [
+          'Borrador: el Responsable Local llena el formulario en el lugar afectado (declaración jurada).',
+          'Enviado UGR: llega a tu cola; un banner cuenta cuántas esperan revisión.',
+          'En revisión UGR: la abriste para verificar (queda registrado que estás trabajando en ella).',
+          'Aprobado o Rechazado UGR: tu decisión; el rechazo exige observación.',
+          'Consolidado: los aprobados se fusionan en un EDAN Municipal (código nuevo, efecto de declaración jurada municipal).'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Tres comunidades a lo largo del mismo río resultan inundadas. Cada una reporta su EDAN Local. La UGR visita, contrasta fotos y totales, aprueba las tres y las consolida: nace un único EDAN Municipal de "Inundación" listo para la firma del Alcalde y la verificación departamental.'
+      },
+      {
+        title: 'Por qué tu verificación es la defensa del dato',
+        kind: 'rule',
+        text: 'El dato del lugar se declara bajo juramento, pero llega sin prueba física: la UGR es quien corrobora que sea VERDADERO antes de darle validez municipal. Aprobar sin verificar contamina el consolidado y las gestiones de ayuda.'
+      }
+    ],
+    hint: 'Subtítulo superior: total de localidades · sin consolidar · consolidadas en tu alcance.',
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Verificar',
+    title: 'Qué corroborar antes de aprobar',
+    lead: 'Checklist recomendado para cada EDAN Local. Ábrelo desde la tarjeta: el detalle completo muestra todas las secciones y las fotos.',
+    blocks: [
+      {
+        title: 'En el terreno',
+        items: [
+          'Lugar y fecha/hora del evento: ¿coinciden con lo observado? (la fecha del evento NO es la fecha de llenado).',
+          'Población y familias: ¿los totales cuadran con el listado nominal de la comunidad?',
+          'Damnificado ≠ afectado: familias damnificadas son las que perdieron vivienda o medio de vida; revisa que no estén infladas.',
+          'Impactos marcados: ¿cada sección marcada existe de verdad (puente cortado, escuela sin clases, pozo inutilizable)?',
+          'Fotos: la tarjeta muestra el número de fotografías; dentro del EDAN verifica que tengan coordenadas y correspondan al daño reportado.'
+        ]
+      },
+      {
+        title: 'Consistencias típicas que debes cazar',
+        kind: 'rule',
+        items: [
+          'Fallecidos/heridos declarados → deberían poder confirmarse con Salud (SEDES) o el centro de salud local.',
+          'Viviendas con daño total → contraste con el conteo comunitario; una diferencia grande es señal de error o exageración.',
+          'Servicios básicos "daño total" → confirma con la empresa proveedora o la Junta de agua.',
+          'Necesidades infladas para "atraer ayuda" → el consolidado pasa a verificación departamental/VIDECI: el exceso se detecta después y desgasta la credibilidad municipal.'
+        ]
+      },
+      {
+        title: 'Ejemplo de verificación completa',
+        kind: 'example',
+        text: 'Comunidad "Rio Seco": EDAN con 45 afectados, 10 damnificados, 1 puente cortado. La UGR va, cuenta 45 personas en el listado, ve 10 familias con vivienda inhabitable, fotografía el puente con coordenadas y confirma el corte con el dirigente. Todo cuadra → APRUEBA.'
+      }
+    ],
+    hint: 'Si algo NO cuadra: no apruebes a medias. Rechaza con observación específica o corrige con el Responsable.',
+    accent: '#6D28D9'
+  },
+  {
+    kicker: 'Estados',
+    title: 'Los estados de una localidad (chips con contador)',
+    lead: 'La barra de chips filtra por estado; cada color cuenta una historia del flujo:',
+    blocks: [
+      {
+        title: 'Qué significa cada uno',
+        items: [
+          'Borrador (ámbar): el lugar aún está editando; todavía no es tu responsabilidad.',
+          'Enviado UGR (gris): en tu cola esperando verificación; el banner rojo "N localidades requieren revisión" las cuenta.',
+          'En revisión UGR (naranja): ya la abriste desde esta pantalla; el sistema lo registró automáticamente.',
+          'Aprobado UGR (verde): verificada y apta para consolidar.',
+          'Rechazado UGR (rojo): devuelta al lugar con observación obligatoria; se corrige y reenvía.',
+          'Aprobado con ajuste (verde): aprobación con ajustes registrados desde el detalle.',
+          'Consolidada: la etiqueta verde "Consolidada" y el enlace "Consolidada en EDAN #N" indican que ya vive en el consolidado; sale de la cola.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Chips: "Enviado UGR 4" y banner "4 localidades requieren revisión". Procesas una a una (quedan "En revisión"), apruebas 3 y rechazas 1. Mañana: chip "Aprobado UGR 3" → esas tres entran al modo consolidación.'
+      }
+    ],
+    hint: 'El contador de cada chip es tu termómetro de carga de trabajo; "Limpiar" reordena todo el rango de fechas al año en curso.',
+    accent: '#0E7490'
+  },
+  {
+    kicker: 'Decidir',
+    title: 'Aprobar y rechazar: cómo funciona',
+    blocks: [
+      {
+        title: 'Aprobar',
+        items: [
+          'Botón "Aprobar" (verde) directo en la tarjeta: deja la localidad en "Aprobado UGR" sin pasos extra.',
+          'Solo aparece para la UGR Municipio (rol 6) y solo en localidades "Enviado UGR / En revisión UGR" aún no consolidadas.'
+        ]
+      },
+      {
+        title: 'Rechazar',
+        items: [
+          'Botón "Rechazar" (rojo) abre un modal: la observación es OBLIGATORIA con mínimo 10 caracteres (el contador te guía).',
+          'Sin motivo, el servidor responde 422 y la acción no se realiza: el rechazo sin explicación no existe en el sistema.',
+          'La observación queda registrada y la ve quien reportó la localidad: es su guía para corregir.',
+          'Corregida y reenviada, la localidad vuelve a tu cola como "Enviado UGR". Rechazar NO elimina nada.'
+        ]
+      },
+      {
+        title: 'Ejemplo de buen rechazo',
+        kind: 'example',
+        text: 'Mal: "está mal". Bien: "La fecha del evento no coincide (reportan 02/06, el desborde fue 28/05). Falta sección de viviendas con 2 fotos de daño total. Corregir y reenviar."'
+      }
+    ],
+    hint: 'Consejo: si dudas entre rechazar o aprobar "porque falta poco", rechaza: el rechazo corrige, el consolidado no perdona.',
+    accent: '#B91C1C'
+  },
+  {
+    kicker: 'Filtrar',
+    title: 'Filtros y buscador: encuentra tu cola',
+    blocks: [
+      {
+        title: 'Geografía según tu rol',
+        items: [
+          'UGR Municipio (6): tu municipio va fijado; solo ves tus localidades.',
+          'VIDECI Departamental (9): departamento fijo + cascada provincia → municipio.',
+          'Alcance nacional (Admin): cascada completa departamento → provincia → municipio.',
+          'Los cambios consultan al servidor automáticamente (con una pequeña pausa anti-parpadeo).'
+        ]
+      },
+      {
+        title: 'Tipo, fechas y búsqueda',
+        items: [
+          '"Tipo Evento": deja a la vista solo el tipo que vas a consolidar.',
+          '"Desde/Hasta": por fecha del EVENTO; por defecto 1 de enero del año en curso → hoy. "Limpiar" vuelve a ese rango.',
+          'Buscador: nombre de la localidad, tipo de evento o municipio.',
+          'El timeline agrupa por fecha de evento ("Hoy", "Ayer", fecha completa): el punto de cada tarjeta da el estado y la etiqueta de color es el tipo de evento (inundación azul, deslizamiento naranja, helada violeta…).'
+        ]
+      },
+      {
+        title: 'Ejemplo de preparación de consolidación',
+        kind: 'example',
+        text: 'Filtro Tipo Evento = "Inundación" + chip "Aprobado UGR": lo que ves es exactamente la materia prima del consolidado de mañana.'
+      }
+    ],
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Consolidar',
+    title: 'Modo consolidación: mismo tipo de evento, SIEMPRE',
+    lead: 'Regla central del sistema: un EDAN Municipal mezcla una o MÁS localidades, pero todas deben ser del MISMO tipo de evento.',
+    blocks: [
+      {
+        title: 'Entrar',
+        items: [
+          'Botón "Consolidar EDAN" (arriba): se habilita solo si existe al menos una "Aprobado UGR" sin consolidar.',
+          'Roles Admin (2), VIDECI (3, 4, 9) reciben el aviso: "Solo la UGR puede consolidar EDANs, luego de verificar y revisar la información."'
+        ]
+      },
+      {
+        title: 'Seleccionar',
+        items: [
+          'La pantalla cambia a modo selección: tarjetas agrupadas POR TIPO DE EVENTO, cada grupo con "Seleccionar todos".',
+          'En cuanto marcas una localidad, las de OTRO tipo se bloquean visualmente (check gris): no puedes mezclarlas.',
+          'Si intentas marcar una de otro tipo salta el aviso "Solo puede consolidar localidades del mismo tipo de evento".',
+          '"Seleccionar todos" de un tipo distinto al ya seleccionado REEMPLAZA la selección (aviso: "Selección limitada: solo puede consolidar un tipo de evento a la vez").',
+          'El banner superior dice "N seleccionados de M aprobadas" y ofrece "Vista previa EDAN" (desactivado con 0) o "Cancelar".'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Aprobadas: 2 inundaciones y 1 deslizamiento. Entras al modo, seleccionas las 2 inundaciones → el deslizamiento queda bloqueado. Vista previa → consolidar. Vuelves, re-entras al modo y consolidas el deslizamiento en su propio EDAN Municipal.'
+      }
+    ],
+    hint: 'Una localidad rechazada o en borrador NO aparece en la selección: solo "Aprobado UGR" sin consolidar.',
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Vista previa',
+    title: 'La vista previa: el consolidado antes de nacer',
+    lead: '"Vista previa EDAN" abre el documento consolidado completo con "#Previa": revísalo SIN prisa; es tu última oportunidad de detectar un error.',
+    blocks: [
+      {
+        title: 'Qué verás',
+        items: [
+          '01 Datos generales: tipo de evento, tu ubicación, fechas del evento y de llenado, responsable y N° de localidades afectadas + tabla de las localidades incluidas.',
+          '02 Totales: población afectada, familias afectadas y damnificadas = SUMA de todas las localidades.',
+          'Secciones de impacto (03 en adelante): solo aparecen las marcadas; cada cifra es la sumatoria y los detalles conservan el origen.',
+          'Panel expandible por localidad: responsable, fechas e impactos de cada una (saber QUIÉN dijo QUÉ).',
+          'Respaldos fotográficos: visor a pantalla completa con flechas/Esc y COORDENADAS con precisión (± m) de cada foto.',
+          'Sidebar "Resumen": localidades, población, familias, damnificadas y fecha del evento.',
+          'Franja final: la DECLARACIÓN JURADA — la información es correcta y será verificada por las autoridades.'
+        ]
+      },
+      {
+        title: 'Ejemplo de revisión de sumas',
+        kind: 'example',
+        text: 'Loc A: 45 personas/10 familias · Loc B: 30/8 · Loc C: 25/7 → el consolidado debe mostrar 100 personas y 25 familias. Si no cuadra, algo se marcó mal en origen: sal con "Salir", revisa la localidad y vuelve.'
+      }
+    ],
+    hint: 'Botón "Salir" te devuelve a la pantalla de localidades sin consolidar nada.',
+    accent: '#0F766E'
+  },
+  {
+    kicker: 'Confirmar',
+    title: 'Confirmar consolidación: el acto que crea el EDAN Municipal',
+    blocks: [
+      {
+        title: 'El paso a paso',
+        items: [
+          '"Confirmar consolidación" (verde): deshabilitado si la selección no tiene un tipo de evento válido.',
+          'Se abre un modal resumen: "Se consolidará un EDAN municipal con N localidades del evento X" → "Confirmar".',
+          'El sistema envía los identificadores de las localidades seleccionadas al servidor (POST de consolidación) y crea el EDAN Municipal.',
+          'Al terminar, la web te lleva sola a "EDAN Municipal": allí ves el consolidado (#ID), su detalle, documentos y firma.'
+        ]
+      },
+      {
+        title: 'Qué pasa con las localidades',
+        items: [
+          'Cada tarjeta de localidad queda etiquetada "Consolidada" con enlace "Consolidada en EDAN #N".',
+          'Su historial NO se borra: el EDAN Local sigue existiendo como origen auditado del municipal.',
+          'Salen de la cola de consolidación hasta que algo las devuelva (p. ej. anulación administrativa por niveles superiores).'
+        ]
+      },
+      {
+        title: 'Efecto jurídico',
+        kind: 'rule',
+        text: 'El EDAN Municipal es el documento oficial del municipio para la atención del evento: consolida bajo declaración jurada la información verificada por la UGR. Sustenta solicitudes de PECOSA, ayuda humanitaria y declaratorias de emergencia cuando el alcance lo requiere.'
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Confirmas 3 localidades inundadas → nace EDAN Municipal #42 "Inundación Río Grande". Desde su detalle, el Alcalde revisa, aprueba y firma; la UGR Departamental lo verifica en su nivel; el expediente ya puede pedir kits y maquinaria.'
+      }
+    ],
+    hint: 'Si el servidor responde un error (localidad ya no aprobada, sesión caducada), el mensaje aparece en pantalla: corrige y reintenta.',
+    accent: '#B45309'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde',
+    lead: `Perfil detectado: ${manualPerfil.value}.`,
+    blocks: [{ title: 'Según tu rol en esta pantalla', items: consolTuyoPorPerfil[perfilConsol.value] }],
+    hint: 'La regla transversal: verificar antes de aprobar, aprobar antes de consolidar, y nunca mezclar tipos de evento.',
+    accent: '#475569'
+  },
+  {
+    kicker: 'Cierre',
+    title: 'Buenas prácticas y casos límite',
+    blocks: [
+      {
+        title: 'Rutina recomendada de la UGR',
+        items: [
+          'Revisa la cola a diario: "Enviado UGR" acumulado = ayuda retrasada para esas familias.',
+          'Verifica con checklist (fotos con coordenadas + totales + impactos) antes de cada aprobación.',
+          'Consolida el mismo día que apruebas: grupos de localidades del mismo evento que esperan son riesgo de olvido.',
+          'Al cerrar la jornada, deja el filtro en "En revisión UGR": ahí está lo que empezaste y no terminaste.',
+          'Después de consolidar, avisa al Alcalde para la firma: el consolidado espera aprobación municipal para tener pleno efecto.'
+        ]
+      },
+      {
+        title: 'Casos límite',
+        kind: 'rule',
+        items: [
+          'Una sola localidad aprobada: se puede consolidar "una o más" — un consolidado de una localidad es válido.',
+          'Evento con dos nombres ("Inundación" y "Inundación urbana" son tipos distintos): aunque suenen parecidos, el sistema los separa; unifica el catálogo primero si es un mismo desastre.',
+          'Rechazo en cascada: si el lugar reenvía y vuelve a tener errores, rechaza otra vez con observación cada vez más específica.',
+          'Localidad enviada en doble: verifica, aprueba solo la correcta y rechaza la duplicada para que no sume dos veces en el consolidado.'
+        ]
+      },
+      {
+        title: 'Ejemplo final',
+        kind: 'example',
+        text: 'Semana difícil: 6 enviadas, apruebas 4 tras visita, rechazas 2 con observación clara, consolidas 2 inundaciones y 2 deslizamientos (2 consolidados, nunca los 4 juntos), avisas al Alcalde y dejas por escrito a las 2 rechazadas qué falta. El municipio avanza sin comprometer la verdad de los datos.'
+      }
+    ],
+    hint: 'Para el después del consolidado (firma, documentos, mapa de calor), explora las pantallas de "EDAN Municipal".',
+    accent: '#15803D',
+    end: true
+  }
+])
+
+/* ═══════════ /MANUAL ═══════════ */
 </script>
 
 <style scoped>
@@ -907,6 +1270,10 @@ function vistaPreviaConsolidacion() {
   gap: 16px;
   margin-bottom: 20px;
 }
+.head-actions { display: flex; align-items: flex-start; gap: 10px; }
+/* Botón Manual: mismo color de acento que el modal del manual de consolidación (#7C3AED) */
+.eh-btn-manual { background: #7C3AED; color: #fff; border: 1px solid #7C3AED; }
+.eh-btn-manual:hover { background: #6D28D9; border-color: #6D28D9; color: #fff; }
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
 .page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
 .btn-head { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
