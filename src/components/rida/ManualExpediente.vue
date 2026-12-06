@@ -29,11 +29,26 @@
           >
             <div class="ahx-book-page-inner" :class="{ 'is-cover-inner': idx === 0 || !!page.backCover }">
               <template v-if="idx === 0">
-                <div class="ahx-cover" :style="{ '--cover-accent': accent } as any">
-                  <p class="ahx-cover-kicker">SINAGER-SAT</p>
-                  <div class="ahx-cover-logo-wrap">
-                    <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
-                  </div>
+                <div class="ahx-cover" :class="{ 'con-mascota': !!portadaMascotaSrc }" :style="{ '--cover-accent': accent } as any">
+                  <template v-if="portadaMascotaSrc">
+                    <div class="ahx-cover-logos">
+                      <span class="ahx-cover-logo-mini"><img src="/images/logo_sinager.png" alt="SINAGER" /></span>
+                      <span class="ahx-cover-logo-mini"><img src="/images/LOGO_VIDECI.png" alt="VIDECI" /></span>
+                    </div>
+                    <p class="ahx-cover-kicker">SINAGER-SAT</p>
+                    <img
+                      class="ahx-cover-mascota-hero"
+                      :src="portadaMascotaSrc"
+                      alt="Mascota de ayuda del formulario EDAN"
+                      draggable="false"
+                    />
+                  </template>
+                  <template v-else>
+                    <p class="ahx-cover-kicker">SINAGER-SAT</p>
+                    <div class="ahx-cover-logo-wrap">
+                      <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
+                    </div>
+                  </template>
                   <div class="ahx-cover-badge" :style="{ color: accent }">{{ badge }}</div>
                   <p class="ahx-cover-system">{{ sistema }}</p>
                   <h3 class="ahx-cover-title">{{ props.tituloLine1 }}<br />{{ props.tituloLine2 }}</h3>
@@ -43,7 +58,9 @@
                     <p class="ahx-cover-meta-label">Perfil</p>
                     <p class="ahx-cover-role">{{ perfil }}</p>
                   </div>
-                  <p class="ahx-cover-hint">Abre la siguiente página para comenzar</p>
+                  <div class="ahx-cover-foot">
+                    <p class="ahx-cover-hint">Abre la siguiente página para comenzar</p>
+                  </div>
                 </div>
               </template>
               <template v-else-if="page.backCover">
@@ -114,6 +131,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { PageFlip } from 'page-flip'
 import type { ManualPagina } from '../../types/manual'
+import { PERSONAJES } from '../../utils/edanAyudas'
 
 const props = withDefaults(defineProps<{
   pages: ManualPagina[]
@@ -127,6 +145,8 @@ const props = withDefaults(defineProps<{
   titulo?: string
   tituloLine1?: string
   tituloLine2?: string
+  /** Mostrar una mascota (personajes de la guía EDAN) en la tapa frontal. */
+  portadaMascota?: boolean
 }>(), {
   badge: 'RIDA',
   portadaSub: 'Guía operativa del flujo de gestión',
@@ -135,7 +155,8 @@ const props = withDefaults(defineProps<{
   anchorId: 'manual-expediente',
   titulo: 'Manual del expediente',
   tituloLine1: 'Manual del',
-  tituloLine2: 'expediente'
+  tituloLine2: 'expediente',
+  portadaMascota: false
 })
 
 const emit = defineEmits<{
@@ -146,6 +167,19 @@ const manualBookEl = ref<HTMLElement | null>(null)
 let pageFlip: any = null
 const manualPage = ref(1)
 const manualHeight = ref(700)
+
+/**
+ * Mascota de la tapa frontal (opt-in con `portadaMascota`): los mismos
+ * personajes de la guía del wizard (`PERSONAJES` de `edanAyudas.ts`). Se elige
+ * **al azar al montar** el libro —el modal lo desmonta/monta en cada apertura
+ * (v-if)—, igual que hace `WizardAyuda.vue`, y se mantiene estable mientras el
+ * manual está abierto (no cambia al voltear hojas ni al redimensionar).
+ */
+const portadaMascotaSrc = ref(
+  props.portadaMascota && PERSONAJES.length
+    ? PERSONAJES[Math.floor(Math.random() * PERSONAJES.length)]
+    : ''
+)
 
 function measureManualHeight(): number {
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800
@@ -630,6 +664,28 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-cover-meta-label { margin: 0 0 0.2rem; font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(255,255,255,.72); }
 .ahx-cover-role { margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; line-height: 1.4; }
 .ahx-cover-hint { margin-top: auto; padding-top: 1.4rem; font-size: 0.7rem; color: rgba(255,255,255,.75); font-style: italic; letter-spacing: .02em; }
+/* Tapa con mascota (opt-in `portadaMascota`, solo EDAN): F1 logos institucio-
+   nales en círculos blancos pequeños pegados a los extremos (SINAGER izq.,
+   VIDECI der.), F2 texto "SINAGER-SAT", F3 la mascota aleatoria (personajes de
+   la guía del wizard) en el lugar del círculo grande. Sin `portadaMascota` la
+   tapa queda idéntica a siempre (kicker + círculo grande VIDECI), así que
+   UMEE/REHAB/RIDA no cambian. `con-mascota` comprime márgenes/tamaños para que
+   todo quepa en la hoja sin recortes (portada centrada + overflow:hidden). */
+.ahx-cover-logos { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: -0.15rem -0.55rem 0.35rem; }
+.ahx-cover-logo-mini { width: 46px; height: 46px; border-radius: 999px; background: linear-gradient(180deg, #ffffff, #f3f4f6); display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.10); padding: 6px; flex: none; }
+.ahx-cover-logo-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ahx-cover-mascota-hero { height: clamp(96px, 14vh, 124px); width: auto; max-width: 46%; object-fit: contain; margin: 0 0 0.55rem; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.30)); pointer-events: none; user-select: none; }
+.ahx-cover-foot { margin-top: auto; padding-top: 1rem; display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 0; }
+.ahx-cover-foot .ahx-cover-hint { margin-top: 0; padding-top: 0; }
+.con-mascota.ahx-cover { padding: 1.35rem 1.6rem; }
+.con-mascota .ahx-cover-kicker { margin-top: 0.1rem; margin-bottom: 0.5rem; }
+.con-mascota .ahx-cover-badge { padding: 0.35rem 1rem; margin-bottom: 0.6rem; font-size: 0.82rem; }
+.con-mascota .ahx-cover-system { margin-bottom: 0.25rem; font-size: 0.78rem; }
+.con-mascota .ahx-cover-title { font-size: 1.85rem; }
+.con-mascota .ahx-cover-line { margin: 0.6rem 0; }
+.con-mascota .ahx-cover-sub { font-size: 0.84rem; }
+.con-mascota .ahx-cover-meta { margin-top: 0.5rem; padding-top: 0.45rem; }
+.con-mascota .ahx-cover-foot { padding-top: 0.45rem; }
 .ahx-cover-back { justify-content: center; align-items: center; gap: 1.4rem; }
 .ahx-cover-back .ahx-cover-logo-wrap-back { width: 170px; height: 170px; margin: 0; }
 .ahx-cover-back .ahx-cover-line { width: 80px; margin: 0; }

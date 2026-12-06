@@ -1020,6 +1020,7 @@
       titulo="Manual del formulario EDAN"
       titulo-line1="Manual del"
       titulo-line2="formulario EDAN"
+      portada-mascota
     />
   </div>
 </template>

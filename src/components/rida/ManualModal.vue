@@ -15,6 +15,7 @@
           :titulo="titulo"
           :titulo-line1="tituloLine1"
           :titulo-line2="tituloLine2"
+          :portada-mascota="portadaMascota"
         />
       </div>
     </div>
@@ -40,6 +41,8 @@ const props = withDefaults(defineProps<{
   tituloLine2?: string
   /** Paso (stepKey) al que saltar al abrir el manual. */
   stepKey?: string | null
+  /** Mascota aleatoria (personajes de la guía EDAN) en la tapa frontal. */
+  portadaMascota?: boolean
 }>(), {
   badge: 'RIDA',
   portadaSub: 'Guía operativa',
@@ -48,7 +51,8 @@ const props = withDefaults(defineProps<{
   titulo: 'Manual',
   tituloLine1: 'Manual del',
   tituloLine2: 'expediente',
-  stepKey: null
+  stepKey: null,
+  portadaMascota: false
 })
 
 const emit = defineEmits<{
