@@ -447,6 +447,7 @@
             badge="RIDA"
             portada-sub="Guía operativa del flujo de gestión"
             anchor-id="um-manual-libro"
+            accent="#C8102E"
           />
         </section>
       </section>

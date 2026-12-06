@@ -31,7 +31,9 @@
               <template v-if="idx === 0">
                 <div class="ahx-cover" :style="{ background: accent }">
                   <p class="ahx-cover-kicker">SINAGER-SAT</p>
-                  <img class="ahx-cover-logo" src="/images/LOGO_VIDECI_2026_BLANCO.png" alt="VIDECI" />
+                  <div class="ahx-cover-logo-wrap">
+                    <img class="ahx-cover-logo" src="/images/LOGO_VIDECI.png" alt="VIDECI" />
+                  </div>
                   <div class="ahx-cover-badge" :style="{ color: accent }">{{ badge }}</div>
                   <p class="ahx-cover-system">{{ sistema }}</p>
                   <h3 class="ahx-cover-title">Manual del<br />expediente</h3>
@@ -546,7 +548,8 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-book-page.is-cover-page .ahx-book-page-inner { padding: 0; }
 .ahx-cover { height: 100%; min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2.2rem 2rem; background: #C81E45; color: #fff; position: relative; }
 .ahx-cover-kicker { margin: 0 0 1rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
-.ahx-cover-logo { width: 120px; max-width: 70%; height: auto; margin: 0 0 1rem; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12)); }
+.ahx-cover-logo-wrap { width: 132px; height: 132px; border-radius: 999px; background: #fff; display: flex; align-items: center; justify-content: center; margin: 0 0 1rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); padding: 14px; flex-shrink: 0; }
+.ahx-cover-logo { width: 100%; height: 100%; object-fit: contain; display: block; }
 .ahx-cover-badge { display: inline-flex; align-items: center; justify-content: center; padding: 0.55rem 1.1rem; border-radius: 999px; background: #fff; font-size: 0.95rem; font-weight: 900; letter-spacing: 0.1em; margin-bottom: 1.2rem; }
 .ahx-cover-system { margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 700; color: rgba(255, 255, 255, 0.92); text-transform: uppercase; letter-spacing: 0.08em; }
 .ahx-cover-title { margin: 0; font-size: 2.4rem; line-height: 1.08; color: #fff; font-weight: 900; max-width: 340px; }

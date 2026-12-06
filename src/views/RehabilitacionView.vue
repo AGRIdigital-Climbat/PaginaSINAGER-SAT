@@ -1,5 +1,5 @@
 <template>
-  <div class="rida-page">
+  <div class="rida-page" style="--manual-accent:#B45309">
     <!-- ═══════ CABECERA (hero guiado, igual que ayuda humanitaria / UMEE) ═══════ -->
     <section class="ahx-hero">
       <div class="ahx-hero-top">
@@ -383,6 +383,7 @@
           badge="RIDA"
           portada-sub="Guía operativa del flujo de gestión"
           anchor-id="rh-manual-libro"
+          accent="#B45309"
         />
       </section>
     </template>
