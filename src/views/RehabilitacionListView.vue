@@ -55,12 +55,63 @@
             <option v-for="e in estadosDisponibles" :key="e" :value="e">{{ etiquetaEstadoTexto(e) }}</option>
           </select>
         </label>
-        <label class="ah-field">
+        <template v-if="!isLockedGeo">
+          <label class="ah-field">
+            <span>Departamento</span>
+            <select v-model="filtroDepto" @change="onDeptoChange" class="ah-input">
+              <option :value="null">Todos</option>
+              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </label>
+          <label class="ah-field">
+            <span>Provincia</span>
+            <select v-model="filtroProv" @change="onProvChange" class="ah-input" :disabled="!filtroDepto">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </label>
+          <label class="ah-field">
+            <span>Municipio</span>
+            <select v-model="filtroMun" @change="onMunChange" class="ah-input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </label>
+        </template>
+        <template v-else-if="alcanceGeo === 'departamento'">
+          <label class="ah-field">
+            <span>Departamento</span>
+            <select v-model="filtroDepto" class="ah-input" disabled>
+              <option :value="auth.idDepartamento">{{ auth.departamentoNombre ?? '' }}</option>
+            </select>
+          </label>
+          <label class="ah-field">
+            <span>Provincia</span>
+            <select v-model="filtroProv" @change="onProvChange" class="ah-input">
+              <option :value="null">Todas</option>
+              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </label>
+          <label class="ah-field">
+            <span>Municipio</span>
+            <select v-model="filtroMun" @change="onMunChange" class="ah-input" :disabled="!filtroProv">
+              <option :value="null">Todos</option>
+              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </label>
+        </template>
+        <label class="ah-field" v-else>
           <span>Municipio</span>
-          <select v-model="municipioFiltro" class="ah-input">
-            <option value="">Todos</option>
-            <option v-for="m in municipios" :key="m" :value="m">{{ m }}</option>
-          </select>
+          <input type="text" class="ah-input" :value="auth.municipioNombre ?? ''" disabled />
+        </label>
+
+        <label class="ah-field">
+          <span>Desde</span>
+          <input type="date" v-model="filtroDesde" @change="onFechasChange" class="ah-input" />
+        </label>
+        <label class="ah-field">
+          <span>Hasta</span>
+          <input type="date" v-model="filtroHasta" @change="onFechasChange" class="ah-input" />
         </label>
         <label class="ah-field">
           <span>Orden</span>
@@ -129,10 +180,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useCatalogosStore } from '../stores/catalogos'
+import { useAuthStore } from '../stores/auth'
+import { getAlcanceGeo } from '../utils/roles'
+import { rangoUltimoAnio } from '../utils/fechas'
 import { procesosService, type ProcesoBandeja } from '../api/procesos'
 
 const route = useRoute()
 const router = useRouter()
+const catalogos = useCatalogosStore()
+const auth = useAuthStore()
 
 const filas = ref<ProcesoBandeja[]>([])
 const cargando = ref(false)
@@ -142,6 +199,14 @@ const actualizadoAt = ref<Date | null>(null)
 const q = ref('')
 const estadoFiltro = ref('')
 const municipioFiltro = ref('')
+
+const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
+const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
+const filtroDepto = ref<number | null>(null)
+const filtroProv = ref<number | null>(null)
+const filtroMun = ref<number | null>(null)
+const filtroDesde = ref(rangoUltimoAnio().desde)
+const filtroHasta = ref(rangoUltimoAnio().hasta)
 const filtroRapido = ref<'todos' | 'accion' | 'proceso' | 'observadas' | 'cerradas'>('todos')
 const orden = ref<'reciente' | 'antiguo' | 'dias'>('reciente')
 
@@ -232,8 +297,28 @@ const kpis = computed(() => {
   }
 })
 
+function fechaBase(p: ProcesoBandeja): number | null {
+  const f = String(p.fechaInicio || (p as any).fechaSolicitud || (p as any).fechaUltimoEvento || '').trim()
+  if (!f) return null
+  const t = new Date(f.length > 10 ? f : `${f}T00:00:00`).getTime()
+  return Number.isNaN(t) ? null : t
+}
+function pasaFechas(p: ProcesoBandeja): boolean {
+  if (!filtroDesde.value && !filtroHasta.value) return true
+  const t = fechaBase(p)
+  if (t == null) return false
+  if (filtroDesde.value && t < new Date(`${filtroDesde.value}T00:00:00`).getTime()) return false
+  if (filtroHasta.value && t > new Date(`${filtroHasta.value}T23:59:59`).getTime()) return false
+  return true
+}
+async function onDeptoChange() { filtroProv.value = null; filtroMun.value = null; if (filtroDepto.value) await catalogos.fetchProvincias(filtroDepto.value); cargar() }
+async function onProvChange() { filtroMun.value = null; const depto = alcanceGeo.value === 'departamento' ? auth.idDepartamento : filtroDepto.value; if (filtroProv.value && depto) await catalogos.fetchMunicipios(filtroProv.value, depto); cargar() }
+async function onMunChange() { cargar() }
+function onFechasChange() { /* filtra localmente */ }
+
 const filtrados = computed(() => {
   let rows = [...filas.value]
+  rows = rows.filter(pasaFechas)
   const qq = q.value.trim().toLowerCase()
   if (qq) {
     rows = rows.filter(p => {
@@ -243,7 +328,6 @@ const filtrados = computed(() => {
     })
   }
   if (estadoFiltro.value) rows = rows.filter(p => normEstado(p) === estadoFiltro.value.toUpperCase())
-  if (municipioFiltro.value) rows = rows.filter(p => p.nombreMunicipio === municipioFiltro.value)
   if (filtroRapido.value === 'accion') rows = rows.filter(esAccion)
   else if (filtroRapido.value === 'proceso') rows = rows.filter(esProceso)
   else if (filtroRapido.value === 'observadas') rows = rows.filter(esObservada)
@@ -263,6 +347,19 @@ function setFiltroRapido(v: typeof filtroRapido.value) {
   if (v !== 'todos') estadoFiltro.value = ''
 }
 
+function filtrosGeo(): any {
+  const p: any = { motor: 'REHABILITACION_INSUMOS', idEventoRida: idEvento.value ?? undefined, todos: true }
+  if (alcanceGeo.value === 'nacional') {
+    if (filtroDepto.value != null) p.idDepartamento = filtroDepto.value
+    if (filtroProv.value != null) p.idProvincia = filtroProv.value
+    if (filtroMun.value != null) p.idMunicipio = filtroMun.value
+  } else if (alcanceGeo.value === 'departamento') {
+    if (filtroProv.value != null) p.idProvincia = filtroProv.value
+    if (filtroMun.value != null) p.idMunicipio = filtroMun.value
+  }
+  return p
+}
+
 async function cargar(suave = false) {
   if (!suave) cargando.value = true
   error.value = ''
@@ -272,7 +369,7 @@ async function cargar(suave = false) {
     let rows: ProcesoBandeja[] = []
     let total = Infinity
     while (rows.length < total && skip < 2000) {
-      const res = await procesosService.listar({ motor: 'REHABILITACION_INSUMOS', idEventoRida: idEvento.value ?? undefined, todos: true, limit: pageLimit, skip } as any)
+      const res = await procesosService.listar({ ...filtrosGeo(), limit: pageLimit, skip } as any)
       const chunk = (res.rows || []) as ProcesoBandeja[]
       total = Number(res.total ?? chunk.length)
       rows = rows.concat(chunk)
@@ -295,7 +392,11 @@ function abrir(p: ProcesoBandeja) {
 }
 
 watch(idEvento, () => cargar())
-onMounted(cargar)
+onMounted(async () => {
+  if (alcanceGeo.value === 'departamento' && auth.idDepartamento) { filtroDepto.value = auth.idDepartamento; catalogos.fetchProvincias(auth.idDepartamento) }
+  else { catalogos.fetchDepartamentos() }
+  await cargar()
+})
 </script>
 
 <style scoped>

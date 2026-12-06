@@ -526,7 +526,7 @@
                 <p v-if="!viviendasLista.length" class="viv-vacio">Sin viviendas registradas. Agrega una para registrar su daño.</p>
                 <div v-for="(h, i) in viviendasLista" :key="h.uuid_registro || h.id_seccion || i" class="viv-hija">
                   <span class="viv-mini" :class="{ 'sin-foto': !tieneFotoVivienda(h) }">
-                    <img v-if="fotoUrl(h.fotografia)" :src="fotoUrl(h.fotografia)" alt="Vivienda" />
+                    <img v-if="fotoUrl(h.fotografia)" :src="fotoUrl(h.fotografia)" alt="Vivienda" class="viv-mini-img-click" title="Ver foto" @click="fotoGrandeUrl = fotoUrl(h.fotografia) || null" />
                     <span v-else class="viv-mini-icon" v-html="ICONOS.vivienda"></span>
                   </span>
                   <span class="viv-hija-cuerpo">
@@ -995,6 +995,13 @@
     <Transition name="toast-fade">
       <div v-if="toast.visible" class="toast" :class="{ 'is-error': toast.error }">{{ toast.message }}</div>
     </Transition>
+
+    <div v-if="fotoGrandeUrl" class="foto-lightbox" @click.self="fotoGrandeUrl = null">
+      <div class="foto-lightbox-card">
+        <img :src="fotoGrandeUrl" alt="Foto" class="foto-lightbox-img" />
+        <button type="button" class="foto-lightbox-close" @click="fotoGrandeUrl = null">x</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -1128,6 +1135,7 @@ const toast = reactive<{ message: string; error: boolean; visible: boolean }>({
   error: false,
   visible: false
 })
+const fotoGrandeUrl = ref<string | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
 function toastShow(message: string, error = false) {
@@ -2333,9 +2341,10 @@ function tieneFotoVivienda(h: any): boolean {
 function fotoUrl(v: any): string | undefined {
   const p = String(v ?? '').trim()
   if (!p || esFotoPendiente(p)) return undefined
-  if (p.startsWith('http')) return p
-  if (p.startsWith('/')) return `${API_HOST}${p}`
-  return p
+  if (p.startsWith('http') || p.startsWith('data:') || p.startsWith('blob:')) return p
+  // Igual que Flutter (descargarBytesFoto): host + ruta_archivo estǭtica.
+  const ruta = p.startsWith('/') ? p : `/${p}`
+  return `${API_HOST}${ruta}`
 }
 
 function pedirEliminar(tipo: string, index: number) {
@@ -3870,4 +3879,11 @@ onMounted(async () => {
   background: var(--gray-100); border: 1px solid var(--gray-300, #CBD5E1);
   border-radius: 8px;
 }
+
+.viv-mini-img-click{cursor:zoom-in}
+.viv-mini-img-click:hover{opacity:.9}
+.foto-lightbox{position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.foto-lightbox-card{position:relative;max-width:min(96vw,1200px);max-height:90vh}
+.foto-lightbox-img{max-width:min(96vw,1200px);max-height:90vh;object-fit:contain;border-radius:10px;display:block;background:#111827}
+.foto-lightbox-close{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border:none;border-radius:999px;background:#fff;color:#111827;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 </style>
