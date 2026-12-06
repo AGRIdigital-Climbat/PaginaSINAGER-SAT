@@ -1186,6 +1186,22 @@ const manualPages = computed<ManualPagina[]>(() => [
         ]
       },
       {
+        title: 'Cómo se genera el código EDAN',
+        kind: 'rule',
+        items: [
+          'En la vista previa el código aparece como "Pendiente de asignación": el servidor lo genera SOLO al confirmar la consolidación.',
+          'Formato: CÓDIGO MUNICIPIO (6 dígitos) / AÑO / CONSECUATIVO (3 dígitos). Ej.: "070101/2026/003" = municipio 070101, año 2026, tercer EDAN municipal consolidado del año.',
+          'El consecutivo es por municipio y año: cada municipio lleva su propia serie (001, 002, 003…) y el contador se reinicia con el año.',
+          'El código es único e inmutable: identifica al consolidado en reportes, documentos y firma; al anularse el consolidado, el consecutivo no se reutiliza.',
+          'Si el consolidado habilita un expediente RIDA, este toma el mismo código con sufijo "-R": "070101/2026/003-R".'
+        ]
+      },
+      {
+        title: 'Ejemplo de código en la práctica',
+        kind: 'example',
+        text: 'Hoy consolidaste las inundaciones de marzo → nació "070101/2026/003". La próxima consolidación del municipio, aunque sea de otro evento (mismo municipio, mismo año), recibirá "070101/2026/004": el número solo dice orden de emisión, no el tipo de evento.'
+      },
+      {
         title: 'Qué pasa con las localidades',
         items: [
           'Cada tarjeta de localidad queda etiquetada "Consolidada" con enlace "Consolidada en EDAN #N".',

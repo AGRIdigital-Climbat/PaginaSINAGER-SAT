@@ -96,15 +96,24 @@
                 <template v-for="(block, bIdx) in page.blocks" :key="bIdx">
                   <div v-if="block.kind === 'rule'" class="ahx-book-rule">
                     <p class="ahx-book-rule-title">{{ block.title }}</p>
-                    <p>{{ block.text }}</p>
+                    <ul v-if="block.items && block.items.length">
+                      <li v-for="(item, kIdx) in block.items" :key="kIdx">{{ item }}</li>
+                    </ul>
+                    <p v-else>{{ block.text }}</p>
                   </div>
                   <div v-else-if="block.kind === 'example'" class="ahx-book-block ahx-book-example">
                     <p class="ahx-book-block-title">{{ block.title }}</p>
-                    <p>{{ block.text }}</p>
+                    <ul v-if="block.items && block.items.length">
+                      <li v-for="(item, kIdx) in block.items" :key="kIdx">{{ item }}</li>
+                    </ul>
+                    <p v-else>{{ block.text }}</p>
                   </div>
                   <div v-else-if="block.kind === 'role'" class="ahx-book-block ahx-book-role">
                     <p class="ahx-book-block-title">{{ block.title }}</p>
-                    <p>{{ block.text }}</p>
+                    <ul v-if="block.items && block.items.length">
+                      <li v-for="(item, kIdx) in block.items" :key="kIdx">{{ item }}</li>
+                    </ul>
+                    <p v-else>{{ block.text }}</p>
                   </div>
                   <div v-else class="ahx-book-block">
                     <p class="ahx-book-block-title">{{ block.title }}</p>
@@ -713,6 +722,8 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-book-rule { margin: 0 0 0.65rem 0; padding: 0.6rem 0.7rem; background: #FAFAFA; border: 1px solid var(--gray-200); border-radius: 8px; }
 .ahx-book-rule-title { margin: 0 0 0.2rem; font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gray-600); }
 .ahx-book-rule p:last-child { margin: 0; font-size: 0.72rem; color: var(--gray-700); line-height: 1.5; }
+.ahx-book-rule ul, .ahx-book-example ul, .ahx-book-role ul { margin: 0; padding-left: 0.95rem; font-size: 0.72rem; color: var(--gray-700); line-height: 1.5; }
+.ahx-book-rule ul li + li, .ahx-book-example ul li + li, .ahx-book-role ul li + li { margin-top: 0.16rem; }
 .ahx-book-block { margin-top: 0.5rem; }
 .ahx-book-block-title { margin: 0 0 0.18rem; font-size: 0.64rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gray-500); }
 .ahx-book-block p { margin: 0; font-size: 0.73rem; color: var(--gray-700); line-height: 1.55; }
