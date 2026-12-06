@@ -804,6 +804,9 @@ onMounted(async () => {
 .kits-title { margin:0; font-size:28px; color:#111827; line-height:1.2; }
 .kits-sub { margin:8px 0 0; color:#6b7280; font-size:14px; max-width:760px; }
 .kits-top-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+/* Botón Manual: mismo color de acento que el modal del manual de kits (#047857) */
+.kits-btn-manual { background:#047857 !important; color:#fff !important; border:1px solid #047857 !important; }
+.kits-btn-manual:hover:not(:disabled) { background:#065F46 !important; border-color:#065F46 !important; }
 
 .card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
 .note-card { display:flex; gap:14px; align-items:flex-start; background:#f8fbff; border-color:#dbeafe; }

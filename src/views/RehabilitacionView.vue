@@ -1187,6 +1187,9 @@ onMounted(() => { if (idSolicitud.value) void cargarTodo() })
 </script>
 
 <style scoped>
+/* Botón Manual: mismo color de acento que el modal del manual de rehabilitación (#B45309) */
+.ahx-btn-manual { background:#B45309; color:#fff; border:1px solid #B45309; font-weight:700; }
+.ahx-btn-manual:hover { background:#8F420A; border-color:#8F420A; color:#fff; }
 .rida-page { display:flex; flex-direction:column; gap:16px; width:100%; }
 
 .estado-pill { font-size:10px; font-weight:800; padding:3px 9px; border-radius:999px; text-transform:uppercase; }

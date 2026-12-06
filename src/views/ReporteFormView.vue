@@ -3912,5 +3912,5 @@ onMounted(async () => {
 .foto-lightbox-img{max-width:min(96vw,1200px);max-height:90vh;object-fit:contain;border-radius:10px;display:block;background:#111827}
 .foto-lightbox-close{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border:none;border-radius:999px;background:#fff;color:#111827;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 
-.manual-btn{display:inline-flex;align-items:center;gap:8px;background:#EFF6FF;color:#1D4ED8;border:1px solid #BFDBFE;font-weight:700}.manual-btn:hover{background:#DBEAFE;color:#1E40AF}
+.manual-btn{display:inline-flex;align-items:center;gap:8px;background:#2563EB;color:#fff;border:1px solid #2563EB;font-weight:700}.manual-btn:hover{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
 </style>

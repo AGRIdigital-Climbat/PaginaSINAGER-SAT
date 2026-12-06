@@ -4093,8 +4093,8 @@ onMounted(async () => {
 .ahx-sub-sep { color:var(--gray-400); font-size:.8rem; line-height:1; }
 .ahx-sub-event { color:var(--gray-600); }
 .ahx-hero-actions { display:flex; align-items:center; gap:.55rem; margin-left:auto; flex-wrap:wrap; }
-.ahx-btn-manual { background:#0F766E; color:#fff; border:1px solid #0F766E; font-weight:700; }
-.ahx-btn-manual:hover { background:#0D6B63; border-color:#0D6B63; color:#fff; }
+.ahx-btn-manual { background:#C81E45; color:#fff; border:1px solid #C81E45; font-weight:700; }
+.ahx-btn-manual:hover { background:#9F1737; border-color:#9F1737; color:#fff; }
 .ahx-totales { margin-top: .55rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; font-size: .82rem; color: #64748b; }
 .ahx-totales-item strong { color: #0f172a; font-weight: 800; }
 .ahx-totales-sep { color: #cbd5e1; }

@@ -1334,6 +1334,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* Botón Manual: mismo color de acento que el modal del manual UMEE (#C8102E) */
+.ahx-btn-manual { background:#C8102E; color:#fff; border:1px solid #C8102E; font-weight:700; }
+.ahx-btn-manual:hover { background:#9D0C24; border-color:#9D0C24; color:#fff; }
 /* ═══════ vocabulario visual de RidaEventoDetailView (modo ayuda) ═══════ */
 .rida-page { display: flex; flex-direction: column; gap: 16px; width: 100%; }
 
