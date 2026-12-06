@@ -674,7 +674,7 @@ defineExpose({ goToStep, prev: manualPrev, next: manualNext, init: initManualBoo
 .ahx-cover-logos { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: -0.15rem -0.55rem 0.35rem; }
 .ahx-cover-logo-mini { width: 46px; height: 46px; border-radius: 999px; background: linear-gradient(180deg, #ffffff, #f3f4f6); display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 14px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.10); padding: 6px; flex: none; }
 .ahx-cover-logo-mini img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.ahx-cover-mascota-hero { height: clamp(96px, 14vh, 124px); width: auto; max-width: 46%; object-fit: contain; margin: 0 0 0.55rem; filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 22px rgba(255, 255, 255, 0.55)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.28)); pointer-events: none; user-select: none; }
+.ahx-cover-mascota-hero { height: clamp(112px, 16vh, 144px); width: auto; max-width: 46%; object-fit: contain; margin: 0 0 0.55rem; filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.75)) drop-shadow(0 0 15px rgba(255, 255, 255, 0.38)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.22)); pointer-events: none; user-select: none; }
 .ahx-cover-foot { margin-top: auto; padding-top: 1rem; display: flex; align-items: flex-end; justify-content: center; width: 100%; min-height: 0; }
 .ahx-cover-foot .ahx-cover-hint { margin-top: 0; padding-top: 0; }
 .con-mascota.ahx-cover { padding: 1.35rem 1.6rem; }

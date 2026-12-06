@@ -1011,10 +1011,10 @@
     <ManualModal
       v-model="mostrarManual"
       :pages="manualPaginas"
-      sistema="EDAN"
+      sistema="Evaluación de Daños y Análisis de Necesidades"
       :perfil="manualPerfil"
       badge="EDAN"
-      portada-sub="Guía operativa para el llenado del formulario en campo"
+      portada-sub="Guía operativa para el llenado en campo"
       accent="#2563EB"
       anchor-id="manual-edan-local"
       titulo="Manual del formulario EDAN"
