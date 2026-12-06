@@ -1,0 +1,1079 @@
+<template>
+  <div class="rida-page">
+    <!-- ═══════ CABECERA (hero guiado, igual que ayuda humanitaria / UMEE) ═══════ -->
+    <section class="ahx-hero">
+      <div class="ahx-hero-top">
+        <div>
+          <p class="ahx-kicker">Expediente de rehabilitación e insumos (RIDA)</p>
+          <h1 class="ahx-title">
+            <span class="ahx-title-main">{{ op?.nombreMunicipio || nombreLugar || 'Expediente de rehabilitación' }}</span>
+            <span v-if="codigoRida" class="ahx-title-rida">RIDA {{ codigoRida }}</span>
+          </h1>
+          <p class="ahx-sub">
+            <span class="ahx-sub-place">{{ op?.nombreDepartamento || 'Sin departamento' }}</span>
+            <span class="ahx-sub-sep">·</span>
+            <span class="ahx-sub-event">Solicitud #{{ seguimiento?.idSolicitud ?? idSolicitud }}</span>
+          </p>
+          <div class="ahx-totales">
+            <span class="ahx-totales-item"><strong>{{ seguimiento?.diasEnEstado ?? '—' }}</strong> días en estado</span>
+            <span class="ahx-totales-sep">·</span>
+            <span class="ahx-totales-item"><strong>{{ docsTotalRehab || seguimiento?.documentosTotal || 0 }}</strong> documentos</span>
+          </div>
+        </div>
+        <div class="ahx-hero-actions">
+          <span v-if="seguimiento" class="ahx-estado" :class="'is-' + estadoTono">{{ seguimiento.estadoGlobal }}</span>
+          <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
+          <router-link v-if="idEventoRida" class="btn btn-ghost btn-sm" :to="`/sinagersat/rida/evento/${idEventoRida}`">Ver evento RIDA</router-link>
+          <button v-if="puedeEnviar" class="btn btn-primary btn-sm" :disabled="actuando" @click="enviarSolicitud">Enviar a revisión</button>
+          <button class="btn btn-ghost btn-sm" :disabled="cargando" @click="cargarTodo">Actualizar</button>
+        </div>
+      </div>
+
+      <div class="ahx-meta">
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Solicitud</span><span class="ahx-meta-v">#{{ seguimiento?.idSolicitud ?? idSolicitud }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Código RIDA</span><span class="ahx-meta-v">{{ codigoRida || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Municipio</span><span class="ahx-meta-v">{{ op?.nombreMunicipio || nombreLugar || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Departamento</span><span class="ahx-meta-v">{{ op?.nombreDepartamento || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Evento RIDA</span><span class="ahx-meta-v">{{ idEventoRida ? `#${idEventoRida}` : '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Estado global</span><span class="ahx-meta-v">{{ seguimiento?.estadoGlobal || '—' }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Nivel actual</span><span class="ahx-meta-v">{{ pasoRehabIndex + 1 }} de {{ pasosRehab.length }} · {{ pasosRehab[pasoRehabIndex]?.label }}</span></div>
+        <div class="ahx-meta-item"><span class="ahx-meta-k">Días en estado</span><span class="ahx-meta-v">{{ seguimiento?.diasEnEstado ?? '—' }}</span></div>
+      </div>
+
+      <div class="ahx-cta ahx-cta-timeline" id="rh-hero-timeline">
+        <div class="ahx-inline-timeline ahx-inline-timeline-hero">
+          <div v-if="errAprob" class="ahx-note ahx-note-warn" style="margin-bottom:.65rem;">{{ errAprob }}</div>
+          <div v-if="msgAprob" class="rida-ok-franja" style="margin-bottom:.65rem;">{{ msgAprob }}</div>
+          <ProcesoTimeline
+            :seguimiento="seguimiento"
+            :loading="cargando || actuando"
+            @aprobar="accionarMotor"
+          />
+          <div style="margin-top:.65rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" :disabled="actuando" @click="iniciarMotor">Iniciar / Reintentar motor</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="cargando && !seguimiento" class="rida-panel-nota">Cargando expediente…</div>
+    <div v-else-if="error" class="rida-alert">{{ error }}</div>
+
+    <template v-else-if="seguimiento">
+      <!-- ═══════ DOCUMENTOS Y EVIDENCIA (expandible) ═══════ -->
+      <details class="ahx-context-details" id="rh-docs">
+        <summary class="ahx-context-summary">
+          <div class="ahx-context-summary-left">
+            <span class="ahx-context-chevron" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+            <div class="ahx-context-summary-text">
+              <span class="ahx-context-title">Documentos y evidencia del expediente</span>
+              <span class="ahx-context-hint"><span class="ahx-hint-closed">Clic para expandir</span><span class="ahx-hint-open">Clic para contraer</span></span>
+            </div>
+          </div>
+          <div class="ahx-context-summary-right">
+            <span class="ahx-context-pill">{{ docsTotalRehab }} documento(s)</span>
+          </div>
+        </summary>
+        <div class="ahx-context-body">
+          <div v-if="msgDoc" class="msg msg-ok">{{ msgDoc }}</div>
+          <div v-if="errDoc" class="msg msg-error">{{ errDoc }}</div>
+
+          <DocumentosExpediente
+            :id-evento-rida="idEventoRida"
+            :id-edan="eventoRida?.idEdan ?? null"
+            titulo="Documentos del repositorio (EDAN y RIDA)"
+            subtitulo="Se muestran los documentos del EDAN y del evento RIDA vinculados al expediente."
+            :extra="seguimiento.documentos || []"
+            origen-extra="REHAB"
+            @total="docsTotalRehab = $event"
+          />
+
+          <div class="ahx-context-divider"></div>
+
+          <div class="ahx-fotograma-wrap">
+            <FotogramaEvidencia
+              :fotos="fotos"
+              :cargando="fotosCargando"
+              :error="fotosError"
+              titulo="Fotograma del evento"
+              subtitulo="Evidencia fotográfica capturada en el EDAN del municipio."
+            />
+          </div>
+        </div>
+      </details>
+
+      <!-- ═══════ FLUJO DE GESTIÓN GUIADO (mismo layout que AH/UMEE) ═══════ -->
+      <div class="ahx-layout">
+        <div class="ahx-main">
+          <section class="ahx-card" id="rh-flujo">
+            <div class="ahx-card-head">
+              <div>
+                <h2 class="ahx-card-title">Flujo de gestión</h2>
+                <p class="ahx-card-sub">Pasos operativos del expediente de rehabilitación e insumos. Selecciona un paso para ver su detalle.</p>
+              </div>
+            </div>
+
+            <div class="ahx-flow-top">
+              <div class="ahx-flow-steps" style="grid-column:1 / -1;">
+                <p class="ahx-steps-label">Pasos de gestión</p>
+                <div class="ahx-stepper">
+                  <button
+                    v-for="p in pasosRehab"
+                    :key="p.key"
+                    type="button"
+                    class="ahx-step"
+                    :class="['is-' + estadoPasoRehab(p.key), { open: pasoRehabVisible === p.key }]"
+                    :style="{ '--step-accent': colorPasoRehab(p.key) } as any"
+                    @click="seleccionarPasoRehab(p.key)"
+                  >
+                    <span class="ahx-step-num">{{ p.num }}</span>
+                    <span class="ahx-step-label">{{ p.label }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ahx-panels">
+              <!-- Paso 1 · Validación -->
+              <div id="rh-panel-validacion" class="ahx-panel" :class="{ open: pasoRehabVisible === 'validacion' }" :style="{ '--step-accent': colorPasoRehab('validacion') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('validacion')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 1</span>
+                    <h3 class="ahx-panel-title">Validación</h3>
+                    <p class="ahx-panel-desc">Revisa el expediente municipal y los documentos iniciales. Envía a revisión cuando esté completo.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('validacion')">{{ estadoPasoTextoRehab('validacion') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'validacion'" class="ahx-panel-body">
+                  <div class="ahx-note">{{ notaPaso('validacion') }}</div>
+                  <div class="req-block">
+                    <h3 class="subttl">Requisitos / carga de documentos</h3>
+                    <div v-if="cargandoReq" class="muted">Cargando requisitos…</div>
+                    <div v-else-if="requisitos.length" class="req-list">
+                      <div v-for="r in requisitos" :key="getReqKey(r)" class="req-row">
+                        <div class="req-main">
+                          <div class="req-name">{{ r.nombre || r.codigo || ('Requisito #' + (r.idRequisito ?? '')) }}</div>
+                          <div class="req-meta">
+                            <span>{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
+                            <span v-if="r.cumplido != null" :class="r.cumplido ? 'oktxt' : 'warntxt'">{{ r.cumplido ? 'Cumplido' : 'Pendiente' }}</span>
+                          </div>
+                        </div>
+                        <div class="req-actions">
+                          <input class="input file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" @change="onFileChange(r, $event)" />
+                          <button class="btn btn-primary btn-sm" :disabled="subiendoDoc || !files[getReqKey(r)]" @click="subirReq(r)">Subir</button>
+                        </div>
+                      </div>
+                    </div>
+                    <p v-else class="muted">No se pudieron cargar requisitos o no hay requisitos configurados.</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Paso 2 · Viceministro -->
+              <div id="rh-panel-viceministro" class="ahx-panel" :class="{ open: pasoRehabVisible === 'viceministro' }" :style="{ '--step-accent': colorPasoRehab('viceministro') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('viceministro')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 2</span>
+                    <h3 class="ahx-panel-title">Viceministro</h3>
+                    <p class="ahx-panel-desc">Revisión de pertinencia y sustento de la solicitud.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('viceministro')">{{ estadoPasoTextoRehab('viceministro') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'viceministro'" class="ahx-panel-body">
+                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera. Aquí se muestra el estado del nivel.</div>
+                  <div class="nivel-resumen" v-if="nivelPorClave('viceministro')">
+                    <p><strong>Estado:</strong> {{ nivelPorClave('viceministro')?.estado || '—' }}</p>
+                    <p v-if="nivelPorClave('viceministro')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('viceministro')?.observacion }}</p>
+                  </div>
+                  <p v-else class="muted">El nivel aún no está disponible en el motor.</p>
+                </div>
+              </div>
+
+              <!-- Paso 3 · DGPR -->
+              <div id="rh-panel-dgpr" class="ahx-panel" :class="{ open: pasoRehabVisible === 'dgpr' }" :style="{ '--step-accent': colorPasoRehab('dgpr') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('dgpr')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 3</span>
+                    <h3 class="ahx-panel-title">DGPR</h3>
+                    <p class="ahx-panel-desc">Visación técnica y administrativa del requerimiento.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('dgpr')">{{ estadoPasoTextoRehab('dgpr') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'dgpr'" class="ahx-panel-body">
+                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera.</div>
+                  <div class="nivel-resumen" v-if="nivelPorClave('dgpr')">
+                    <p><strong>Estado:</strong> {{ nivelPorClave('dgpr')?.estado || '—' }}</p>
+                    <p v-if="nivelPorClave('dgpr')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('dgpr')?.observacion }}</p>
+                  </div>
+                  <p v-else class="muted">El nivel aún no está disponible en el motor.</p>
+                </div>
+              </div>
+
+              <!-- Paso 4 · Revisión -->
+              <div id="rh-panel-revision" class="ahx-panel" :class="{ open: pasoRehabVisible === 'revision' }" :style="{ '--step-accent': colorPasoRehab('revision') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('revision')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 4</span>
+                    <h3 class="ahx-panel-title">Revisión</h3>
+                    <p class="ahx-panel-desc">Control previo a la operación de rehabilitación.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('revision')">{{ estadoPasoTextoRehab('revision') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'revision'" class="ahx-panel-body">
+                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera.</div>
+                  <div class="nivel-resumen" v-if="nivelPorClave('revision')">
+                    <p><strong>Estado:</strong> {{ nivelPorClave('revision')?.estado || '—' }}</p>
+                    <p v-if="nivelPorClave('revision')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('revision')?.observacion }}</p>
+                  </div>
+                  <p v-else class="muted">El nivel aún no está disponible en el motor.</p>
+                </div>
+              </div>
+
+              <!-- Paso 5 · Suministro -->
+              <div id="rh-panel-suministro" class="ahx-panel" :class="{ open: pasoRehabVisible === 'suministro' }" :style="{ '--step-accent': colorPasoRehab('suministro') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('suministro')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 5</span>
+                    <h3 class="ahx-panel-title">Suministro</h3>
+                    <p class="ahx-panel-desc">Registra PECOSA/insumos y la maquinaria necesaria (gate de suministro).</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('suministro')">{{ estadoPasoTextoRehab('suministro') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'suministro'" class="ahx-panel-body">
+                  <div v-if="msgOp" class="msg msg-ok">{{ msgOp }}</div>
+                  <div v-if="errOp" class="msg msg-error">{{ errOp }}</div>
+                  <div class="op-grid">
+                    <div class="op-card">
+                      <h3>PECOSA / Insumos</h3>
+                      <p class="muted">Registra solicitud de salida/insumos (gate de Suministro).</p>
+                      <label class="field"><span>N° PECOSA / referencia</span><input v-model="pecosaForm.numero" class="input" placeholder="Ej. PECOSA-001" /></label>
+                      <label class="field"><span>Fecha</span><input v-model="pecosaForm.fecha" type="date" class="input" /></label>
+                      <label class="field"><span>Detalle / insumos</span><textarea v-model="pecosaForm.detalle" class="input" rows="3" placeholder="Detalle de insumos, cantidades, observaciones"></textarea></label>
+                      <button class="btn btn-primary btn-sm" :disabled="guardandoOp" @click="guardarPecosa">Guardar PECOSA</button>
+                      <pre v-if="op?.pecosa" class="json-box">{{ pretty(op.pecosa) }}</pre>
+                    </div>
+                    <div class="op-card">
+                      <h3>Maquinaria</h3>
+                      <p class="muted">Registra apoyo de maquinaria/equipo para rehabilitación.</p>
+                      <label class="field"><span>Tipo de maquinaria</span><input v-model="maqForm.tipo" class="input" placeholder="Ej. Retroexcavadora" /></label>
+                      <label class="field"><span>Cantidad / horas</span><input v-model="maqForm.cantidad" class="input" placeholder="Ej. 1 equipo / 8 horas" /></label>
+                      <label class="field"><span>Detalle</span><textarea v-model="maqForm.detalle" class="input" rows="3" placeholder="Uso, operador, lugar, observaciones"></textarea></label>
+                      <button class="btn btn-primary btn-sm" :disabled="guardandoOp" @click="guardarMaquinaria">Guardar maquinaria</button>
+                      <pre v-if="op?.maquinaria" class="json-box">{{ pretty(op.maquinaria) }}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Paso 6 · Despacho -->
+              <div id="rh-panel-despacho" class="ahx-panel" :class="{ open: pasoRehabVisible === 'despacho' }" :style="{ '--step-accent': colorPasoRehab('despacho') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('despacho')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 6</span>
+                    <h3 class="ahx-panel-title">Despacho</h3>
+                    <p class="ahx-panel-desc">Salida y despacho de insumos y maquinaria (orden de despacho).</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('despacho')">{{ estadoPasoTextoRehab('despacho') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'despacho'" class="ahx-panel-body">
+                  <div class="ahx-note">El despacho se valida en el motor de aprobación (gate: orden de despacho). Verifica la PECOSA y la maquinaria registradas en el paso de Suministro.</div>
+                  <div class="nivel-resumen" v-if="nivelPorClave('despacho')">
+                    <p><strong>Estado:</strong> {{ nivelPorClave('despacho')?.estado || '—' }}</p>
+                    <p v-if="nivelPorClave('despacho')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('despacho')?.observacion }}</p>
+                  </div>
+                  <p v-else class="muted">El nivel aún no está disponible en el motor.</p>
+                </div>
+              </div>
+
+              <!-- Paso 7 · Entrega -->
+              <div id="rh-panel-entrega" class="ahx-panel" :class="{ open: pasoRehabVisible === 'entrega' }" :style="{ '--step-accent': colorPasoRehab('entrega') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('entrega')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 7</span>
+                    <h3 class="ahx-panel-title">Entrega municipal</h3>
+                    <p class="ahx-panel-desc">Registra el acta/entrega al municipio (gate de entrega).</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('entrega')">{{ estadoPasoTextoRehab('entrega') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'entrega'" class="ahx-panel-body">
+                  <div v-if="msgOp" class="msg msg-ok">{{ msgOp }}</div>
+                  <div v-if="errOp" class="msg msg-error">{{ errOp }}</div>
+                  <div class="op-grid">
+                    <div class="op-card">
+                      <h3>Entrega municipal</h3>
+                      <p class="muted">Registra acta/entrega al municipio (gate de Entrega).</p>
+                      <label class="field"><span>N° acta / referencia</span><input v-model="entregaForm.numeroActa" class="input" placeholder="Ej. ACTA-001" /></label>
+                      <label class="field"><span>Fecha entrega</span><input v-model="entregaForm.fechaEntrega" type="date" class="input" /></label>
+                      <label class="field"><span>Responsable receptor</span><input v-model="entregaForm.receptor" class="input" placeholder="Nombre / cargo" /></label>
+                      <label class="field"><span>Detalle</span><textarea v-model="entregaForm.detalle" class="input" rows="3" placeholder="Qué se entregó, lugar, observaciones"></textarea></label>
+                      <button class="btn btn-primary btn-sm" :disabled="guardandoOp" @click="guardarEntrega">Guardar entrega</button>
+                      <pre v-if="op?.entregaMunicipio || op?.entrega" class="json-box">{{ pretty(op?.entregaMunicipio || op?.entrega) }}</pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Paso 8 · Descargo -->
+              <div id="rh-panel-descargo" class="ahx-panel" :class="{ open: pasoRehabVisible === 'descargo' }" :style="{ '--step-accent': colorPasoRehab('descargo') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoRehab('descargo')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 8</span>
+                    <h3 class="ahx-panel-title">Descargo / cierre</h3>
+                    <p class="ahx-panel-desc">Registra la carpeta de descargo y verifica la trazabilidad del expediente.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('descargo')">{{ estadoPasoTextoRehab('descargo') }}</span>
+                </button>
+                <div v-show="pasoRehabVisible === 'descargo'" class="ahx-panel-body">
+                  <div v-if="msgOp" class="msg msg-ok">{{ msgOp }}</div>
+                  <div v-if="errOp" class="msg msg-error">{{ errOp }}</div>
+                  <div class="op-grid" style="margin-bottom:12px;">
+                    <div class="op-card">
+                      <h3>Descargo / cierre</h3>
+                      <p class="muted">Registra carpeta de descargo (gate de Descargo).</p>
+                      <label class="field"><span>N° descargo / referencia</span><input v-model="descargoForm.numero" class="input" placeholder="Ej. DESC-001" /></label>
+                      <label class="field"><span>Fecha</span><input v-model="descargoForm.fecha" type="date" class="input" /></label>
+                      <label class="field"><span>Detalle</span><textarea v-model="descargoForm.detalle" class="input" rows="3" placeholder="Documentos de respaldo, observaciones"></textarea></label>
+                      <button class="btn btn-primary btn-sm" :disabled="guardandoOp" @click="guardarDescargo">Guardar descargo</button>
+                      <pre v-if="op?.descargo" class="json-box">{{ pretty(op.descargo) }}</pre>
+                    </div>
+                  </div>
+
+                  <h3 class="subttl">Bitácora</h3>
+                  <div v-if="(seguimiento.timeline || []).length" class="bitacora">
+                    <div v-for="(ev, i) in seguimiento.timeline" :key="i" class="bit-item">
+                      <div class="bit-dot"></div>
+                      <div class="bit-body">
+                        <div class="bit-top">
+                          <strong>{{ ev.tipoEvento || ev.accion || 'Evento' }}</strong>
+                          <span class="bit-date">{{ fmtFechaHora(ev.fecha) }}</span>
+                        </div>
+                        <div class="bit-meta">
+                          <span v-if="ev.nivel">Nivel: {{ ev.nivel }}</span>
+                          <span v-if="ev.accion">Acción: {{ ev.accion }}</span>
+                          <span v-if="ev.estadoResultante">Estado: {{ ev.estadoResultante }}</span>
+                          <span v-if="ev.usuarioNombre">Por: {{ ev.usuarioNombre }}</span>
+                        </div>
+                        <p v-if="ev.observaciones" class="bit-obs">{{ ev.observaciones }}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <p v-else class="muted">Sin eventos registrados.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ═══════ MANUAL DEL EXPEDIENTE (libro reutilizable) ═══════ -->
+      <section id="rh-manual" class="ahx-card ahx-guide">
+        <div class="ahx-card-head">
+          <div>
+            <h2 class="ahx-card-title">Manual del expediente</h2>
+            <p class="ahx-card-sub">Guía paso a paso para gestionar la rehabilitación e insumos (RIDA). Personalizada según tu rol ({{ rolNombre }}).</p>
+          </div>
+        </div>
+        <ManualExpediente
+          ref="manualRef"
+          :pages="manualPages"
+          sistema="Rehabilitación e insumos · RIDA"
+          :perfil="rolNombre"
+          badge="RIDA"
+          portada-sub="Guía operativa del flujo de gestión"
+          anchor-id="rh-manual-libro"
+        />
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { procesosService, type ProcesoSeguimiento } from '../api/procesos'
+import { rehabilitacionService } from '../api/rehabilitacion'
+import { solicitudesService } from '../api/solicitudes'
+import ProcesoTimeline from '../components/procesos/ProcesoTimeline.vue'
+import ManualExpediente from '../components/rida/ManualExpediente.vue'
+import DocumentosExpediente from '../components/expediente/DocumentosExpediente.vue'
+import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
+import { ridaEventosService } from '../api/ridaEventos'
+import type { EventoRida, LocalidadEvento } from '../types/rida'
+import type { ManualPagina } from '../types/manual'
+import { listarFotos, urlDescargaFoto, descargarFotoBlob } from '../api/fotosEdan'
+import { referenciaFoto } from '../utils/fotoItems'
+import { useAuthStore } from '../stores/auth'
+
+const route = useRoute()
+const auth = useAuthStore()
+
+const idSolicitud = computed(() => {
+  const p = Number(route.params.id)
+  if (Number.isFinite(p) && p > 0) return p
+  const q = route.query.solicitud
+  const n = Number(Array.isArray(q) ? q[0] : q)
+  return Number.isFinite(n) && n > 0 ? n : 0
+})
+
+const cargando = ref(false)
+const error = ref('')
+const seguimiento = ref<ProcesoSeguimiento | null>(null)
+const aprobacion = ref<any>(null)
+const op = ref<any>(null)
+const nombreLugar = ref('')
+
+const actuando = ref(false)
+const msgAprob = ref('')
+const errAprob = ref('')
+
+const guardandoOp = ref(false)
+const msgOp = ref('')
+const errOp = ref('')
+
+const requisitos = ref<any[]>([])
+const docsTotalRehab = ref(0)
+const cargandoReq = ref(false)
+const subiendoDoc = ref(false)
+const files = ref<Record<string, File | null>>({})
+const msgDoc = ref('')
+const errDoc = ref('')
+
+const pecosaForm = ref({ numero: '', fecha: '', detalle: '' })
+const maqForm = ref({ tipo: '', cantidad: '', detalle: '' })
+const entregaForm = ref({ numeroActa: '', fechaEntrega: '', receptor: '', detalle: '' })
+const descargoForm = ref({ numero: '', fecha: '', detalle: '' })
+
+const idEventoRida = computed(() => {
+  const v = op.value?.idEventoRida ?? op.value?.id_evento_rida ?? (seguimiento.value as any)?.idEventoRida ?? (seguimiento.value as any)?.id_evento_rida
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+})
+
+const niveles = computed<any[]>(() => {
+  const raw = aprobacion.value?.niveles ?? seguimiento.value?.niveles ?? []
+  return Array.isArray(raw) ? raw : []
+})
+
+const puedeEnviar = computed(() => {
+  const e = String(seguimiento.value?.estadoGlobal || '').toUpperCase()
+  return e.includes('BORRADOR') || e.includes('OBSERV') || e.includes('RECHAZ')
+})
+
+function estadoClass(estado: string) {
+  const e = (estado || '').toUpperCase()
+  if (e.includes('CERR') || e.includes('APROB')) return 'ok'
+  if (e.includes('OBSERV') || e.includes('RECHAZ')) return 'warn'
+  return 'info'
+}
+const codigoRida = computed(() => String(op.value?.codigoRida || seguimiento.value?.codigoRida || ''))
+const estadoTono = computed(() => {
+  const c = estadoClass(seguimiento.value?.estadoGlobal || '')
+  return c === 'ok' ? 'success' : c === 'warn' ? 'warning' : 'info'
+})
+
+/* ═══════ Flujo de gestión guiado (mismo patrón que UMEE/AH) ═══════ */
+const pasosRehab = [
+  { key: 'validacion', num: 1, label: 'Validación' },
+  { key: 'viceministro', num: 2, label: 'Viceministro' },
+  { key: 'dgpr', num: 3, label: 'DGPR' },
+  { key: 'revision', num: 4, label: 'Revisión' },
+  { key: 'suministro', num: 5, label: 'Suministro' },
+  { key: 'despacho', num: 6, label: 'Despacho' },
+  { key: 'entrega', num: 7, label: 'Entrega' },
+  { key: 'descargo', num: 8, label: 'Descargo' }
+] as const
+
+const COLOR_PASO_REHAB: Record<string, string> = {
+  validacion: '#2563EB',
+  viceministro: '#7C3AED',
+  dgpr: '#0F766E',
+  revision: '#0891B2',
+  suministro: '#D97706',
+  despacho: '#4F46E5',
+  entrega: '#16A34A',
+  descargo: '#DC2626'
+}
+function colorPasoRehab(key: string): string { return COLOR_PASO_REHAB[key] ?? '#6B7280' }
+
+function normalizarPasoRehab(nivel: string | null | undefined): string {
+  const key = String(nivel || '').toLowerCase()
+  return pasosRehab.some((p) => p.key === key) ? key : ''
+}
+
+const pasoRehabActual = computed(() => {
+  const g = String(seguimiento.value?.estadoGlobal || '').toUpperCase()
+  if (g === 'CERRADA') return 'descargo'
+  const directo = normalizarPasoRehab(seguimiento.value?.nivelActual || seguimiento.value?.proximoPaso)
+  if (directo) return directo
+  const pendiente = (seguimiento.value?.niveles || []).find((n) => String(n.estado || '').toLowerCase() !== 'aprobado')
+  const porNivel = normalizarPasoRehab((pendiente as any)?.nivel)
+  if (porNivel) return porNivel
+  const etapa = g
+  if (etapa.includes('BORRADOR') || etapa.includes('OBSERV') || etapa.includes('RECHAZ')) return 'validacion'
+  return 'validacion'
+})
+
+const pasoRehabIndex = computed(() => Math.max(0, pasosRehab.findIndex((p) => p.key === pasoRehabActual.value)))
+function estadoPasoRehab(key: string): 'done' | 'active' | 'todo' {
+  const g = String(seguimiento.value?.estadoGlobal || '').toUpperCase()
+  if (g === 'CERRADA') return 'done'
+  const idx = pasosRehab.findIndex((p) => p.key === key)
+  const cur = pasoRehabIndex.value
+  if (idx < cur) return 'done'
+  if (idx === cur) return 'active'
+  return 'todo'
+}
+function estadoPasoTextoRehab(key: string): string {
+  const e = estadoPasoRehab(key)
+  return e === 'done' ? 'Completado' : e === 'active' ? 'Activo' : 'Pendiente'
+}
+const pasoRehabAbierto = ref('')
+const pasoRehabVisible = computed(() => pasoRehabAbierto.value || pasoRehabActual.value)
+function togglePasoRehab(key: string) { pasoRehabAbierto.value = pasoRehabVisible.value === key ? '' : key }
+
+const manualRef = ref<any>(null)
+function seleccionarPasoRehab(key: string) {
+  pasoRehabAbierto.value = key
+  const paso = pasosRehab.find((p) => p.key === key)
+  if (paso) manualRef.value?.goToStep?.(`paso-${paso.num}`)
+  requestAnimationFrame(() => {
+    const el = document.getElementById(`rh-panel-${key}`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+}
+function notaPaso(key: string): string {
+  const st = estadoPasoRehab(key)
+  if (st === 'done') return 'Este paso ya fue completado. Puedes revisar la información registrada.'
+  if (st === 'active') return 'Este paso está activo. Completa la información requerida y usa el motor de aprobación de la cabecera cuando corresponda.'
+  return 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar la información disponible.'
+}
+function nivelPorClave(key: string): any | null {
+  const list = niveles.value || []
+  return list.find((n: any) => String(n?.nivel || '').toLowerCase() === key) || null
+}
+
+async function accionarMotor(nivel: string, observacion: string | null) {
+  if (!idSolicitud.value) return
+  actuando.value = true
+  msgAprob.value = ''
+  errAprob.value = ''
+  try {
+    await rehabilitacionService.aprobarNivel(idSolicitud.value, nivel, { aprobado: observacion == null, observacion })
+    msgAprob.value = observacion == null ? `Nivel ${nivel} aprobado.` : `Nivel ${nivel} devuelto con observación.`
+    await cargarTodo()
+  } catch (e: any) {
+    const d = e?.response?.data?.detail
+    errAprob.value = Array.isArray(d) ? d.map((x: any) => x?.msg || JSON.stringify(x)).join(' · ') : (d || e?.message || 'No se pudo registrar la decisión.')
+  } finally {
+    actuando.value = false
+  }
+}
+
+const rolNombre = computed(() => {
+  const fromAuth = String(auth.rol ?? '').trim()
+  if (fromAuth) return fromAuth
+  const map: Record<number, string> = {
+    1: 'Superadmin', 2: 'Admin', 3: 'VIDECI Regional', 6: 'UGR Municipio',
+    7: 'Responsable Local', 8: 'Alcalde', 9: 'VIDECI Departamental', 14: 'Encargado de Almacén'
+  }
+  const idRol = Number(auth.idRol)
+  return Number.isFinite(idRol) && map[idRol] ? map[idRol] : 'Usuario'
+})
+function fmtFechaHora(v: any) {
+  if (!v) return '—'
+  const d = new Date(String(v))
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleString('es-BO')
+}
+function pretty(v: any) {
+  try { return JSON.stringify(v, null, 2) } catch { return String(v) }
+}
+function getReqKey(r: any) { return String(r?.idRequisito ?? r?.codigo ?? r?.nombre ?? Math.random()) }
+
+async function cargarTodo() {
+  if (!idSolicitud.value) { error.value = 'Solicitud inválida.'; return }
+  cargando.value = true
+  error.value = ''
+  try {
+    const [seg, apr, oper] = await Promise.all([
+      procesosService.seguimiento(idSolicitud.value),
+      rehabilitacionService.aprobacion(idSolicitud.value).catch(() => null),
+      rehabilitacionService.operacion(idSolicitud.value).catch(() => null),
+    ])
+    seguimiento.value = seg
+    aprobacion.value = apr
+    op.value = oper
+    if (!idEventoRida.value) {
+      try {
+        const intentos: Array<Record<string, any>> = [
+          { motor: 'REHABILITACION_INSUMOS', todos: true, limit: 200 },
+          { todos: true, limit: 200 }
+        ]
+        let row: any = null
+        for (const filtro of intentos) {
+          const lista = await procesosService.listar(filtro as any)
+          row = (lista.rows || []).find((x: any) => Number(x.idSolicitud) === Number(idSolicitud.value)) || null
+          if (row) break
+        }
+        if (row?.nombreMunicipio) nombreLugar.value = row.nombreMunicipio
+        if (row?.idEventoRida && !op.value?.idEventoRida) op.value = { ...(op.value || {}), idEventoRida: row.idEventoRida }
+      } catch {}
+    }
+    await cargarRequisitos()
+    await cargarFotograma()
+  } catch (e: any) {
+    const d = e?.response?.data?.detail
+    error.value = Array.isArray(d) ? d.map((x: any) => x?.msg || JSON.stringify(x)).join(' · ') : (d || e?.message || 'No se pudo cargar el expediente.')
+  } finally {
+    cargando.value = false
+  }
+}
+
+async function cargarRequisitos() {
+  if (!idSolicitud.value) return
+  cargandoReq.value = true
+  try {
+    const req = await solicitudesService.checklist(idSolicitud.value).catch(() => [])
+    requisitos.value = Array.isArray(req) ? req : []
+  } finally {
+    cargandoReq.value = false
+  }
+}
+
+async function iniciarMotor() {
+  if (!idSolicitud.value) return
+  actuando.value = true
+  msgAprob.value = ''
+  errAprob.value = ''
+  try {
+    await rehabilitacionService.iniciar(idSolicitud.value)
+    msgAprob.value = 'Motor iniciado/actualizado correctamente.'
+    await cargarTodo()
+  } catch (e: any) {
+    errAprob.value = e?.response?.data?.detail || e?.message || 'No se pudo iniciar el motor.'
+  } finally {
+    actuando.value = false
+  }
+}
+
+async function enviarSolicitud() {
+  if (!idSolicitud.value) return
+  actuando.value = true
+  msgAprob.value = ''
+  errAprob.value = ''
+  try {
+    await solicitudesService.transicion(idSolicitud.value, 'enviar')
+    msgAprob.value = 'Solicitud enviada a revisión.'
+    await cargarTodo()
+  } catch (e: any) {
+    errAprob.value = e?.response?.data?.detail || e?.message || 'No se pudo enviar la solicitud.'
+  } finally {
+    actuando.value = false
+  }
+}
+
+function onFileChange(r: any, ev: Event) {
+  const input = ev.target as HTMLInputElement
+  files.value[getReqKey(r)] = input.files?.[0] || null
+}
+
+async function subirReq(r: any) {
+  const key = getReqKey(r)
+  const file = files.value[key]
+  if (!idSolicitud.value || !file) return
+  subiendoDoc.value = true
+  msgDoc.value = ''
+  errDoc.value = ''
+  try {
+    await solicitudesService.subirDocumento(idSolicitud.value, {
+      file,
+      id_requisito: r.idRequisito ?? r.id_requisito,
+      nombre: r.nombre || file.name,
+    } as any)
+    files.value[key] = null
+    msgDoc.value = 'Documento subido correctamente.'
+    await cargarTodo()
+  } catch (e: any) {
+    const d = e?.response?.data?.detail
+    errDoc.value = Array.isArray(d) ? d.map((x: any) => x?.msg || JSON.stringify(x)).join(' · ') : (d || e?.message || 'No se pudo subir el documento.')
+  } finally {
+    subiendoDoc.value = false
+  }
+}
+
+async function guardarPecosa() {
+  if (!idSolicitud.value) return
+  guardandoOp.value = true; msgOp.value = ''; errOp.value = ''
+  try {
+    await rehabilitacionService.pecosa(idSolicitud.value, {
+      numero: pecosaForm.value.numero || null,
+      numero_pecosa: pecosaForm.value.numero || null,
+      fecha: pecosaForm.value.fecha || null,
+      fecha_pecosa: pecosaForm.value.fecha || null,
+      detalle: pecosaForm.value.detalle || null,
+      observacion: pecosaForm.value.detalle || null,
+    } as any)
+    msgOp.value = 'PECOSA registrada.'
+    await cargarTodo()
+  } catch (e: any) {
+    errOp.value = e?.response?.data?.detail || e?.message || 'No se pudo guardar PECOSA.'
+  } finally { guardandoOp.value = false }
+}
+
+async function guardarMaquinaria() {
+  if (!idSolicitud.value) return
+  guardandoOp.value = true; msgOp.value = ''; errOp.value = ''
+  try {
+    await rehabilitacionService.maquinaria(idSolicitud.value, {
+      tipo: maqForm.value.tipo || null,
+      tipo_maquinaria: maqForm.value.tipo || null,
+      cantidad: maqForm.value.cantidad || null,
+      horas: maqForm.value.cantidad || null,
+      detalle: maqForm.value.detalle || null,
+      observacion: maqForm.value.detalle || null,
+    } as any)
+    msgOp.value = 'Maquinaria registrada.'
+    await cargarTodo()
+  } catch (e: any) {
+    errOp.value = e?.response?.data?.detail || e?.message || 'No se pudo guardar maquinaria.'
+  } finally { guardandoOp.value = false }
+}
+
+async function guardarEntrega() {
+  if (!idSolicitud.value) return
+  guardandoOp.value = true; msgOp.value = ''; errOp.value = ''
+  try {
+    await rehabilitacionService.entregaMunicipio(idSolicitud.value, {
+      numero_acta: entregaForm.value.numeroActa || null,
+      acta: entregaForm.value.numeroActa || null,
+      fecha_entrega: entregaForm.value.fechaEntrega || null,
+      fecha: entregaForm.value.fechaEntrega || null,
+      receptor: entregaForm.value.receptor || null,
+      responsable_receptor: entregaForm.value.receptor || null,
+      detalle: entregaForm.value.detalle || null,
+      observacion: entregaForm.value.detalle || null,
+    } as any)
+    msgOp.value = 'Entrega municipal registrada.'
+    await cargarTodo()
+  } catch (e: any) {
+    errOp.value = e?.response?.data?.detail || e?.message || 'No se pudo guardar la entrega.'
+  } finally { guardandoOp.value = false }
+}
+
+async function guardarDescargo() {
+  if (!idSolicitud.value) return
+  guardandoOp.value = true; msgOp.value = ''; errOp.value = ''
+  try {
+    await rehabilitacionService.descargo(idSolicitud.value, {
+      numero: descargoForm.value.numero || null,
+      numero_descargo: descargoForm.value.numero || null,
+      fecha: descargoForm.value.fecha || null,
+      fecha_descargo: descargoForm.value.fecha || null,
+      detalle: descargoForm.value.detalle || null,
+      observacion: descargoForm.value.detalle || null,
+    } as any)
+    msgOp.value = 'Descargo registrado.'
+    await cargarTodo()
+  } catch (e: any) {
+    errOp.value = e?.response?.data?.detail || e?.message || 'No se pudo guardar el descargo.'
+  } finally { guardandoOp.value = false }
+}
+
+/* ═══════ Evento RIDA vinculado y fotograma del EDAN ═══════ */
+const eventoRida = ref<EventoRida | null>(null)
+const localidadesEvento = ref<LocalidadEvento[]>([])
+
+interface FotoEvento {
+  id: string
+  url: string
+  localidad: string
+  seccion: string
+  grupo: string
+  detalle: string
+}
+
+const fotos = ref<FotoEvento[]>([])
+const fotosCargando = ref(false)
+const fotosError = ref('')
+
+async function cargarFotograma() {
+  const idEv = Number(idEventoRida.value)
+  if (!Number.isFinite(idEv) || idEv <= 0) {
+    fotos.value = []
+    fotosError.value = 'El expediente no está vinculado a un evento RIDA.'
+    return
+  }
+  fotosCargando.value = true
+  fotosError.value = ''
+  fotos.value = []
+  try {
+    eventoRida.value = await ridaEventosService.obtener(idEv)
+    const locs = await ridaEventosService.listarLocalidades(idEv)
+    localidadesEvento.value = locs
+    const conEdan = locs.filter((l) => l.idEdanLocalidad != null)
+    if (!conEdan.length) {
+      fotosError.value = 'El evento no está vinculado a ninguna localidad del EDAN.'
+      return
+    }
+    const pares: Array<{ nombreLocalidad: string; f: any }> = []
+    await Promise.all(
+      conEdan.map(async (loc) => {
+        const clave = String((loc as any).uuidEdanLocalidad ?? loc.idEdanLocalidad)
+        try {
+          const { items } = await listarFotos({ id_edan_localidad: clave })
+          items.forEach((f: any) => pares.push({ nombreLocalidad: loc.localidad || '', f }))
+        } catch { /* localidad sin acceso a fotos: continuar */ }
+      })
+    )
+    if (!pares.length) {
+      fotosError.value = 'El EDAN vinculado no tiene fotografías registradas.'
+      return
+    }
+    const vistos = new Set<string>()
+    const resueltas = await Promise.all(
+      pares.map(async ({ nombreLocalidad, f }) => {
+        const uuid = String(f.uuidFotografia ?? '')
+        const key = uuid || String(f.urlDescarga ?? '') || String(f.rutaArchivo ?? '')
+        if (!key || vistos.has(key)) return null
+        vistos.add(key)
+        const url = await descargarFotoBlob(urlDescargaFoto(f))
+        if (!url) return null
+        const ref = referenciaFoto(f.tipoEntidad)
+        return { id: key, url, localidad: nombreLocalidad, seccion: ref.seccion, grupo: ref.grupo, detalle: '' } as FotoEvento
+      })
+    )
+    fotos.value = resueltas.filter((f): f is FotoEvento => f !== null)
+    if (!fotos.value.length) fotosError.value = 'No se pudieron cargar las fotografías.'
+  } catch {
+    fotosError.value = 'No se pudieron cargar las fotografías del EDAN.'
+  } finally {
+    fotosCargando.value = false
+  }
+}
+
+/* ═══════ Manual tipo libro (componente reutilizable compartido) ═══════ */
+const manualPalette = ['#C81E45', '#B45309', '#0F766E', '#1D4ED8', '#7C3AED', '#BE123C', '#475569', '#15803D']
+
+const rehabManualSteps = [
+  {
+    title: 'Validación',
+    when: 'la solicitud municipal está registrada y con documentos iniciales',
+    hacer: [
+      'Revisar el expediente municipal y que la solicitud esté sustentada.',
+      'Verificar que los documentos iniciales estén completos.',
+      'Validar para habilitar el siguiente nivel.'
+    ],
+    resultado: 'el expediente pasa a aprobación superior.',
+    gate: 'documentos iniciales completos.'
+  },
+  {
+    title: 'Viceministro',
+    when: 'la validación fue aprobada',
+    hacer: [
+      'Revisar la pertinencia y el sustento de la solicitud.',
+      'Aprobar o devolver con una observación concreta.'
+    ],
+    resultado: 'se habilita la revisión de la DGPR.',
+    gate: 'aprobación de autoridad registrada.'
+  },
+  {
+    title: 'DGPR',
+    when: 'la aprobación del Viceministro fue registrada',
+    hacer: [
+      'Verificar el respaldo técnico y administrativo.',
+      'Confirmar la pertinencia del requerimiento.'
+    ],
+    resultado: 'se habilita la revisión operativa.',
+    gate: 'visación técnica/administrativa.'
+  },
+  {
+    title: 'Revisión',
+    when: 'la DGPR concluyó su visación',
+    hacer: [
+      'Confirmar que la operación de rehabilitación puede ejecutarse.',
+      'Revisar que no falte respaldo documental.'
+    ],
+    resultado: 'se habilita el suministro.',
+    gate: 'control previo a la operación concluido.'
+  },
+  {
+    title: 'Suministro',
+    when: 'la revisión operativa fue aprobada',
+    hacer: [
+      'Registrar la PECOSA y/o los insumos requeridos.',
+      'Registrar la maquinaria necesaria para la rehabilitación.'
+    ],
+    resultado: 'el expediente queda listo para despacho.',
+    gate: 'PECOSA e insumos registrados.'
+  },
+  {
+    title: 'Despacho',
+    when: 'el suministro fue registrado',
+    hacer: [
+      'Coordinar la salida y el despacho de insumos y maquinaria.',
+      'Verificar la orden de despacho y el transporte.'
+    ],
+    resultado: 'el apoyo queda listo para entrega municipal.',
+    gate: 'orden o registro de despacho emitido.'
+  },
+  {
+    title: 'Entrega',
+    when: 'el despacho fue realizado',
+    hacer: [
+      'Registrar la entrega y el receptor en el municipio.',
+      'Adjuntar el acta o constancia de recepción cuando corresponda.'
+    ],
+    resultado: 'se habilita el descargo.',
+    gate: 'acta de entrega registrada.'
+  },
+  {
+    title: 'Descargo / cierre',
+    when: 'la entrega municipal fue confirmada',
+    hacer: [
+      'Registrar la carpeta de descargo con su respaldo.',
+      'Cerrar el expediente con la trazabilidad completa.'
+    ],
+    resultado: 'caso cerrado con trazabilidad.',
+    gate: 'carpeta de descargo registrada.'
+  }
+]
+
+const manualPages = computed<ManualPagina[]>(() => {
+  const pages: ManualPagina[] = [
+    {
+      kicker: 'Antes de empezar',
+      title: 'Marco normativo y reglas',
+      lead: `Guía para ${rolNombre.value}. Este manual explica el flujo real de rehabilitación e insumos (RIDA) y lo que corresponde a cada responsable.`,
+      blocks: [
+        {
+          title: 'Marco normativo',
+          items: [
+            'Ley N° 602 de Gestión de Riesgos: rehabilitación y recuperación para restituir las condiciones afectadas.',
+            'DS N° 2342 (Reglamento de la Ley 602): respaldo documental y procedimental; Art. 63 como sustento de la solicitud y atención.',
+            'Normativa operativa VIDECI/SINAGER: coordinación, validación, autorización, suministro y descargo con trazabilidad.'
+          ]
+        },
+        {
+          title: 'Reglas generales',
+          items: [
+            'El proceso es secuencial: un nivel habilita al siguiente.',
+            'No aprobar sin la evidencia o gate del nivel (documentos, PECOSA, despacho, acta, descargo).',
+            'Si falta información, devolver con una observación concreta y verificable.',
+            'Toda la operación logística debe quedar respaldada: salida, entrega, recepción y descargo.'
+          ]
+        },
+        {
+          title: 'Cómo usar este manual',
+          text: 'Usa los botones Anterior y Siguiente o las flechas laterales del libro para navegar. Cada paso indica cuándo inicia, qué hacer, el resultado esperado y el gate que debes verificar.'
+        }
+      ]
+    }
+  ]
+
+  rehabManualSteps.forEach((step, i) => {
+    pages.push({
+      kicker: `Paso ${i + 1} de ${rehabManualSteps.length}`,
+      title: step.title,
+      when: step.when,
+      stepKey: `paso-${i + 1}`,
+      isStepStart: true,
+      accent: manualPalette[i % manualPalette.length],
+      blocks: [
+        { title: 'Qué hacer', items: step.hacer },
+        { title: 'Resultado', text: step.resultado },
+        { title: 'Gate / verificación', text: step.gate }
+      ]
+    })
+  })
+
+  pages.push({
+    kicker: 'Cierre',
+    title: 'Roles y responsabilidades',
+    lead: 'Cada acción del flujo tiene un responsable. Si tu rol no aparece en un paso, tu tarea es dar seguimiento y verificar que el gate se cumpla.',
+    blocks: [
+      {
+        title: 'Roles en el flujo de rehabilitación',
+        items: [
+          'UGR Municipio · Alcalde: registra la solicitud y sustenta el requerimiento.',
+          'VIDECI Regional · VIDECI Departamental: revisa, valida y aprueba los niveles del motor.',
+          'Viceministro · DGPR: autorización y visación técnica según corresponda.',
+          'Almacén · Suministro: PECOSA, despacho de insumos y maquinaria, entrega y descargo.'
+        ]
+      },
+      {
+        title: 'Recomendación',
+        text: 'Antes de aprobar un nivel, revisa la bitácora, los documentos del expediente y los datos operativos. Si algo no coincide, devuelve con observación en lugar de cerrar el caso.'
+      }
+    ]
+  })
+
+  return pages
+})
+
+function irAlManual() {
+  const el = document.getElementById('rh-manual')
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+onMounted(() => { if (idSolicitud.value) void cargarTodo() })
+</script>
+
+<style scoped>
+.rida-page { display:flex; flex-direction:column; gap:16px; width:100%; }
+
+.estado-pill { font-size:10px; font-weight:800; padding:3px 9px; border-radius:999px; text-transform:uppercase; }
+.estado-pill.info { background:#e0f2fe; color:#075985; }
+.estado-pill.ok { background:#dcfce7; color:#166534; }
+.estado-pill.warn { background:#fef3c7; color:#92400e; }
+.msg { padding:10px 12px; border-radius:8px; font-size:12.5px; }
+.msg-ok { background:#dcfce7; color:#166534; }
+.msg-error { background:#fee2e2; color:#b91c1c; }
+.muted { color: var(--gray-500); font-size: 13px; margin: 0; }
+.oktxt { color:#166534; font-weight:700; }
+.warntxt { color:#92400e; font-weight:700; }
+
+.req-block { margin-top:12px; }
+.req-list { display:flex; flex-direction:column; gap:10px; }
+.req-row { display:flex; gap:12px; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid var(--gray-200); border-radius:10px; background: var(--white); flex-wrap:wrap; }
+.req-main { display:flex; flex-direction:column; gap:4px; min-width:220px; }
+.req-name { font-size:13px; font-weight:700; color:var(--gray-800); }
+.req-meta { display:flex; gap:10px; font-size:11px; color:var(--gray-500); flex-wrap:wrap; }
+.req-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.file { max-width:260px; }
+
+.nivel-resumen { font-size: 13px; color: var(--gray-700); display:flex; flex-direction:column; gap:6px; }
+.nivel-resumen p { margin: 0; }
+
+.acciones-head { display:flex; gap:8px; align-items:center; }
+.loading-area { display:flex; justify-content:center; padding:28px; }
+.loading-spinner { border:4px solid #e5e7eb; border-top-color: var(--primary); border-radius:50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.op-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+.op-card { border:1px solid var(--gray-200); border-radius:10px; background:var(--gray-50); padding:12px; display:flex; flex-direction:column; gap:8px; }
+.op-card h3 { margin:0; font-size:14px; font-weight:800; color:var(--gray-800); }
+.field { display:flex; flex-direction:column; gap:4px; }
+.field span { font-size:11px; font-weight:700; color:var(--gray-600); }
+.input { border:1px solid var(--gray-300); border-radius:8px; padding:8px 10px; font-size:13px; background:var(--white); color:var(--gray-800); }
+.input:focus { outline:none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-100, #dbeafe); }
+.json-box { margin:0; padding:8px; background:#0f172a; color:#e2e8f0; border-radius:8px; font-size:10px; max-height:180px; overflow:auto; white-space:pre-wrap; }
+
+.bitacora { display:flex; flex-direction:column; gap:10px; }
+.bit-item { display:flex; gap:10px; }
+.bit-dot { width:10px; height:10px; border-radius:999px; background: var(--primary); margin-top:6px; flex-shrink:0; }
+.bit-body { flex:1; padding-bottom:10px; border-bottom:1px dashed var(--gray-200); }
+.bit-top { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--gray-800); flex-wrap:wrap; }
+.bit-date { font-size:11px; color:var(--gray-500); font-weight:600; }
+.bit-meta { display:flex; gap:10px; flex-wrap:wrap; font-size:11px; color:var(--gray-500); margin-top:4px; }
+.bit-obs { margin:6px 0 0; font-size:12px; color:var(--gray-700); background:#f8fafc; border:1px solid var(--gray-200); padding:8px; border-radius:8px; }
+.subttl { margin: 4px 0 10px; font-size: 13px; font-weight: 800; color: var(--gray-800); }
+
+.btn { border: none; border-radius: 8px; cursor: pointer; font-weight: 700; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.05); }
+.btn-ghost { background: transparent; border: 1px solid var(--gray-200); color: var(--gray-600); }
+.btn-sm { padding: 5px 10px; font-size: 11.5px; }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+@media (max-width: 700px) { .hero-top { flex-direction: column; align-items: flex-start; } .req-row { flex-direction: column; align-items: flex-start; } .file { max-width: 100%; width: 100%; } }
+</style>

@@ -8,6 +8,7 @@ import 'leaflet/dist/leaflet.css'
 import './styles/global.css'
 import './styles/motoria-shared.css'
 import './styles/ayudaPasos.css'
+import './styles/ahx-expediente.css'
 
 const app = createApp(App)
 const pinia = createPinia()
