@@ -2,8 +2,8 @@
   <div class="dashboard edan-theme">
     <div class="welcome-section">
       <div class="welcome-content">
-        <h1>Gráficos y tablas</h1>
-        <p>Panel de análisis EDAN - Evaluacion de Danos y Analisis de Necesidades - SINAGER-SAT</p>
+        <h1>Reportes EDAN local</h1>
+        <p>Panel de análisis de reportes EDAN locales - SINAGER-SAT</p>
       </div>
       <div class="welcome-actions">
         <button class="btn btn-secondary" @click="handleSync" :disabled="dash.isLoadingSecciones || dash.isLoadingResumen">

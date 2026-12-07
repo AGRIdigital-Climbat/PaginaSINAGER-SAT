@@ -2,7 +2,7 @@
   <div class="rea-form-page rea-theme">
     <div class="page-header">
       <div>
-        <h1 class="page-title">{{ isEditing ? 'Editar EDAN Localidad' : 'Nuevo Reporte EDAN' }}</h1>
+        <h1 class="page-title">{{ isEditing ? 'Editar EDAN Localidad' : 'Nuevo registro EDAN' }}</h1>
         <p class="page-subtitle">Formulario de Evaluación de Daños y Análisis de Necesidades</p>
       </div>
       <div class="page-header-actions">
@@ -33,6 +33,13 @@
       />
 
       <div class="wizard-body" v-if="!loading">
+        <div v-if="!puedeLlenarPorRol" class="rol-aviso-no-edicion">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <div>
+            <strong>Acceso de solo consulta</strong>
+            <p>Tu rol puede ver este formulario, pero no puede registrar ni subir información. Solo los usuarios con rol UGR Municipal o Técnico EGR pueden completar y enviar el EDAN Local.</p>
+          </div>
+        </div>
         <Transition name="wizard-fade" mode="out-in">
           <div :key="currentKey" class="wizard-page">
 
@@ -1141,7 +1148,8 @@ const pendientesEliminar: FilaConocida[] = []
 /** uuid_registro → uuid_fotografia ya subido (para el DELETE al quitar). */
 const fotosConocidas = new Map<string, string>()
 
-const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
+const puedeLlenarPorRol = computed(() => auth.idRol === 6 || auth.idRol === 7)
+const puedeEditar = computed(() => puedeLlenarPorRol.value && esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
 
 const confirm = reactive<{ open: boolean; titulo: string; mensaje: string; accion: 'enviar' | 'salir' | 'eliminar' | null; tipo: string; index: number }>({
   open: false,
@@ -3898,6 +3906,21 @@ onMounted(async () => {
 
 /* Botón bloqueado y aviso de solo lectura */
 .btn.is-blocked { opacity: .45; cursor: not-allowed; }
+
+.rol-aviso-no-edicion {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+  color: #92400E;
+}
+.rol-aviso-no-edicion svg { flex-shrink: 0; margin-top: 2px; color: #D97706; }
+.rol-aviso-no-edicion strong { display: block; font-size: 14px; color: #78350F; margin-bottom: 2px; }
+.rol-aviso-no-edicion p { margin: 0; font-size: 13px; line-height: 1.5; color: #92400E; }
 .solo-lectura {
   margin-top: 10px; padding: 10px 12px;
   font-size: 12px; color: var(--gray-700);

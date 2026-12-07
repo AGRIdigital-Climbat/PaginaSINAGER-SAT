@@ -23,9 +23,9 @@
             </div>
           </div>
           <a href="#contacto" class="menu-link">Contacto</a>
-          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'EDAN-RIDA' }}</router-link>
-          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb btn-sm">{{ isSinbAuthed ? 'Ir a SIN-B' : 'SIN-B' }}</router-link>
-          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo btn-sm">{{ isRepoAuthed ? 'Ir a Repositorio' : 'REPOSITORIO NACIONAL' }}</router-link>
+          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary btn-sm">{{ 'EDAN-RIDA' }}</router-link>
+          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb btn-sm">{{ 'SIN-B' }}</router-link>
+          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo btn-sm">{{ 'REPOSITORIO NACIONAL' }}</router-link>
           <router-link to="/ond" class="btn btn-ond btn-sm">OND</router-link>
         </nav>
 
@@ -43,9 +43,9 @@
         <a href="#bivapad" @click="mobileOpen=false">· BIVAPAD</a>
         <a href="#dewetra" @click="mobileOpen=false">· DEWETRA</a>
         <a href="#contacto" @click="mobileOpen=false">Contacto</a>
-        <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
-        <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb" style="margin-top:8px">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
-        <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo" style="margin-top:8px">{{ isRepoAuthed ? 'Ir al Repositorio Nacional' : 'Acceder al Repositorio Nacional' }}</router-link>
+        <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary" style="margin-top:8px">{{ 'EDAN-RIDA' }}</router-link>
+        <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb" style="margin-top:8px">{{ 'SIN-B' }}</router-link>
+        <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo" style="margin-top:8px">{{ 'Repositorio Nacional' }}</router-link>
         <router-link to="/ond" class="btn btn-ond" style="margin-top:8px">Dashboard OND</router-link>
       </div>
     </header>
@@ -56,9 +56,9 @@
         <h1>Sistema Integrado de Información y Alerta para la Gestión de Riesgo de Desastres</h1>
         <p class="lead">SINAGER-SAT — a cargo del <strong>Viceministerio de Defensa Civil</strong>: la base de información de amenazas, vulnerabilidades y escenarios de riesgo, de vigilancia, observación y alerta y capacidad de respuesta, al servicio del SISRADE para la toma de decisiones y la gestión de riesgo.</p>
         <div class="hero-actions">
-          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary">{{ isAuthed ? 'Ir a EDAN-RIDA' : 'Acceder EDAN-RIDA' }}</router-link>
-          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb">{{ isSinbAuthed ? 'Ir a SIN-B' : 'Acceder SIN-B' }}</router-link>
-          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo">{{ isRepoAuthed ? 'Ir al Repositorio Nacional' : 'Acceder al Repositorio Nacional' }}</router-link>
+          <router-link :to="isAuthed ? '/sinagersat' : '/login'" class="btn btn-primary">{{ 'EDAN-RIDA' }}</router-link>
+          <router-link :to="isSinbAuthed ? '/sinb' : '/sinb/login'" class="btn btn-sinb">{{ 'SIN-B' }}</router-link>
+          <router-link :to="isRepoAuthed ? '/repositorio_nacional' : '/repositorio_nacional/login'" class="btn btn-repo">{{ 'Repositorio Nacional' }}</router-link>
           <router-link to="/ond" class="btn btn-ond">Dashboard OND</router-link>
           <a href="#componentes" class="btn btn-ghost">Ver componentes</a>
         </div>
@@ -117,9 +117,9 @@
             <a href="https://defensacivil.gob.bo" target="_blank" rel="noopener">Defensa Civil Bolivia</a>
             <a href="https://www.gob.bo" target="_blank" rel="noopener">Portal Gob.bo</a>
             <a href="https://defensacivil.gob.bo/index.php/sinager-sat/" target="_blank" rel="noopener">SINAGER-SAT oficial</a>
-            <router-link to="/login">Acceder EDAN-RIDA</router-link><br />
-            <router-link to="/sinb/login">Acceder SIN-B</router-link><br />
-            <router-link to="/repositorio_nacional/login">Acceder al Repositorio Nacional</router-link>
+            <router-link to="/login">EDAN-RIDA</router-link><br />
+            <router-link to="/sinb/login">SIN-B</router-link><br />
+            <router-link to="/repositorio_nacional/login">Repositorio Nacional</router-link>
             <router-link to="/ond">Dashboard OND (sin login)</router-link>
           </div>
           <div>

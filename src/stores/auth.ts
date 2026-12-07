@@ -52,7 +52,8 @@ export const useAuthStore = defineStore('auth', () => {
         nombre.value = userData.nombre
         /* camelCase es el formato que guarda saveToStorage; snake se acepta por
            tolerancia (sesiones escritas a mano o por herramientas externas). */
-        idRol.value = userData.idRol ?? userData.id_rol ?? null
+        const rawRol = userData.idRol ?? userData.id_rol ?? null
+        idRol.value = rawRol != null ? Number(rawRol) : null
         rol.value = userData.rol
         celular.value = userData.celular
         carnet.value = userData.carnet
@@ -102,7 +103,7 @@ export const useAuthStore = defineStore('auth', () => {
     userId.value = data.user_id
     usuario.value = data.usuario
     nombre.value = data.nombre
-    idRol.value = data.id_rol ?? null
+    idRol.value = data.id_rol != null ? Number(data.id_rol) : null
     rol.value = data.rol ?? null
     celular.value = data.celular ?? null
     carnet.value = data.carnet ?? null

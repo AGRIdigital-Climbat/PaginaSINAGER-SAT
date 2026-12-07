@@ -4,7 +4,7 @@
       <div v-if="welcomeMsg" class="welcome-toast">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         <span class="welcome-toast-text">{{ welcomeMsg }}</span>
-        <button type="button" class="welcome-toast-close" @click="dismissWelcome">✕</button>
+        <button type="button" class="welcome-toast-close" @click="dismissWelcome">âœ•</button>
       </div>
     </Transition>
     <aside class="sidebar" :class="{ collapsed: sidebarCollapsed, 'mobile-open': mobileOpen }">
@@ -22,13 +22,15 @@
 
       <nav class="sidebar-nav">
         <template v-for="section in menuSections" :key="section.title">
-          <div v-if="section.visible" class="nav-section">
+          <div v-if="section.visible" class="nav-section" :style="{ '--group-color': section.color || '#64748B' }">
             <button
               class="btn-sidebar"
               @click="toggleSection(section.title)"
               :class="{ expanded: openSections[section.title] }"
             >
-              <span class="section-title">{{ section.title }}</span>
+              <span class="section-title">
+                <span class="section-title-text">{{ section.title }}</span>
+              </span>
               <svg v-if="!sidebarCollapsed" class="section-chevron" :class="{ open: openSections[section.title] }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                 <polyline points="6 9 12 15 18 9"/>
               </svg>
@@ -111,7 +113,7 @@
                   <polyline points="1 20 1 14 7 14"/>
                   <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
                 </svg>
-                <span>{{ reportes.isSyncing ? 'Sincronizando…' : 'Sincronizar' }}</span>
+                <span>{{ reportes.isSyncing ? 'Sincronizandoâ€¦' : 'Sincronizar' }}</span>
               </button>
               <router-link to="/sinagersat/perfil" class="profile-menu-item" @click="profileMenuOpen = false">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -149,7 +151,7 @@
           <div class="content-header-title">
             <span v-if="pageCrumbs.length" class="content-header-crumb">
               <template v-for="(c, i) in pageCrumbs" :key="i">
-                <span v-if="i > 0" class="crumb-sep">›</span>
+                <span v-if="i > 0" class="crumb-sep">â€º</span>
                 <router-link v-if="c.to" :to="c.to" class="crumb-item crumb-link">{{ c.label }}</router-link>
                 <span v-else class="crumb-item">{{ c.label }}</span>
               </template>
@@ -231,7 +233,7 @@ const openSections = ref<Record<string, boolean>>({
   'EDAN Localidad': true,
   'EDAN Municipal': true,
   RIDA: true,
-  'Motor IA': true,
+  'Plataforma de aprendizaje': true,
   'Configuración': true
 })
 
@@ -258,7 +260,6 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/edanmunicipal/consolidado',
   '/sinagersat/edanmunicipal/firma',
   '/sinagersat/edanmunicipal/documentos',
-  '/sinagersat/edanmunicipal/mapa-calor',
   '/sinagersat/rida/eventos',
   '/sinagersat/rida/personas',
   '/sinagersat/motor-ia/biblioteca',
@@ -295,7 +296,7 @@ const pageCrumbs = computed<Crumb[]>(() => {
       { label: idSolicitud ? `Solicitud #${idSolicitud}` : `RIDA #${route.params.id}` }
     ]
   }
-  const inicio: Crumb = { label: 'RIDA habilitados', to: '/sinagersat/rida' }
+  const inicio: Crumb = { label: 'RIDA', to: '/sinagersat/rida' }
   if (path.match(/\/sinagersat\/rida\/formulario\//)) {
     const f = rida.formularioActivo
     const crumbs: Crumb[] = [inicio]
@@ -336,22 +337,21 @@ const mobileTitle = computed(() => {
 
 const pageTitle = computed(() => {
   const path = route.path
-  if (path.includes('/edanlocal/nuevo')) return 'Nuevo Reporte'
+  if (path.includes('/edanlocal/nuevo')) return 'Nuevo registro EDAN'
   if (path.includes('/edanlocal/preview')) return 'Vista previa Reporte'
-  if (path.endsWith('/edanlocal/historial')) return 'Historial de Reportes'
+  if (path.endsWith('/edanlocal/historial')) return 'EDAN Local'
   if (path.endsWith('/edanlocal/mapa')) return 'Mapa'
-  if (path.endsWith('/edanlocal/graficos')) return 'Gráficos y tablas'
+  if (path.endsWith('/edanlocal/graficos')) return 'Reportes EDAN local'
   if (path.endsWith('/edanlocal/galeria')) return 'Galería'
   if (path.match(/\/sinagersat\/edanlocal\/[^/]+$/)) return 'Detalle Reporte'
   if (path.includes('/edanmunicipal/consolidado/preview')) return 'Vista previa consolidado'
   if (path.match(/\/sinagersat\/edanmunicipal\/consolidado\/[^/]+$/)) return 'Detalle consolidado'
-  if (path.endsWith('/edanmunicipal/consolidado')) return 'EDAN consolidado'
+  if (path.endsWith('/edanmunicipal/consolidado')) return 'EDAN municipal'
   if (path.endsWith('/edanmunicipal/consolidar')) return 'Consolidar EDAN'
   if (path.endsWith('/edanmunicipal/nuevo')) return 'Nuevo EDAN'
   if (path.includes('/edanmunicipal/preview')) return 'Vista previa EDAN'
   if (path.endsWith('/edanmunicipal/firma')) return 'Validar firma digital'
   if (path.endsWith('/edanmunicipal/documentos')) return 'Documentos'
-  if (path.endsWith('/edanmunicipal/mapa-calor')) return 'Mapa de calor'
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
   if (path.match(/\/sinagersat\/rida\/formulario\//)) return ''
   if (path.match(/\/sinagersat\/rida\/evento\//)) return ''
@@ -365,7 +365,7 @@ const pageTitle = computed(() => {
   if (path === '/sinagersat/rehabilitacion') return 'Rehabilitación e insumos'
   if (path === '/sinagersat/almacenes') return 'Almacenes municipales'
   if (path.endsWith('/rida/personas')) return 'Buscar Personas RIDA'
-  if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA habilitados'
+  if (path.endsWith('/rida/eventos') || path.endsWith('/rida/historial')) return 'RIDA'
   if (path.endsWith('/motor-ia/biblioteca')) return 'Biblioteca'
   if (path.endsWith('/motor-ia/tipos')) return 'Tipos de norma'
   if (path.endsWith('/motor-ia/llm')) return 'Modo IA'
@@ -449,20 +449,21 @@ const menuSections = computed(() => {
   // El bloque RIDA (eventos + modalidades + motores) es visible solo para roles participantes. Rol 7 queda fuera.
   const canBloqueRida = puedeAccederRida(rol)
 
-  const sections: { title: string; visible: boolean; items: MenuItem[] }[] = [
+  const sections: { title: string; visible: boolean; color: string; items: MenuItem[] }[] = [
     {
       title: 'EDAN Localidad',
       visible: canRea,
+      color: '#0F766E',
       items: [
         {
           to: '/sinagersat/edanlocal/nuevo',
-          label: 'Nuevo Reporte',
+          label: 'Registrar',
           visible: rol !== 2 && rol !== 3 && rol !== 4 && rol !== 9,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
           to: '/sinagersat/edanlocal/historial',
-          label: 'Historial',
+          label: 'EDAN Local',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>'
         },
         {
@@ -472,7 +473,7 @@ const menuSections = computed(() => {
         },
         {
           to: '/sinagersat/edanlocal/graficos',
-          label: 'Gráficos y tablas',
+          label: 'Reportes EDAN local',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="20" x2="6" y2="14"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/><path d="M4 20h16"/></svg>'
         },
         {
@@ -485,6 +486,7 @@ const menuSections = computed(() => {
     {
       title: 'EDAN Municipal',
       visible: canEdan,
+      color: '#2563EB',
       items: [
         {
           to: '/sinagersat/edanmunicipal/consolidar',
@@ -493,18 +495,13 @@ const menuSections = computed(() => {
         },
         {
           to: '/sinagersat/edanmunicipal/consolidado',
-          label: 'EDAN consolidado',
+          label: 'EDAN municipal',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>'
         },
         {
           to: '/sinagersat/edanmunicipal/documentos',
           label: 'Documentos',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg>'
-        },
-        {
-          to: '/sinagersat/edanmunicipal/mapa-calor',
-          label: 'Mapa de calor',
-          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'
         },
         ...(rol !== 7 ? [{
           to: '/sinagersat/edanmunicipal/firma',
@@ -516,6 +513,7 @@ const menuSections = computed(() => {
     {
       title: 'RIDA',
       visible: canBloqueRida,
+      color: '#C81E45',
       items: [
         {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
@@ -578,8 +576,9 @@ const menuSections = computed(() => {
       ]
     },
     {
-      title: 'Motor IA',
+      title: 'Plataforma de aprendizaje',
       visible: true,
+      color: '#7C3AED',
       items: [
         {
           to: '/sinagersat/motor-ia/biblioteca',
@@ -614,6 +613,7 @@ const menuSections = computed(() => {
     },
     {
       title: 'Configuración',
+      color: '#64748B',
       visible: true,
       items: [
         {
@@ -783,6 +783,8 @@ onMounted(() => {
 
 .sidebar.collapsed .nav-section-items {
   padding-left: 0;
+  margin-left: 0;
+  border-left: none;
   align-items: center;
 }
 
@@ -866,8 +868,17 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding-left: 4px;
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--group-color, #64748B) 18%, transparent);
 }
+
+.section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-title-text { min-width: 0; }
 
 .nav-item {
   display: flex;
@@ -884,13 +895,13 @@ onMounted(() => {
 }
 
 .nav-item:hover {
-  background: var(--gray-50);
-  color: var(--gray-700);
+  background: color-mix(in srgb, var(--group-color, #64748B) 6%, white);
+  color: var(--gray-800);
 }
 
 .nav-item.active {
-  background: var(--primary-50);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--group-color, #64748B) 10%, white);
+  color: var(--group-color, var(--primary));
 }
 
 .nav-item-disabled {
@@ -904,7 +915,7 @@ onMounted(() => {
 }
 
 .nav-item.active .nav-icon {
-  color: var(--primary);
+  color: var(--group-color, var(--primary));
 }
 
 .nav-icon {
