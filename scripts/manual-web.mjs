@@ -107,14 +107,23 @@ for (const s of secciones) {
 
 const fecha = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' })
 
+// Los metadatos del PDF van en cadenas LITERALES: si contienen caracteres no-ASCII,
+// PDFKit los escribe en UTF-16BE con bytes NUL que rechazan pdf.js y pypdf
+// ("A string literal cannot contain NUL (0x00) characters"). Todo el info va en ASCII puro.
+const ascii = (v) => v
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[—–−]/g, '-').replace(/[·]/g, '-').replace(/[→]/g, '->')
+  .replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+  .replace(/[^\x20-\x7E]/g, '')
+
 const doc = {
   pageSize: 'A4',
   pageMargins: [46, 56, 46, 48],
   info: {
-    title: 'Manual de Usuario — Plataforma SINAGER-SAT (Web)',
-    author: 'VIDECI / SINAGER-SAT',
-    subject: 'Guía operativa completa de la web: EDAN, RIDA, ayuda humanitaria, almacenes y censo',
-    keywords: 'SINAGER-SAT, EDAN, RIDA, empadronamiento, PECOSA, almacenes, manual de usuario'
+    title: ascii('Manual de Usuario — Plataforma SINAGER-SAT (Web)'),
+    author: ascii('VIDECI / SINAGER-SAT'),
+    subject: ascii('Guía operativa completa de la web: EDAN, RIDA, ayuda humanitaria, almacenes y censo'),
+    keywords: ascii('SINAGER-SAT, EDAN, RIDA, empadronamiento, PECOSA, almacenes, manual de usuario')
   },
   styles: {
     body: { fontSize: 9.5, lineHeight: 1.28 },
