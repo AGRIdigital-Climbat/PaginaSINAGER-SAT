@@ -1,6 +1,5 @@
 <template>
   <section class="ap-card">
-    <template v-if="esTurno">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 3 · Autorización</h2>
@@ -9,11 +8,17 @@
           el almacén y la orden de despacho, o recházala si no corresponde otorgar la ayuda.
         </p>
       </div>
-      <span class="ap-chip mid">Turno</span>
+      <span class="ap-chip mid">{{ esTurno ? 'Turno' : 'Fuera de turno' }}</span>
     </div>
 
     <p v-if="error" class="ap-error">{{ error }}</p>
-    <p v-if="rechazando" class="ap-aviso">
+
+    <p v-if="!esTurno" class="ap-info">
+      Registro en espera: el nivel está <b>{{ estadoNivel }}</b> en la cadena y las acciones
+      se habilitan cuando la determinación sea aprobada; puedes revisar el formulario, pero aún no se guarda.
+    </p>
+
+    <p v-if="esTurno && rechazando" class="ap-aviso">
       Vas a <b>rechazar</b> la solicitud. Describe el motivo (mínimo 10 caracteres) y
       confirma la acción; el flujo quedará detenido.
     </p>
@@ -29,16 +34,15 @@
           class="ap-textarea"
           rows="4"
           :placeholder="rechazando ? 'Motivo del rechazo (obligatorio)…' : 'Notas de la autorización (opcional)…'"
-          :disabled="enviando"
+          :disabled="enviando || !esTurno"
         ></textarea>
       </label>
     </div>
-
     <div class="ap-acciones">
       <button
         type="button"
         class="btn btn-danger ap-btn"
-        :disabled="enviando"
+        :disabled="enviando || !esTurno"
         @click="rechazar"
       >
         <span v-if="enviando && rechazando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
@@ -57,27 +61,13 @@
       <button
         type="button"
         class="btn btn-success ap-btn"
-        :disabled="enviando || rechazando"
+        :disabled="enviando || rechazando || !esTurno"
         @click="autorizar"
       >
         <span v-if="enviando && !rechazando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
         {{ enviando && !rechazando ? 'Autorizando…' : 'Autorizar' }}
       </button>
     </div>
-    </template>
-    <template v-else>
-      <div class="ap-bar">
-        <div class="ap-bar-titulos">
-          <h2 class="ap-title">Paso 3 · Autorización</h2>
-          <p class="ap-sub">
-            Nivel <b>{{ estadoNivel }}</b> en la cadena de aprobación. Cuando la
-            determinación sea aprobada, aquí aparecerán las acciones de autorizar
-            o rechazar.
-          </p>
-        </div>
-        <span class="ap-chip mid">{{ estadoNivel === 'aprobado' ? 'Aprobado' : 'Fuera de turno' }}</span>
-      </div>
-    </template>
   </section>
 </template>
 

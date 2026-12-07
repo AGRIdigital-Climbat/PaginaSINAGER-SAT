@@ -1,6 +1,5 @@
 <template>
   <section class="ap-card">
-    <template v-if="esTurno">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 5 · Entrega y acta de recepción</h2>
@@ -9,10 +8,15 @@
           el nivel <b>entrega</b> queda aprobado y solo resta el cierre de la solicitud.
         </p>
       </div>
-      <span class="ap-chip mid">Turno</span>
+      <span class="ap-chip mid">{{ esTurno ? 'Turno' : 'Fuera de turno' }}</span>
     </div>
 
     <p v-if="error" class="ap-error">{{ error }}</p>
+
+    <p v-if="!esTurno" class="ap-info">
+      El nivel está <b>{{ estadoNivel }}</b> en la cadena. El registro de la entrega se
+      habilita cuando el despacho sea aprobado; puedes revisar el formulario, pero aún no se guarda.
+    </p>
 
     <div class="ap-form">
       <label class="ap-field">
@@ -23,7 +27,7 @@
           min="1"
           class="ap-input"
           placeholder="Opcional — id en el repositorio"
-          :disabled="enviando"
+          :disabled="enviando || !esTurno"
         />
         <span class="ap-hint">
           Sube el acta al repositorio de documentos y coloca aquí su identificador.
@@ -37,31 +41,18 @@
           class="ap-textarea"
           rows="4"
           placeholder="Receptores, lugar y fecha de entrega, incidencias…"
-          :disabled="enviando"
+          :disabled="enviando || !esTurno"
         ></textarea>
       </label>
     </div>
 
     <div class="ap-acciones">
       <span class="ap-spacer"></span>
-      <button type="button" class="btn btn-success ap-btn" :disabled="enviando" @click="guardar">
+      <button type="button" class="btn btn-success ap-btn" :disabled="enviando || !esTurno" @click="guardar">
         <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
         {{ enviando ? 'Registrando…' : 'Registrar acta y aprobar entrega' }}
       </button>
     </div>
-    </template>
-    <template v-else>
-      <div class="ap-bar">
-        <div class="ap-bar-titulos">
-          <h2 class="ap-title">Paso 5 · Entrega y acta de recepción</h2>
-          <p class="ap-sub">
-            Nivel <b>{{ estadoNivel }}</b> en la cadena. Cuando el despacho sea
-            aprobado aparecerán aquí el registro de la entrega y el acta de recepción.
-          </p>
-        </div>
-        <span class="ap-chip mid">{{ estadoNivel === 'aprobado' ? 'Aprobado' : 'Fuera de turno' }}</span>
-      </div>
-    </template>
   </section>
 </template>
 

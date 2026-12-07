@@ -1,6 +1,5 @@
 <template>
-  <section v-if="activo" class="ap-card">
-    <template v-if="activo">
+  <section class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
@@ -9,7 +8,7 @@
           preparación y confirma el despacho hacia el municipio.
         </p>
       </div>
-      <span class="ap-chip mid">{{ pasoActivo === 'almacen' ? 'Almacén' : 'Despacho' }}</span>
+      <span class="ap-chip mid">{{ activo ? (pasoActivo === 'almacen' ? 'Almacén' : 'Despacho') : 'Fuera de turno' }}</span>
     </div>
 
     <div v-if="cargandoDatos" class="ap-loading">
@@ -20,6 +19,12 @@
     <template v-else>
       <p v-if="error" class="ap-error">{{ error }}</p>
 
+      <p v-if="!activo" class="ap-info">
+        Cadena: almacén <b>{{ estadoNivelDe('almacen') }}</b> · despacho
+        <b>{{ estadoNivelDe('despacho') }}</b>. Las acciones se habilitan cuando la
+        autorización sea aprobada; la orden y los artículos se muestran siempre.
+      </p>
+
       <!-- Resumen de la orden -->
       <dl v-if="orden" class="ap-resumen">
         <div><dt>Nro. orden</dt><dd>{{ orden.nroOrden || '—' }}</dd></div>
@@ -27,7 +32,7 @@
         <div><dt>Almacén</dt><dd>{{ orden.idAlmacen ?? '—' }}</dd></div>
         <div><dt>Generada</dt><dd>{{ fecha(orden.fechaGeneracion) }}</dd></div>
       </dl>
-      <p v-if="pasoActivo === 'almacen'" class="ap-info">
+      <p v-if="activo && pasoActivo === 'almacen'" class="ap-info">
         La orden de despacho aún no fue generada. Al generarla, el nivel <b>almacén</b>
         queda aprobado y se habilita el despacho.
       </p>
@@ -64,7 +69,7 @@
       </div>
 
       <!-- Acciones por nivel activo -->
-      <div class="ap-acciones">
+      <div v-if="activo" class="ap-acciones">
         <template v-if="pasoActivo === 'almacen'">
           <span class="ap-spacer"></span>
           <button type="button" class="btn btn-primary ap-btn" :disabled="accionando || !!orden" @click="generarOrden">
@@ -83,20 +88,6 @@
             {{ accionando ? 'Despachando…' : 'Confirmar despacho' }}
           </button>
         </template>
-      </div>
-    </template>
-    </template>
-    <template v-if="!activo">
-      <div class="ap-bar">
-        <div class="ap-bar-titulos">
-          <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
-          <p class="ap-sub">
-            Estado en la cadena: almacén <b>{{ estadoNivelDe('almacen') }}</b> · despacho
-            <b>{{ estadoNivelDe('despacho') }}</b>. Cuando la autorización sea aprobada
-            aparecerán aquí la orden de despacho y sus acciones.
-          </p>
-        </div>
-        <span class="ap-chip mid">Fuera de turno</span>
       </div>
     </template>
   </section>
@@ -220,5 +211,5 @@ async function despachar() {
   }
 }
 
-watch(activo, (v) => { if (v) cargarDetalle(); else cargarAprobacion() }, { immediate: true })
+watch(activo, (v) => { cargarDetalle(); if (!v) cargarAprobacion() }, { immediate: true })
 </script>

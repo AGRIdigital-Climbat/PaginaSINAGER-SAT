@@ -1,6 +1,5 @@
 <template>
   <section class="ap-card">
-    <template v-if="esTurno">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 6 · Cierre</h2>
@@ -9,15 +8,20 @@
           finalizar el flujo de ayuda humanitaria.
         </p>
       </div>
-      <span class="ap-chip mid">Turno</span>
+      <span class="ap-chip mid">{{ esTurno ? 'Turno' : 'Fuera de turno' }}</span>
     </div>
 
     <p v-if="error" class="ap-error">{{ error }}</p>
 
+    <p v-if="!esTurno" class="ap-info">
+      El nivel está <b>{{ estadoNivel }}</b> en la cadena. El cierre se habilita cuando
+      la entrega sea aprobada; puedes revisar y preparar el registro, pero aún no se guarda.
+    </p>
+
     <div class="ap-form">
       <label class="ap-field">
         <span class="ap-label">Fecha de cierre</span>
-        <input v-model="fechaCierre" type="date" class="ap-input" :disabled="enviando" />
+        <input v-model="fechaCierre" type="date" class="ap-input" :disabled="enviando || !esTurno" />
       </label>
 
       <label class="ap-field ap-field--full">
@@ -27,31 +31,18 @@
           class="ap-textarea"
           rows="4"
           placeholder="Balance de la atención, incidencias finales, documentación adjunta…"
-          :disabled="enviando"
+          :disabled="enviando || !esTurno"
         ></textarea>
       </label>
     </div>
 
     <div class="ap-acciones">
       <span class="ap-spacer"></span>
-      <button type="button" class="btn btn-primary ap-btn" :disabled="enviando" @click="confirmarCierre">
+      <button type="button" class="btn btn-primary ap-btn" :disabled="enviando || !esTurno" @click="confirmarCierre">
         <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
         {{ enviando ? 'Cerrando…' : 'Cerrar solicitud' }}
       </button>
     </div>
-    </template>
-    <template v-else>
-      <div class="ap-bar">
-        <div class="ap-bar-titulos">
-          <h2 class="ap-title">Paso 6 · Cierre</h2>
-          <p class="ap-sub">
-            Nivel <b>{{ estadoNivel }}</b> en la cadena. Cuando la entrega esté
-            aprobada aparecerá aquí la confirmación de cierre de la solicitud.
-          </p>
-        </div>
-        <span class="ap-chip mid">{{ estadoNivel === 'aprobado' ? 'Aprobado' : 'Fuera de turno' }}</span>
-      </div>
-    </template>
   </section>
 </template>
 
