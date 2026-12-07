@@ -480,7 +480,7 @@ const manualPaginas = computed<ManualPagina[]>(() => [
         title: 'Zona 2 · Datos personales',
         items: [
           'Nombre y Apellido: obligatorios (el error aparece bajo el campo al guardar o al salir del campo).',
-          'Tipo de documento: CI —Carné de Identidad (opción "CARNET")— o CERT —Certificado de nacimiento (opción "CERTIFICADO", para NN sin CI).',
+          'Tipo de documento: CI —Carné de identidad (la opción se llama "Carné de identidad")— o CERT —Certificado de nacimiento (para NN sin CI).',
           'Número: 4-20 caracteres admitiendo letras, números, / y - — "1234567 LP" o "0012345" son válidos.',
           'Fecha de nacimiento: muestra la edad calculada; se rechazan fechas que darían >120 años.',
           'Sexo Masculino/Femenino y teléfono opcionales.'

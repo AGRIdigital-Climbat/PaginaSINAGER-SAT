@@ -74,10 +74,10 @@
         <select v-model="form.tipoDocumento" class="input">
           <option v-for="t in TIPO_DOCUMENTO_OPCIONES" :key="t.value" :value="t.value">{{ t.label }}</option>
         </select>
-        <span class="ri-slot"><span class="ri-hint--info">Cédula de identidad o certificado de nacimiento.</span></span>
+        <span class="ri-slot"><span class="ri-hint--info">Carné de identidad o certificado de nacimiento.</span></span>
       </div>
       <div class="input-group">
-        <label>{{ form.tipoDocumento === 'CERTIFICADO' ? 'Nro. de certificado' : 'Nro. de cédula' }}</label>
+        <label>{{ form.tipoDocumento === 'CERTIFICADO' ? 'Nro. de certificado' : 'Nro. de carné' }}</label>
         <input
           v-model="form.numeroDocumento"
           type="text"

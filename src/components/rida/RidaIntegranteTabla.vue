@@ -28,7 +28,7 @@
               <span
                 class="rit-tipo"
                 :class="i.tipoDocumento === 'CERTIFICADO' ? 'cert' : 'ci'"
-                :title="i.tipoDocumento === 'CERTIFICADO' ? 'Certificado de nacimiento' : 'Cédula de identidad'"
+                :title="i.tipoDocumento === 'CERTIFICADO' ? 'Certificado de nacimiento' : 'Carné de identidad'"
               >{{ i.tipoDocumento === 'CERTIFICADO' ? 'CERT' : 'CI' }}</span>
               <span class="rit-doc">{{ i.numeroDocumento }}</span>
             </div>

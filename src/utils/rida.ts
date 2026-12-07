@@ -73,7 +73,7 @@ export interface ValidacionIntegrante {
 
 /** rida.cat_tipo_documento: CARNET (default del backend) y CERTIFICADO. */
 export const TIPO_DOCUMENTO_OPCIONES = [
-  { value: 'CARNET', label: 'Cédula de identidad' },
+  { value: 'CARNET', label: 'Carné de identidad' },
   { value: 'CERTIFICADO', label: 'Certificado de nacimiento' }
 ] as const
 

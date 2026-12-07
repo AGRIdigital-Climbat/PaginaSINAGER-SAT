@@ -34,7 +34,7 @@
           <label>Tipo de documento</label>
           <select v-model="filtros.tipoDocumento" class="input">
             <option value="">Todos</option>
-            <option value="CARNET">Cédula</option>
+            <option value="CARNET">Carné</option>
             <option value="CERTIFICADO">Certificado</option>
           </select>
         </div>
