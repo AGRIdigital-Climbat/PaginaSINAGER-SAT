@@ -15,6 +15,10 @@
         </div>
 
         <div class="hero-derecha" v-if="formulario">
+          <button type="button" class="btn rida-btn-manual" @click="mostrarManual = true" title="Ver manual del empadronamiento">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+            Manual
+          </button>
           <button type="button" class="btn btn-primary" @click="nuevaFamilia">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nueva familia
@@ -136,6 +140,21 @@
       @close="cerrarNecesidadModal"
       @saved="cargarNecesidades"
     />
+
+    <!-- Manual del empadronamiento (modal libro estandar) -->
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="Registro de familias por localidad"
+      :perfil="manualRol"
+      badge="EMPADRONAMIENTO"
+      portada-sub="Familias, integrantes y necesidades"
+      accent="#A21CAF"
+      anchor-id="empad-manual-libro"
+      titulo="Manual del empadronamiento"
+      titulo-line1="Manual del"
+      titulo-line2="empadronamiento"
+    />
   </div>
 </template>
 
@@ -152,8 +171,13 @@ import RidaNecesidadModal from '../components/rida/RidaNecesidadModal.vue'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
 import RidaBuscadorPersonas from '../components/rida/RidaBuscadorPersonas.vue'
 import ConfirmDialog from '../components/motoria/ConfirmDialog.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
+import { useAuthStore } from '../stores/auth'
 import { useConfirm } from '../composables/useConfirm'
 import type { EventoRida, Familia, PersonaBusqueda } from '../types/rida'
+
+const auth = useAuthStore()
 
 const ICON_FAMILIA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
 const ICON_PERSONAS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>'
@@ -318,6 +342,327 @@ async function confirmarEliminar(f: Familia) {
   await recargar()
 }
 
+/* ═══════════ MANUAL DEL EMPADRONAMIENTO (modal libro) ═══════════ */
+
+const mostrarManual = ref(false)
+
+const manualRol = computed(() => {
+  const from = String((auth as any).rol ?? '').trim()
+  if (from) return from
+  const map: Record<number, string> = {
+    1: 'Superadministrador', 2: 'Admin', 3: 'VIDECI Regional', 4: 'UGR Sectores',
+    5: 'DGR Gobernación', 6: 'UGR Municipio', 7: 'Responsable Local', 8: 'Alcalde',
+    9: 'VIDECI Departamental', 14: 'Encargado de Almacén'
+  }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+type PerfilEmpad = 'municipio' | 'gobernacion' | 'videci' | 'nacional'
+const perfilEmpad = computed<PerfilEmpad>(() => {
+  const id = Number(auth.idRol)
+  if (id === 6 || id === 7 || id === 8) return 'municipio'
+  if (id === 4 || id === 5 || id === 14) return 'gobernacion'
+  if (id === 3 || id === 9) return 'videci'
+  return 'nacional'
+})
+
+const empadTuyoPorPerfil: Record<PerfilEmpad, string[]> = {
+  municipio: [
+    'UGR Municipio (6), Responsable Local (7) y Alcalde (8): aquí se registra la realidad hogar por hogar — es TU operación central.',
+    'El Responsable Local suele ser quien empadrona en terreno: familia completa por familia completa, sin inventar ni aproximar.',
+    'Verifica documentos físicos (CI o certificado de nacimiento) al digitar: el número es la llave contra duplicados.',
+    'Cierra cada visita registrando las NECESIDADES de la familia por categoría: eso es lo que el motor E1 convertirá en ayuda.'
+  ],
+  gobernacion: [
+    'Tu rol (DGR/UGR Sectores/Almacén) no viene a empadronar: usa esta pantalla para VERIFICAR la calidad del padrón antes de aprobar ayuda.',
+    'Compara KPIs contra el EDAN: integrantes ≈ población afectada declarada; jefes/as ≈ número de familias; si no cuadra, observa el expediente.',
+    'Almacén: las necesidades por categoría que ves aquí son las que se convertirán en artículos vía kit (E1) y en stock (E2).'
+  ],
+  videci: [
+    'VIDECI Regional/Departamental: revisa el padrón como parte de la validación del evento (niveles de evaluación/determinación del motor).',
+    'Señales de alerta: 0 familias tras días de empadronamiento, porcentaje anormal de jefes/as (debe ser ~1 por familia), necesidades vacías.',
+    'Tus devoluciones ("observado") deben indicar localidad y formulario concretos para que el municipio corrija rápido.'
+  ],
+  nacional: [
+    'Superadmin/Admin: acceso de supervisión a cualquier formulario local del país; la edición efectiva es del equipo municipal.',
+    'Sirve para auditoría: cada integrante guarda documento, edad, parentesco y condiciones; nada se calcula "al ojo".',
+    'Si detectas un padrón inflado o con duplicados, coordina la observación por el motor antes de tocar datos.'
+  ]
+}
+
+const manualPaginas = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'La pantalla',
+    title: 'Qué es el formulario de empadronamiento',
+    lead: 'Es el registro NOMINAL de esta localidad: la lista real de familias damnificadas/afectadas con sus integrantes y necesidades. Es el insumo que el motor usa para calcular cuánta ayuda hace falta (kit × empadronamiento). Un buen empadronamiento = ayuda dimensionada con verdad.',
+    blocks: [
+      {
+        title: 'Qué dice la cabecera',
+        items: [
+          'Nombre de la LOCALIDAD + chips: EDAN (código del municipal que originó el evento), RIDA (código del evento) y "Formulario local #N" (este padrón).',
+          'Metadatos del evento: tipo, fecha, hora, ubicación y "Habilitado" (cuando nació el padrón); además "Creado" del formulario.',
+          'Botones: "Manual" (este libro) y "+ Nueva familia" (alta de hogar).'
+        ]
+      },
+      {
+        title: 'Los 6 KPIs que nunca mienten',
+        items: [
+          'FAMILIAS: hogares empadronados.',
+          'INTEGRANTES: total de personas registradas (la suma de todos los hogares).',
+          'JEFES/AS DE HOGAR: debe tender a 1 por familia; si es menor, hay familias sin jefe registrado.',
+          'CON DISCAPACIDAD: personas con discapacidad (prioritarias en la respuesta).',
+          'GESTANTES / LACTANTES: mujeres marcadas como gestantes o con lactantes a cargo (atención inmediata).',
+          'NECESIDADES: registros del modal de necesidades en toda la localidad.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Localidad "Río Seco", formulario local #40, EDAN 070101/2026/003, RIDA 070101-15: KPIs 24 familias · 89 integrantes · 24 jefes/as · 5 con discapacidad · 3 gestantes/lactantes · 61 necesidades. Si vieras 24 familias pero solo 18 jefes/as, faltan 6 jefaturas por completar.'
+      }
+    ],
+    hint: 'El buscador de la cabecera solo aparece cuando ya hay familias registradas.',
+    accent: '#A21CAF'
+  },
+  {
+    kicker: 'Paso a paso',
+    title: 'Registrar una familia (modal "Registrar familia")',
+    lead: 'Se abre con "+ Nueva familia" (o con "Registrar primera familia" si el padrón está vacío). El modal tiene dos bloques y luego cambia de modo.',
+    blocks: [
+      {
+        title: 'Bloque 1 · Datos de la familia',
+        items: [
+          'El identificador (Familia #N) se genera solo: no se escribe.',
+          '"Tipo de albergue / vivienda": del catálogo (vivienda propia, albergue, casa de vecinos…).',
+          '"Datos opcionales" ( desplegable): latitud/longitud del hogar (útil para mapas) y observaciones.'
+        ]
+      },
+      {
+        title: 'Bloque 2 · Jefe/a de familia',
+        items: [
+          'Es el formulario de persona YA FIJADO como jefe/a: el parentesco aparece bloqueado en "Jefe/a de hogar" (no se elige a mano).',
+          'Completa primero la BÚSQUEDA por documento (ver más abajo) para no duplicar personas.',
+          'Botón "Registrar familia": crea familia + jefe/a en un solo paso.'
+        ]
+      },
+      {
+        title: 'Modo "Composición familiar" (ya creada)',
+        items: [
+          'Tras registrar, el mismo modal muestra la composición: avatares de integrantes, chips de vulnerabilidad, observaciones y tabla de integrantes.',
+          '"+ Agregar integrante": formulario de persona dentro de esta familia.',
+          '"Finalizar registro" SOLO se habilita con AL MENOS 1 integrante (el tooltip avisa: "Registra al menos un integrante para finalizar"). Cerrar recarga KPIs y lista.'
+        ]
+      },
+      {
+        title: 'Ejemplo real',
+        kind: 'example',
+        text: 'Familia de 5: doña Julia Mamani (jefa, CI 4321098 CB, 41 años), su hijo Pedro (CI 7654321 CB, 19), dos hijas menores y la abuela con discapacidad motora. Se registra a Julia en el modal de familia, luego "Agregar integrante" ×4 con su parentesco, y "Finalizar registro". KPIs: +1 familia, +5 integrantes, +1 jefe/a, +1 con discapacidad.'
+      }
+    ],
+    hint: 'Mientras no finalices, los cambios quedan en el modal: puedes editar integrantes antes de cerrar.',
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Integrantes',
+    title: 'Registrar/editar integrantes sin errores',
+    lead: 'Cada integrante pasa por tres zonas: buscador anti-duplicado, datos personales, información familiar y condiciones particulares.',
+    blocks: [
+      {
+        title: 'Zona 1 · Buscar persona ya registrada (SIEMPRE primero)',
+        items: [
+          'Búsqueda SOLO por número de documento (mínimo 3 caracteres), a propósito: por nombre habría falsos positivos.',
+          'Si aparece la persona: el botón "Usar" rellena todo (nombre, CI, sexo, fecha…) porque YA está empadronada en algún lugar — evita duplicados.',
+          'El resultado muestra CI (carné de identidad) o CERT (certificado de nacimiento), localidad y "Familia #N": si es de OTRA familia, esa persona ya tiene padrón; regístrela donde corresponde.',
+          '"Sin coincidencias… Puedes registrar a la persona de todos modos": vía libre para la alta.'
+        ]
+      },
+      {
+        title: 'Zona 2 · Datos personales',
+        items: [
+          'Nombre y Apellido: obligatorios (el error aparece bajo el campo al guardar o al salir del campo).',
+          'Tipo de documento: CI —Carné de Identidad (opción "CARNET")— o CERT —Certificado de nacimiento (opción "CERTIFICADO", para NN sin CI).',
+          'Número: 4-20 caracteres admitiendo letras, números, / y - — "1234567 LP" o "0012345" son válidos.',
+          'Fecha de nacimiento: muestra la edad calculada; se rechazan fechas que darían >120 años.',
+          'Sexo Masculino/Femenino y teléfono opcionales.'
+        ]
+      },
+      {
+        title: 'Zona 3 · Parentesco y rol de jefe/a',
+        items: [
+          'Parentesco del catálogo (hijo/a, nieto/a, padre/madre…) — "Jefe/a de hogar" NO es elegible: se deriva del rol para que nunca contradiga la jefatura.',
+          'Solo puede haber UN jefe/a por familia: si ya existe, la tarjeta "Jefe/a de familia" se bloquea con aviso "Ya existe un jefe/a registrado en esta familia."',
+          'Editar un integrante desde la tabla reutiliza el mismo formulario con sus datos cargados.'
+        ]
+      },
+      {
+        title: 'Zona 4 · Condiciones particulares (activa solo si aplica)',
+        items: [
+          'Gestante: solo con Sexo=Femenino; semanas 0-45.',
+          'Lactante: solo F; meses de lactancia 0-36.',
+          'Discapacidad: tipo del catálogo.',
+          'Estas banderas alimentan los KPIs y la priorización de ayuda — no las marques "por si acaso".'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Lactante "Simone": buscar "0012345" no da nada → alta nueva; nombre Simone, tipo CERT (Certificado de nacimiento) con número 0012345, F, nacida 03/2025 (edad 1 año), parentesco hija, toggle "Lactante" con 14 meses. Queda contada en el KPI gestantes/lactantes y en el chip de vulnerabilidad de la familia.'
+      }
+    ],
+    accent: '#4F46E5'
+  },
+  {
+    kicker: 'Necesidades',
+    title: 'Necesidades por familia: una por categoría',
+    lead: 'El botón "Necesidad" de cada tarjeta abre el modal homónimo: qué categoría de ayuda REQUIERE esa familia (alimentos, refugio, salud, higiene…).',
+    blocks: [
+      {
+        title: 'Cómo funciona',
+        items: [
+          'La cabecera del modal muestra la Ficha: Nº de familia, Jefe de hogar y Localidad (para confirmar que estás en el hogar correcto).',
+          'La lista muestra las categorías ya registradas — MÁXIMO UNA necesidad por categoría.',
+          '"+ Agregar necesidad": un selector de categorías ACTIVAS; las ya usadas aparecen "(ya registrada)" y bloqueadas.',
+          'Editar o eliminar cada fila con confirmación; el botón "Finalizar" cierra actualizando los contadores.',
+          'Si no hay categorías activas, el modal lo dice: "No hay categorías de ayuda configuradas" → un admin debe crearlas en Configuración › Catálogos › RIDA.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Familia #121 de Julia Mamani requiere: "Alimentos", "Alojamiento" y "Artículos de higiene". Nada de "Educación" (sus hijos no van al colegio roto). Esas 3 necesidades cuentan para el KPI (24 familias × ~2.5 necesidades) y, con el kit del municipio, E1 convertirá: 1 kit alimentos, 1 kit refugio… por familia con esa categoría.'
+      },
+      {
+        title: 'Por qué "una por categoría"',
+        kind: 'rule',
+        text: 'La necesidad modela QUÉ tipo de ayuda hace falta, no CUÁNTO: la cantidad la determina el motor con el kit × padrón. Repetir categorías ensuciaría el cálculo.'
+      }
+    ],
+    accent: '#DB2777'
+  },
+  {
+    kicker: 'Buscador',
+    title: 'El buscador de la cabecera: localizar y auditar',
+    lead: 'Arriba de la lista, el buscador trabaja por NÚMERO DE DOCUMENTO de los integrantes empadronados. Sirve para encontrar una familia y para detectar duplicados antes de registrar.',
+    blocks: [
+      {
+        title: 'Cómo se usa',
+        items: [
+          'Escribe 3+ caracteres del documento: se abre una lista con avatar, nombre, badge "Jefe/a", CI/CERT, parentesco, localidad, "Familia #N" y municipio.',
+          'Navega con ↑ ↓ y abre con Enter (Esc cierra, la X limpia la búsqueda).',
+          'Seleccionar una persona de ESTE formulario: abre el modal de su familia y avisa "Nombre → Familia #N".',
+          'Seleccionar una persona de OTRA localidad: aviso en rojo "ya está empadronada en la Familia #N (otra localidad)": NO la registres dos veces.',
+          'Sin familia asignada: "no tiene familia registrada" — toca darla de alta donde corresponde.',
+          'Además, la lista de familias se FILTRA por documento: el contador "N de M" muestra coincidencias sobre el total (y "Sin coincidencias" ofrece limpiar).'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Duda si "4321098" ya está: escribes 4321098 → aparece Julia Mamani, Jefa, Familia #118, Río Seco: la familia YA existe; entra por ahí en vez de crear otra. Si el resultado dice Familia #9 (municipio Vecinal), Julia fue empadronada en otra localidad: no la dupliques aquí.'
+      }
+    ],
+    hint: 'El buscador dentro del modal de integrante cumple la misma función en miniatura: anti-duplicado antes de dar de alta.',
+    accent: '#0891B2'
+  },
+  {
+    kicker: 'Tarjetas',
+    title: 'La tarjeta de familia: leer el hogar de un vistazo',
+    blocks: [
+      {
+        title: 'Qué trae cada tarjeta',
+        items: [
+          'Encabezado: Nº de familia + nombre del Jefe/a de hogar (o "Sin jefe asignado": dato a corregir).',
+          'Línea de conteo: N integrantes ("Sin integrantes registrados" es alerta) + badge de necesidades.',
+          'Chips de vulnerabilidad derivados de los integrantes (gestante, lactante, discapacidad, NNA…).',
+          'Observaciones de la familia si fueron registradas.',
+          'Botones: "Integrantes" (abre la composición para gestionar) y "Necesidad" (modal de necesidades).',
+          'Papelera de eliminar: BLOQUEADA mientras la familia tenga integrantes (el tooltip lo explica: primero elimina todos sus integrantes).'
+        ]
+      },
+      {
+        title: 'Ejemplo de auditoría rápida',
+        kind: 'example',
+        text: 'Recorres las tarjetas buscando "Sin jefe asignado": Familia #131 aparece así → la abriste, editaste a la abuela Rosío y marcaste "Jefe/a de familia" (el toggle libre solo aparece cuando aún no hay jefe). KPI "Jefes/as" sube a 24 = 24 familias: padrón consistente.'
+      }
+    ],
+    accent: '#B45309'
+  },
+  {
+    kicker: 'Integración',
+    title: 'Para qué sirve todo esto: del padrón a la ayuda',
+    lead: 'El empadronamiento no es un formulario decorativo: es el multiplicador del motor de ayuda humanitaria.',
+    blocks: [
+      {
+        title: 'El hilo completo',
+        items: [
+          'EDAN Municipal habilitado → este formulario local por cada comunidad.',
+          'Familias + integrantes + condiciones (edad, gestación, discapacidad) → el padrón real.',
+          'Necesidades por categoría → QUÉ hace falta en cada hogar.',
+          'Motor E1: kit del territorio × padrón → cantidades por artículo y por localidad.',
+          'Motor E2: asigna contra stock real de almacén → PECOSA, despacho, entrega por familia con foto y acta.',
+          'Expediente de Ayuda Humanitaria del evento consolida todo: en su "Empadronamiento por localidad" verás exactamente estas cifras.'
+        ]
+      },
+      {
+        title: 'Ejemplo con números',
+        kind: 'example',
+        text: 'Kit de inundación del municipio: agua 4 L/persona/día, carpas 1/familia, raciones 3/persona. Padrón de 89 integrantes en 24 familias → E1 pide 356 L/día, 24 carpas, 267 raciones. Si empadronaste de menos, la ayuda llega corta a las familias reales: por eso el padrón se levanta en terreno, con documentos en mano y sin inflar.'
+      },
+      {
+        title: 'La regla de oro',
+        kind: 'rule',
+        text: 'Cada persona registrada debe poder demostrarse (documento, a quien se entrevistó, dónde). Lo que se registra aquí se audita después: el registro es declaración de verdad.'
+      }
+    ],
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde aquí',
+    lead: `Según tu rol: ${manualRol.value}.`,
+    blocks: [{ title: 'Lo esperado de ti en este formulario', items: empadTuyoPorPerfil[perfilEmpad.value] }],
+    hint: 'El borrado es protegido: familia con integrantes NO se elimina; integrante con necesidades no bloquea, pero revisa la coherencia.',
+    accent: '#475569'
+  },
+  {
+    kicker: 'Cierre',
+    title: 'Errores frecuentes y cómo resolverlos',
+    blocks: [
+      {
+        title: 'Validaciones que verás',
+        items: [
+          '"El nombre es obligatorio" / "El apellido es obligatorio": campos vacíos al guardar.',
+          '"El número de documento debe tener entre 4 y 20 caracteres (letras, números, / o -)": formato inválido.',
+          '"La fecha de nacimiento no es válida": vacía-coherente o edad >120.',
+          '"Las semanas de gestación deben estar entre 0 y 45" / "Los meses de lactancia deben estar entre 0 y 36": rangos.',
+          '"Solo se puede marcar gestación en sexo femenino": cambia el sexo o desactiva la bandera.',
+          '"No se puede eliminar: la familia tiene integrantes. Primero elimina todos sus integrantes."',
+          '"Ya existe un jefe/a registrado en esta familia": solo uno por hogar.'
+        ]
+      },
+      {
+        title: 'Situaciones reales y solución',
+        kind: 'example',
+        text: 'Niña recién nacida sin CI: usa CERT (Certificado de nacimiento) con su número de certificado. Persona que se niega a dar CI: déjalo vacío (la búsqueda anti-duplicado no lo verá; anótalo en observaciones). Familia mudándose a otra comunidad: se empadrona en su localidad actual (una persona, una familia, un formulario). Lista sin familias: el botón verde "Registrar primera familia" está en el centro de la pantalla.'
+      },
+      {
+        title: 'Checklist de cierre del día',
+        items: [
+          'KPI jefes/as == KPI familias (sin jefaturas huérfanas).',
+          'Ninguna tarjeta en "Sin integrantes registrados".',
+          'Necesidades cubiertas en las familias visitadas.',
+          'Ante inconsistencias grandes contra el EDAN, observa el expediente con datos concretos (localidad + formulario #).'
+        ]
+      }
+    ],
+    hint: 'El manual de la ficha del evento y el del expediente AH explican qué pasa con estos datos aguas arriba (solicitudes y motor).',
+    accent: '#15803D',
+    end: true
+  }
+])
+
+/* /MANUAL DEL EMPADRONAMIENTO */
+
 onMounted(async () => {
   await store.cargarCatalogos()
   await recargar()
@@ -327,6 +672,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Botón Manual: mismo color de acento que el modal del manual de empadronamiento (#A21CAF) */
+.rida-btn-manual { background:#A21CAF; color:#fff; border:1px solid #A21CAF; font-weight:700; }
+.rida-btn-manual:hover { background:#86198F; border-color:#86198F; color:#fff; }
 .rida-page {
   display: flex;
   flex-direction: column;
