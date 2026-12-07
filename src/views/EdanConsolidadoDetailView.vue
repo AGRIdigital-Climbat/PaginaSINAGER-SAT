@@ -1091,10 +1091,11 @@ const manualPages = computed<ManualPagina[]>(() => [
     title: 'La franja de documentación',
     blocks: [
       {
-        title: 'Qué puedes subir (además del EDAN firmado)',
+        title: 'Qué puedes subir',
         items: [
-          'Actas de verificación, informes técnicos, registros fotográficos impresos, certificados y cualquier respaldo PDF.',
-          'Tipos: del catálogo de documentos del repositorio (se carga al abrir "Subir PDF").',
+          'Lo esencial: el PDF del EDAN ya firmado por el municipio (badge verde "Firmado").',
+          'Además, puedes subir cualquier otro documento PDF que respalde el caso: actas, informes, certificados, lo que cada nivel considere necesario.',
+          'Tipo de documento: del catálogo del repositorio (se carga al abrir "Subir PDF").',
           'Cada tarjeta muestra: nombre, tipo, fecha y badge "EDAN" (vinculado a este consolidado).'
         ]
       },
@@ -1108,9 +1109,9 @@ const manualPages = computed<ManualPagina[]>(() => [
         ]
       },
       {
-        title: 'Ejemplo de carpeta sana',
+        title: 'Ejemplo',
         kind: 'example',
-        text: 'Un consolidado listo para DGR suele traer 3 documentos: (1) acta de verificación UGR, (2) EDAN firmado con sello verde y firmas válidas, (3) informe fotográfico anexo. Faltante típico: el EDAN firmado nunca se subió y el DGR devuelve por eso.'
+        text: 'En un consolidado con la cadena avanzada, lo esencial es que el EDAN firmado esté subido y con sello verde "Firmado". Si nunca se subió, el DGR devuelve el documento por eso.'
       }
     ],
     hint: 'Regla del sistema: con PDFs subidos NO se puede "Deshacer consolidación"; primero hay que eliminarlos.',
