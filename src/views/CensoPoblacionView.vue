@@ -48,6 +48,19 @@
     <!-- ═══════ FILTROS GEOGRAFIA ═══════ -->
     <div class="filtros-card">
       <div class="filtros-row">
+        <div class="filtro-group filtro-buscador">
+          <label>Búsqueda rápida</label>
+          <div class="fb-wrap">
+            <input v-model="qRapida" type="text" class="input" placeholder="Dpto, provincia, municipio..." autocomplete="off"
+              @focus="qAbierto = true; cargarGeo()" @blur="qAbierto = false" @input="qAbierto = true; qActIdx = -1" @keydown="tecladoRapido" />
+            <ul v-if="qAbierto && sugerencias.length" class="fb-sug">
+              <li v-for="(s, i) in sugerencias" :key="s.cat + '|' + s.val" :class="{ 'fb-act': i === qActIdx }" @mousedown.prevent="elegirSugg(s)" @mouseenter="qActIdx = i">
+                <span class="fb-cat" :data-cat="s.cat.toLowerCase()">{{ s.cat }}</span>
+                <span class="fb-txt"><template v-for="(p, pi) in partesRapida(s.val)" :key="pi"><b v-if="pi === 1" class="fb-hit">{{ p }}</b><template v-else>{{ p }}</template></template><i v-if="s.sub" class="fb-sub">{{ s.sub }}</i></span>
+              </li>
+            </ul>
+          </div>
+        </div>
         <template v-if="scope === 'nacional'">
           <div class="filtro-group">
             <label>Departamento</label>
@@ -393,6 +406,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useCatalogosStore } from '../stores/catalogos'
+import { catalogosService } from '../api/catalogos'
 import { useAuthStore } from '../stores/auth'
 import { censoService, type ResumenPoblacionUnidad, type UnidadCenso } from '../api/censo'
 import {
@@ -1683,12 +1697,57 @@ function onMunChange() {
   load()
 }
 
+
+/* Búsqueda rápida (sugerencias geo) */
+const qRapida = ref('')
+const qAbierto = ref(false)
+const qActIdx = ref(-1)
+const todosMunGeo = ref<any[]>([])
+let geoCargando = false
+function norm(s: string): string { return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }
+async function cargarGeo() { if (todosMunGeo.value.length || geoCargando) return; geoCargando = true; try { todosMunGeo.value = await catalogosService.getTodosMunicipios() } catch {} finally { geoCargando = false } }
+const todasProvGeo = computed(() => { const m = new Map<number, any>(); for (const x of todosMunGeo.value) { const p = x.provincia; if (p?.id) m.set(p.id, p) } return [...m.values()] })
+interface Sugg { cat: string; val: string; sub: string; aplicar: () => void | Promise<void> }
+const sugerencias = computed<Sugg[]>(() => {
+  const n = norm(qRapida.value.trim()); if (n.length < 2) return []
+  const out: Sugg[] = []; const esMunicipal = scope.value === 'municipio'; const esDepto = scope.value === 'departamento'
+  if (!esMunicipal) {
+    if (scope.value === 'nacional') for (const d of catalogos.departamentos) { if (norm(d.nombre).includes(n)) out.push({ cat: 'Departamento', val: String(d.nombre), sub: '', aplicar: () => aplicarDeptoRapido(d.id) }) }
+    for (const m of todosMunGeo.value) { if (esDepto && Number(m.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(m.nombre).includes(n)) out.push({ cat: 'Municipio', val: String(m.nombre), sub: [m.provincia?.nombre, m.departamento?.nombre].filter(Boolean).join(' · '), aplicar: () => aplicarMunicipioRapido(m.id, m.id_provincia, m.id_departamento) }) }
+    for (const p of todasProvGeo.value) { if (esDepto && Number(p.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(p.nombre).includes(n)) out.push({ cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvinciaRapida(p.id, p.id_departamento) }) }
+  }
+  const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2 } as Record<string, number>)[c] ?? 5
+  out.sort((a, b) => (peso(a.cat) - peso(b.cat)) || a.val.localeCompare(b.val, 'es', { sensitivity: 'base' })); return out.slice(0, 12)
+})
+async function aplicarDeptoRapido(id: number) { if (scope.value !== 'nacional') return; filtroDepto.value = id; await onDeptoChange() }
+async function aplicarProvinciaRapida(idProv: number, idDepto: number) {
+  if (scope.value === 'municipio') return
+  if (scope.value === 'nacional') { filtroDepto.value = idDepto; await catalogos.fetchProvincias(idDepto).catch(() => {}) }
+  filtroProv.value = idProv
+  const depto = scope.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (depto) await catalogos.fetchMunicipios(idProv, Number(depto)).catch(() => {})
+  filtroMun.value = null; limpiarUnidad(); resetTabla(); load()
+}
+async function aplicarMunicipioRapido(id: number, idProv: number, idDepto: number) {
+  if (scope.value === 'municipio') return
+  if (scope.value === 'nacional') { filtroDepto.value = idDepto; await catalogos.fetchProvincias(idDepto).catch(() => {}) }
+  filtroProv.value = idProv
+  const depto = scope.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (depto) await catalogos.fetchMunicipios(idProv, Number(depto)).catch(() => {})
+  filtroMun.value = id; onMunChange()
+}
+function elegirSugg(s: Sugg) { qAbierto.value = false; qActIdx.value = -1; qRapida.value = s.val; s.aplicar() }
+function tecladoRapido(ev: KeyboardEvent) { if (ev.key === 'Escape') { qAbierto.value = false; return } if (!qAbierto.value || !sugerencias.value.length) return; if (ev.key === 'ArrowDown') { ev.preventDefault(); qActIdx.value = Math.min(qActIdx.value + 1, sugerencias.value.length - 1) } else if (ev.key === 'ArrowUp') { ev.preventDefault(); qActIdx.value = Math.max(qActIdx.value - 1, 0) } else if (ev.key === 'Enter' && qActIdx.value >= 0) { ev.preventDefault(); elegirSugg(sugerencias.value[qActIdx.value]) } }
+function partesRapida(val: string): [string, string, string] { const n = norm(qRapida.value.trim()); const i = n ? norm(val).indexOf(n) : -1; if (i < 0) return [val, '', '']; return [val.slice(0, i), val.slice(i, i + n.length), val.slice(i + n.length)] }
+
 function clearGeograficos() {
   limpiarUnidad()
   resetTabla()
   filtroDepto.value = scope.value === 'departamento' ? auth.idDepartamento : null
   filtroProv.value = scope.value === 'municipio' ? auth.idProvincia : null
   filtroMun.value = scope.value === 'municipio' ? auth.idMunicipio : null
+  qRapida.value = ''
+  qAbierto.value = false
   load()
 }
 
@@ -1895,6 +1954,21 @@ onBeforeUnmount(() => {
 }
 .filtro-group .input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
 .filtro-group .input:disabled { background: var(--gray-100); color: var(--gray-400); cursor: not-allowed; }
+
+/* Búsqueda rápida */
+.filtro-buscador { min-width: 240px; flex: 1.4; position: relative; }
+.fb-wrap { position: relative; }
+.fb-sug { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 8px 18px rgba(15,23,42,.12); max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
+.fb-sug li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 13px; }
+.fb-sug li:hover, .fb-sug li.fb-act { background: #f0f9ff; }
+.fb-cat { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; padding: 2px 6px; border-radius: 4px; background: #e5e7eb; color: #374151; white-space: nowrap; flex-shrink: 0; }
+.fb-cat[data-cat="departamento"] { background: #dbeafe; color: #1d4ed8; }
+.fb-cat[data-cat="provincia"] { background: #ede9fe; color: #6d28d9; }
+.fb-cat[data-cat="municipio"] { background: #dcfce7; color: #166534; }
+.fb-cat[data-cat="evento"] { background: #ffedd5; color: #c2410c; }
+.fb-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-hit { color: #0f766e; }
+.fb-sub { margin-left: 6px; color: #6b7280; font-style: normal; font-size: 11px; }
 .filtros-actions { display: flex; gap: 8px; align-items: flex-end; padding-bottom: 2px; }
     .filtros-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
     .refresh-ico { flex: none; }

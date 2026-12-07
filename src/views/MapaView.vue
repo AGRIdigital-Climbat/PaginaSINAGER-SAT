@@ -1438,7 +1438,7 @@ function poligonosFitBounds() {
 }
 
 
-/* B?squeda r?pida */
+/* Búsqueda rápida */
 .filtro-buscador { min-width: 240px; flex: 1.4; position: relative; }
 .fb-wrap { position: relative; }
 .fb-sug { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 8px 18px rgba(15,23,42,.12); max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }

@@ -94,8 +94,8 @@ export const PERFILES_BANDEJA: Record<number, PerfilBandeja> = {
     rol: 6,
     slug: 'ugr-municipio',
     nombre: 'UGR Municipio',
-    titulo: 'Gestión municipal y visación',
-    descripcion: 'Crea y envía solicitudes del municipio y visa el nivel que le corresponde.',
+    titulo: 'Gestión municipal',
+    descripcion: 'Consulta tus procesos RIDA del municipio por modalidad y motor de aprobación, y entra directo al trámite que requiere tu atención.',
     capacidades: ['gestion', 'visacion'],
     responsabilidades: [
       'Enviar a revisión los borradores del municipio.',

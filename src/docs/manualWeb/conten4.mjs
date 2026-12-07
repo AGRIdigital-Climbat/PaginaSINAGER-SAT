@@ -93,7 +93,7 @@ export const parte4 = [
       ['Catálogos', 'Listas maestras del sistema por grupo, con buscador, orden y paginación. Crear/Editar abre un modal con los campos; Eliminar pide confirmación. Cambiar un catálogo afecta formularios y reportes de toda la plataforma: hazlo coordinado.'],
       ['Usuarios', 'Alta con tres bloques (Datos de acceso —el usuario es el CI—, Datos Personales, Ubicación Geográfica), botón "Cambiar contraseña" y activar/desactivar con confirmación. Buscador, filtros, orden y exportar CSV. Un usuario desactivado no puede ingresar.'],
       ['Sincronización', 'Panel con secciones (Usuarios y Permisos, Catálogos del Sistema, Reportes Nacionales, EDAN Consolidado, Sincronización de Datos) y botón "Sincronizar todo".'],
-      ['Motor IA (pestañas propias)', 'Biblioteca de normas, Tipos de norma, Modo IA, Proveedores de IA y Métricas de uso: para quien administra el asistente normativo.']
+      ['Plataforma de aprendizaje', 'Biblioteca de normas, Tipos de norma, Modo IA, Proveedores de IA y Métricas de uso: para quien administra el asistente normativo.']
     ], [95, 'auto']),
     ADVERTENCIA('No compartas accesos de configuración. Antes de cambiar un catálogo o un usuario, responde dos preguntas: qué pantallas usan ese dato y quién lo necesita saber. Si la acción es borrar, piénsalo dos veces: aquí los errores pesan más.'),
     NOTA('Los catálogos que alimentan tu operación (categorías de ayuda para las necesidades, unidades de medida, tipos de documento, zonas geográficas, tipos de albergue y parentesco) se administran aquí. Si el expediente te dice "No hay categorías de ayuda configuradas", la corrección es de esta pantalla, no tuya.')
@@ -112,12 +112,11 @@ export const parte4 = [
       ['Galería de evidencias', 'EDAN Localidad → Galería', '6'],
       ['Localidades: verificar/consolidar', 'EDAN Municipal → Revisar y consolidar', '7–8'],
       ['Vista previa del consolidado', 'Botón "Consolidar EDAN" → Vista previa EDAN', '8'],
-      ['EDAN consolidado (lista)', 'EDAN Municipal → EDAN consolidado', '9'],
+      ['EDANs consolidados del municipio (lista)', 'EDAN Municipal → EDAN municipal', '9'],
       ['Detalle de EDAN consolidado', 'Clic sobre el registro', '9–10'],
       ['Documentos del municipio', 'EDAN Municipal → Documentos', '11'],
-      ['Mapa de calor', 'EDAN Municipal → Mapa de calor', '11'],
       ['Validar firma digital', 'EDAN Municipal → Validar firma digital', '11'],
-      ['Eventos RIDA (lista)', 'RIDA → Eventos', '13'],
+      ['Gestión de RIDA habilitados (lista)', 'RIDA → RIDA', '13'],
       ['Ficha del evento (RIDA)', 'Eventos → Abrir', '14'],
       ['Formulario de empadronamiento', 'Ficha del evento → acción de la localidad', '15'],
       ['Ayuda Humanitaria (lista)', 'RIDA → Ayuda humanitaria', '16'],
@@ -130,7 +129,7 @@ export const parte4 = [
       ['Detalle de solicitud (expediente)', 'Lista de solicitudes o bandeja', '16–19'],
       ['Buscar Personas', 'RIDA → Buscar Personas', '19'],
       ['Resumen por municipio', 'Eventos / vista de municipio', '29'],
-      ['Bandeja de trabajo', 'RIDA → Mi bandeja', '12'],
+      ['Bandeja de tareas pendientes', 'RIDA → Bandeja de tareas pendientes', '12'],
       ['Almacenes (lista)', 'Menú Almacenes', '22'],
       ['Workspace de almacén', 'Almacenes → Abrir', '22'],
       ['Reportes de almacenes', 'Almacenes → Reportes', '23'],
@@ -144,7 +143,7 @@ export const parte4 = [
       ['Repositorio Nacional', 'Página de inicio → REPOSITORIO NACIONAL', '32'],
       ['Catálogos y Usuarios', 'Menú Configuración (si tu rol lo tiene)', '33'],
       ['Sincronización', 'Menú Configuración / herramienta de estado', '33'],
-      ['Motor IA (biblioteca, normas, modo, proveedores, métricas)', 'Menú Motor IA (si tu rol lo tiene)', '33'],
+      ['Plataforma de aprendizaje (biblioteca, normas, modo, proveedores, métricas)', 'Menú Plataforma de aprendizaje (según tu rol)', '33'],
       ['GeoSINAGER · BIVAPAD · DEWETRA', 'Página de inicio → herramientas aliadas', '2']
     ], [150, 'auto', 40]),
     NOTA('Si una pantalla de esta tabla no aparece en tu menú, tu rol no la tiene habilitada: es comportamiento normal de la plataforma, no un error.')

@@ -357,7 +357,6 @@ const sugerencias = computed<Sugg[]>(() => {
   const n = norm(qRapida.value.trim())
   if (n.length < 2) return []
   const out: Sugg[] = []
-  const rol = Number(auth.idRol)
   const esMunicipal = alcanceGeo.value === 'municipio'
   const esDepto = alcanceGeo.value === 'departamento'
 
@@ -385,7 +384,7 @@ const sugerencias = computed<Sugg[]>(() => {
   }
 
   for (const e of catalogos.tiposEvento) {
-    if (norm(e.nombre).includes(n)) out.push({ cat: 'Evento', val: String(e.nombre), sub: '', aplicar: () => aplicarEventoRapido(e.id, e.nombre) })
+    if (norm(e.nombre).includes(n)) out.push({ cat: 'Evento', val: String(e.nombre), sub: '', aplicar: () => aplicarEventoRapido((e as any).id_tipo_evento ?? (e as any).id, e.nombre) })
   }
 
   const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2, Evento: 3 } as Record<string, number>)[c] ?? 5

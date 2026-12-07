@@ -31,10 +31,12 @@
 
     <div class="card filtros">
       <div class="filtros-grid">
-        <label class="field field-grow">
-          <span>Buscar</span>
-          <input v-model="q" class="input" placeholder="Código o nombre del kit..." @keyup.enter="cargar" />
-        </label>
+        <div class="field field-grow filtro-buscador">
+          <label class="fb-label">Búsqueda rápida</label>
+          <div class="fb-wrap">
+            <input v-model="q" class="input fb-input" placeholder="Código o nombre del kit..." autocomplete="off" @keyup.enter="cargar" />
+          </div>
+        </div>
         <label class="field">
           <span>Alcance</span>
           <select v-model="filtroAlcance" class="input">
@@ -815,6 +817,10 @@ onMounted(async () => {
 .note-text { margin:4px 0 0; font-size:13px; color:#4b5563; line-height:1.55; }
 
 .filtros-grid { display:grid; grid-template-columns: minmax(0,1fr) 220px auto; gap:14px; align-items:end; }
+/* Búsqueda rápida */
+.filtro-buscador { position: relative; }
+.fb-label { font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
+.fb-wrap { position: relative; }
 .field { display:flex; flex-direction:column; gap:6px; min-width:0; }
 .field > span, .field label { font-size:12px; font-weight:600; color:#374151; }
 .field-grow { min-width:0; }

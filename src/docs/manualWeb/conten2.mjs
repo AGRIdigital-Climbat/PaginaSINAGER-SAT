@@ -3,21 +3,21 @@
 import { S, P, UL, OL, H, H3, T, EJ, NOTA, ADVERTENCIA } from './h.mjs'
 
 export const parte2 = [
-  S('12. RIDA: Mi bandeja (tu mesa de trabajo por rol)',
-    P('Pantalla: menú RIDA → Mi bandeja. Es la vista personal de trabajo: te muestra QUÉ TE TOCA HOY según tu rol y te lleva directo a actuar. Cada rol ve su propia bandeja (administrador, supervisor, VIDECI regional, UGR sectores, DGR, UGR municipio, alcalde, VIDECI departamental).'),
+  S('12. RIDA: Bandeja de tareas pendientes (tu mesa de trabajo por rol)',
+    P('Pantalla: menú RIDA → Bandeja de tareas pendientes. Te permite consultar tus procesos RIDA por modalidad y su estado en el motor de aprobación, para saber qué requiere tu atención y entrar directo al trámite correspondiente. Cada rol ve su propia bandeja (administrador, supervisor, VIDECI regional, UGR sectores, DGR, UGR municipio, alcalde, VIDECI departamental).'),
     H('Qué contiene'),
     T(['Zona', 'Qué muestra y qué puedes hacer'], [
       ['"Hoy te toca"', 'Tarjetas agrupadas por tipo de trámite que depende de TI (aprobar, revisar, despachar, firmar…). Cada tarjeta tiene botón "Tomar acción": te lleva a la pantalla exacta donde resolver (normalmente al expediente o al nivel del motor).'],
       ['Contadores por categoría', 'Sumillas con contador por estado de tu bandeja: "Para actuar", "Por iniciar", "Seguimiento", "Historial" y "Bloqueados"; filtros rápidos: Todas, Accionable, Observado, Cerrado, Rechazado; y cambio de vista y de motor (modalidad) cuando aplica.'],
-      ['Eventos RIDA en mi alcance', 'Lista de eventos con código, municipio y estado de tu alcance geográfico; buscador por código RIDA o municipio; botones "Abrir" (a la ficha del evento) y vista alterna.'],
+      ['RIDA en mi alcance', 'Lista de eventos con código, municipio y estado de tu alcance geográfico; buscador por código RIDA o municipio; botones "Abrir" (a la ficha del evento) y vista alterna.'],
       ['Marcar como visto /Actualizar', 'Refresca la bandeja; "marcar como visto" oculta el resaltado de novedad.']
     ], [90, 'auto']),
     NOTA('Si la bandeja dice "Hoy no tienes acciones pendientes", todo lo que depende de ti está al día; revisa los eventos del alcance para verificar igual.'),
     EJ('El alcalde Ricardo entra a su bandeja: 2 tarjetas en "Hoy te toca — Revisar EDAN consolidado" y 1 en "Firmar EDAN Municipal". Toca "Tomar acción" en la primera; la pantalla salta al EDAN #81 con el motor en su nivel, lee las observaciones del técnico y aprueba.')
   ),
 
-  S('13. RIDA: Eventos (lista) y habilitación',
-    P('Pantalla: menú RIDA → Eventos. Lista los RIDA (Registro de Intervenciones y Ayuda Humanitaria) de tu alcance: el expediente de atención que se habilita a partir de un EDAN Municipal aprobado. Columnas/chips por estado, buscador ("por código de EDAN o tipo de evento") y filtros.'),
+  S('13. RIDA: Gestión de RIDA habilitados (lista) y habilitación',
+    P('Pantalla: menú RIDA → RIDA. Lista los RIDA (Registro de Intervenciones y Ayuda Humanitaria) de tu alcance: el expediente de atención que se habilita a partir de un EDAN Municipal aprobado. Permite buscar, habilitar y abrir cada RIDA para gestionar sus modalidades.'),
     H('Conceptos que verás'),
     T(['Término', 'Qué significa'], [
       ['RIDA habilitado', 'El evento ya fue reconocido como emergencia atendida por el municipio y tiene su ficha operativa; puede recibir empadronamiento y solicitudes.'],
@@ -34,7 +34,7 @@ export const parte2 = [
   ),
 
   S('14. RIDA: la Ficha del Evento (RIDA como tal: todo en una pantalla)',
-    P('Pantalla: menú RIDA → Eventos → Abrir (o la ruta del evento). La ficha es el centro de atención del evento; desde aquí se crean las solicitudes de las 3 modalidades, se empadrona por localidad, se gestiona la documentación y se exporta el formulario RIDA oficial en PDF. El botón "Manual" (verde oliva) abre el libro "Manual del RIDA" con una guía ampliada de esta misma pantalla.'),
+    P('Pantalla: menú RIDA → RIDA → Abrir (o la ruta del evento). La ficha es el centro de atención del evento; desde aquí se crean las solicitudes de las 3 modalidades, se empadrona por localidad, se gestiona la documentación y se exporta el formulario RIDA oficial en PDF. El botón "Manual" (verde oliva) abre el libro "Manual del RIDA" con una guía ampliada de esta misma pantalla.'),
     H('Cabecera: la identidad del evento'),
     UL([
       'Título con los chips: "RIDA <código>" y "EDAN <código>" (el EDAN Municipal que originó el evento).',

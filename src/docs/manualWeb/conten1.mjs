@@ -28,7 +28,7 @@ export const parte1 = [
     NOTA('Cada pantalla importante tiene su propio mini-manual dentro de la web (botón "Manual"). Este documento es el manual completo de toda la parte operativa; se complementan.'),
     H('Regla de oro de la plataforma'),
     P('Toda la información registrada tiene carácter de DECLARACIÓN JURADA: debe ser verdadera y verificable. La plataforma muestra los datos con mucho detalle (sumas, fotos, mapas, gráficos), pero no juzga: la responsabilidad de VERIFICAR antes de aprobar o enviar es siempre de la persona que pulsa el botón de aprobación. Si dudas, devuelve u observa con un motivo claro; una devolución se corrige, una aprobación equivocada compromete decisiones reales de ayuda.'),
-    EJ('Doña María, UGR de un municipio, revisa un EDAN que reporta 220 damnificados pero solo 18 viviendas destruidas. Antes de aprobar, contrasta las fotos con coordenadas del formulario y el conteo comunitario: detecta el error, rechaza con motivo escrito y la comunidad corrige. Si hubiera aprobado sin verificar, el municipio habría pedido ayuda sobredimensionada ante la gobernación.')
+    EJ('Doña Rosa, UGR de un municipio, revisa un EDAN que reporta 220 damnificados pero solo 18 viviendas destruidas. Antes de aprobar, contrasta las fotos con coordenadas del formulario y el conteo comunitario: detecta el error, rechaza con motivo escrito y la comunidad corrige. Si hubiera aprobado sin verificar, el municipio habría pedido ayuda sobredimensionada ante la gobernación.')
   ),
 
   S('2. Entrar a la plataforma: acceso, registro y perfil',
@@ -67,14 +67,13 @@ export const parte1 = [
     P('Tras ingresar, verás un marco común: arriba, una barra con el título de la sección, el botón "Volver" (regresa un paso), migas de navegación, el botón a la pantalla principal, la salida de sesión y tu chip de usuario con iniciales. A la izquierda (o plegado en pantallas pequeñas) está el MENÚ, que cambia según tu rol.'),
     H('Grupos del menú (parte operativa)'),
     T(['Grupo del menú', 'Opciones que contiene'], [
-      ['EDAN Localidad', 'Nuevo Reporte; Historial; Mapa; Gráficos y tablas; Galería.'],
-      ['EDAN Municipal', 'Revisar y consolidar (pantalla "Localidades"); EDAN consolidado; Documentos; Mapa de calor; Validar firma digital.'],
-      ['RIDA', 'Mi bandeja; Ayuda humanitaria; Respuesta inmediata; Rehabilitación e insumos; Kits de ayuda; Eventos; Buscar Personas.'],
-      ['Almacenes', 'Almacenes (lista y workspace) y Reportes de almacenes.'],
-      ['Censo', 'Datos Censo 2024 (población, viviendas y hogares).'],
-      ['Cuenta', 'Mi Perfil.']
+      ['EDAN Localidad', 'Registrar; EDAN Local; Mapa; Reportes EDAN local; Galería.'],
+      ['EDAN Municipal', 'Revisar y consolidar (pantalla "Localidades"); EDAN municipal; Documentos; Validar firma digital.'],
+      ['RIDA', 'Bandeja de tareas pendientes; RIDA; Ayuda humanitaria; Respuesta inmediata; Rehabilitación e insumos; Almacenes; Kits de ayuda; Buscar Personas.'],
+      ['Plataforma de aprendizaje', 'Biblioteca; Tipos de norma; Modo IA; Proveedores de IA; Métricas de uso (según tu rol).'],
+      ['Configuración', 'Usuarios; Catálogos; Datos Censo 2024; Mi Perfil.']
     ], [110, 'auto']),
-    NOTA('No verás todas las opciones: el menú se ajusta a tu trabajo. Responsable de comunidad: EDAN Localidad. UGR/Alcalde municipal: EDAN Localidad + EDAN Municipal + Kits + Bandeja. Equipos departamentales y nacionales (VIDECI, DGR, Gobernación): Bandeja, Eventos, Ayuda humanitaria, Respuesta inmediata, Rehabilitación e insumos, Reportes y Repositorio. Encargados de almacén: Almacenes, Reportes de almacenes y Kits.'),
+    NOTA('No verás todas las opciones: el menú se ajusta a tu trabajo. Responsable de comunidad: EDAN Localidad. UGR/Alcalde municipal: EDAN Localidad + EDAN Municipal + Kits de ayuda y Bandeja de tareas pendientes. Equipos departamentales y nacionales (VIDECI, DGR, Gobernación): Bandeja de tareas pendientes, RIDA, Ayuda humanitaria, Respuesta inmediata, Rehabilitación e insumos y reportes. Encargados de almacén: Almacenes y Kits de ayuda.'),
     H('Los manuales dentro de la web'),
     UL([
       'En varias pantallas hay un botón "Manual" (o "Manual del expediente", o "Ayuda" con figura de libro): abre un libro en pantalla que explica ESA pantalla paso a paso, con saltos rápidos y audio.',
@@ -202,7 +201,7 @@ export const parte1 = [
       'Marca las localidades (o usa "Seleccionar todos" en el grupo). El banner superior muestra "N seleccionados de M aprobadas".',
       'Pulsa "Vista previa EDAN": se abre la vista previa del consolidado.',
       'Revisa la vista previa (abajo) y pulsa "Confirmar consolidación" → se abre un resumen: "Se consolidará un EDAN municipal con N localidades del evento X" → "Confirmar".',
-      'Al confirmar, el EDAN Municipal queda creado y la pantalla te lleva a la lista de "EDAN consolidado". Cada localidad queda marcada "Consolidada en EDAN #N" y sale de la cola: su EDAN de origen sigue existiendo como historial.'
+      'Al confirmar, el EDAN Municipal queda creado y la pantalla te lleva a la lista de "EDAN municipal" (EDANs consolidados del municipio). Cada localidad queda marcada "Consolidada en EDAN #N" y sale de la cola: su EDAN de origen sigue existiendo como historial.'
     ]),
     H('Qué muestra la Vista previa del consolidado'),
     UL([
@@ -233,8 +232,8 @@ export const parte1 = [
   ),
 
   S('9. EDAN Municipal: lista de consolidados y detalle con motor de aprobaciones',
-    H('Pantalla "EDAN consolidado" (menú EDAN Municipal → EDAN consolidado)'),
-    P('Lista los EDAN Municipales del municipio: código oficial, tipo de evento, fechas, totales y estado del ciclo. Filtro "Todos" o por estado, buscador (código, municipio, departamento o tipo) y selector de vista (tarjetas o tabla). Cada registro se abre con "Ver/Abrir".'),
+    H('Pantalla "EDANs consolidados del municipio" (menú EDAN Municipal → EDAN municipal)'),
+    P('Lista los EDAN Municipales consolidados del municipio: código oficial, tipo de evento, fechas, totales y estado del ciclo. Filtro "Todos" o por estado, buscador (código, municipio, departamento o tipo) y selector de vista (tarjetas o tabla). Cada registro se abre con "Ver/Abrir".'),
     H('Pantalla de detalle del EDAN consolidado'),
     P('Es el documento oficial del municipio. La cabecera muestra "EDAN MUNICIPAL", el código generado, nº interno, tipo de evento, ubicación, estado con color y los tres totales grandes (afectados, familias, damnificadas). En la parte superior está el MOTOR DE APROBACIONES; luego la franja de documentos, el fotograma y el documento completo sección por sección (datos generales, totales, impacto, salud, vías, servicios, educación, viviendas, agro, protección, necesidades), con desglose por localidad de origen. Botón "Manual" (azul cian) abre el libro "Manual del EDAN consolidado".'),
     H('El motor de aprobaciones del consolidado'),
@@ -287,12 +286,9 @@ export const parte1 = [
     EJ('Ciclo completo: UGR exporta EDAN_070101-2026-003.pdf → Alcalde lo firma con Jacobitus → UGR lo sube con nombre "EDAN 2026-003 firmado", tipo EDAN, observación "Firmado el 12/06/2026" → la tarjeta muestra sello verde "Firmado" y "Ver firmas" lista Alcalde + Concejo con cadenas válidas → recién entonces la UGR aprueba su nivel del motor.')
   ),
 
-  S('11. EDAN Municipal: documentos, mapa de calor y validador de firmas',
+  S('11. EDAN Municipal: documentos y validador de firmas',
     H('Pantalla "Documentos" (menú EDAN Municipal → Documentos)'),
     P('Repositorio de documentos de los EDAN Municipales: buscador (código o municipio), filtro por tipo de documento y toggle de vista (lista o agrupada por EDAN). Cada registro: nombre, tipo, fecha, badge de firma (Firmado / Sin firmar) y botones Ver, Descargar y "Ver firma" (información de la firma digital, firmantes y validez). El buscador acepta el código del EDAN (ej. "070101/2026/003"); si un registro proviene del RIDA, se muestra el código del EDAN relacionado para que quede claro a qué documento pertenece.'),
-    H('Pantalla "Mapa de calor" (menú EDAN Municipal → Mapa de calor)'),
-    P('Mapa coroplético por municipio: cada municipio se colorea según la cantidad de EDAN o la población afectada. Controles: filtro geográfico (según tu alcance), tipo de evento, rango de fechas, selector de métrica (EDAN consolidados / población afectada), leyenda de colores, doble clic para acercarse, clic para enfocar un municipio, botón de pantalla completa y botón "ver municipios" para la tabla del ranking.'),
-    EJ('En temporada de lluvias, la UGR abre el mapa y selecciona "Inundación" con fechas de febrero: 9 municipios rojos = más EDAN consolidados en ese rango. El alcalde decide priorizar inspección en los dos más intensos.'),
     H('Pantalla "Validar firma digital" (menú EDAN Municipal → Validar firma digital)'),
     P('Herramienta para VERIFICAR que un PDF está firmado digitalmente y que la firma es válida, sin necesidad de subir nada. Pasos: arrastrar o seleccionar el PDF; botón "Validar"; el resultado muestra: firma válida o no, número de firmas detectadas, cada firmante (nombre, Carnet/NIT, cargo, organización, correo, fecha de firma) y los 4 chequeos (no modificado, cadena de confianza, vigencia, sello de tiempo), además del hash del documento y fecha de validación. Botón "limpiar archivo" para empezar de cero y menú de "descargar" para el informe de validación cuando esté disponible.'),
     NOTA('Cuando recibas un PDF "firmado" por otro canal, pásalo por esta pantalla antes de darlo por válido. Si la plataforma muestra un sello rojo de advertencia, la firma no es válida: regresa el documento a su emisor.'),

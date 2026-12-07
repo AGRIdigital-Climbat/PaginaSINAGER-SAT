@@ -5,15 +5,34 @@
         <h1 class="page-title">{{ isUgrMunicipio ? 'Responsables Locales' : 'Gestion de Usuarios' }}</h1>
         <p class="page-subtitle">{{ isUgrMunicipio ? 'Crear responsables locales de su municipio' : 'Registrar y administrar usuarios del sistema' }}</p>
       </div>
-      <button v-if="puedeCrear" class="btn btn-primary" @click="openCreateModal">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        {{ isUgrMunicipio ? 'Nuevo Responsable' : 'Nuevo Usuario' }}
-      </button>
+      <div class="page-header-actions" style="display:flex; gap:8px; align-items:center;">
+        <button class="btn btn-secondary" @click="exportToCSV" title="Exportar a CSV">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Exportar
+        </button>
+        <button v-if="puedeCrear" class="btn btn-primary" @click="openCreateModal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          {{ isUgrMunicipio ? 'Nuevo Responsable' : 'Nuevo Usuario' }}
+        </button>
+      </div>
     </div>
 
     <!-- ═══════ FILTROS GEOGRAFIA (espejo de historial) ═══════ -->
     <div class="filtros-card">
       <div class="filtros-row">
+        <div class="filtro-group filtro-buscador">
+          <label>Búsqueda rápida</label>
+          <div class="fb-wrap">
+            <input v-model="searchQuery" type="text" class="input" placeholder="Dpto, provincia, municipio, nombre, usuario..." autocomplete="off"
+              @focus="qAbierto = true; cargarGeo()" @blur="qAbierto = false" @input="qAbierto = true; qActIdx = -1" @keydown="tecladoRapido" />
+            <ul v-if="qAbierto && sugerencias.length" class="fb-sug">
+              <li v-for="(s, i) in sugerencias" :key="s.cat + '|' + s.val" :class="{ 'fb-act': i === qActIdx }" @mousedown.prevent="elegirSugg(s)" @mouseenter="qActIdx = i">
+                <span class="fb-cat" :data-cat="s.cat.toLowerCase()">{{ s.cat }}</span>
+                <span class="fb-txt"><template v-for="(p, pi) in partesRapida(s.val)" :key="pi"><b v-if="pi === 1" class="fb-hit">{{ p }}</b><template v-else>{{ p }}</template></template><i v-if="s.sub" class="fb-sub">{{ s.sub }}</i></span>
+              </li>
+            </ul>
+          </div>
+        </div>
         <template v-if="!isLockedGeo">
           <div class="filtro-group">
             <label>Departamento</label>
@@ -56,6 +75,14 @@
             <option :value="false">Inactivos</option>
           </select>
         </div>
+        <div class="filtro-group">
+          <label>Fecha desde</label>
+          <input type="date" v-model="filtroDesde" class="input" />
+        </div>
+        <div class="filtro-group">
+          <label>Fecha hasta</label>
+          <input type="date" v-model="filtroHasta" class="input" />
+        </div>
         <div class="filtros-actions">
           <button type="button" class="btn btn-ghost btn-sm" @click="clearAllFilters" title="Limpiar todos los filtros">Limpiar</button>
         </div>
@@ -75,28 +102,6 @@
     </div>
 
     <div v-else>
-      <!-- Toolbar: Buscador + Acciones -->
-      <div class="table-toolbar">
-        <div class="search-box">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input v-model="searchQuery" type="text" placeholder="Buscar por nombre, usuario, carnet, celular, correo, comunidad..." />
-          <button v-if="searchQuery" class="btn-icon-sm" @click="searchQuery = ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-        <div class="toolbar-actions">
-          <span v-if="hasActiveFilters" class="filter-count">{{ activeFiltersCount }} filtros activos</span>
-          <button v-if="hasActiveFilters" class="btn btn-sm btn-secondary" @click="clearAllFilters">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
-            Limpiar filtros
-          </button>
-          <button class="btn btn-sm btn-secondary" @click="exportToCSV" title="Exportar a CSV">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Exportar
-          </button>
-        </div>
-      </div>
-
       <!-- Tabla -->
       <div class="reports-table-container">
         <table class="reports-table">
@@ -147,6 +152,10 @@
                 <span>Estado</span>
                 <svg v-if="sortField === 'activo'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
               </th>
+              <th class="sortable" @click="sort('creado_en')">
+                <span>Fecha de creación</span>
+                <svg v-if="sortField === 'creado_en'" width="14" height="14" :class="{ 'rotate-180': sortDirection === 'desc' }" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              </th>
               <th class="actions-column">Acciones</th>
             </tr>
           </thead>
@@ -168,6 +177,7 @@
                   {{ u.activo !== false ? 'Activo' : 'Inactivo' }}
                 </span>
               </td>
+              <td><span class="row-text">{{ formatFecha(u.creado_en) }}</span></td>
               <td>
                 <div class="actions-cell">
                   <button v-if="puedeEditar(u)" class="action-btn pass-btn" @click="openPasswordModal(u)" title="Cambiar contrasena">
@@ -394,8 +404,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { useCatalogosStore } from '../stores/catalogos'
+import { rangoUltimoAnio } from '../utils/fechas'
+import { catalogosService } from '../api/catalogos'
 import { useAuthStore } from '../stores/auth'
 import { usuariosService } from '../api/usuarios'
 import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
@@ -469,6 +481,9 @@ const filters = reactive({
 const filtroDepto = ref<number | null>(null)
 const filtroProv = ref<number | null>(null)
 const filtroMun = ref<number | null>(null)
+const rangoDefecto = rangoUltimoAnio()
+const filtroDesde = ref(rangoDefecto.desde)
+const filtroHasta = ref(rangoDefecto.hasta)
 
 // Ordenamiento
 const sortField = ref<keyof Usuario>('id_usuario')
@@ -499,6 +514,8 @@ const filteredBySearch = computed(() => {
     (u.celular && u.celular.toLowerCase().includes(q)) ||
     (u.correo && u.correo.toLowerCase().includes(q)) ||
     (u.comunidad && u.comunidad.toLowerCase().includes(q)) ||
+    (u.departamento?.nombre && u.departamento.nombre.toLowerCase().includes(q)) ||
+    (u.provincia?.nombre && u.provincia.nombre.toLowerCase().includes(q)) ||
     (u.municipio?.nombre && u.municipio.nombre.toLowerCase().includes(q))
   )
 })
@@ -520,6 +537,19 @@ const filteredByColumns = computed(() => {
   }
   if (filters.activo !== undefined) {
     result = result.filter(u => u.activo === filters.activo)
+  }
+  if (filtroDesde.value || filtroHasta.value) {
+    const d = filtroDesde.value ? new Date(`${filtroDesde.value}T00:00:00`).getTime() : null
+    const h = filtroHasta.value ? new Date(`${filtroHasta.value}T23:59:59`).getTime() : null
+    result = result.filter((u: any) => {
+      const raw = u.creado_en ?? u.fecha_creacion ?? u.created_at ?? u.fecha_registro ?? u.createdAt ?? u.fechaCreacion ?? u.fecha_modificacion ?? u.updated_at
+      if (!raw) return true
+      const t = new Date(raw).getTime()
+      if (Number.isNaN(t)) return true
+      if (d != null && t < d) return false
+      if (h != null && t > h) return false
+      return true
+    })
   }
   return result
 })
@@ -553,13 +583,29 @@ const paginatedUsuarios = computed(() => {
   return sortedUsuarios.value.slice(start, start + itemsPerPage)
 })
 
+let reloadTimer: ReturnType<typeof setTimeout> | null = null
+let ultimaFirmaServer = JSON.stringify({})
+watch([searchQuery, () => filters.rol, () => filters.activo, filtroDepto, filtroProv, filtroMun, filtroDesde, filtroHasta], () => {
+  currentPage.value = 1
+  // B?squeda y fecha_hasta se filtran en cliente: si los params del server no cambian, no recargar.
+  if (JSON.stringify(filtrosUsuariosParams()) === ultimaFirmaServer) return
+  if (reloadTimer) clearTimeout(reloadTimer)
+  reloadTimer = setTimeout(async () => {
+    ultimaFirmaServer = JSON.stringify(filtrosUsuariosParams())
+    await loadUsuarios()
+  }, 350)
+})
+
 const hasActiveFilters = computed(() => {
+  const r = rangoUltimoAnio()
   return searchQuery.value || 
     filters.rol !== '' || 
     filters.activo !== undefined ||
     filtroDepto.value !== null ||
     filtroProv.value !== null ||
-    filtroMun.value !== null
+    filtroMun.value !== null ||
+    filtroDesde.value !== r.desde ||
+    filtroHasta.value !== r.hasta
 })
 
 const activeFiltersCount = computed(() => {
@@ -570,16 +616,65 @@ const activeFiltersCount = computed(() => {
   if (filtroDepto.value) count++
   if (filtroProv.value) count++
   if (filtroMun.value) count++
+  const r = rangoUltimoAnio()
+  if (filtroDesde.value !== r.desde) count++
+  if (filtroHasta.value !== r.hasta) count++
   return count
 })
 
+
+/* Búsqueda rápida (sugerencias geo) */
+const qAbierto = ref(false)
+const qActIdx = ref(-1)
+const todosMun = ref<any[]>([])
+let geoCargando = false
+function norm(s: string): string { return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }
+async function cargarGeo() { if (todosMun.value.length || geoCargando) return; geoCargando = true; try { todosMun.value = await catalogosService.getTodosMunicipios() } catch {} finally { geoCargando = false } }
+const todasProv = computed(() => { const m = new Map<number, any>(); for (const x of todosMun.value) { const p = x.provincia; if (p?.id) m.set(p.id, p) } return [...m.values()] })
+interface Sugg { cat: string; val: string; sub: string; aplicar: () => void | Promise<void> }
+const sugerencias = computed<Sugg[]>(() => {
+  const n = norm(searchQuery.value.trim()); if (n.length < 2) return []
+  const out: Sugg[] = []; const esMunicipal = alcanceGeo.value === 'municipio'; const esDepto = alcanceGeo.value === 'departamento'
+  if (!esMunicipal) {
+    if (!isLockedGeo.value) for (const d of catalogos.departamentos) { if (norm(d.nombre).includes(n)) out.push({ cat: 'Departamento', val: String(d.nombre), sub: '', aplicar: () => aplicarDeptoRapido(d.id) }) }
+    for (const m of todosMun.value) { if (esDepto && Number(m.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(m.nombre).includes(n)) out.push({ cat: 'Municipio', val: String(m.nombre), sub: [m.provincia?.nombre, m.departamento?.nombre].filter(Boolean).join(' ? '), aplicar: () => aplicarMunicipioRapido(m.id, m.id_provincia, m.id_departamento) }) }
+    for (const p of todasProv.value) { if (esDepto && Number(p.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(p.nombre).includes(n)) out.push({ cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvinciaRapida(p.id, p.id_departamento) }) }
+  }
+  const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2 } as Record<string, number>)[c] ?? 5
+  out.sort((a, b) => (peso(a.cat) - peso(b.cat)) || a.val.localeCompare(b.val, 'es', { sensitivity: 'base' })); return out.slice(0, 12)
+})
+async function aplicarDeptoRapido(id: number) { if (isLockedGeo.value) return; filtroDepto.value = id; await onDeptoChange() }
+async function aplicarProvinciaRapida(idProv: number, idDepto: number) {
+  if (alcanceGeo.value === 'municipio') return
+  if (!isLockedGeo.value) { filtroDepto.value = idDepto; await catalogos.fetchProvincias(idDepto).catch(() => {}) }
+  filtroProv.value = idProv
+  const depto = alcanceGeo.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (depto) await catalogos.fetchMunicipios(idProv, Number(depto)).catch(() => {})
+  filtroMun.value = null
+}
+async function aplicarMunicipioRapido(id: number, idProv: number, idDepto: number) {
+  if (alcanceGeo.value === 'municipio') return
+  if (!isLockedGeo.value) { filtroDepto.value = idDepto; await catalogos.fetchProvincias(idDepto).catch(() => {}) }
+  filtroProv.value = idProv
+  const depto = alcanceGeo.value === 'departamento' ? auth.idDepartamento : filtroDepto.value
+  if (depto) await catalogos.fetchMunicipios(idProv, Number(depto)).catch(() => {})
+  filtroMun.value = id
+}
+function elegirSugg(s: Sugg) { qAbierto.value = false; qActIdx.value = -1; searchQuery.value = ''; s.aplicar() }
+function tecladoRapido(ev: KeyboardEvent) { if (ev.key === 'Escape') { qAbierto.value = false; return } if (!qAbierto.value || !sugerencias.value.length) return; if (ev.key === 'ArrowDown') { ev.preventDefault(); qActIdx.value = Math.min(qActIdx.value + 1, sugerencias.value.length - 1) } else if (ev.key === 'ArrowUp') { ev.preventDefault(); qActIdx.value = Math.max(qActIdx.value - 1, 0) } else if (ev.key === 'Enter' && qActIdx.value >= 0) { ev.preventDefault(); elegirSugg(sugerencias.value[qActIdx.value]) } }
+function partesRapida(val: string): [string, string, string] { const n = norm(searchQuery.value.trim()); const i = n ? norm(val).indexOf(n) : -1; if (i < 0) return [val, '', '']; return [val.slice(0, i), val.slice(i, i + n.length), val.slice(i + n.length)] }
+
 function clearAllFilters() {
   searchQuery.value = ''
+  qAbierto.value = false
   filters.rol = ''
   filters.activo = undefined
   filtroDepto.value = null
   filtroProv.value = null
   filtroMun.value = null
+  const r = rangoUltimoAnio()
+  filtroDesde.value = r.desde
+  filtroHasta.value = r.hasta
   catalogos.provincias = []
   catalogos.municipios = []
   currentPage.value = 1
@@ -599,6 +694,13 @@ async function onProvChange() {
 }
 
 function onMunChange() {}
+
+function formatFecha(v: any): string {
+  if (!v) return '-'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return String(v)
+  return d.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
 
 // Exportar a CSV
 function exportToCSV() {
@@ -677,18 +779,32 @@ onMounted(async () => {
   await Promise.all(tasks)
 })
 
+/** Params server-side del API /usuarios/ (soporta q, rol, activo, geo y fecha_desde). */
+function filtrosUsuariosParams(): Record<string, any> {
+  const p: Record<string, any> = {}
+  if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
+  if (filtroProv.value != null) p.id_provincia = filtroProv.value
+  if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  if (filters.rol) p.id_rol = Number(filters.rol)
+  if (filters.activo !== undefined) p.activo = filters.activo
+  // El server filtra por fecha_desde; fecha_hasta provoca 500 (bug backend) y se aplica en cliente.
+  if (filtroDesde.value) p.fecha_desde = filtroDesde.value
+  return p
+}
+
 async function loadUsuarios() {
   loading.value = true
   try {
     const rol = auth.idRol
+    const f = filtrosUsuariosParams()
     let data: Usuario[]
     if (rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 18) {
-      data = await usuariosService.getUsuarios()
+      data = await usuariosService.getUsuarios(f)
     } else if (rol === 5) {
-      data = await usuariosService.getUsuarios({ id_departamento: auth.idDepartamento ?? undefined })
+      data = await usuariosService.getUsuarios({ ...f, id_departamento: auth.idDepartamento ?? undefined })
       data = data.filter(u => u.id_departamento === auth.idDepartamento)
     } else {
-      data = await usuariosService.getUsuarios({ id_municipio: auth.idMunicipio ?? undefined })
+      data = await usuariosService.getUsuarios({ ...f, id_municipio: auth.idMunicipio ?? undefined })
       data = data.filter(u => u.id_municipio === auth.idMunicipio)
     }
     usuarios.value = data
@@ -1020,6 +1136,21 @@ function getRolBadgeClass(id?: number) {
   cursor: not-allowed;
 }
 
+
+/* Búsqueda rápida */
+.filtro-buscador { min-width: 240px; flex: 1.4; position: relative; }
+.fb-wrap { position: relative; }
+.fb-sug { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 8px 18px rgba(15,23,42,.12); max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
+.fb-sug li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; cursor: pointer; font-size: 13px; }
+.fb-sug li:hover, .fb-sug li.fb-act { background: #f0f9ff; }
+.fb-cat { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; padding: 2px 6px; border-radius: 4px; background: #e5e7eb; color: #374151; white-space: nowrap; flex-shrink: 0; }
+.fb-cat[data-cat="departamento"] { background: #dbeafe; color: #1d4ed8; }
+.fb-cat[data-cat="provincia"] { background: #ede9fe; color: #6d28d9; }
+.fb-cat[data-cat="municipio"] { background: #dcfce7; color: #166534; }
+.fb-cat[data-cat="evento"] { background: #ffedd5; color: #c2410c; }
+.fb-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-hit { color: #0f766e; }
+.fb-sub { margin-left: 6px; color: #6b7280; font-style: normal; font-size: 11px; }
 .filtros-actions {
   display: flex;
   gap: 8px;

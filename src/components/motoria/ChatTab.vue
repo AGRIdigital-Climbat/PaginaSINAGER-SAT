@@ -1,9 +1,10 @@
 ﻿<script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { chatStream } from '../../api/motoria'
+import { chatStream, motoriaApi } from '../../api/motoria'
 import { useTipos } from '../../composables/useTipos'
 import { renderMd, ahora, pct, copyToClipboard } from '../../utils/motoria'
 import AppIcon from './AppIcon.vue'
+import DocChatModal from './DocChatModal.vue'
 
 const { activos, loadTipos, claseDe } = useTipos()
 
@@ -26,6 +27,15 @@ let avisoTimer: ReturnType<typeof setTimeout> | null = null
 
 const CHAT_VERSION = 2
 const CHAT_KEY = 'motoria_chat_history'
+
+const inicialUsuario = computed(() => {
+  try {
+    const raw = localStorage.getItem('rea_user')
+    const u = raw ? JSON.parse(raw) : null
+    const nombre = String(u?.nombre || u?.nombreCompleto || u?.usuario || '').trim()
+    return (nombre[0] || 'U').toUpperCase()
+  } catch { return 'U' }
+})
 
 function guardarHistorial() {
   const data = mensajes.value.map(m => ({
@@ -97,7 +107,7 @@ function nuevoMensaje(rol: string, texto: string, opts: any = {}) {
 onMounted(async () => {
   const restored = cargarHistorial()
   if (!restored) {
-    nuevoMensaje('assistant', 'Hola, soy tu asistente. Estoy aqui para orientarte con la normativa cargada en la biblioteca.', { tiempo: '' })
+    nuevoMensaje('assistant', 'Hola. Soy el asistente de SINAGER-SAT. Puedo orientarte con la normativa y los documentos cargados en la biblioteca. ¿Qué necesitas consultar?', { tiempo: '' })
   }
   await loadTipos()
   scrollAbajo()
@@ -186,7 +196,6 @@ async function enviar() {
     (err: string) => {
       const m = mensajes.value[idx]
       if (m && m.texto) {
-        // Se conserva el texto parcial y se avisa del corte
         m.loading = false
         m.error = true
         m.errorNota = err
@@ -206,6 +215,34 @@ async function copiar(m: any) {
   try { await copyToClipboard(m.texto); m.copiado = true; setTimeout(() => m.copiado = false, 1600) } catch {}
 }
 
+const docModal = ref<{ show: boolean; doc: any; url: string }>({ show: false, doc: null, url: '' })
+
+function docIdDeFuente(f: any): number | null {
+  const v = f?.documento_id ?? f?.id_documento ?? f?.documentoId ?? f?.doc_id ?? f?.id ?? f?.documento?.id
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+function abrirFuente(f: any) {
+  const id = docIdDeFuente(f)
+  if (!id) return
+  docModal.value = {
+    show: true,
+    doc: {
+      id,
+      titulo: f?.titulo || f?.nombre || f?.nombre_documento || 'Documento',
+      tipo_nombre: f?.tipo || f?.tipo_nombre || ''
+    },
+    url: motoriaApi.descargarDoc(id)
+  }
+}
+
+function cerrarDocModal() {
+  docModal.value = { show: false, doc: null, url: '' }
+}
+
+
+
 function scrollAbajo() {
   nextTick(() => { if (chatScroll.value) chatScroll.value.scrollTop = chatScroll.value.scrollHeight })
 }
@@ -217,75 +254,91 @@ const muestraSugerencias = computed(() => mensajes.value.length === 1)
 
 <template>
   <div class="chat-wrap">
-    <header class="chat-header">
-      <div class="chat-filter">
-        <label for="tipoFilter">Norma:</label>
-        <select id="tipoFilter" v-model="tipoFilter" class="form-control filter-select">
-          <option value="">Todas las normas</option>
-          <option v-for="t in activos" :key="t.id" :value="t.id">{{ t.prioridad }} . {{ t.nombre }}</option>
-        </select>
-      </div>
-    </header>
+    <div class="chat-topbar">
+      <label class="filter-label" for="tipoFilter">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        Filtrar
+      </label>
+      <select id="tipoFilter" v-model="tipoFilter" class="filter-select">
+        <option value="">Todas las normas</option>
+        <option v-for="t in activos" :key="t.id" :value="t.id">{{ t.prioridad }} . {{ t.nombre }}</option>
+      </select>
+    </div>
 
     <div class="chat-scroll" ref="chatScroll">
       <div class="chat-messages">
         <TransitionGroup name="msg">
           <div v-for="(m, i) in mensajes" :key="m.tiempo + i" class="message" :class="[m.rol, { 'message--error': m.error }]">
-            <div v-if="m.rol === 'assistant'" class="msg-avatar"><AppIcon name="bot" :size="16" /></div>
+            <div v-if="m.rol === 'assistant'" class="msg-avatar bot" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>
+              </svg>
+            </div>
 
             <div class="msg-body">
               <div class="msg-meta">
-                <span class="msg-author">{{ m.rol === 'user' ? 'Usted' : 'Asistente' }}</span>
+                <span class="msg-author">{{ m.rol === 'user' ? 'Tú' : 'Asistente' }}</span>
                 <span v-if="m.tiempo" class="msg-time">{{ m.tiempo }}</span>
               </div>
 
               <div v-if="m.loading" class="typing">
-                <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
-                <span class="typing-label">buscando en la normativa...</span>
-                <p v-if="avisoLento" class="slow-hint">El modelo está tardando más de lo normal (puede tomar 1–2 minutos). Puedes cerrar el panel; la respuesta seguirá generándose.</p>
+                <span class="typing-dots"><span></span><span></span><span></span></span>
+                <span class="typing-label">Consultando la normativa…</span>
+                <p v-if="avisoLento" class="slow-hint">Está tardando más de lo normal. Puedes cerrar el panel: la respuesta seguirá generándose.</p>
               </div>
 
               <template v-else>
                 <div class="msg-text" v-html="renderMd(m.texto)" @click="onCitaClick($event, m)"></div>
                 <p v-if="m.errorNota" class="error-nota">{{ m.errorNota }}</p>
-
-                <p v-if="m.transcrito" class="transcript"><em>Transcripcion: {{ m.transcrito }}</em></p>
+                <p v-if="m.transcrito" class="transcript"><em>Transcripción: {{ m.transcrito }}</em></p>
 
                 <div v-if="m.fuentes.length" class="fuentes">
                   <button class="fuentes-toggle" :class="{ open: m.fuentesAbiertas }" @click="m.fuentesAbiertas = !m.fuentesAbiertas">
                     <span class="ft-left">
-                      <span class="app-icon"><AppIcon name="layers" :size="14" /></span>
-                      Fuentes ({{ m.fuentes.length }} documentos)
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+                      Fuentes ({{ m.fuentes.length }})
                     </span>
-                    <svg class="chevron" :class="{ open: m.fuentesAbiertas }" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                    <svg class="chevron" :class="{ open: m.fuentesAbiertas }" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
                   </button>
 
                   <Transition name="fuentes">
                     <div v-if="m.fuentesAbiertas" class="fuentes-list">
-                      <div v-for="(f, fi) in m.fuentes" :key="fi" class="fuente-item" :data-fuente-index="Number(fi) + 1">
+                      <component
+                        :is="docIdDeFuente(f) ? 'button' : 'div'"
+                        v-for="(f, fi) in m.fuentes"
+                        :key="fi"
+                        class="fuente-item"
+                        :class="{ 'fuente-item--link': !!docIdDeFuente(f) }"
+                        :data-fuente-index="Number(fi) + 1"
+                        :type="docIdDeFuente(f) ? 'button' : undefined"
+                        :title="docIdDeFuente(f) ? 'Abrir documento' : undefined"
+                        @click="docIdDeFuente(f) && abrirFuente(f)"
+                      >
                         <span class="fuente-num">{{ Number(fi) + 1 }}</span>
                         <div class="fuente-info">
                           <span class="badge" :class="claseDe(f.prioridad ?? f.tipo_id)">{{ f.tipo }}</span>
-                          <strong>{{ f.titulo }}</strong>
+                          <strong class="fuente-titulo">{{ f.titulo }}</strong>
                           <span v-if="f.numerals && f.numerals.length" class="fuente-numeral">
-                            ({{ f.numerals.join(', ') }}<span v-if="f.numerals_truncados">...</span>)
+                            ({{ f.numerals.join(', ') }}<span v-if="f.numerals_truncados">…</span>)
                           </span>
                           <span class="fuente-similitud">Relevancia {{ pct(f.similitud) }}</span>
                         </div>
-                      </div>
+                        <span v-if="docIdDeFuente(f)" class="fuente-open" aria-hidden="true">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        </span>
+                      </component>
                     </div>
                   </Transition>
                 </div>
               </template>
 
-              <button v-if="m.rol === 'assistant' && m.texto && !m.loading" class="copy-btn" title="Copiar respuesta" @click="copiar(m)">
-                <span v-if="m.copiado" class="app-icon"><AppIcon name="check" :size="13" /></span>
-                <span v-else class="app-icon"><AppIcon name="copy" :size="13" /></span>
+              <button v-if="m.texto && !m.loading" class="copy-btn" :class="{ 'copy-btn-user': m.rol === 'user' }" type="button" :title="m.rol === 'user' ? 'Copiar mensaje' : 'Copiar respuesta'" @click="copiar(m)">
+                <AppIcon :name="m.copiado ? 'check' : 'copy'" :size="13" />
                 {{ m.copiado ? 'Copiado' : 'Copiar' }}
               </button>
             </div>
 
-            <div v-if="m.rol === 'user'" class="msg-avatar user">U</div>
+            <div v-if="m.rol === 'user'" class="msg-avatar user" aria-hidden="true">{{ inicialUsuario }}</div>
           </div>
         </TransitionGroup>
       </div>
@@ -294,109 +347,182 @@ const muestraSugerencias = computed(() => mensajes.value.length === 1)
     <div class="chat-footer">
       <Transition name="fuentes">
         <div v-if="muestraSugerencias" class="suggestions">
-          <span class="suggestions-label">Que deseas consultar?</span>
-          <button v-for="s in SUGERENCIAS" :key="s" class="suggestion-chip" @click="usarSugerencia(s)">{{ s }}</button>
+          <span class="suggestions-label">Sugerencias rápidas</span>
+          <div class="suggestions-chips">
+            <button v-for="s in SUGERENCIAS" :key="s" type="button" class="suggestion-chip" @click="usarSugerencia(s)">{{ s }}</button>
+          </div>
         </div>
       </Transition>
 
-      <div class="chat-input-bubble">
-        <textarea ref="ta" v-model="input" rows="1" placeholder="Escribe tu consulta..." @input="ajustarAlto" @keydown="onKeydown"></textarea>
-        <button class="chat-send" :disabled="enviando || !input.trim()" title="Enviar" @click="enviar">
+      <div class="composer">
+        <textarea ref="ta" v-model="input" rows="1" placeholder="Escribe tu consulta…" @input="ajustarAlto" @keydown="onKeydown"></textarea>
+        <button class="send-btn" :disabled="enviando || !input.trim()" title="Enviar" aria-label="Enviar consulta" @click="enviar">
           <span v-if="enviando" class="spin"></span>
-          <span v-else><AppIcon name="send" :size="18" /></span>
+          <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+          </svg>
         </button>
       </div>
+      <p class="composer-hint">Enter para enviar · Shift + Enter para salto de línea</p>
     </div>
+
+    <Teleport to="body">
+      <DocChatModal :show="docModal.show" :doc="docModal.doc" :url="docModal.url" @close="cerrarDocModal" />
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-.chat-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; max-width: 980px; width: 100%; margin: 0 auto; }
-.chat-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 8px 14px; border-bottom: 1px solid var(--gray-200); flex-wrap: wrap; }
-.chat-title { display: flex; align-items: center; gap: 12px; }
-.chat-avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: linear-gradient(135deg, var(--primary-50), rgba(201,168,76,.12)); border: 1px solid var(--gray-200); }
-.chat-title h3 { font-size: 16.5px; font-weight: 700; color: var(--gray-900); }
-.chat-title .sub { font-size: 12px; color: var(--gray-500); }
-.chat-filter { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--gray-500); }
-.filter-select { width: auto; min-width: 180px; padding: 7px 30px 7px 10px; font-size: 13px; }
+.chat-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #F8FAFC; }
 
-.chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 8px; }
-.chat-messages { display: flex; flex-direction: column; gap: 18px; }
-.message { display: flex; gap: 12px; max-width: 92%; }
+.chat-topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid #E5E7EB; background: #fff; flex-shrink: 0;
+}
+.filter-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #64748B; white-space: nowrap; }
+.filter-select {
+  flex: 1; min-width: 0; padding: 7px 10px; font-size: 12.5px; color: #334155;
+  border: 1px solid #E2E8F0; border-radius: 8px; background: #F8FAFC; font-family: inherit;
+}
+.filter-select:focus { outline: 2px solid #BFDBFE; outline-offset: 1px; border-color: #93C5FD; }
+
+.chat-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 14px; }
+.chat-messages { display: flex; flex-direction: column; gap: 14px; }
+
+.message { display: flex; gap: 10px; max-width: 94%; }
 .message.user { align-self: flex-end; flex-direction: row-reverse; }
-.msg-avatar { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; background: var(--gray-50); border: 1px solid var(--gray-200); }
-.msg-avatar.user { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border: none; color: #fff; font-weight: 700; font-size: 13px; }
-.msg-body { min-width: 0; background: #fff; border: 1px solid var(--gray-200); border-radius: 4px 16px 16px 16px; padding: 12px 16px; }
-.message.user .msg-body { background: linear-gradient(135deg, rgba(99,102,241,.13), rgba(139,92,246,.07)); border-color: rgba(99,102,241,.26); border-radius: 16px 4px 16px 16px; }
-.message--error .msg-body { border-color: rgba(248,113,113,.4); }
-.msg-meta { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
-.msg-author { font-size: 12.5px; font-weight: 700; color: var(--primary); }
-.message.user .msg-author { color: #c9a84c; }
-.msg-time { font-size: 11px; color: var(--gray-400); }
-.msg-text { font-size: 14.5px; line-height: 1.65; word-break: break-word; color: var(--gray-800); }
-.msg-text :deep(p) { margin: 8px 0; }
-.msg-text :deep(strong) { font-weight: 700; }
-.msg-text :deep(em) { font-style: italic; }
-.msg-text :deep(ul), .msg-text :deep(ol) { margin: 8px 0; padding-left: 24px; }
-.msg-text :deep(li) { margin: 4px 0; }
-.msg-text :deep(h1), .msg-text :deep(h2), .msg-text :deep(h3), .msg-text :deep(h4) { margin: 12px 0 6px; font-weight: 700; }
-.msg-text :deep(h1) { font-size: 18px; }
-.msg-text :deep(h2) { font-size: 16px; }
-.msg-text :deep(h3) { font-size: 15px; }
-.msg-text :deep(code) { background: var(--gray-100); padding: 2px 6px; border-radius: 4px; font-size: 13px; font-family: monospace; }
-.msg-text :deep(blockquote) { border-left: 3px solid var(--primary); margin: 8px 0; padding: 6px 12px; color: var(--gray-500); background: var(--gray-50); border-radius: 0 6px 6px 0; }
-.msg-text :deep(a) { color: var(--primary); text-decoration: underline; }
-.cita-chip { display: inline-block; background: linear-gradient(135deg, #c9a84c22, #c9a84c33); border: 1px solid #c9a84c; color: #8b6914; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin: 0 2px; vertical-align: baseline; line-height: 1.6; }
-.transcript { margin-top: 8px; font-size: 12px; color: var(--gray-500); }
+.msg-avatar {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800;
+}
+.msg-avatar.bot { background: #EFF6FF; color: var(--primary, #1A365D); border: 1px solid #DBEAFE; }
+.msg-avatar.user { background: var(--primary, #1A365D); color: #fff; border-radius: 10px; }
 
-.fuentes { margin-top: 12px; border-top: 1px dashed var(--gray-200); padding-top: 10px; }
-.fuentes-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; font-size: 12.5px; font-weight: 600; color: var(--gray-500); background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.msg-body {
+  min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB;
+  border-radius: 4px 14px 14px 14px; padding: 10px 14px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.03);
+}
+.message.user .msg-body {
+  background: #EFF6FF; border-color: #BFDBFE; border-radius: 14px 4px 14px 14px;
+}
+.message--error .msg-body { border-color: #FECACA; background: #FFF7F7; }
+.msg-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.msg-author { font-size: 11.5px; font-weight: 800; color: var(--primary, #1A365D); letter-spacing: .01em; }
+.message.user .msg-author { color: #1D4ED8; }
+.msg-time { font-size: 10.5px; color: #94A3B8; }
+
+.msg-text { font-size: 13.8px; line-height: 1.65; word-break: break-word; color: #334155; }
+.msg-text :deep(p) { margin: 6px 0; }
+.msg-text :deep(p:first-child) { margin-top: 0; }
+.msg-text :deep(p:last-child) { margin-bottom: 0; }
+.msg-text :deep(strong) { font-weight: 700; color: #1E293B; }
+.msg-text :deep(ul), .msg-text :deep(ol) { margin: 8px 0; padding-left: 20px; }
+.msg-text :deep(li) { margin: 4px 0; }
+.msg-text :deep(h1), .msg-text :deep(h2), .msg-text :deep(h3) { margin: 10px 0 6px; font-weight: 700; color: #1E293B; }
+.msg-text :deep(code) { background: #F1F5F9; padding: 1px 5px; border-radius: 4px; font-size: 12px; font-family: ui-monospace, monospace; }
+.msg-text :deep(blockquote) { border-left: 3px solid #93C5FD; margin: 8px 0; padding: 6px 10px; color: #475569; background: #F8FAFC; border-radius: 0 6px 6px 0; }
+.msg-text :deep(a) { color: #2563EB; text-decoration: underline; }
+.cita-chip { display: inline-block; background: #EFF6FF; border: 1px solid #BFDBFE; color: #1D4ED8; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin: 0 2px; vertical-align: baseline; line-height: 1.6; cursor: pointer; }
+.transcript { margin-top: 8px; font-size: 12px; color: #64748B; }
+
+/* Fuentes */
+.fuentes { margin-top: 10px; border-top: 1px dashed #E2E8F0; padding-top: 10px; }
+.fuentes-toggle {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  font-size: 12px; font-weight: 700; color: #475569; background: #F8FAFC;
+  border: 1px solid #E2E8F0; border-radius: 8px; padding: 7px 10px; cursor: pointer; font-family: inherit;
+}
 .ft-left { display: inline-flex; align-items: center; gap: 8px; }
-.fuentes-toggle:hover { color: var(--gray-900); border-color: var(--gray-300); }
-.chevron { transition: transform 0.2s ease; }
+.fuentes-toggle:hover { color: var(--primary, #1A365D); border-color: #CBD5E1; background: #F1F5F9; }
+.chevron { transition: transform .2s ease; color: #64748B; }
 .chevron.open { transform: rotate(180deg); }
 .fuentes-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-.fuente-item { display: flex; gap: 10px; align-items: flex-start; background: var(--gray-50); border: 1px solid var(--gray-200); border-radius: 10px; padding: 10px 12px; }
-.fuente-num { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-50); color: var(--primary); font-size: 11.5px; font-weight: 700; display: grid; place-items: center; }
-.fuente-info { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; min-width: 0; }
-.fuente-info strong { color: var(--gray-900); }
-.fuente-numeral { color: var(--gray-400); font-size: 12px; }
-.fuente-similitud { margin-left: auto; font-size: 11px; color: var(--gray-400); font-family: monospace; }
-.copy-btn { margin-top: 10px; font-size: 11.5px; color: var(--gray-400); padding: 4px 10px; border-radius: 7px; background: var(--gray-50); border: 1px solid var(--gray-200); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.copy-btn:hover { color: var(--primary); border-color: rgba(99,102,241,.4); }
+.fuente-item { display: flex; gap: 10px; align-items: flex-start; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 9px 10px; width: 100%; text-align: left; font-family: inherit; }
+.fuente-item--link { cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s; }
+.fuente-item--link:hover { border-color: #93C5FD; background: #EFF6FF; box-shadow: 0 2px 6px rgba(37,99,235,.06); }
+.fuente-item--link:hover .fuente-titulo { color: #1D4ED8; text-decoration: underline; text-underline-offset: 2px; }
+.fuente-item--link:focus-visible { outline: 2px solid #93C5FD; outline-offset: 2px; }
+.fuente-num { flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; background: #DBEAFE; color: #1D4ED8; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; }
+.fuente-info { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 12px; min-width: 0; color: #475569; flex: 1; }
+.fuente-titulo { color: #1E293B; }
+.fuente-numeral { color: #64748B; font-size: 11px; }
+.fuente-similitud { margin-left: auto; font-size: 10.5px; color: #64748B; font-family: ui-monospace, monospace; }
+.fuente-open { flex-shrink: 0; color: #64748B; display: grid; place-items: center; margin-top: 2px; }
+.fuente-item--link:hover .fuente-open { color: #1D4ED8; }
 
-.typing { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
-.typing-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); animation: bounce 1.2s infinite; }
-.typing-dot:nth-child(2) { animation-delay: 0.15s; }
-.typing-dot:nth-child(3) { animation-delay: 0.3s; }
-@keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
-.typing-label { margin-left: 10px; font-size: 12px; color: var(--gray-400); }
-.slow-hint { width: 100%; margin-top: 8px; font-size: 11.5px; color: var(--warning, #d97706); background: rgba(217,119,6,.08); border: 1px solid rgba(217,119,6,.25); border-radius: 8px; padding: 6px 10px; line-height: 1.5; }
-.error-nota { margin-top: 8px; font-size: 11.5px; color: var(--danger, #dc2626); background: rgba(220,38,38,.06); border: 1px solid rgba(220,38,38,.2); border-radius: 8px; padding: 6px 10px; line-height: 1.5; }
+.copy-btn {
+  margin-top: 8px; font-size: 11px; color: #64748B; padding: 4px 8px; border-radius: 7px;
+  background: transparent; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-family: inherit;
+}
+.copy-btn:hover { color: var(--primary, #1A365D); background: #F8FAFC; border-color: #E2E8F0; }
 
-.chat-footer { padding: 8px 12px 12px; border-top: 1px solid var(--gray-100); background: #fff; flex-shrink: 0; }
-.suggestions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.suggestions-label { font-size: 12px; color: var(--gray-400); width: 100%; margin-bottom: 2px; }
-.suggestion-chip { font-size: 12.5px; color: var(--gray-500); background: #fff; border: 1px solid var(--gray-200); border-radius: 999px; padding: 7px 14px; transition: all 0.15s; cursor: pointer; }
-.suggestion-chip:hover { color: var(--primary); border-color: rgba(99,102,241,.5); background: var(--primary-50); }
+/* Typing */
+.typing { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.typing-dots { display: inline-flex; gap: 4px; }
+.typing-dots span { width: 7px; height: 7px; border-radius: 50%; background: #60A5FA; animation: bounce 1.2s infinite; }
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes bounce { 0%,60%,100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
+.typing-label { font-size: 12px; color: #64748B; }
+.slow-hint { width: 100%; margin: 6px 0 0; font-size: 11.5px; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 8px; padding: 7px 10px; line-height: 1.45; }
+.error-nota { margin-top: 8px; font-size: 11.5px; color: #B91C1C; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 7px 10px; line-height: 1.45; }
 
-.chat-input-bubble { display: flex; align-items: flex-end; gap: 6px; background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: 22px; padding: 6px 6px 6px 16px; transition: border-color .2s, box-shadow .2s; }
-.chat-input-bubble:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,.1); background: #fff; }
-.chat-input-bubble textarea { flex: 1; border: none; outline: none; background: transparent; resize: none; font-size: 14px; line-height: 1.5; max-height: 120px; padding: 6px 0; font-family: inherit; }
-.chat-send { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--primary); color: #fff; border: none; display: grid; place-items: center; cursor: pointer; transition: transform .15s, opacity .15s; }
-.chat-send:hover:not(:disabled) { transform: scale(1.08); }
-.chat-send:disabled { opacity: .35; cursor: not-allowed; }
+/* Footer / composer */
+.chat-footer { padding: 12px 14px 14px; border-top: 1px solid #E8EDF3; background: linear-gradient(180deg, #FBFCFE 0%, #FFFFFF 100%); flex-shrink: 0; }
+.suggestions { margin-bottom: 12px; }
+.suggestions-label { display: block; font-size: 10.5px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.suggestions-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.suggestion-chip {
+  font-size: 11.5px; color: #334155; background: #FFFFFF; border: 1px solid #E2E8F0;
+  border-radius: 999px; padding: 7px 12px; cursor: pointer; font-family: inherit; transition: all .15s;
+  box-shadow: 0 1px 2px rgba(15,23,42,.03);
+}
+.suggestion-chip:hover { color: var(--primary, #1A365D); border-color: #93C5FD; background: #EFF6FF; }
 
-.badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+.composer {
+  display: flex; align-items: flex-end; gap: 10px;
+  background: #FFFFFF; border: 1px solid #D7DFEA; border-radius: 22px;
+  padding: 8px 8px 8px 16px; transition: border-color .18s, box-shadow .18s, transform .18s;
+  box-shadow: 0 2px 8px rgba(15,23,42,.04), 0 1px 2px rgba(15,23,42,.03);
+}
+.composer:focus-within {
+  border-color: #7CB3F7;
+  box-shadow: 0 0 0 4px rgba(59,130,246,.10), 0 4px 12px rgba(15,23,42,.05);
+}
+.composer textarea {
+  flex: 1; border: none; outline: none; background: transparent; resize: none;
+  font-size: 13.5px; line-height: 1.55; max-height: 140px; min-height: 42px; padding: 10px 0; font-family: inherit; color: #1E293B;
+}
+.composer textarea::placeholder { color: #94A3B8; }
+.send-btn {
+  flex-shrink: 0; width: 42px; height: 42px; border-radius: 14px;
+  background: linear-gradient(180deg, #23497d 0%, var(--primary, #1A365D) 100%); color: #fff; border: none;
+  display: grid; place-items: center; cursor: pointer; transition: transform .15s, box-shadow .15s, opacity .15s;
+  box-shadow: 0 4px 10px rgba(26,54,93,.22);
+  align-self: flex-end;
+}
+.send-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(26,54,93,.28); }
+.send-btn:active:not(:disabled) { transform: translateY(0); }
+.send-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; background: #94A3B8; }
+.composer-hint { margin: 8px 4px 0; font-size: 10.5px; color: #94A3B8; text-align: center; }
+
+.spin {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff;
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.badge { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
 .m-badge--lvl1 { background: #FCE7F3; color: #9D174D; }
 .m-badge--lvl2 { background: #FEF3C7; color: #92400E; }
 .m-badge--lvl3 { background: #E0E7FF; color: #3730A3; }
 .m-badge--lvl4 { background: #DBEAFE; color: #1E40AF; }
 .m-badge--lvl5 { background: #D1FAE5; color: #065F46; }
-.m-badge--lvl6 { background: var(--gray-100); color: var(--gray-600); }
+.m-badge--lvl6 { background: #F1F5F9; color: #475569; }
 
-.msg-enter-active { transition: all 0.3s ease; }
-.msg-enter-from { opacity: 0; transform: translateY(14px) scale(0.98); }
-.fuentes-enter-active, .fuentes-leave-active { transition: all 0.18s ease; }
+.msg-enter-active { transition: all .22s ease; }
+.msg-enter-from { opacity: 0; transform: translateY(8px); }
+.fuentes-enter-active, .fuentes-leave-active { transition: all .18s ease; }
 .fuentes-enter-from, .fuentes-leave-to { opacity: 0; transform: translateY(-4px); }
 </style>

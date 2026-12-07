@@ -34,7 +34,20 @@ watch(() => [props.show, props.url], async ([show, url]) => {
   } finally { cargandoPdf.value = false }
 })
 
-onBeforeUnmount(() => { if (blobUrl.value) URL.revokeObjectURL(blobUrl.value) })
+function onKeydownModal(e: KeyboardEvent) {
+  if (e.key === 'Escape' && props.show) {
+    e.stopImmediatePropagation()
+    emit('close')
+  }
+}
+watch(() => props.show, (v) => {
+  if (v) document.addEventListener('keydown', onKeydownModal)
+  else document.removeEventListener('keydown', onKeydownModal)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydownModal)
+  if (blobUrl.value) URL.revokeObjectURL(blobUrl.value)
+})
 
 const mensajes = ref<any[]>([])
 const input = ref('')

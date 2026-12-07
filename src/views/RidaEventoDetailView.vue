@@ -501,21 +501,6 @@
       <span class="rida-count-badge">{{ filtradas.length }} de {{ localidades.length }}</span>
     </div>
 
-    <!-- Filtro por estado (patrón de las demás rutas) -->
-    <div v-if="localidades.length" class="rida-segment">
-      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'todos' }" @click="filtroEstado = 'todos'">
-        Todas <span class="rida-seg-count">{{ localidades.length }}</span>
-      </button>
-      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'pendiente' }" @click="filtroEstado = 'pendiente'">
-        Pendientes <span class="rida-seg-count">{{ conteo('pendiente') }}</span>
-      </button>
-      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'proceso' }" @click="filtroEstado = 'proceso'">
-        En proceso <span class="rida-seg-count">{{ conteo('proceso') }}</span>
-      </button>
-      <button type="button" class="rida-seg" :class="{ active: filtroEstado === 'cerrado' }" @click="filtroEstado = 'cerrado'">
-        Cerradas <span class="rida-seg-count">{{ conteo('cerrado') }}</span>
-      </button>
-    </div>
 
     <div v-if="localidades.length" class="toolbar">
       <div class="search-box">
@@ -3346,7 +3331,7 @@ const manualPaginasEvento = computed<ManualPagina[]>(() => [
           'Cada tarjeta = una localidad con su formulario de empadronamiento (estado: pendiente, en proceso o cerrado).',
           'El botón dice qué hacer: "Registrar familias" (pendiente), "Continuar empadronamiento" (en proceso), "Ver registro" (cerrado, solo lectura).',
           'Dentro del formulario: familia por familia (jefe/a de hogar, CI, integrantes, grupos etarios, condiciones: gestante, NNA, adulto mayor, discapacidad…) — así el motor sabe a QUIÉN llega la ayuda.',
-          'Filtros: Todas / Pendientes / En proceso / Cerradas con contadores; buscador por nombre de comunidad o localidad.',
+          'Buscador por nombre de comunidad o localidad y acceso a cada formulario.',
           'Las cifras de la cabecera (familias/integrantes) se actualizan con estos registros: son el conteo vivo.'
         ]
       },

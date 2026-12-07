@@ -2,10 +2,23 @@ import { apiV2 as api } from './config'
 import type { Usuario } from '../types'
 
 export const usuariosService = {
-  async getUsuarios(params?: { skip?: number; limit?: number; id_departamento?: number; id_municipio?: number }): Promise<Usuario[]> {
-    const { data } = await api.get('/usuarios/', { params: { skip: 0, limit: 1000000, ...params } })
-    const items = data.data || data
-    return Array.isArray(items) ? items : []
+  async getUsuarios(params?: { skip?: number; limit?: number; id_departamento?: number; id_provincia?: number; id_municipio?: number; q?: string; id_rol?: number; activo?: boolean; fecha_desde?: string; fecha_hasta?: string }): Promise<Usuario[]> {
+    const pageSize = Math.min(params?.limit ?? 500, 500)
+    const singlePage = params?.skip != null || params?.limit != null
+    let skip = params?.skip ?? 0
+    const all: Usuario[] = []
+    for (;;) {
+      const { data } = await api.get('/usuarios/', { params: { ...params, skip, limit: pageSize } })
+      const items = data.data || data
+      const arr = Array.isArray(items) ? items : []
+      all.push(...arr)
+      const total = typeof data.total === 'number' ? data.total : null
+      if (singlePage) break
+      if (arr.length < pageSize) break
+      if (total != null && all.length >= total) break
+      skip += pageSize
+    }
+    return all
   },
 
   async getUsuario(id: number): Promise<Usuario> {

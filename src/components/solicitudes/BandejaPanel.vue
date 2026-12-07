@@ -2,10 +2,9 @@
   <div class="rida-page">
     <div class="page-head">
       <div>
-        <span class="page-eyebrow">RIDA · Mi bandeja</span>
-        <h1 class="page-title">{{ perfil?.titulo || 'Mi bandeja' }}</h1>
+        <h1 class="page-title">Bandeja de tareas pendientes</h1>
         <p class="page-subtitle">
-          Bandeja informativa: aquí ves qué requiere atención y desde dónde tomar acción.
+          Consulta tus procesos RIDA por modalidad y su estado en el motor de aprobación, para saber qué requiere tu atención y a dónde ingresar.
         </p>
       </div>
       <div class="page-head-actions">
@@ -79,9 +78,12 @@
               {{ m.label }}
             </button>
           </div>
-          <div class="bn-search">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input v-model="busqueda" type="text" placeholder="Buscar por código RIDA o municipio…" @keyup.enter="cargarLista" />
+          <div class="bn-search filtro-buscador">
+            <label class="fb-label">Búsqueda rápida</label>
+            <div class="fb-wrap">
+              <svg class="fb-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input v-model="busqueda" type="text" class="fb-input" placeholder="Código RIDA o municipio..." autocomplete="off" @keyup.enter="cargarLista" />
+            </div>
           </div>
           <button type="button" class="btn btn-ghost btn-sm bn-btn-limpiar" @click="limpiarFiltros">Limpiar</button>
           <span class="bn-count">
@@ -485,10 +487,12 @@ onMounted(() => {
 .bn-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gray-200); background: var(--white); color: var(--gray-600); font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
 .bn-chip:hover { border-color: var(--rida); color: var(--rida); }
 .bn-chip.active { background: var(--rida-light); border-color: var(--rida); color: var(--rida-dark); }
-.bn-search { flex: 1; min-width: 220px; position: relative; display: flex; align-items: center; }
-.bn-search svg { position: absolute; left: 11px; color: var(--gray-400); pointer-events: none; }
-.bn-search input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 13px; }
-.bn-search input:focus { outline: none; border-color: var(--rida); box-shadow: 0 0 0 3px var(--rida-light); }
+.bn-search { flex: 1; min-width: 240px; position: relative; }
+.bn-search .fb-label { display:block; font-size:10px; font-weight:700; color: var(--gray-500); text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px; }
+.bn-search .fb-wrap { position: relative; display:flex; align-items:center; }
+.bn-search .fb-icon { position: absolute; left: 11px; color: var(--gray-400); pointer-events: none; }
+.bn-search .fb-input { width: 100%; padding: 8px 12px 8px 34px; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 13px; }
+.bn-search .fb-input:focus { outline: none; border-color: var(--rida); box-shadow: 0 0 0 3px var(--rida-light); }
 .bn-btn-limpiar { background: transparent; border: 1px solid var(--gray-200); color: var(--gray-600); border-radius: var(--radius-md); cursor: pointer; }
 .bn-count { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--gray-500); background: var(--gray-100); padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
 .proc-list { display: flex; flex-direction: column; gap: 10px; }

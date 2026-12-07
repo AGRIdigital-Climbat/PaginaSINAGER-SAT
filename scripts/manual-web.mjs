@@ -84,43 +84,46 @@ const Cajas = {
 function bloque(b) {
   switch (b.t) {
     case 'p':
-      return { text: b.text, style: 'body', margin: [0, 3, 0, 3] }
+      return { text: b.text, style: 'body', margin: [0, 2, 0, 4] }
     case 'ul':
-      return { ul: b.items.map((i) => ({ text: i, style: 'li' })), style: 'list', margin: [0, 3, 0, 5] }
+      return { ul: b.items.map((i) => ({ text: i, style: 'li' })), style: 'list', margin: [0, 2, 0, 6] }
     case 'ol':
-      return { ol: b.items.map((i) => ({ text: i, style: 'li' })), style: 'list', margin: [0, 3, 0, 5] }
+      return { ol: b.items.map((i) => ({ text: i, style: 'li' })), style: 'list', margin: [0, 2, 0, 6] }
     case 'h2':
-      return { text: b.text, style: 'header2', margin: [0, 10, 0, 2] }
+      return { text: b.text, style: 'header2', margin: [0, 10, 0, 3], keepWithNext: true }
     case 'h3':
-      return { text: b.text, style: 'header3', margin: [0, 7, 0, 2] }
+      return { text: b.text, style: 'header3', margin: [0, 8, 0, 2], keepWithNext: true }
     case 'table':
       return {
         table: {
-          headerWidths: b.widths || [100, 'auto'],
+          headerRows: 1,
+          dontBreakRows: true,
+          keepWithHeaderRows: 1,
           widths: b.widths || [100, 'auto'],
           body: [b.head.map((h) => ({ text: h, style: 'th' })), ...b.rows.map((r) => r.map((c) => ({ text: c, style: 'td' })))]
         },
         layout: tablaLayout,
-        margin: [0, 4, 0, 8]
+        margin: [0, 4, 0, 10]
       }
     case 'ejemplo':
     case 'nota':
     case 'aviso': {
       const c = Cajas[b.t]
       return {
+        unbreakable: true,
         table: {
           widths: ['*'],
           body: [[{
             stack: [
               { text: c.label, fontSize: 7.5, bold: true, characterSpacing: 1, color: c.border, margin: [0, 0, 0, 2] },
-              { text: b.text, style: 'body', fontSize: 9 }
+              { text: b.text, style: 'body', fontSize: 9, margin: [0, 0, 0, 0] }
             ],
             fillColor: c.fill,
             margin: [10, 7, 10, 8]
           }]]
         },
         layout: cajaLayout,
-        margin: [0, 6, 0, 8]
+        margin: [0, 6, 0, 10]
       }
     }
     default:
@@ -149,8 +152,15 @@ const cajaLayout = {
 
 // cuerpo del documento
 const contenido = []
-for (const s of secciones) {
-  contenido.push({ text: s.h1, style: 'header1', margin: [0, 12, 0, 3] })
+for (let i = 0; i < secciones.length; i++) {
+  const s = secciones[i]
+  contenido.push({
+    text: s.h1,
+    style: 'header1',
+    margin: [0, 10, 0, 6],
+    keepWithNext: true,
+    headlineLevel: 1
+  })
   for (const b of s.blocks) contenido.push(bloque(b))
 }
 
@@ -423,7 +433,7 @@ const doc = {
   defaultStyle: { fontSize: 9.5 },
   footer: (page, size) => ({
     text: [
-      { text: 'Manual de Usuario — Plataforma SINAGER-SAT (Web) · solo parte operativa', fontSize: 7, color: '#64748B' },
+      { text: 'Manual de Usuario — Plataforma SINAGER-SAT (Web) · Guía para usuarios', fontSize: 7, color: '#64748B' },
       { text: `   ·   Página ${page}`, fontSize: 7.5, color: '#64748B', bold: true }
     ],
     alignment: 'center',
@@ -435,13 +445,14 @@ const doc = {
     { text: 'PLATAFORMA SINAGER-SAT (Web)', fontSize: 12, bold: true, color: '#0E7490', alignment: 'center', characterSpacing: 2, margin: [0, 0, 0, 6] },
     { text: 'Manual de Usuario', fontSize: 30, bold: true, alignment: 'center', color: AZUL, margin: [0, 0, 0, 4] },
     { text: 'Guía completa de toda la plataforma web: EDAN, RIDA, empadronamiento,\nalmacenes, censo, SINB, OND, Repositorio Nacional y configuración', fontSize: 12, alignment: 'center', color: '#334155', margin: [0, 0, 0, 26] },
-    { text: 'Versión 1.1 — ' + fecha, fontSize: 10, alignment: 'center', color: '#64748B', margin: [0, 0, 0, 4] },
+    { text: 'Versión 1.2 — ' + fecha, fontSize: 10, alignment: 'center', color: '#64748B', margin: [0, 0, 0, 4] },
     { text: 'Ministerio de Defensa Civil — VIDECI · Sistema Nacional de Gestión de Riesgos', fontSize: 9, alignment: 'center', color: '#64748B', margin: [0, 0, 0, 30] },
     { text: 'Documento de orientación para personas usuarias y para búsqueda semántica (RAG). Cubre la plataforma completa visible desde el navegador. No contiene datos personales ni información que facilite eludir los controles.', fontSize: 8.5, italics: true, alignment: 'center', color: '#475569', margin: [60, 0, 60, 0] },
     { text: 'Todo ejemplo usa nombres, municipios y cifras FICTICIOS.', fontSize: 8.5, bold: true, alignment: 'center', color: '#B45309', margin: [0, 10, 0, 0] },
     { text: '', pageBreak: 'after' },
     // ── Índice ──
     { toc: { title: { text: 'Índice', fontSize: 16, bold: true, color: AZUL, margin: [0, 0, 0, 10] }, numberType: 'numeric' }, tocLevels: ['header1', 'header2'] },
+    { text: '', pageBreak: 'after' },
     // ── Contenido ──
     ...contenido
   ]

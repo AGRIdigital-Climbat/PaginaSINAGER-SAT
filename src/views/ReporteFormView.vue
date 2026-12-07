@@ -17,8 +17,8 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
-        <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar" @click="guardarBorrador">Guardar borrador</button>
-        <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving" @click="abrirEnviar">Enviar</button>
+        <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar || !puedeLlenarPorRol" @click="guardarBorrador">Guardar borrador</button>
+        <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving || !puedeLlenarPorRol" @click="abrirEnviar">Enviar</button>
       </div>
     </div>
 
@@ -1149,7 +1149,7 @@ const pendientesEliminar: FilaConocida[] = []
 const fotosConocidas = new Map<string, string>()
 
 const puedeLlenarPorRol = computed(() => auth.idRol === 6 || auth.idRol === 7)
-const puedeEditar = computed(() => puedeLlenarPorRol.value && esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
+const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
 
 const confirm = reactive<{ open: boolean; titulo: string; mensaje: string; accion: 'enviar' | 'salir' | 'eliminar' | null; tipo: string; index: number }>({
   open: false,
@@ -3004,6 +3004,7 @@ async function vaciarFotos(filas: FilaConocida[]) {
 }
 
 async function guardarBorrador() {
+  if (!puedeLlenarPorRol.value) { toastShow('Tu rol no puede guardar ni enviar información en el EDAN Local.', true); return }
   const ok = await guardarDraft()
   toastShow(ok ? 'Borrador guardado' : 'Error al guardar el borrador. Intente nuevamente.', !ok)
 }
@@ -3038,6 +3039,7 @@ function salirSinGuardar() {
 }
 
 function abrirEnviar() {
+  if (!puedeLlenarPorRol.value) { toastShow('Tu rol no puede guardar ni enviar información en el EDAN Local.', true); return }
   confirm.titulo = 'Confirmar envío'
   confirm.mensaje = 'La información será revisada para análisis. Corresponde hacer el documento legal del EDAN municipal por parte del UGR. Es información con declaración jurada.'
   confirm.accion = 'enviar'

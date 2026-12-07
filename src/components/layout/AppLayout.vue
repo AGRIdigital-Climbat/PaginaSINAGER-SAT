@@ -383,7 +383,7 @@ const pageTitle = computed(() => {
   if (path.endsWith('/solicitudes')) return 'Solicitudes'
   if (path.match(/\/sinagersat\/solicitud\//)) return 'Detalle de solicitud'
   if (path.match(/\/sinagersat\/proceso\//)) return 'Detalle de proceso'
-  if (path.match(/\/sinagersat\/rida\/bandeja/)) return 'Mi bandeja'
+  if (path.match(/\/sinagersat\/rida\/bandeja/)) return 'Bandeja de tareas pendientes'
   if (path === '/sinagersat' || path === '/sinagersat/') return 'Inicio'
   return ''
 })
@@ -519,14 +519,14 @@ const menuSections = computed(() => {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
           to: rutaBandeja(rol),
           match: [PREFIJO_BANDEJA],
-          label: 'Mi bandeja',
+          label: 'Bandeja de tareas pendientes',
           visible: perfilBandeja(rol) != null,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
         },
         {
           to: '/sinagersat/rida/eventos',
           match: ['/sinagersat/rida/eventos', '/sinagersat/rida/evento', '/sinagersat/rida/formulario'],
-          label: 'RIDA habilitados',
+          label: 'RIDA',
           visible: canRida,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
         },

@@ -104,7 +104,7 @@ export const parte3 = [
       'Empadronamiento por localidad: "Registrar familias" en las 3 comunidades; 62 familias con jefes/as, 272 integrantes con CI/CERT, edades, grupos etarios, 5 gestantes, 3 lactantes, 8 con discapacidad; y las NECESIDADES por familia (alimentos, alojamiento, higiene…).',
       'Motor E1 del expediente: usa el kit municipal "KIT-SAB-01 Inundación" (agua 4 L/persona/día, kit alimentos 1/familia, kit higiene 1/familia, leche NNA por condición) → determinación: 1.088 L/día, 62 kits alimentos, 62 kits higiene, 12 leches… La UGR revisa el CONSOLIDADO POR LOCALIDAD (E1) y aprueba niveles; Autorización del VIDECI regional; Almacén crea la PECOSA.',
       'Despacho: el almacén departamental transfiere 62 kits al municipal (EGRESO en uno; INGRESO tipo TRANSFERENCIA en el otro, con lote y FEFO). El municipal DESPACHA la PECOSA (stock −), registra las 62 ENTREGAS por familia con foto; acta de descargo + acta al municipio; cierra la orden; nivel de cierre del expediente con acta de recepción → "Completado".',
-      'Reportes: cobertura del RIDA pasa de 0% a 100% (verde) en Reportes de almacenes; el mapa de calor del municipio colorea San Alberto según el rango de EDAN/población afectada; el censo 2024 queda como referencia demográfica de la zona.'
+      'Reportes: cobertura del RIDA pasa de 0% a 100% (verde) en Reportes de almacenes; el censo 2024 queda como referencia demográfica de la zona.'
     ]),
     NOTA('Cada número que viste en el expediente proviene del paso anterior con trazabilidad completa: quién lo registró, quién lo verificó y quién lo aprobó, con fecha.')
   ),
@@ -136,8 +136,8 @@ export const parte3 = [
     T(['Si tu duda es sobre…', 'Ve a… y consulta el…'], [
       ['Llenar un formulario EDAN en la comunidad', 'EDAN Localidad → Nuevo Reporte; libro "Manual del formulario EDAN" (botón Manual del asistente).'],
       ['Verificar, aprobar, rechazar o consolidar EDAN', 'EDAN Municipal → Localidades; libro "Manual de verificación y consolidación" (botón Manual, violeta).'],
-      ['Aprobar el EDAN consolidado, firmar y subir el PDF, ver firmas', 'EDAN Municipal → EDAN consolidado → detalle; libro "Manual del EDAN consolidado" (botón Manual, celeste).'],
-      ['Crear solicitudes, guías de modalidades, empadronar o exportar el RIDA', 'RIDA → Eventos → ficha del evento; libro "Manual del RIDA" (botón Manual, verde oliva).'],
+      ['Aprobar el EDAN consolidado, firmar y subir el PDF, ver firmas', 'EDAN Municipal → EDAN municipal → detalle; libro "Manual del EDAN consolidado" (botón Manual, celeste).'],
+      ['Crear solicitudes, guías de modalidades, empadronar o exportar el RIDA', 'RIDA → RIDA → ficha del evento; libro "Manual del RIDA" (botón Manual, verde oliva).'],
       ['Faltas de familia/persona/duplicados/necesidades', 'RIDA → ficha del evento → localidad (empadronamiento); libro "Manual del empadronamiento" (botón Manual, magenta).'],
       ['Armar o ajustar kits', 'RIDA → Kits de ayuda; libro "Manual de kits" (botón Manual, esmeralda).'],
       ['Mover stock: ingresos, pedidos, PECOSA, entregas', 'Almacenes → workspace del almacén; libro "Manual del almacén" (botón Manual, índigo).'],

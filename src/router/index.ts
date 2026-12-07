@@ -153,11 +153,6 @@ const router = createRouter({
           name: 'edanmunicipal-documentos',
           component: () => import('../views/DocumentosView.vue')
         },
-        {
-          path: 'edanmunicipal/mapa-calor',
-          name: 'edanmunicipal-mapa-calor',
-          component: () => import('../views/MapaCalorView.vue')
-        },
 
         /* ── RIDA ── */
         {

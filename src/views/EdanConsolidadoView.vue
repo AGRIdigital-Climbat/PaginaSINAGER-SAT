@@ -612,13 +612,12 @@ function onTipoEventoChange() {
 }
 
 
-/* B?squeda r?pida (sugerencias) */
+/* Búsqueda rápida (sugerencias) */
 const qRapida = ref('')
 const qAbierto = ref(false)
 const qActIdx = ref(-1)
 const todosMun = ref<any[]>([])
 let geoCargando = false
-function norm(s: string): string { return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') }
 async function cargarGeo() { if (todosMun.value.length || geoCargando) return; geoCargando = true; try { todosMun.value = await catalogosService.getTodosMunicipios() } catch {} finally { geoCargando = false } }
 const todasProv = computed(() => { const m = new Map<number, any>(); for (const x of todosMun.value) { const p = x.provincia; if (p?.id) m.set(p.id, p) } return [...m.values()] })
 interface Sugg { cat: string; val: string; sub: string; aplicar: () => void | Promise<void> }
@@ -970,7 +969,7 @@ onUnmounted(() => {
 }
 
 
-/* B?squeda r?pida */
+/* Búsqueda rápida */
 .filtro-buscador { min-width: 240px; flex: 1.4; position: relative; }
 .fb-wrap { position: relative; }
 .fb-sug { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 8px 18px rgba(15,23,42,.12); max-height: 280px; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }

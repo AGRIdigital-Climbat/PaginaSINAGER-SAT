@@ -38,12 +38,15 @@
     </div>
 
     <div class="alv-filtros">
-      <div class="alv-search">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input v-model="q" type="text" placeholder="Buscar por nombre o código…" @input="deb()" />
-        <button v-if="q" type="button" class="alv-search-clear" @click="q = ''; cargar()">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+            <div class="alv-search filtro-buscador">
+        <label class="fb-label">Búsqueda rápida</label>
+        <div class="fb-wrap">
+          <svg class="fb-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gray-400)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input v-model="q" type="text" class="fb-input" placeholder="Buscar por nombre o código..." autocomplete="off" @input="deb()" />
+          <button v-if="q" type="button" class="alv-search-clear" @click="q = ''; cargar()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
       </div>
       <select v-model="estadoF" class="alv-input alv-input--sm" @change="cargar()">
         <option value="">Todos los estados</option>
@@ -283,10 +286,12 @@ onMounted(cargar)
 
 /* Filtros: buscador + estado + alcance en una sola línea */
 .alv-filtros { display: flex; gap: 0.6rem; align-items: center; flex-wrap: nowrap; }
-.alv-search { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 180px; max-width: 460px; }
-.alv-search svg { position: absolute; left: 10px; pointer-events: none; }
-.alv-search input { width: 100%; border: 1px solid var(--gray-200); border-radius: 8px; padding: 8px 30px 8px 32px; font-size: 0.8rem; font-family: inherit; background: var(--white); color: var(--gray-800); }
-.alv-search input:focus { outline: 2px solid var(--primary-50, #EFF6FF); border-color: var(--primary); }
+.alv-search { flex: 1 1 auto; min-width: 220px; max-width: 520px; }
+.alv-search .fb-label { display:block; font-size:10px; font-weight:700; color: var(--gray-500); text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px; }
+.alv-search .fb-wrap { position: relative; display:flex; align-items:center; }
+.alv-search .fb-icon { position: absolute; left: 10px; pointer-events: none; }
+.alv-search .fb-input { width: 100%; border: 1px solid var(--gray-200); border-radius: 8px; padding: 8px 30px 8px 32px; font-size: 0.8rem; font-family: inherit; background: var(--white); color: var(--gray-700); }
+.alv-search .fb-input:focus { outline: 2px solid var(--primary-50, #EFF6FF); border-color: var(--primary); }
 .alv-search-clear { position: absolute; right: 6px; border: none; background: transparent; cursor: pointer; color: var(--gray-400); padding: 4px; display: flex; border-radius: 6px; }
 .alv-search-clear:hover { color: var(--gray-700); background: var(--gray-50); }
 .alv-input { border: 1px solid var(--gray-200); border-radius: 8px; padding: 8px 11px; font-size: 0.8rem; font-family: inherit; background: var(--white); color: var(--gray-800); min-width: 0; }
