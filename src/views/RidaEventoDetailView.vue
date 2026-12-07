@@ -457,7 +457,7 @@
     <template v-if="fase !== 'respuesta-inmediata'">
     <div class="rida-seccion" v-if="evento && localidades.length">
       <div class="rida-seccion-texto">
-        <h2>RIDA por localidad</h2>
+        <h2>Empadronamiento RIDA por localidad</h2>
         <p>
           El EDAN municipal se conformó por {{ localidades.length }}
           {{ localidades.length === 1 ? 'comunidad' : 'comunidades' }}. En cada una se lleva su
