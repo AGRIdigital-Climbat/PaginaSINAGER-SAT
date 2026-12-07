@@ -3252,19 +3252,9 @@ const manualPaginasEvento = computed<ManualPagina[]>(() => [
   },
   {
     kicker: 'Ayuda humanitaria',
-    title: 'La solicitud de ayuda: 5 documentos obligatorios',
-    lead: 'Desde la guía de Ayuda Humanitaria se abre el formulario "Crear solicitud". El expediente exige 5 documentos PDF cargados, uno por tarjeta:',
+    title: 'El formulario "Crear solicitud": cómo opera',
+    lead: 'Ya viste en la guía de Ayuda Humanitaria qué 5 documentos se exigen (tipos 6, 74, 2, 3 y 18). Esta página explica el formulario que se abre desde esa guía y cómo se completa.',
     blocks: [
-      {
-        title: 'Los 5 slots',
-        items: [
-          'Formulario EDAN firmado (tipo "EDAN firmado", id 6): la base legal; debe ser el PDF del EDAN Municipal YA FIRMADO.',
-          'Formulario RIDA (id 74): el formulario oficial del evento (el que bajas con "Exportar RIDA").',
-          'Informe técnico del municipio (id 2).',
-          'Informe técnico financiero del municipio (id 3).',
-          'Declaratoria de desastre (id 18): cuando el alcance la requiere.'
-        ]
-      },
       {
         title: 'Cómo se llena cada tarjeta',
         items: [
