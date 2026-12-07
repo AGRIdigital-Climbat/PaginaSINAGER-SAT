@@ -35,13 +35,13 @@ export function usePasoAyuda(idSolicitud: Ref<number>, nivel: NivelAprobacionAyu
   let estados: Record<string, string> = {}
 
   /**
-   * El paso 4 (Evaluación Nacional) no se muestra en esta vista: se omite al
-   * resolver el turno para que el flujo continúe en el paso 5 (Determinación)
-   * en vez de quedarse esperando un panel que ya no existe.
+   * Todos los niveles de la cadena participan en el turno, incluido el paso 1
+   * (Evaluación Nacional): el motor lo devuelve `pendiente` tras `POST /iniciar`
+   * y `POST /{id}/evaluacion` lo aprueba, por lo que omitirlo adelantaba de más
+   * el `esTurno` de los paneles siguientes.
    */
   function resolver() {
     for (const n of cadena) {
-      if (n === 'evaluacion') continue
       if (estados[n] !== 'aprobado') return n
     }
     return null

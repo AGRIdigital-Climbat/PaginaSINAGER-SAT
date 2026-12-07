@@ -345,6 +345,21 @@
             <div v-if="!idSolicitudAyuda" class="ahx-note">Cargando solicitud de ayuda humanitaria...</div>
             <div class="ahx-panels" v-if="idSolicitudAyuda">
 
+              <div id="ahx-panel-evaluacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'evaluacion' }" :style="{ '--step-accent': colorPasoAyuda('evaluacion') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('evaluacion')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 1</span>
+                    <h3 class="ahx-panel-title">Evaluación nacional</h3>
+                    <p class="ahx-panel-desc">Registra el técnico VIDECI a cargo y aprueba el nivel evaluación.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('evaluacion')">{{ estadoPasoAyuda('evaluacion') === 'done' ? 'Completado' : estadoPasoAyuda('evaluacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'evaluacion'" class="ahx-panel-body">
+                  <FichaPaso v-if="fichaAyuda('evaluacion')" :rol="fichaAyuda('evaluacion')!.rol" :items="fichaAyuda('evaluacion')!.hacer" :accent="fichaAyuda('evaluacion')!.color" />
+                  <EvaluacionAyuda :key="`evaluacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
               <div id="ahx-panel-determinacion" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'determinacion' }" :style="{ '--step-accent': colorPasoAyuda('determinacion') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('determinacion')">
                   <div>
@@ -391,21 +406,36 @@
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('almacen')">
                   <div>
                     <span class="ahx-panel-kicker">Paso 4</span>
-                    <h3 class="ahx-panel-title">Preparación y despacho en almacén</h3>
-                    <p class="ahx-panel-desc">Genera la orden, prepara y ejecuta el despacho.</p>
+                    <h3 class="ahx-panel-title">Almacén</h3>
+                    <p class="ahx-panel-desc">Genera la orden de despacho y márcala en preparación.</p>
                   </div>
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('almacen')">{{ estadoPasoAyuda('almacen') === 'done' ? 'Completado' : estadoPasoAyuda('almacen') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'almacen'" class="ahx-panel-body">
                   <FichaPaso v-if="fichaAyuda('almacen')" :rol="fichaAyuda('almacen')!.rol" :items="fichaAyuda('almacen')!.hacer" :accent="fichaAyuda('almacen')!.color" />
-                  <OrdenDespachoAyuda :key="`despacho-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                  <OrdenDespachoAyuda :key="`orden-almacen-${timelineKey}`" :id-solicitud="idSolicitudAyuda" nivel="almacen" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
+                </div>
+              </div>
+
+              <div id="ahx-panel-despacho" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'despacho' }" :style="{ '--step-accent': colorPasoAyuda('despacho') } as any">
+                <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('despacho')">
+                  <div>
+                    <span class="ahx-panel-kicker">Paso 5</span>
+                    <h3 class="ahx-panel-title">Despacho</h3>
+                    <p class="ahx-panel-desc">Confirma el despacho de los artículos hacia el municipio.</p>
+                  </div>
+                  <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('despacho')">{{ estadoPasoAyuda('despacho') === 'done' ? 'Completado' : estadoPasoAyuda('despacho') === 'active' ? 'Activo' : 'Pendiente' }}</span>
+                </button>
+                <div v-show="pasoAyudaVisible === 'despacho'" class="ahx-panel-body">
+                  <FichaPaso v-if="fichaAyuda('despacho')" :rol="fichaAyuda('despacho')!.rol" :items="fichaAyuda('despacho')!.hacer" :accent="fichaAyuda('despacho')!.color" />
+                  <OrdenDespachoAyuda :key="`orden-despacho-${timelineKey}`" :id-solicitud="idSolicitudAyuda" nivel="despacho" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
 
               <div id="ahx-panel-entrega" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'entrega' }" :style="{ '--step-accent': colorPasoAyuda('entrega') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('entrega')">
                   <div>
-                    <span class="ahx-panel-kicker">Paso 5</span>
+                    <span class="ahx-panel-kicker">Paso 6</span>
                     <h3 class="ahx-panel-title">Entrega</h3>
                     <p class="ahx-panel-desc">Confirma la entrega y registra la recepción/evidencia.</p>
                   </div>
@@ -420,7 +450,7 @@
               <div id="ahx-panel-cierre" class="ahx-panel" :class="{ open: pasoAyudaVisible === 'cierre' }" :style="{ '--step-accent': colorPasoAyuda('cierre') } as any">
                 <button type="button" class="ahx-panel-head" @click="togglePasoAyuda('cierre')">
                   <div>
-                    <span class="ahx-panel-kicker">Paso 6</span>
+                    <span class="ahx-panel-kicker">Paso 7</span>
                     <h3 class="ahx-panel-title">Cierre</h3>
                     <p class="ahx-panel-desc">Cierra el expediente cuando la entrega fue completada.</p>
                   </div>
@@ -1056,6 +1086,7 @@ import { generarHtmlFormularioRida } from '../services/ridaExportarHtml'
 import { repoDocsDeEvento, uploaderDeRepoDoc } from '../utils/guiaRida'
 import type { EventoIntegrantes, EventoReporte, LocalidadEvento } from '../types/rida'
 import AprobacionAyudaTimeline from '../components/ayuda/AprobacionAyudaTimeline.vue'
+import EvaluacionAyuda from '../components/ayuda/EvaluacionAyuda.vue'
 import AsignacionNecesidades from '../components/ayuda/AsignacionNecesidades.vue'
 import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
 import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
@@ -1107,25 +1138,26 @@ const expedienteAyuda = ref<any | null>(null)
 const aprobacionAyuda = ref<AprobacionAyuda | null>(null)
 const pasoAyudaAbierto = ref<string>('')
 const pasosAyuda = [
-  { key: 'evaluacion',    num: '1', label: 'Evaluación', desc: 'Inicia y aprueba la evaluación de la solicitud.' },
+  { key: 'evaluacion',    num: '1', label: 'Evaluación', desc: 'Registra el técnico VIDECI y aprueba la evaluación nacional.' },
   { key: 'determinacion', num: '2', label: 'Determinación', desc: 'Calcula necesidades y define artículos/cantidades.' },
   { key: 'autorizacion',  num: '3', label: 'Autorización',  desc: 'Autoriza o devuelve la solicitud.' },
-  { key: 'almacen',       num: '4', label: 'Preparación y despacho', desc: 'Genera orden, prepara y despacha desde almacén.' },
-  { key: 'entrega',       num: '5', label: 'Entrega', desc: 'Confirma entrega y recepción.' },
-  { key: 'cierre',        num: '6', label: 'Cierre', desc: 'Cierra el expediente.' }
+  { key: 'almacen',       num: '4', label: 'Almacén', desc: 'Genera la orden de despacho y prepara en almacén.' },
+  { key: 'despacho',      num: '5', label: 'Despacho', desc: 'Confirma el despacho hacia el municipio.' },
+  { key: 'entrega',       num: '6', label: 'Entrega', desc: 'Confirma entrega y recepción.' },
+  { key: 'cierre',        num: '7', label: 'Cierre', desc: 'Cierra el expediente.' }
 ] as const
 
-/* Ficha operativa de cada paso del "Flujo de gestión": responsables reales del
- * nivel (ROLES_NIVEL_AYUDA) + la acción descrita en el stepper. Sustituye al
- * aviso "este paso se habilitará cuando se complete el paso anterior", que no
- * mostraba contenido. 'almacen' agrupa almacén+despacho (un solo paso operativo). */
+/* Ficha operativa de cada paso: 1:1 con los 7 niveles del motor de aprobación.
+ * Responsable real según ROLES_NIVEL_AYUDA + la acción descrita en el stepper.
+ * Sustituye al aviso "este paso se habilitará cuando se complete el paso
+ * anterior", que no mostraba contenido. */
 const rolesNivelLabel = (niveles: (keyof typeof ROLES_NIVEL_AYUDA)[]) =>
   [...new Set(niveles.flatMap((n) => ROLES_NIVEL_AYUDA[n] || []))].map((r) => ROLES[r] ?? `Rol ${r}`).join(' · ')
 
 function fichaAyuda(key: string) {
   const paso = pasosAyuda.find((p) => p.key === key)
   if (!paso) return null
-  const niveles: (keyof typeof ROLES_NIVEL_AYUDA)[] = key === 'almacen' ? ['almacen', 'despacho'] : [key as keyof typeof ROLES_NIVEL_AYUDA]
+  const niveles: (keyof typeof ROLES_NIVEL_AYUDA)[] = [key as keyof typeof ROLES_NIVEL_AYUDA]
   return { rol: rolesNivelLabel(niveles), hacer: [paso.desc], color: colorPasoAyuda(key) }
 }
 
@@ -1165,17 +1197,17 @@ const nivelActivoMotor = computed<NivelAprobacionAyuda | null>(() => {
 const pasoAyudaActual = computed(() => {
   const nivel = nivelActivoMotor.value
   if (nivel) {
-    // El UI agrupa almacén + despacho en un solo paso operativo.
-    return nivel === 'despacho' ? 'almacen' : nivel
+    // 1:1 con el motor: cada nivel tiene su propio paso y panel.
+    return nivel
   }
-  // Respaldo por etapa mientras aún no se cargó la máquina del motor.
+  // Respaldo por etapa mientras aún no se cargó la máquina del motor (1:1 con los 7 niveles).
   const c = estadoAyudaCodigo.value
   const ex: any = expedienteAyuda.value || {}
   const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
   if (c.includes('CERR')) return 'cierre'
   if (c.includes('ENTREGAD')) return 'cierre'
   if (c.includes('DESPACH')) return 'entrega'
-  if (c.includes('PREPAR') || c.includes('DESPACH')) return 'almacen'
+  if (c.includes('PREPAR')) return 'despacho'
   if (c.includes('AUTORIZ')) return 'almacen'
   if (c.includes('APROBAD')) return 'almacen'
   if (c.includes('RECHAZ') || c.includes('OBSERV')) return 'determinacion'
@@ -1199,8 +1231,8 @@ function togglePasoAyuda(key: string) {
 }
 function seleccionarPasoAyuda(key: string) {
   pasoAyudaAbierto.value = key
-  // Lleva al usuario al panel/timeline correspondiente
-  const targetId = key === 'evaluacion' ? 'ahx-hero-timeline' : `ahx-panel-${key}`
+  // Lleva al usuario al panel del paso (1:1 con los niveles del motor)
+  const targetId = `ahx-panel-${key}`
   requestAnimationFrame(() => {
     const el = document.getElementById(targetId)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -2799,19 +2831,16 @@ const perfilManual = computed<PerfilManual>(() => {
   function esMiPaso(key: string): boolean {
     const p = perfilManual.value
     if (p === 'ugr') return ['entrega'].includes(key) // UGR confirma recepción/acta (nivel 6). Pre-motor: registra/envía solicitud.
-    if (p === 'videci3') return ['evaluacion', 'determinacion', 'autorizacion', 'despacho', 'entrega', 'cierre'].includes(key)
-    if (p === 'videci9') return ['evaluacion', 'determinacion', 'autorizacion', 'despacho', 'entrega', 'cierre'].includes(key)
-    if (p === 'almacen') return ['despacho'].includes(key) // almacén (nivel 4) + despacho (nivel 5) en BD
+    if (p === 'videci3') return ['evaluacion', 'determinacion', 'autorizacion', 'almacen', 'despacho', 'entrega', 'cierre'].includes(key)
+    if (p === 'videci9') return ['evaluacion', 'determinacion', 'autorizacion', 'almacen', 'despacho', 'entrega', 'cierre'].includes(key)
+    if (p === 'almacen') return ['almacen', 'despacho'].includes(key) // Encargado de Almacén (14): niveles 4 y 5
     return true
   }
 
-/** El flujo del motor usa `almacen`; el manual usa `despacho` para el mismo paso. */
-function manualKeyForStep(stepKey: string): string {
-  return stepKey === 'almacen' ? 'despacho' : stepKey
-}
-function uiKeyForManualStep(stepKey: string): string {
-  return stepKey === 'despacho' ? 'almacen' : stepKey
-}
+  /** Manual y flujo usan ahora las mismas claves de nivel (1:1 con el motor). */
+  function manualKeyForStep(stepKey: string): string {
+    return stepKey
+  }
 
 const manualPages = computed<ManualPagina[]>(() => {
   const perfil = perfilManual.value
@@ -2854,7 +2883,7 @@ const manualPages = computed<ManualPagina[]>(() => {
   }
   const pasos: Array<{ key: string; step: string; title: string; when: string; hacer: string[]; resultado: string; ejemplo: string; prereq?: string }> = [
     {
-      key: 'evaluacion', step: 'Paso 1 de 6', title: 'Evaluación',
+      key: 'evaluacion', step: 'Paso 1 de 7', title: 'Evaluación',
       when: 'Cuándo inicia: la solicitud está ENVIADA y lista para iniciar el motor de aprobación.',
       prereq: 'Prerrequisito real (BD): solicitud en etapa ENVIADA + checklist de instancia 1 completo (documentos válidos). Luego se inicia el motor (POST /iniciar). No existe un paso aparte de "validar solicitud".',
       hacer: [
@@ -2867,7 +2896,7 @@ const manualPages = computed<ManualPagina[]>(() => {
       ejemplo: 'Solicitud ENVIADA con checklist completo: se inicia motor, se registra evaluación y se aprueba el nivel.'
     },
     {
-      key: 'determinacion', step: 'Paso 2 de 6', title: 'Determinación de necesidades y artículos',
+      key: 'determinacion', step: 'Paso 2 de 7', title: 'Determinación de necesidades y artículos',
       when: 'Cuándo inicia: la Evaluación fue aprobada.',
       prereq: 'Prerequisito: kit configurado para el territorio y empadronamiento registrado. Gate BD: cálculo operativo persistido (calculo_operativo).',
       hacer: [
@@ -2880,7 +2909,7 @@ const manualPages = computed<ManualPagina[]>(() => {
       ejemplo: '10 familias afectadas: se consulta E1 (kit × empadronamiento), se revisa E2 para ver stock disponible/faltantes y se aprueba la determinación.'
     },
     {
-      key: 'autorizacion', step: 'Paso 3 de 6', title: 'Autorización',
+      key: 'autorizacion', step: 'Paso 3 de 7', title: 'Autorización',
       when: 'Cuándo inicia: la Determinación está completa (cálculo operativo guardado).',
       hacer: [
         'Revisa determinación, sustento y coherencia del expediente.',
@@ -2891,20 +2920,33 @@ const manualPages = computed<ManualPagina[]>(() => {
       ejemplo: 'Se detecta cantidad inconsistente: se devuelve con observación "Ajustar cantidad de frazadas según informe técnico".'
     },
     {
-      key: 'despacho', step: 'Paso 4 de 6', title: 'Preparación y despacho en almacén',
+      key: 'almacen', step: 'Paso 4 de 7', title: 'Almacén / preparación de la orden',
       when: 'Cuándo inicia: la solicitud fue autorizada (APROBADA/AUTORIZADA según nivel).',
-      prereq: 'Gates: orden_despacho (existe PECOSA/entrega AH) y despacho_registrado (salida SALIDA en almacén con referencia PECOSA). Alcance departamental.',
+      prereq: 'Gate BD: orden_despacho (existe PECOSA/entrega AH). Roles: Encargado de Almacén (14), VIDECI Regional (3) o Departamental (9).',
       hacer: [
-        'Genera/prepara la orden de despacho (PECOSA/entrega AH).',
-        'Verifica disponibilidad, prepara físicamente los artículos y registra salida/despacho.',
-        'Confirma descuento de stock (movimiento SALIDA) y registra transporte/placa si corresponde.',
-        'Aprueba el/los niveles de almacén y despacho según corresponda.',
+        'Genera la orden de despacho con los artículos determinados (E1/E2).',
+        'Verifica cantidades contra el plan de determinación antes de confirmar.',
+        'Marca la orden en preparación cuando el physical picking está en curso.',
+        'Aprueba el nivel almacén al dejar la orden lista para despacho.',
       ],
-      resultado: 'La ayuda sale de almacén y queda registrada (DESPACHADA) para entrega.',
-      ejemplo: 'Almacén genera PECOSA, prepara 10 kits, registra salida/despacho y queda listo para entrega en territorio.'
+      resultado: 'Orden de despacho generada y preparada; se habilita el nivel Despacho.',
+      ejemplo: 'El Encargado de Almacén genera la orden con 10 kits familiar y 15 raciones de leche; la orden queda PREPARADA para despacho.'
     },
     {
-      key: 'entrega', step: 'Paso 5 de 6', title: 'Entrega / acta de recepción',
+      key: 'despacho', step: 'Paso 5 de 7', title: 'Despacho',
+      when: 'Cuándo inicia: la orden de almacén fue generada/aprobada.',
+      prereq: 'Gate BD: despacho_registrado (movimiento SALIDA en almacén con referencia PECOSA). Roles: Encargado de Almacén (14) o VIDECI Departamental (9).',
+      hacer: [
+        'Confirma el despacho hacia el municipio desde el panel del paso.',
+        'Verifica el descuento de stock (movimiento SALIDA) y la referencia PECOSA.',
+        'Registra transporte/placa si corresponde al envío.',
+        'Aprueba el nivel despacho cuando la salida está efectivamente realizada.',
+      ],
+      resultado: 'La ayuda sale de almacén y queda registrada (DESPACHADA) para entrega.',
+      ejemplo: 'Se confirma el despacho de los 10 kits; el expediente pasa a etapa DESPACHADA y habilita la Entrega municipal.'
+    },
+    {
+      key: 'entrega', step: 'Paso 6 de 7', title: 'Entrega / acta de recepción',
       when: 'Cuándo inicia: el despacho ya fue realizado (DESPACHADA).',
       prereq: 'Gate: acta_recepcion (acta de entrega/recepción registrada). Alcance departamental.',
       hacer: [
@@ -2916,7 +2958,7 @@ const manualPages = computed<ManualPagina[]>(() => {
       ejemplo: 'El municipio recibe los kits, se firma el acta y se registra la evidencia en el expediente.'
     },
     {
-      key: 'cierre', step: 'Paso 6 de 6', title: 'Cierre',
+      key: 'cierre', step: 'Paso 7 de 7', title: 'Cierre',
       when: 'Cuándo inicia: la entrega fue confirmada (ENTREGADA).',
       hacer: [
         'Verifica cadena completa: evaluación, determinación/cálculo, autorización, orden/despacho, entrega/acta.',

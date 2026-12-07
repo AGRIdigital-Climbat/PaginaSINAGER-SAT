@@ -1,5 +1,5 @@
 <template>
-  <section v-if="esTurno" class="ap-card">
+  <section class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 1 · Evaluación nacional</h2>
@@ -8,7 +8,7 @@
           guardar, el nivel queda aprobado y se habilita la determinación de artículos.
         </p>
       </div>
-      <span class="ap-chip mid">Turno</span>
+      <span class="ap-chip mid">{{ esTurno ? 'Turno' : 'Fuera de turno' }}</span>
     </div>
 
     <div v-if="cargandoDatos" class="ap-loading">
@@ -19,10 +19,15 @@
     <template v-else>
       <p v-if="error" class="ap-error">{{ error }}</p>
 
+      <p v-if="!esTurno" class="ap-info">
+        El nivel evaluación está <b>{{ estadoNivel }}</b> en la cadena. Puedes revisar el
+        registro, pero se guarda cuando el turno llega a este paso.
+      </p>
+
       <div class="ap-form">
         <label class="ap-field">
           <span class="ap-label">Técnico VIDECI a cargo <span class="ap-req">*</span></span>
-          <select v-model="idUsuarioTecnico" class="ap-select" :disabled="enviando">
+          <select v-model="idUsuarioTecnico" class="ap-select" :disabled="enviando || !esTurno">
             <option :value="null">— Selecciona un técnico —</option>
             <option v-for="u in tecnicos" :key="u.id_usuario" :value="u.id_usuario">
               {{ u.nombre }}{{ u.cargo ? ` — ${u.cargo}` : '' }}
@@ -37,7 +42,7 @@
             class="ap-textarea"
             rows="4"
             placeholder="Daños verificados, criterios de elegibilidad, recomendaciones…"
-            :disabled="enviando"
+            :disabled="enviando || !esTurno"
           ></textarea>
         </label>
       </div>
@@ -47,7 +52,7 @@
         <button
           type="button"
           class="btn btn-success ap-btn"
-          :disabled="enviando || !idUsuarioTecnico"
+          :disabled="enviando || !idUsuarioTecnico || !esTurno"
           @click="guardar"
         >
           <span v-if="enviando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
@@ -75,7 +80,7 @@ import type { Usuario } from '../../types'
 const props = defineProps<{ idSolicitud: number }>()
 const emit = defineEmits<{ aprobado: [] }>()
 
-const { esTurno } = usePasoAyuda(toRef(props, 'idSolicitud'), 'evaluacion')
+const { esTurno, estadoNivel } = usePasoAyuda(toRef(props, 'idSolicitud'), 'evaluacion')
 
 const usuarios = ref<Usuario[]>([])
 const idUsuarioTecnico = ref<number | null>(null)
@@ -126,5 +131,5 @@ async function guardar() {
   }
 }
 
-watch(esTurno, (activo) => { if (activo) cargarDatos() }, { immediate: true })
+watch(esTurno, () => { cargarDatos() }, { immediate: true })
 </script>

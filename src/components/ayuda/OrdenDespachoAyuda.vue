@@ -2,7 +2,7 @@
   <section class="ap-card">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
-        <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
+        <h2 class="ap-title">{{ nivel === 'despacho' ? 'Paso 5 · Despacho' : 'Paso 4 · Almacén / orden de despacho' }}</h2>
         <p class="ap-sub">
           Genera la orden de despacho con los artículos determinados, márcala en
           preparación y confirma el despacho hacia el municipio.
@@ -68,26 +68,24 @@
         </div>
       </div>
 
-      <!-- Acciones por nivel activo -->
-      <div v-if="activo" class="ap-acciones">
-        <template v-if="pasoActivo === 'almacen'">
-          <span class="ap-spacer"></span>
-          <button type="button" class="btn btn-primary ap-btn" :disabled="accionando || !!orden" @click="generarOrden">
-            <span v-if="accionando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
-            {{ accionando ? 'Generando…' : 'Generar orden de despacho' }}
-          </button>
-        </template>
+      <!-- Acciones por nivel: cada paso del flujo muestra solo las suyas -->
+      <div v-if="activo && pasoActivo === 'almacen'" class="ap-acciones">
+        <span class="ap-spacer"></span>
+        <button type="button" class="btn btn-primary ap-btn" :disabled="accionando || !!orden" @click="generarOrden">
+          <span v-if="accionando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
+          {{ accionando ? 'Generando…' : 'Generar orden de despacho' }}
+        </button>
+      </div>
 
-        <template v-else>
-          <button type="button" class="btn btn-secondary ap-btn" :disabled="accionando" @click="prepararOrden">
-            Preparar orden
-          </button>
-          <span class="ap-spacer"></span>
-          <button type="button" class="btn btn-success ap-btn" :disabled="accionando" @click="despachar">
-            <span v-if="accionando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
-            {{ accionando ? 'Despachando…' : 'Confirmar despacho' }}
-          </button>
-        </template>
+      <div v-else-if="activo && pasoActivo === 'despacho'" class="ap-acciones">
+        <button type="button" class="btn btn-secondary ap-btn" :disabled="accionando" @click="prepararOrden">
+          Preparar orden
+        </button>
+        <span class="ap-spacer"></span>
+        <button type="button" class="btn btn-success ap-btn" :disabled="accionando" @click="despachar">
+          <span v-if="accionando" class="loading-spinner" style="width:12px;height:12px;border-width:2px"></span>
+          {{ accionando ? 'Despachando…' : 'Confirmar despacho' }}
+        </button>
       </div>
     </template>
   </section>
@@ -108,10 +106,10 @@ import { ayudaHumanitariaService } from '../../api/ayudaHumanitaria'
 import { mensajeError, usePasoAyuda } from '../../composables/usePasoAyuda'
 import type { AprobacionAyuda, ExpedienteDetalle, NivelAprobacionAyuda } from '../../types/ayudaHumanitaria'
 
-const props = defineProps<{ idSolicitud: number }>()
+const props = withDefaults(defineProps<{ idSolicitud: number; nivel?: NivelAprobacionAyuda }>(), { nivel: 'almacen' })
 const emit = defineEmits<{ aprobado: [] }>()
 
-const { pasoActivo, recargar } = usePasoAyuda(toRef(props, 'idSolicitud'), 'almacen')
+const { pasoActivo, recargar } = usePasoAyuda(toRef(props, 'idSolicitud'), props.nivel)
 
 const activo = computed(
   () => pasoActivo.value === 'almacen' || pasoActivo.value === 'despacho'
