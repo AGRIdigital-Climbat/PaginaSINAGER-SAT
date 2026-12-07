@@ -11,6 +11,10 @@
           <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           {{ deshaciendo ? 'Deshaciendo...' : 'Deshacer consolidación' }}
         </button>
+        <button type="button" class="btn edan-btn-manual" @click="mostrarManual = true" title="Ver manual del EDAN consolidado">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+          Manual
+        </button>
         <button class="btn btn-success" :disabled="pdfGenerando" @click="exportarPdf">
           <div v-if="pdfGenerando" class="loading-spinner" style="width:14px;height:14px;border-width:2px"></div>
           <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
@@ -790,6 +794,21 @@
   <div v-else class="empty-page">
     <p>{{ loadError || 'EDAN no encontrado' }}</p>
   </div>
+
+  <!-- Manual del EDAN consolidado (modal libro estándar) -->
+  <ManualModal
+    v-model="mostrarManual"
+    :pages="manualPages"
+    sistema="Consolidado, firmas y aprobaciones"
+    :perfil="manualPerfil"
+    badge="MUNICIPAL"
+    portada-sub="Guía del documento oficial y su cadena de aprobación"
+    accent="#0891B2"
+    anchor-id="edan-consol-manual"
+    titulo="Manual del EDAN consolidado"
+    titulo-line1="Manual del EDAN"
+    titulo-line2="consolidado"
+  />
 </template>
 
 <script setup lang="ts">
@@ -811,6 +830,8 @@ import { catalogosService } from '../api/catalogos'
 import AlcaldeAsignatura from '../components/AlcaldeAsignatura.vue'
 import EdanPdfPreview from '../components/edan/EdanPdfPreview.vue'
 import AprobacionTimeline from '../components/edan/AprobacionTimeline.vue'
+import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
 import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import type { FotoEvidencia } from '../components/fotograma/FotogramaEvidencia.vue'
@@ -836,6 +857,332 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const puedeSubir = computed(() => [5, 6, 7, 8, 9].includes(auth.idRol ?? -1))
+
+/* ═══════ MANUAL DEL EDAN CONSOLIDADO (modal libro) ═══════ */
+
+const mostrarManual = ref(false)
+
+const manualPerfil = computed(() => {
+  const from = String(auth.rol ?? '').trim()
+  if (from) return from
+  const map: Record<number, string> = {
+    1: 'Superadministrador', 2: 'Admin', 4: 'UGR', 5: 'DGR', 6: 'UGR Municipio',
+    7: 'Responsable Local', 8: 'Alcalde', 9: 'VIDECI Departamental'
+  }
+  return map[Number(auth.idRol)] || 'Usuario'
+})
+
+type NivelAprob = 'ugr' | 'videci' | 'alcalde' | 'dgr' | 'otros'
+const nivelAprob = computed<NivelAprob>(() => {
+  const id = Number(auth.idRol)
+  if (id === 4 || id === 6) return 'ugr'
+  if (id === 1 || id === 2) return 'videci'
+  if (id === 8) return 'alcalde'
+  if (id === 5) return 'dgr'
+  return 'otros'
+})
+
+const consolTuyoPorNivel: Record<NivelAprob, string[]> = {
+  ugr: [
+    'Tu nodo (UGR) es el PRIMERO de la cadena: sin tu aprobación nadie más puede actuar en este consolidado.',
+    'Verifica contra los EDAN locales: totales de la sección 02, coherencia damnificados/viviendas, fotograma con coordenadas por impacto.',
+    'Devuelve con motivo específico ante cualquier duda: el motivo viaja al nivel que debe corregir y queda visible para todos.',
+    'Si el evento se consolidó mal: usa "Deshacer consolidación" (solo con estado "Borrador" y sin PDFs subidos) y vuelve a consolidar.',
+    'Cuando exista el PDF firmado, súbelo con "Subir PDF" y confirma que la tarjeta quede marcada "Firmado".'
+  ],
+  videci: [
+    'Tu turno llega SEGUNDO (Superadmin/Admin ejercen VIDECI a nivel nacional): revisa el estándar: tipo de evento correcto, sumas lógicas, secciones obligatorias completas.',
+    'En emergencias multi-municipio, compara este consolidado con los de otros municipios antes de aprobar.',
+    'No necesitas coincidir por territorio: tu alcance es nacional; tu peso es técnico-normativo.',
+    'Devuelve con motivo cuando el documento no sea defendible ante el nivel central: una devolución tuya frena toda la cadena.'
+  ],
+  alcalde: [
+    'Tu aprobación es la validación política del municipio; antes de aprobar, asegúrate de estar ASIGNADO al EDAN (banner "Alcalde" en la sección 01; si aparece "Sin alcalde asignado", asígnate desde ahí).',
+    'Pide el flujo completo de firma: "Exportar PDF" → firma digital con Jacobitus (certificado tuyo) → "Subir PDF" del archivo firmado → badge "Firmado".',
+    'El PDF firmado y subido es el papel legal del municipio: revísalo antes de aprobar el nodo, no después.',
+    'Si no compartes el contenido, devuelve con motivo: aprobar "para que siga el trámite" traslada la responsabilidad a tu firma.'
+  ],
+  dgr: [
+    'Cierras la cadena como nivel departamental (DGR/Gobernación): tu nodo exige coincidencia de departamento con el EDAN.',
+    'Verifica coherencia con otras UGR del departamento y que exista el PDF firmado (badge verde "Firmado") en la franja de documentos.',
+    'Cuando apruebas, el chip global pasa a "Completado": el consolidado queda habilitado para su uso en RIDA y gestión de ayuda.',
+    'Devuelve con motivo si la documentación firmada falta o los números no se sostienen frente a los reportes municipales.'
+  ],
+  otros: [
+    'No tienes nivel en la cadena de este EDAN: los botones Aprobar/Devolver no te aparecerán (verás "Espera: …").',
+    'Sí puedes verificar como apoyo: recorrer el documento, abrir la franja de documentos, ver firmas y descargar PDFs, y revisar el fotograma.',
+    'Si detectas un problema, repórtalo al nivel en turno con evidencia concreta: sección, "Lugar" (localidad) y foto o documento involucrado.',
+    'Los responsables de subir documentos (roles 5-9) suben el PDF firmado y las actas que respaldan la decisión del nivel en turno.'
+  ]
+}
+
+const manualPages = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'La pantalla',
+    title: 'Qué es el EDAN consolidado y qué contiene',
+    lead: 'Aquí los EDAN de las localidades se fundieron en el EDAN Municipal: el documento oficial del municipio para el evento, con código propio y efecto de declaración jurada. Esta pantalla es el tribunal donde se verifica y aprueba en cadena.',
+    blocks: [
+      {
+        title: 'Qué vas a encontrar',
+        items: [
+          'Motor de aprobaciones (arriba): cadena UGR → VIDECI → Alcalde → DGR con estado, turnos, motivos y quién aprobó.',
+          'Franja "Documentación del EDAN": carrusel de PDFs del repositorio (el consolidado, actas, informes) con estado de firma.',
+          'Fotograma: evidencia fotográfica de todas las localidades consolidadas, con coordenadas.',
+          'Documento completo: cabecera con código y estado, totales y secciones 01-14 detalladas por "Lugar" (localidad de origen).',
+          'Sidebar: "EDANs del lugar" para abrir cada EDAN Local que origina los datos.',
+          '"Exportar PDF": genera el PDF digital del consolidado para firmarlo; "Deshacer consolidación": solo UGR, solo en estado "Borrador".'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'EDAN consolidado #79 "Inundación", código 070101/2026/003, 3 localidades, 100 afectados, 25 familias. La UGR verifica totales y fotograma y aprueba su nodo; luego VIDECI valida el estándar nacional; el Alcalde firma el PDF y aprueba; DGR cierra la cadena con "Completado".'
+      }
+    ],
+    hint: 'Lo que se apruebe aquí será la base legal de la ayuda del municipio (PECOSAs, kits, declaratorias).',
+    accent: '#0891B2'
+  },
+  {
+    kicker: 'Motor',
+    title: 'El motor de aprobaciones: cómo leerlo',
+    lead: 'Cuatro nodos en cadena. Un nivel NO puede actuar antes de que el anterior apruebe: el orden es fijo UGR → VIDECI → Alcalde → DGR.',
+    blocks: [
+      {
+        title: 'Los 4 niveles y su rol',
+        items: [
+          'UGR (alcance municipal; roles 4/6): filtro técnico: ¿el consolidado reproduce fielmente los EDAN verificados del lugar?',
+          'VIDECI (alcance nacional; lo ejercen Superadmin/Admin, roles 1/2): verificación de estándar y normativa nacional.',
+          'Alcalde (municipal; rol 8): validación política del municipio; debe estar ASIGNADO al EDAN.',
+          'DGR (departamental; rol 5, también "gobernación"): cierre departamental antes del uso en nivel central.'
+        ]
+      },
+      {
+        title: 'Cómo leer cada nodo',
+        items: [
+          'Palomita verde = aprobado (debajo: quién y cuándo, p. ej. "María Pérez · 12/06 10:24").',
+          'Punto pulsante = EN TURNO: le toca a ese nivel actuar.',
+          'Triángulo ámbar = OBSERVADO: hay devolución activa; la franja muestra el motivo para todos.',
+          'Gris = Pendiente: aún no le toca.',
+          'Chip global (derecha): "Espera: VIDECI", "Observado: Alcalde", "Corrección: UGR", "3/4" o "Completado".'
+        ]
+      },
+      {
+        title: 'Geografía + rol = turno',
+        kind: 'rule',
+        text: 'Para que el botón te aparezca deben coincidir DOS cosas: que tu rol esté en el nivel (el servidor manda "rol_aprobador"; si falta, se usa el catálogo: UGR 4/6, VIDECI 1/2, Alcalde 8, DGR 5) Y que tu territorio coincida: UGR y Alcalde deben ser del municipio del EDAN; DGR del departamento; VIDECI es nacional (sin verificación territorial).'
+      },
+      {
+        title: 'Ejemplo de lectura',
+        kind: 'example',
+        text: 'Chip "Espera: Alcalde", nodo UGR y VIDECI con palomita (quién + fecha), nodo Alcalde pulsando: si eres el Alcalde de ese municipio verás "Aprobar / Devolver"; si eres Alcalde de OTRO municipio, verás la cadena sin botones: tu territorio no coincide.'
+      }
+    ],
+    hint: 'Reaprobar un nivel ya aprobado INVALIDA los niveles siguientes: vuelven a "Pendiente" aunque hubieran aprobado.',
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Decidir',
+    title: 'Aprobar o devolver: así se hace',
+    blocks: [
+      {
+        title: 'Con tu turno activo',
+        items: [
+          '"Aprobar" → modal de confirmación: advierte que los niveles siguientes quedarán invalidados → confirmar.',
+          '"Devolver" → el MOTIVO ES OBLIGATORIO: sin texto el sistema no deja enviar ("El motivo es obligatorio para devolver").',
+          'El motivo queda visible para toda la cadena (franja ámbar) y en el detalle del nodo.',
+          'El servidor manda los errores si algo cambió (otro usuario aprobó antes): lee el mensaje y recarga.'
+        ]
+      },
+      {
+        title: 'Ejemplo de buen motivo de devolución',
+        kind: 'example',
+        text: '"La sección 08 (viviendas) no coincide con el conteo del Lugar 2: el EDAN Local reporta 36 dañadas, el consolidado muestra 45. Verificar origen y reenviar."'
+      },
+      {
+        title: '¿Y si los datos del lugar están mal?',
+        kind: 'rule',
+        items: [
+          'Las correcciones de fondo se trabajan sobre los EDAN Locales (pantalla de localidades del municipio).',
+          'Si el consolidado ya no los refleja: la UGR puede "Deshacer consolidación" SOLO si el estado es "Borrador" y no hay PDFs subidos (el sistema avisa "Primero elimina los PDFs").',
+          'Con la cadena avanzada, desacer no es opción: coordina devoluciones con motivos hasta que el dato quede correcto.'
+        ]
+      }
+    ],
+    accent: '#0F766E'
+  },
+  {
+    kicker: 'Responsabilidad',
+    title: 'El sistema muestra; tú verificas',
+    lead: 'Punto crítico: este EDAN se aprueba con firma institucional. La plataforma pone TODA la información en pantalla — sumas, detalle por localidad, fotos con coordenadas — pero NO juzga: esa parte recae en ti.',
+    blocks: [
+      {
+        title: 'Lo que esto significa',
+        kind: 'rule',
+        items: [
+          'Tu "Aprobar" declara que VERIFICASTE la información y la encuentras verdadera, coherente y completa.',
+          'Un error que atraviesa los 4 niveles deja de ser del que llenó el EDAN Local: pasa a ser responsabilidad de cada nivel que aprobó sin verificar.',
+          'El consolidado alimenta decisiones reales: ayuda humanitaria, PECOSAs y declaratorias de emergencia. Los números que firmas se convierten en compromisos.',
+          'Ante la duda, DEVOLVER siempre es la opción segura: una devolución se corrige; una aprobación equivocada contamina toda la gestión.'
+        ]
+      },
+      {
+        title: 'Ejemplo real típico',
+        kind: 'example',
+        text: 'El consolidado muestra 220 damnificados, pero la sección 08 suma 18 viviendas con daño total. Un aprobador atento nota la contradicción (≈ más de 12 damnificados por vivienda destruida) y devuelve con motivo. Quien aprueba sin comparar… compromete al municipio ante VIDECI con un dato insostenible.'
+      },
+      {
+        title: 'Tu kit de verificación rápida',
+        items: [
+          'Sección 02 vs secciones de impacto: las sumas deben sostenerse entre sí.',
+          'Fotograma: toda foto debe tener coordenadas y corresponder al "Lugar" declarado.',
+          'Franja de documentos: actas y certificados respaldan lo numérico.',
+          'EDANs del lugar (sidebar): abre el local de donde viene el dato sospechoso.'
+        ]
+      }
+    ],
+    hint: 'Cada aprobación registra tu usuario y la fecha/hora en el nodo: la trazabilidad es completa y permanente.',
+    accent: '#B91C1C'
+  },
+  {
+    kicker: 'Firma',
+    title: 'Del PDF digital a la firma: la ruta completa',
+    lead: 'El documento legal del municipio se produce en 4 pasos: se genera, se firma, se sube y se marca.',
+    blocks: [
+      {
+        title: '1) Exportar el PDF',
+        items: [
+          '"Exportar PDF" abre la vista previa del formulario EDAN con TODAS las secciones del consolidado.',
+          'Casilla "Mostrar solo secciones con datos": OFF (por defecto) = documento oficial con todas las secciones; ON = PDF compacto que omite secciones sin datos (no usar para firmar).',
+          '"Descargar PDF" guarda el archivo: nómbralo con el código, p. ej. "EDAN_070101-2026-003.pdf".'
+        ]
+      },
+      {
+        title: '2) Firmar fuera de la plataforma',
+        items: [
+          'El PDF se firma digitalmente con Jacobitus (certificado personal) — normalmente Alcalde y/o responsable autorizado.',
+          'La firma va sobre el PDF exportado SIN firma previa; un PDF ya firmado no se re-firma encima sin validar.'
+        ]
+      },
+      {
+        title: '3) Subir el PDF firmado',
+        items: [
+          'Botón "Subir PDF" (visible para roles 5,6,7,8,9): archivo PDF, nombre, tipo de documento, fecha y observaciones — todo obligatorio.',
+          'Antes de guardar, la plataforma ANALIZA el archivo: "Firmas detectadas: N" (verde) o "Sin firmas digitales detectadas" (puedes subirlo igual, pero la tarjeta quedará marcada "Revisar firma").'
+        ]
+      },
+      {
+        title: '4) Verificar la firma subida',
+        items: [
+          'Tarjeta con badge verde "Firmado": el icono del escudo abre "Información de la firma digital": firmantes (nombre, CI/NIT, cargo, organización, correo, fecha) + 4 chequeos: no modificado, cadena de confianza, vigencia y sello de tiempo + hash del documento.',
+          '"Ver documento" abre el visor PDF; "Descargar" baja el original; "Eliminar" lo borra permanentemente.'
+        ]
+      },
+      {
+        title: 'Ejemplo del ciclo completo',
+        kind: 'example',
+        text: 'La UGR exporta el PDF del #79 → el Alcalde lo firma con su certificado desde Jacobitus → la UGR lo sube como tipo "EDAN firmado" con observación "Firmado por Alcalde J. Pérez, 12/06/2026" → la tarjeta muestra sello verde y al abrir "Ver firmas" aparecen 2 firmas válidas con sello de tiempo. Recién entonces el Alcalde aprueba su nodo.'
+      }
+    ],
+    hint: 'La plataforma NO firma por ti: genera el documento y VALIDA la firma; firmar es responsabilidad del titular del certificado.',
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Documentos',
+    title: 'La franja de documentación',
+    blocks: [
+      {
+        title: 'Qué puedes subir (además del EDAN firmado)',
+        items: [
+          'Actas de verificación, informes técnicos, registros fotográficos impresos, certificados y cualquier respaldo PDF.',
+          'Tipos: del catálogo de documentos del repositorio (se carga al abrir "Subir PDF").',
+          'Cada tarjeta muestra: nombre, tipo, fecha y badge "EDAN" (vinculado a este consolidado).'
+        ]
+      },
+      {
+        title: 'Acciones por documento',
+        items: [
+          '"Ver documento": visor a pantalla completa con metadatos; si tiene firma, botón "Ver firma" dentro.',
+          'Icono escudo: ficha de firmas (solo en documentos con firma detectada).',
+          'Icono flecha: descarga el archivo original.',
+          'Icono papelera: ELIMINACIÓN PERMANENTE con confirmación: piénsalo antes de borrar respaldos de un consolidado en cadena.'
+        ]
+      },
+      {
+        title: 'Ejemplo de carpeta sana',
+        kind: 'example',
+        text: 'Un consolidado listo para DGR suele traer 3 documentos: (1) acta de verificación UGR, (2) EDAN firmado con sello verde y firmas válidas, (3) informe fotográfico anexo. Faltante típico: el EDAN firmado nunca se subió y el DGR devuelve por eso.'
+      }
+    ],
+    hint: 'Regla del sistema: con PDFs subidos NO se puede "Deshacer consolidación"; primero hay que eliminarlos.',
+    accent: '#B45309'
+  },
+  {
+    kicker: 'Fotograma',
+    title: 'El fotograma: evidencia a simple vista',
+    blocks: [
+      {
+        title: 'Qué muestra y cómo se usa',
+        items: [
+          'Cinta horizontal con TODAS las fotos de las localidades consolidadas (salud, vías, infraestructura, educación, viviendas, agro, servicios…).',
+          'Cada foto indica la sección de origen; el carrusel se desliza con scroll horizontal.',
+          'Clic en una foto: visor a pantalla completa; navega con las flechas y cierra con la × o Esc.',
+          'Bajo la foto: coordenadas GPS donde se tomó con precisión (± metros): es tu ancla territorial.'
+        ]
+      },
+      {
+        title: 'Ejemplo de verificación con fotograma',
+        kind: 'example',
+        text: 'El consolidado declara "daño total de vivienda" en el Lugar 4: busca las fotos de "Viviendas" del carrusel; la foto muestra la vivienda colapsada y las coordenadas caen en el barrio declarado → sostén para aprobar. Si la foto falta o es de otra zona: devolución con motivo.'
+      }
+    ],
+    hint: 'Antes de aprobar cualquier nodo, recorre el fotograma una vez completo: 2 minutos que evitan firmas a ciegas.',
+    accent: '#0E7490'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde en este EDAN',
+    lead: `Perfil detectado: ${manualPerfil.value}. La cadena es UGR → VIDECI → Alcalde → DGR; tu participación depende de tu nivel en ella.`,
+    blocks: [{ title: 'Según tu nivel en el motor de aprobaciones', items: consolTuyoPorNivel[nivelAprob.value] }],
+    hint: 'Recuerda: territorio + rol = turno. Sin ambos, verás la cadena sin botones.',
+    accent: '#475569'
+  },
+  {
+    kicker: 'Cierre',
+    title: 'Buenas prácticas y casos límite',
+    blocks: [
+      {
+        title: 'Rutina sana del consolidado',
+        items: [
+          'Aprueba en turno, no en lote: 02 sumas ↔ 08 viviendas ↔ fotograma, en ese orden.',
+          'El flujo firma-sube-verifica ANTES del nodo del Alcalde: aprobar sin PDF firmado es aprobar un borrador.',
+          'No firmes PDFs del "modo secciones con datos" (compacto): el oficial es el de secciones completas.',
+          'Observaciones de subida detalladas ("Firmado el 12/06 por Alcalde, CI …") valen oro en auditoría.',
+          'Al cerrar con "Completado", avisa a quien gestione el RIDA: el consolidado ya es base legal.'
+        ]
+      },
+      {
+        title: 'Casos límite',
+        kind: 'rule',
+        items: [
+          'Reaprobación que reinicia: si la UGR vuelve a aprobar (tras devolución), VIDECI/Alcalde/DGR quedan Pendientes aunque hubieran aprobado: la cadena se reconstruye desde el nivel reaprobado.',
+          'Otro usuario te "ganó el turno": si el servidor rechaza tu aprobación porque ya cambió el estado, recarga y revisa el nodo.',
+          'Alcalde sin asignar: el banner rojo de la sección 01 ("Debe seleccionar o asignar un alcalde") te indica que asignes al Alcalde antes de su nodo.',
+          'Consolidado "Completado" con error posterior: no lo toques a la ligera — coordina la corrección con VIDECI/DGR documentando el hallazgo.'
+        ]
+      },
+      {
+        title: 'Ejemplo final',
+        kind: 'example',
+        text: 'Situación: Alcalde aprobó ayer; hoy la UGR detecta 5 damnificados de más, corrige el EDAN Local y reaprueba el nodo UGR → el chip pasa a "Corrección/Espera: VIDECI" y VIDECI/Alcalde/DGR vuelven a Pendiente. Todos revalidan sobre el dato corregido: la cadena garantiza que nadie apruebe un número que otro cambió después.'
+      }
+    ],
+    hint: 'Para volver a la pantalla de verificación de localidades usa el menú EDAN Municipal → Localidades.',
+    accent: '#15803D',
+    end: true
+  }
+])
+
+/* ═══════ /MANUAL ═══════ */
 
 const edan = ref<any>(null)
 const isLoading = ref(true)
@@ -1719,6 +2066,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* Botón Manual: mismo color de acento que el modal del manual del consolidado (#0891B2) */
+.edan-btn-manual { background:#0891B2; color:#fff; border:1px solid #0891B2; font-weight:700; }
+.edan-btn-manual:hover { background:#0E7490; border-color:#0E7490; color:#fff; }
 .detail-page {
   display: flex;
   flex-direction: column;
