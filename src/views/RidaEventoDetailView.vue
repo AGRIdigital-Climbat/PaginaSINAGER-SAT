@@ -32,6 +32,10 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             {{ exportarCargando ? 'Generando…' : 'Exportar RIDA' }}
           </button>
+          <button type="button" class="btn btn-sm evt-btn-manual" @click="mostrarManualEvento = true" title="Ver manual del RIDA (ficha del evento)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+            Manual
+          </button>
         </div>
       </div>
 
@@ -1013,12 +1017,28 @@
       anchor-id="ahx-manual-libro"
       :step-key="pasoManualRida"
     />
+
+    <!-- Manual de la ficha del evento RIDA (modal libro estandar) -->
+    <ManualModal
+      v-model="mostrarManualEvento"
+      :pages="manualPaginasEvento"
+      sistema="Gestión integral del evento"
+      :perfil="rolActualNombre"
+      badge="RIDA"
+      portada-sub="Empadronamiento, solicitudes y documentos"
+      accent="#3F6212"
+      anchor-id="evt-manual-libro"
+      titulo="Manual de la ficha del evento"
+      titulo-line1="Manual de la ficha"
+      titulo-line2="del evento"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import ManualModal from '../components/rida/ManualModal.vue'
+import type { ManualPagina } from '../types/manual'
 import { useRoute, useRouter } from 'vue-router'
 import { useRidaEventosStore } from '../stores/ridaEventos'
 import RidaSkeleton from '../components/rida/RidaSkeleton.vue'
@@ -2940,6 +2960,331 @@ const manualPages = computed<ManualPagina[]>(() => {
 })
 
 
+/* ═══════ MANUAL DE LA FICHA DEL EVENTO RIDA (modal libro) ═══════ */
+
+const mostrarManualEvento = ref(false)
+
+type PerfilEvento = 'municipio' | 'gobernacion' | 'videci' | 'almacen' | 'nacional'
+const perfilEvento = computed<PerfilEvento>(() => {
+  const id = rolActualId.value
+  if (id === 6 || id === 7 || id === 8) return 'municipio'
+  if (id === 5) return 'gobernacion'
+  if (id === 3 || id === 9) return 'videci'
+  if (id === 14 || id === 17) return 'almacen'
+  return 'nacional'
+})
+
+const evtTuyoPorPerfil: Record<PerfilEvento, string[]> = {
+  municipio: [
+    'Es TU pantalla de trabajo diario: empadrona comunidad por comunidad (botón "Registrar familias" / "Continuar empadronamiento"), sube los documentos y crea las solicitudes desde las fases.',
+    'Puedes ENVIAR la solicitud de ayuda humanitaria una vez subidos los documentos (roles 6/7/8); el envío arranca el motor de aprobación.',
+    'Exporta el RIDA en PDF después de cada hito (empadronamiento completo, solicitud enviada) como copia de respaldo fechada.',
+    'Antes de enviar, verifica que el EDAN firmado esté cargado en el slot correspondiente: es la base legal del expediente.'
+  ],
+  gobernacion: [
+    'Gobernación (DGR, rol 5) interviene en las fases de Rehabilitación e Insumos y UMEE: usa la barra de fases para abrir SU guía y crear/seguir esa solicitud.',
+    'En ayuda humanitaria tu acción es posterior: la aprobación DGR ocurre dentro del expediente de ayuda, no en esta ficha.',
+    'Exporta el RIDA en PDF para informes departamentales: incluye resumen, grupos etarios, capacidades y necesidades.'
+  ],
+  videci: [
+    'VIDECI Regional (3) / Departamental (9): consulta la ficha completa —cabecera, localidades, empadronamiento y documentos— para supervisar la respuesta municipal.',
+    'La creación y envío de solicitudes pertenece al municipio; tú verificas calidad: familias empadronadas vs población del EDAN, documentos presentes.',
+    'Si detectas inconsistencias, coordina la corrección con la UGR municipal antes de que el expediente avance en el motor.'
+  ],
+  almacen: [
+    'Almacén (14/17) actúa aguas abajo: cuando la solicitud de una modalidad llega a su etapa, operas desde el expediente (despacho/PECOSA), no desde esta ficha.',
+    'Aquí te sirve para contexto: tipo de evento, familias empadronadas y necesidades por localidad justifican lo que llega a tu almacén.',
+    'Exporta el RIDA en PDF como respaldo del requerimiento cuando prepare el despacho.'
+  ],
+  nacional: [
+    'Superadmin/Admin (1/2): visión nacional del evento; la ficha se lee igual, pero la operación (empadronar, subir, enviar) es del municipio.',
+    'Recuerda que en la fase AYUDA HUMANITARIA el nivel VIDECI del motor lo ejercen tus roles (1/2): las aprobaciones de ese nivel llegan a tu bandeja en el expediente, no aquí.',
+    'Usa "Exportar RIDA" para auditoría: el PDF es el formulario oficial consolidado del evento.'
+  ]
+}
+
+const manualPaginasEvento = computed<ManualPagina[]>(() => [
+  {
+    kicker: 'La ficha',
+    title: 'El RIDA: centro de atención del evento',
+    lead: 'Esta pantalla es el expediente central del evento: nace cuando el EDAN Municipal es habilitado, y desde ella se empadrona a las familias, se crean las solicitudes de atención (hasta 3 modalidades) y se respalda todo con documentos y PDFs oficiales.',
+    blocks: [
+      {
+        title: 'Qué se puede hacer aquí',
+        items: [
+          'Ver la identidad y magnitud del evento: códigos RIDA/EDAN, totales y metadatos de la cabecera.',
+          'Crear solicitudes por modalidad desde la barra "Crear solicitud a:" (guías paso a paso incluidas).',
+          'Empadronar familias por localidad: el registro nominal que alimenta el cálculo de ayuda.',
+          'Gestionar la documentación del evento: subir, ver, firmar, descargar.',
+          'Exportar el formulario RIDA en PDF oficial con un clic.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'RIDA #15 "Inundación": chips RIDA 070101-15 y EDAN 070101/2026/003; 3 localidades · 62 familias · 214 integrantes · 18 necesidades. Desde aquí la UGR empadrona las 3 comunidades, sube el acta de verificación y crea la solicitud de ayuda humanitaria con sus 5 documentos.'
+      }
+    ],
+    hint: 'Un RIDA anulado bloquea toda operación: aparece el aviso rojo arriba y ya no admite registros.',
+    accent: '#3F6212'
+  },
+  {
+    kicker: 'Cabecera',
+    title: 'Qué dice cada dato de arriba',
+    blocks: [
+      {
+        title: 'Chips y totales',
+        items: [
+          '"RIDA <código>": identificador oficial del expediente de atención.',
+          '"EDAN <código>": el EDAN Municipal que habilitó este RIDA: el origen verificado de la emergencia.',
+          'Localidades: cuántas comunidades se atienden (cada una con su empadronamiento).',
+          'Familias / Integrantes: resultado VIVO del empadronamiento (sube a medida que registras).',
+          'Necesidades: lo que el motor determinó que hace falta para atender el evento.'
+        ]
+      },
+      {
+        title: 'Metadatos y botones',
+        items: [
+          'Tipo de evento, fecha y hora de ocurrencia, ubicación (municipio/departamento).',
+          '"Habilitado": fecha en que el EDAN pasó a operativo y nació este RIDA.',
+          '"Exportar RIDA": genera el formulario oficial en PDF (se explica más adelante).',
+          '"Manual": este libro.'
+        ]
+      },
+      {
+        title: 'Ejemplo de lectura sana',
+        kind: 'example',
+        text: 'Cabecera con 3 localidades pero 0 familias: el EDAN dice 62 damnificadas, el empadronamiento aún no arrancó → la ayuda humanitaria NO podrá calcularse hasta registrar familias.'
+      }
+    ],
+    accent: '#4D7C0F'
+  },
+  {
+    kicker: 'Solicitudes',
+    title: 'La barra de fases: hasta 3 solicitudes por evento',
+    lead: '"Crear solicitud a:" reúne las modalidades de atención. Un mismo evento puede (y a veces debe) tener varias solicitudes, cada una con su propio flujo de aprobación.',
+    blocks: [
+      {
+        title: 'Las tres modalidades',
+        items: [
+          'Ayuda humanitaria: kits/bienes para las familias afectadas (el flujo más completo: determinación → autorización → almacén → entrega → descargo).',
+          'Respuesta inmediata (UMEE): equipamiento y servicios urgentes (maquinaria, rehabilitación de líneas vitales).',
+          'Rehabilitación e insumos: reposición de activos e insumos productivos del municipio.'
+        ]
+      },
+      {
+        title: 'Los puntitos de estado (al pasar el cursor)',
+        items: [
+          'Gris: sin solicitudes creadas en esa modalidad.',
+          'Azul en trámite: solicitud activa avanzando por el motor.',
+          'Ámbar "Observada": un nivel la devolvió; requiere corrección.',
+          'Verde "Cerrada": flujo terminado; Rojo "Rechazada": denegada.',
+          'El número junto a la fase es la cantidad de solicitudes de esa modalidad.'
+        ]
+      },
+      {
+        title: 'Al pulsar una fase se abre su GUÍA',
+        kind: 'rule',
+        text: 'La guía muestra los pasos de esa modalidad, los documentos exigidos (los puedes subir allí mismo) y el botón para crear/continuar el expediente. "Abrir sin subir" deja avanzar aunque falten documentos (el motor los exigirá más tarde).'
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Evento con viviendas destruidas y camino cortado: crea la solicitud de AYUDA HUMANITARIA (carpas, alimentos) y OTRA de REHABILITACIÓN E INSUMOS (maquinaria para el camino). Verás la fase ayuda con puntito azul "en trámite" y la fase rehabilitación con su conteo 1.'
+      }
+    ],
+    accent: '#0E7490'
+  },
+  {
+    kicker: 'Ayuda humanitaria',
+    title: 'La solicitud de ayuda: 5 documentos obligatorios',
+    lead: 'Desde la guía de Ayuda Humanitaria se abre el formulario "Crear solicitud". El expediente exige 5 documentos PDF cargados, uno por tarjeta:',
+    blocks: [
+      {
+        title: 'Los 5 slots',
+        items: [
+          'Formulario EDAN firmado (tipo "EDAN firmado", id 6): la base legal; debe ser el PDF del EDAN Municipal YA FIRMADO.',
+          'Formulario RIDA (id 74): el formulario oficial del evento (el que bajas con "Exportar RIDA").',
+          'Informe técnico del municipio (id 2).',
+          'Informe técnico financiero del municipio (id 3).',
+          'Declaratoria de desastre (id 18): cuando el alcance la requiere.'
+        ]
+      },
+      {
+        title: 'Cómo se llena cada tarjeta',
+        items: [
+          'Cada slot tiene Nombre, Tipo, Fecha y Observaciones editables + botón "Subir PDF".',
+          'Al subir, la plataforma revisa el PDF: si detecta firmas muestra "Firmas detectadas: N"; si no, te avisa antes de aceptar.',
+          'Los documentos ya cargados en el evento se detectan solos (la tarjeta aparece "Subido" y puedes reemplazarlos).',
+          'El botón "Enviar solicitud" se habilita SOLO con los 5 subidos; al enviar, el expediente entra al motor (EN APROBACIÓN) y la ficha te lleva a su detalle.'
+        ]
+      },
+      {
+        title: 'Ejemplo con observaciones útiles',
+        kind: 'example',
+        text: 'Slot EDAN firmado → observación: "EDAN 070101/2026/003 firmado por el Alcalde el 12/06/2026". Slot informe técnico: "Prioridad: agua y alojamiento para 62 familias". El motor aprueba más rápido cuando cada documento se explica solo.'
+      },
+      {
+        title: 'Permisos',
+        kind: 'rule',
+        text: 'Enviar la solicitud corresponde al municipio (roles 6/7/8). Si otro rol intenta enviarla, la app avisa: "Tu rol no puede enviar la solicitud; debe hacerlo el municipio (6/7/8)". Si el expediente ya existía y solo faltaba arrancar el motor, verás "El expediente ya estaba en el motor."'
+      }
+    ],
+    accent: '#7C3AED'
+  },
+  {
+    kicker: 'Empadronamiento',
+    title: 'Empadronamiento RIDA por localidad: el corazón del evento',
+    lead: 'El EDAN municipal se conformó con N comunidades, y en cada una se lleva SU PROPIO registro de familias: esa es la lista de la sección "Empadronamiento RIDA por localidad".',
+    blocks: [
+      {
+        title: 'Cómo funciona',
+        items: [
+          'Cada tarjeta = una localidad con su formulario de empadronamiento (estado: pendiente, en proceso o cerrado).',
+          'El botón dice qué hacer: "Registrar familias" (pendiente), "Continuar empadronamiento" (en proceso), "Ver registro" (cerrado, solo lectura).',
+          'Dentro del formulario: familia por familia (jefe/a de hogar, CI, integrantes, grupos etarios, condiciones: gestante, NNA, adulto mayor, discapacidad…) — así el motor sabe a QUIÉN llega la ayuda.',
+          'Filtros: Todas / Pendientes / En proceso / Cerradas con contadores; buscador por nombre de comunidad o localidad.',
+          'Las cifras de la cabecera (familias/integrantes) se actualizan con estos registros: son el conteo vivo.'
+        ]
+      },
+      {
+        title: 'Por qué es tan importante',
+        kind: 'rule',
+        text: 'El motor de cálculo (E1) multiplica el kit del territorio por ESTE empadronamiento: familias e integrantes mal registrados = ayuda mal calculada. Después de enviar la solicitud, el padrón queda congelado como base del cálculo operativo.'
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Comunidad "Río Seco" (24 de 62 familias): registras 24 jefaturas, 89 integrantes; 3 gestantes y 6 niños 0-5. En la cabecera pasarás de 38 a 62 familias y 125 a 214 integrantes; E1 sumará por eso: +3 raciones de leche fortificada, +2 kits maternos.'
+      },
+      {
+        title: 'Ojo con "Respuesta inmediata"',
+        kind: 'rule',
+        text: 'Mientras la fase activa es "respuesta-inmediata", el bloque de localidades se oculta (UMEE no empadrona familias). Vuelve a pulsar otra fase para recuperarlo.'
+      }
+    ],
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Documentos',
+    title: 'La franja de documentación del evento',
+    lead: '"Documentación del EDAN y RIDA para verificación y respaldo": carrusel con todo el respaldo PDF del expediente.',
+    blocks: [
+      {
+        title: 'Qué hacer con él',
+        items: [
+          '"Agregar documento": PDF + Nombre + Tipo (catálogo) + Fecha + Observaciones; antes de guardar, la plataforma revisa si el archivo trae firma digital y te muestra cuántas detectó.',
+          'Etiqueta de origen: "RIDA" (subido en un formulario del evento) o "EDAN" (viene del EDAN Municipal).',
+          'Sello de estado: "Firmado" (con acceso a "Ver firmas": firmantes, CI/NIT, cargo, vigencia, sello de tiempo, hash) o "Revisar firma".',
+          '"Ver documento": visor PDF con metadatos; "Descargar": baja el original.',
+          'Sobre documentos RIDA subidos por ti: puedes Reemplazar (subir nueva versión) o Eliminar según tu rol.',
+          'Justo debajo, el "Fotograma del evento": tira fotográfica con la evidencia capturada en el EDAN municipal —cada foto abre el visor con su coordenada GPS—, útil para corroborar necesidades antes de crear la solicitud.'
+        ]
+      },
+      {
+        title: 'Ejemplo de carpeta bien armada',
+        kind: 'example',
+        text: 'Para el evento #15: acta de verificación territorial, informe fotográfico consolidado, y el EDAN firmado. Con los 5 documentos de la solicitud + estos anexos, cualquier nivel del motor puede auditar sin pedirte nada por WhatsApp.'
+      }
+    ],
+    hint: 'La franja también aparece dentro del detalle de Ayuda Humanitaria con acciones propias de la solicitud.',
+    accent: '#B45309'
+  },
+  {
+    kicker: 'PDF',
+    title: '"Exportar RIDA": el formulario oficial en PDF',
+    blocks: [
+      {
+        title: 'Qué genera',
+        items: [
+          'Consolida desde la API el REPORTE OFICIAL del evento: datos del RIDA, resumen, grupos etarios, capacidades y necesidades.',
+          'Adjunta el PADRÓN de integrantes empadronados (si el padrón falla, el PDF se genera sin esa sección y te avisa).',
+          'Se procesa con progreso visible: 1/3 reporte del evento, 2/3 padrón de integrantes, 3/3 composición del formulario.'
+        ]
+      },
+      {
+        title: 'Qué puedes hacer con él',
+        items: [
+          '"Descargar PDF" desde la vista previa: es el Formulario RIDA oficial (el mismo tipo de documento que exige el slot "Formulario RIDA" de la solicitud).',
+          'Firmarlo digitalmente (Jacobitus) y subirlo: se recomienda tener el RIDA firmado junto al EDAN firmado.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Antes de enviar la solicitud de ayuda: pulsas "Exportar RIDA" → descargas RIDA_070101-15.pdf → lo subes al slot "Formulario RIDA" de la solicitud. Sin ese PDF, los 5 documentos no se completan y "Enviar solicitud" queda bloqueado.'
+      }
+    ],
+    accent: '#DC2626'
+  },
+  {
+    kicker: 'Motor de cálculo',
+    title: 'El consolidado por localidad (motor de cálculo)',
+    blocks: [
+      {
+        title: 'Qué es',
+        items: [
+          'Al previsualizar necesidades, la app ejecuta el motor y muestra un consolidado POR LOCALIDAD con total por artículo, peso (kg) y volumen (m³).',
+          'Sirve para verificar ANTES de aplicar el cálculo operativo: si una localidad aparece con 0 familias, es que falta empadronar.',
+          'Desde ese modal puedes exportar Excel y descargar el PDF del cálculo.',
+          'Solo corre desde la etapa EN APROBACIÓN del expediente: en otros estados la app avisa que el motor no está disponible.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Consolidado: 40 carpas totales = 24 (Río Seco) + 16 (Laguna Verde); 160 L de agua; 1.850 kg y 6.2 m³. Ves Lagunas con 12 carpas pero solo 6 familias registradas: detienes, empadronas las otras 6, y recalculas.'
+      }
+    ],
+    hint: 'Este cálculo vive dentro del expediente de Ayuda Humanitaria (Paso "Qué se necesita"); la ficha del evento te da el acceso por la fase.',
+    accent: '#0F766E'
+  },
+  {
+    kicker: 'Tu rol',
+    title: 'Qué te corresponde en esta ficha',
+    lead: `Según tu rol: ${rolActualNombre.value}.`,
+    blocks: [{ title: 'Acciones esperadas de ti', items: evtTuyoPorPerfil[perfilEvento.value] }],
+    hint: 'La ficha es de TODOS pero la OPERACIÓN es municipal: empadronar, subir y enviar pertenece al 6/7/8.',
+    accent: '#475569'
+  },
+  {
+    kicker: 'Cierre',
+    title: 'Errores frecuentes y buenas prácticas',
+    blocks: [
+      {
+        title: 'Si algo falla, revisa esto',
+        items: [
+          'No habilita "Enviar solicitud": falta algún slot de los 5 (la app lo aclara) o subiste un documento con validación pendiente.',
+          '"Este formulario ya fue enviado" o el motor no corre: el expediente cambió de etapa; recarga y entra por su detalle.',
+          'Puntito "Observada" en una fase: hay devolución pendiente; ábrela y corrige lo indicado.',
+          'Exportar RIDA se queda en 2/3 o avisa del padrón: el PDF se genera sin integrantes (por tamaño o porque el evento aún no los tiene).',
+          'No puedes crear nada y el RIDA está anulado: el aviso rojo lo confirma; la anulación es para reiniciar el expediente, no para editarlo.'
+        ]
+      },
+      {
+        title: 'Buenas prácticas',
+        items: [
+          'Primero empadrona, luego solicita: la solicitud sin padrón completo calcula ayuda incompleta.',
+          'Exporta el RIDA y súbelo firmado: EDAN firmado + RIDA firmado son la dupla legal del expediente.',
+          'Usa observaciones con hechos concretos (fechas, CI, cantidades) en cada documento.',
+          'Revisa el consolidado por localidad ANTES de aplicar el cálculo operativo.',
+          'Deja cada fase con su guía leída al menos una vez: cada modalidad tiene sus propios requisitos.'
+        ]
+      },
+      {
+        title: 'Ejemplo de orden perfecto',
+        kind: 'example',
+        text: 'RIDA habilitado → UGR empadrona 3 localidades → Exportar RIDA (PDF) → subir EDAN firmado + RIDA + informes + declaratoria → Enviar solicitud → motor: determinación con cálculo verificado por localidad → autorización → almacén despacha → entrega con actas → cierre. Toda esa trazabilidad nació en esta ficha.'
+      }
+    ],
+    hint: 'Para el flujo paso a paso del expediente de ayuda, usa el "Manual del expediente" dentro de Ayuda Humanitaria.',
+    accent: '#15803D',
+    end: true
+  }
+])
+
+/* /MANUAL DE LA FICHA DEL EVENTO */
+
 /* Manual del expediente: libro en modal (ManualModal/ManualExpediente). */
 const mostrarManualRida = ref(false)
 const pasoManualRida = ref<string | null>(null)
@@ -2990,6 +3335,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Botón Manual de la ficha: mismo color de acento que su modal (#3F6212 oliva) */
+.evt-btn-manual { background:#3F6212; color:#fff; border:1px solid #3F6212; font-weight:700; }
+.evt-btn-manual:hover { background:#365314; border-color:#365314; color:#fff; }
 .rida-page {
   display: flex;
   flex-direction: column;
