@@ -1,5 +1,6 @@
 <template>
-  <section v-if="esTurno" class="ap-card">
+  <section class="ap-card">
+    <template v-if="esTurno">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 3 · Autorización</h2>
@@ -63,6 +64,20 @@
         {{ enviando && !rechazando ? 'Autorizando…' : 'Autorizar' }}
       </button>
     </div>
+    </template>
+    <template v-else>
+      <div class="ap-bar">
+        <div class="ap-bar-titulos">
+          <h2 class="ap-title">Paso 3 · Autorización</h2>
+          <p class="ap-sub">
+            Nivel <b>{{ estadoNivel }}</b> en la cadena de aprobación. Cuando la
+            determinación sea aprobada, aquí aparecerán las acciones de autorizar
+            o rechazar.
+          </p>
+        </div>
+        <span class="ap-chip mid">{{ estadoNivel === 'aprobado' ? 'Aprobado' : 'Fuera de turno' }}</span>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -81,7 +96,7 @@ import { mensajeError, usePasoAyuda } from '../../composables/usePasoAyuda'
 const props = defineProps<{ idSolicitud: number }>()
 const emit = defineEmits<{ aprobado: [] }>()
 
-const { esTurno } = usePasoAyuda(toRef(props, 'idSolicitud'), 'autorizacion')
+const { esTurno, estadoNivel } = usePasoAyuda(toRef(props, 'idSolicitud'), 'autorizacion')
 
 const observaciones = ref('')
 const rechazando = ref(false)

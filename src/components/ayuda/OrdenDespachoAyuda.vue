@@ -1,5 +1,6 @@
 <template>
   <section v-if="activo" class="ap-card">
+    <template v-if="activo">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
@@ -84,6 +85,20 @@
         </template>
       </div>
     </template>
+    </template>
+    <template v-if="!activo">
+      <div class="ap-bar">
+        <div class="ap-bar-titulos">
+          <h2 class="ap-title">Paso 4 · Almacén y despacho</h2>
+          <p class="ap-sub">
+            Estado en la cadena: almacén <b>{{ estadoNivelDe('almacen') }}</b> · despacho
+            <b>{{ estadoNivelDe('despacho') }}</b>. Cuando la autorización sea aprobada
+            aparecerán aquí la orden de despacho y sus acciones.
+          </p>
+        </div>
+        <span class="ap-chip mid">Fuera de turno</span>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -100,7 +115,7 @@
 import { computed, ref, toRef, watch } from 'vue'
 import { ayudaHumanitariaService } from '../../api/ayudaHumanitaria'
 import { mensajeError, usePasoAyuda } from '../../composables/usePasoAyuda'
-import type { ExpedienteDetalle } from '../../types/ayudaHumanitaria'
+import type { AprobacionAyuda, ExpedienteDetalle, NivelAprobacionAyuda } from '../../types/ayudaHumanitaria'
 
 const props = defineProps<{ idSolicitud: number }>()
 const emit = defineEmits<{ aprobado: [] }>()
@@ -110,6 +125,21 @@ const { pasoActivo, recargar } = usePasoAyuda(toRef(props, 'idSolicitud'), 'alma
 const activo = computed(
   () => pasoActivo.value === 'almacen' || pasoActivo.value === 'despacho'
 )
+
+/** Cadena de niveles: se consulta solo cuando el panel está fuera de turno,
+ *  para mostrar el estado real (pendiente/aprobado/observado) en vez de ocultar
+ *  todo el paso. */
+const aprobacion = ref<AprobacionAyuda | null>(null)
+function estadoNivelDe(nivel: NivelAprobacionAyuda): string {
+  return aprobacion.value?.niveles?.[nivel]?.estado ?? 'pendiente'
+}
+async function cargarAprobacion() {
+  try {
+    aprobacion.value = await ayudaHumanitariaService.obtenerAprobacion(props.idSolicitud)
+  } catch {
+    aprobacion.value = null
+  }
+}
 
 const detalle = ref<ExpedienteDetalle | null>(null)
 const cargandoDatos = ref(false)
@@ -190,5 +220,5 @@ async function despachar() {
   }
 }
 
-watch(activo, (v) => { if (v) cargarDetalle() }, { immediate: true })
+watch(activo, (v) => { if (v) cargarDetalle(); else cargarAprobacion() }, { immediate: true })
 </script>

@@ -355,7 +355,7 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('determinacion')">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Completado' : estadoPasoAyuda('determinacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'determinacion'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('determinacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('determinacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar el plan vigente y la trazabilidad.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar el plan vigente si existe.' }}</div>
+                  <FichaPaso v-if="fichaAyuda('determinacion')" :rol="fichaAyuda('determinacion')!.rol" :items="fichaAyuda('determinacion')!.hacer" :accent="fichaAyuda('determinacion')!.color" />
                   <div v-if="[1, 2, 6].includes(Number(auth.idRol))" class="ahx-kits-cta">
                     <div class="ahx-kits-cta-copy">
                       <p class="ahx-kits-cta-title">Kits de ayuda (E1)</p>
@@ -382,7 +382,7 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('autorizacion')">{{ estadoPasoAyuda('autorizacion') === 'done' ? 'Completado' : estadoPasoAyuda('autorizacion') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'autorizacion'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('autorizacion') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('autorizacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <FichaPaso v-if="fichaAyuda('autorizacion')" :rol="fichaAyuda('autorizacion')!.rol" :items="fichaAyuda('autorizacion')!.hacer" :accent="fichaAyuda('autorizacion')!.color" />
                   <AutorizacionAyuda :key="`autorizacion-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
@@ -397,7 +397,7 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('almacen')">{{ estadoPasoAyuda('almacen') === 'done' ? 'Completado' : estadoPasoAyuda('almacen') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'almacen'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('almacen') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('almacen') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <FichaPaso v-if="fichaAyuda('almacen')" :rol="fichaAyuda('almacen')!.rol" :items="fichaAyuda('almacen')!.hacer" :accent="fichaAyuda('almacen')!.color" />
                   <OrdenDespachoAyuda :key="`despacho-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
@@ -412,7 +412,7 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('entrega')">{{ estadoPasoAyuda('entrega') === 'done' ? 'Completado' : estadoPasoAyuda('entrega') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'entrega'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('entrega') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('entrega') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <FichaPaso v-if="fichaAyuda('entrega')" :rol="fichaAyuda('entrega')!.rol" :items="fichaAyuda('entrega')!.hacer" :accent="fichaAyuda('entrega')!.color" />
                   <EntregaAyuda :key="`entrega-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
@@ -427,7 +427,7 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoAyuda('cierre')">{{ estadoPasoAyuda('cierre') === 'done' ? 'Completado' : estadoPasoAyuda('cierre') === 'active' ? 'Activo' : 'Pendiente' }}</span>
                 </button>
                 <div v-show="pasoAyudaVisible === 'cierre'" class="ahx-panel-body">
-                  <div v-if="estadoPasoAyuda('cierre') !== 'active'" class="ahx-note">{{ estadoPasoAyuda('cierre') === 'done' ? 'Este paso ya fue completado. Puedes revisar su información.' : 'Este paso se habilitará cuando se complete el paso anterior.' }}</div>
+                  <FichaPaso v-if="fichaAyuda('cierre')" :rol="fichaAyuda('cierre')!.rol" :items="fichaAyuda('cierre')!.hacer" :accent="fichaAyuda('cierre')!.color" />
                   <CierreAyuda :key="`cierre-${timelineKey}`" :id-solicitud="idSolicitudAyuda" @aprobado="timelineKey++; cargarExpedienteAyuda()" />
                 </div>
               </div>
@@ -1061,8 +1061,10 @@ import AutorizacionAyuda from '../components/ayuda/AutorizacionAyuda.vue'
 import OrdenDespachoAyuda from '../components/ayuda/OrdenDespachoAyuda.vue'
 import EntregaAyuda from '../components/ayuda/EntregaAyuda.vue'
 import CierreAyuda from '../components/ayuda/CierreAyuda.vue'
+import FichaPaso from '../components/expediente/FichaPaso.vue'
 import { ayudaHumanitariaService, NIVELES_AYUDA } from '../api/ayudaHumanitaria'
-import { colorPasoAyuda } from '../utils/ayudaHumanitaria'
+import { colorPasoAyuda, ROLES_NIVEL_AYUDA } from '../utils/ayudaHumanitaria'
+import { ROLES } from '../utils/roles'
 import type {
   AprobacionAyuda,
   CalculoArticulo,
@@ -1112,6 +1114,20 @@ const pasosAyuda = [
   { key: 'entrega',       num: '5', label: 'Entrega', desc: 'Confirma entrega y recepción.' },
   { key: 'cierre',        num: '6', label: 'Cierre', desc: 'Cierra el expediente.' }
 ] as const
+
+/* Ficha operativa de cada paso del "Flujo de gestión": responsables reales del
+ * nivel (ROLES_NIVEL_AYUDA) + la acción descrita en el stepper. Sustituye al
+ * aviso "este paso se habilitará cuando se complete el paso anterior", que no
+ * mostraba contenido. 'almacen' agrupa almacén+despacho (un solo paso operativo). */
+const rolesNivelLabel = (niveles: (keyof typeof ROLES_NIVEL_AYUDA)[]) =>
+  [...new Set(niveles.flatMap((n) => ROLES_NIVEL_AYUDA[n] || []))].map((r) => ROLES[r] ?? `Rol ${r}`).join(' · ')
+
+function fichaAyuda(key: string) {
+  const paso = pasosAyuda.find((p) => p.key === key)
+  if (!paso) return null
+  const niveles: (keyof typeof ROLES_NIVEL_AYUDA)[] = key === 'almacen' ? ['almacen', 'despacho'] : [key as keyof typeof ROLES_NIVEL_AYUDA]
+  return { rol: rolesNivelLabel(niveles), hacer: [paso.desc], color: colorPasoAyuda(key) }
+}
 
 const estadoAyudaCodigo = computed(() => {
   const e: any = expedienteAyuda.value

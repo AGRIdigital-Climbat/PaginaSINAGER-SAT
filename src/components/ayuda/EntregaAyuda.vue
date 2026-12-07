@@ -1,5 +1,6 @@
 <template>
-  <section v-if="esTurno" class="ap-card">
+  <section class="ap-card">
+    <template v-if="esTurno">
     <div class="ap-bar">
       <div class="ap-bar-titulos">
         <h2 class="ap-title">Paso 5 · Entrega y acta de recepción</h2>
@@ -48,6 +49,19 @@
         {{ enviando ? 'Registrando…' : 'Registrar acta y aprobar entrega' }}
       </button>
     </div>
+    </template>
+    <template v-else>
+      <div class="ap-bar">
+        <div class="ap-bar-titulos">
+          <h2 class="ap-title">Paso 5 · Entrega y acta de recepción</h2>
+          <p class="ap-sub">
+            Nivel <b>{{ estadoNivel }}</b> en la cadena. Cuando el despacho sea
+            aprobado aparecerán aquí el registro de la entrega y el acta de recepción.
+          </p>
+        </div>
+        <span class="ap-chip mid">{{ estadoNivel === 'aprobado' ? 'Aprobado' : 'Fuera de turno' }}</span>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -65,7 +79,7 @@ import { mensajeError, usePasoAyuda } from '../../composables/usePasoAyuda'
 const props = defineProps<{ idSolicitud: number }>()
 const emit = defineEmits<{ aprobado: [] }>()
 
-const { esTurno } = usePasoAyuda(toRef(props, 'idSolicitud'), 'entrega')
+const { esTurno, estadoNivel } = usePasoAyuda(toRef(props, 'idSolicitud'), 'entrega')
 
 const idDocumento = ref<number | null>(null)
 const observaciones = ref('')

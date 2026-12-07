@@ -157,7 +157,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'validacion'" class="ahx-panel-body" id="um-checklist">
-                <div v-if="estadoPasoUmee('validacion') !== 'active'" class="ahx-note">{{ estadoPasoUmee('validacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar los requisitos y sus documentos.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar el checklist.' }}</div>
+                <FichaPaso v-if="fichaUmee('validacion')" :rol="fichaUmee('validacion')!.rol" :items="fichaUmee('validacion')!.hacer" :gate="fichaUmee('validacion')!.gate" :resultado="fichaUmee('validacion')!.resultado" :accent="fichaUmee('validacion')!.color" />
                 <table class="umee-tabla">
                   <thead>
                     <tr><th>Orden</th><th>Requisito</th><th>Instancia</th><th>Documento</th><th>Fecha</th><th>Válido</th><th>Observaciones</th><th>Acciones</th></tr>
@@ -199,7 +199,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'conformacion'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('conformacion') !== 'active'" class="ahx-note">{{ estadoPasoUmee('conformacion') === 'done' ? 'Este paso ya fue completado. Puedes revisar el comando registrado.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar la conformación.' }}</div>
+                <FichaPaso v-if="fichaUmee('conformacion')" :rol="fichaUmee('conformacion')!.rol" :items="fichaUmee('conformacion')!.hacer" :gate="fichaUmee('conformacion')!.gate" :resultado="fichaUmee('conformacion')!.resultado" :accent="fichaUmee('conformacion')!.color" />
                 <table v-if="store.comandos.length" class="umee-tabla">
                   <thead><tr><th>ID</th><th>Responsable</th><th>Fecha conformación</th><th>Estado</th></tr></thead>
                   <tbody>
@@ -239,7 +239,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'requerimiento'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('requerimiento') !== 'active'" class="ahx-note">{{ estadoPasoUmee('requerimiento') === 'done' ? 'Este paso ya fue completado. Puedes revisar los requerimientos registrados.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar los requerimientos.' }}</div>
+                <FichaPaso v-if="fichaUmee('requerimiento')" :rol="fichaUmee('requerimiento')!.rol" :items="fichaUmee('requerimiento')!.hacer" :gate="fichaUmee('requerimiento')!.gate" :resultado="fichaUmee('requerimiento')!.resultado" :accent="fichaUmee('requerimiento')!.color" />
                 <table v-if="store.requerimientos.length" class="umee-tabla">
                   <thead><tr><th>ID</th><th>Prioridad</th><th>Informe de necesidades</th><th>Fecha</th><th>Estado</th></tr></thead>
                   <tbody>
@@ -278,7 +278,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'factibilidad'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('factibilidad') !== 'active'" class="ahx-note">{{ estadoPasoUmee('factibilidad') === 'done' ? 'Este paso ya fue completado. Puedes revisar la disponibilidad de stock.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar la disponibilidad.' }}</div>
+                <FichaPaso v-if="fichaUmee('factibilidad')" :rol="fichaUmee('factibilidad')!.rol" :items="fichaUmee('factibilidad')!.hacer" :gate="fichaUmee('factibilidad')!.gate" :resultado="fichaUmee('factibilidad')!.resultado" :accent="fichaUmee('factibilidad')!.color" />
                 <table v-if="disponibilidad.length" class="umee-tabla">
                   <thead><tr><th>Almacén</th><th>Artículo</th><th>Unidad</th><th>Lote</th><th>Vencimiento</th><th>Disponible</th><th>Actualizado</th></tr></thead>
                   <tbody>
@@ -308,7 +308,7 @@
                 <span class="ahx-panel-state" :class="'is-' + estadoPasoUmee('autorizacion')">{{ estadoPasoTextoUmee('autorizacion') }}</span>
               </button>
               <div v-show="pasoUmeeVisible === 'autorizacion'" class="ahx-panel-body">
-                <div class="ahx-note">Las acciones de aprobar o devolver se realizan en el <strong>motor de aprobación</strong> de la cabecera. Este paso resume el estado de los niveles de la cadena.</div>
+                <FichaPaso v-if="fichaUmee('autorizacion')" :rol="fichaUmee('autorizacion')!.rol" :items="fichaUmee('autorizacion')!.hacer" :gate="fichaUmee('autorizacion')!.gate" :resultado="fichaUmee('autorizacion')!.resultado" :accent="fichaUmee('autorizacion')!.color" />
                 <table v-if="seguimientoMotor?.niveles?.length" class="umee-tabla">
                   <thead><tr><th>Orden</th><th>Nivel</th><th>Estado</th><th>Observación</th></tr></thead>
                   <tbody>
@@ -338,7 +338,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'suministro'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('suministro') !== 'active'" class="ahx-note">{{ estadoPasoUmee('suministro') === 'done' ? 'Este paso ya fue completado. Puedes revisar salidas y PECOSAs.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar el suministro.' }}</div>
+                <FichaPaso v-if="fichaUmee('suministro')" :rol="fichaUmee('suministro')!.rol" :items="fichaUmee('suministro')!.hacer" :gate="fichaUmee('suministro')!.gate" :resultado="fichaUmee('suministro')!.resultado" :accent="fichaUmee('suministro')!.color" />
                 <table v-if="store.solicitudesSalida.length" class="umee-tabla">
                   <thead><tr><th>ID</th><th>Tipo</th><th>Motivo</th><th>Almacén</th><th>Estado</th></tr></thead>
                   <tbody>
@@ -393,7 +393,7 @@
                 </div>
               </button>
               <div v-show="pasoUmeeVisible === 'entrega'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('entrega') !== 'active'" class="ahx-note">{{ estadoPasoUmee('entrega') === 'done' ? 'Este paso ya fue completado. Puedes revisar las entregas registradas.' : 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar las entregas.' }}</div>
+                <FichaPaso v-if="fichaUmee('entrega')" :rol="fichaUmee('entrega')!.rol" :items="fichaUmee('entrega')!.hacer" :gate="fichaUmee('entrega')!.gate" :resultado="fichaUmee('entrega')!.resultado" :accent="fichaUmee('entrega')!.color" />
                 <table v-if="store.entregas.length" class="umee-tabla">
                   <thead><tr><th>ID</th><th>Quien recibe</th><th>Estado</th><th>Fecha</th></tr></thead>
                   <tbody>
@@ -420,7 +420,7 @@
                 <span class="ahx-panel-state" :class="'is-' + estadoPasoUmee('cierre')">{{ estadoPasoTextoUmee('cierre') }}</span>
               </button>
               <div v-show="pasoUmeeVisible === 'cierre'" class="ahx-panel-body">
-                <div v-if="estadoPasoUmee('cierre') !== 'active'" class="ahx-note">{{ estadoPasoUmee('cierre') === 'done' ? 'Expediente cerrado. La bitácora conserva la trazabilidad completa.' : 'Este paso se habilitará cuando se complete la entrega.' }}</div>
+                <FichaPaso v-if="fichaUmee('cierre')" :rol="fichaUmee('cierre')!.rol" :items="fichaUmee('cierre')!.hacer" :gate="fichaUmee('cierre')!.gate" :resultado="fichaUmee('cierre')!.resultado" :accent="fichaUmee('cierre')!.color" />
                 <ProcesoBitacora :eventos="seguimientoMotor?.timeline ?? []" :loading="cargandoMotor" />
               </div>
             </div>
@@ -458,6 +458,7 @@ import { umeeService } from '../api/umee'
 import { useAuthStore } from '../stores/auth'
 import ManualModal from '../components/rida/ManualModal.vue'
 import DocumentosExpediente from '../components/expediente/DocumentosExpediente.vue'
+import FichaPaso from '../components/expediente/FichaPaso.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { ridaEventosService } from '../api/ridaEventos'
 import type { EventoRida, LocalidadEvento } from '../types/rida'
@@ -543,6 +544,16 @@ const COLOR_PASO_UMEE: Record<string, string> = {
 
 function colorPasoUmee(key: string): string {
   return COLOR_PASO_UMEE[key] ?? '#6B7280'
+}
+
+/* Ficha operativa del paso: reutiliza umManualSteps (orden == pasosUmee) para
+ * que cada panel muestre responsable/acciones/gate/resultado en lugar del aviso
+ * "este paso se habilitará cuando…". Es solo informativo. */
+function fichaUmee(key: string) {
+  const i = pasosUmee.findIndex((p) => p.key === key)
+  const s = i >= 0 ? umManualSteps[i] : undefined
+  if (!s) return null
+  return { rol: s.rol, hacer: s.hacer, gate: s.gate, resultado: s.resultado, color: colorPasoUmee(key) }
 }
 
 const NOMBRES_NIVEL_UMEE: Record<string, string> = {

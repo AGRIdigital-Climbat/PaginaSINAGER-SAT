@@ -149,7 +149,14 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('validacion')">{{ estadoPasoTextoRehab('validacion') }}</span>
                 </button>
                 <div v-show="pasoRehabVisible === 'validacion'" class="ahx-panel-body">
-                  <div class="ahx-note">{{ notaPaso('validacion') }}</div>
+                  <FichaPaso
+                    v-if="fichaRehab('validacion')"
+                    :rol="fichaRehab('validacion')!.rol"
+                    :items="fichaRehab('validacion')!.hacer"
+                    :gate="fichaRehab('validacion')!.gate"
+                    :resultado="fichaRehab('validacion')!.resultado"
+                    :accent="fichaRehab('validacion')!.color"
+                  />
                   <div class="req-block">
                     <h3 class="subttl">Requisitos / carga de documentos</h3>
                     <div v-if="cargandoReq" class="muted">Cargando requisitos…</div>
@@ -185,7 +192,14 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('viceministro')">{{ estadoPasoTextoRehab('viceministro') }}</span>
                 </button>
                 <div v-show="pasoRehabVisible === 'viceministro'" class="ahx-panel-body">
-                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera. Aquí se muestra el estado del nivel.</div>
+                  <FichaPaso
+                    v-if="fichaRehab('viceministro')"
+                    :rol="fichaRehab('viceministro')!.rol"
+                    :items="fichaRehab('viceministro')!.hacer"
+                    :gate="fichaRehab('viceministro')!.gate"
+                    :resultado="fichaRehab('viceministro')!.resultado"
+                    :accent="fichaRehab('viceministro')!.color"
+                  />
                   <div class="nivel-resumen" v-if="nivelPorClave('viceministro')">
                     <p><strong>Estado:</strong> {{ nivelPorClave('viceministro')?.estado || '—' }}</p>
                     <p v-if="nivelPorClave('viceministro')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('viceministro')?.observacion }}</p>
@@ -205,7 +219,14 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('dgpr')">{{ estadoPasoTextoRehab('dgpr') }}</span>
                 </button>
                 <div v-show="pasoRehabVisible === 'dgpr'" class="ahx-panel-body">
-                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera.</div>
+                  <FichaPaso
+                    v-if="fichaRehab('dgpr')"
+                    :rol="fichaRehab('dgpr')!.rol"
+                    :items="fichaRehab('dgpr')!.hacer"
+                    :gate="fichaRehab('dgpr')!.gate"
+                    :resultado="fichaRehab('dgpr')!.resultado"
+                    :accent="fichaRehab('dgpr')!.color"
+                  />
                   <div class="nivel-resumen" v-if="nivelPorClave('dgpr')">
                     <p><strong>Estado:</strong> {{ nivelPorClave('dgpr')?.estado || '—' }}</p>
                     <p v-if="nivelPorClave('dgpr')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('dgpr')?.observacion }}</p>
@@ -225,7 +246,14 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('revision')">{{ estadoPasoTextoRehab('revision') }}</span>
                 </button>
                 <div v-show="pasoRehabVisible === 'revision'" class="ahx-panel-body">
-                  <div class="ahx-note">La aprobación o devolución se realiza en el <strong>motor de aprobación</strong> de la cabecera.</div>
+                  <FichaPaso
+                    v-if="fichaRehab('revision')"
+                    :rol="fichaRehab('revision')!.rol"
+                    :items="fichaRehab('revision')!.hacer"
+                    :gate="fichaRehab('revision')!.gate"
+                    :resultado="fichaRehab('revision')!.resultado"
+                    :accent="fichaRehab('revision')!.color"
+                  />
                   <div class="nivel-resumen" v-if="nivelPorClave('revision')">
                     <p><strong>Estado:</strong> {{ nivelPorClave('revision')?.estado || '—' }}</p>
                     <p v-if="nivelPorClave('revision')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('revision')?.observacion }}</p>
@@ -281,7 +309,18 @@
                   <span class="ahx-panel-state" :class="'is-' + estadoPasoRehab('despacho')">{{ estadoPasoTextoRehab('despacho') }}</span>
                 </button>
                 <div v-show="pasoRehabVisible === 'despacho'" class="ahx-panel-body">
-                  <div class="ahx-note">El despacho se valida en el motor de aprobación (gate: orden de despacho). Verifica la PECOSA y la maquinaria registradas en el paso de Suministro.</div>
+                  <FichaPaso
+                    v-if="fichaRehab('despacho')"
+                    :rol="fichaRehab('despacho')!.rol"
+                    :items="fichaRehab('despacho')!.hacer"
+                    :gate="fichaRehab('despacho')!.gate"
+                    :resultado="fichaRehab('despacho')!.resultado"
+                    :accent="fichaRehab('despacho')!.color"
+                  />
+                  <div v-if="op?.pecosa || op?.maquinaria" class="nivel-resumen">
+                    <p v-if="op?.pecosa"><strong>PECOSA registrada:</strong> {{ op.pecosa.numero || op.pecosa.nroOrden || op.pecosa.referencia || 'sí' }}<span v-if="op.pecosa.fecha"> · {{ String(op.pecosa.fecha).slice(0, 10) }}</span></p>
+                    <p v-if="op?.maquinaria"><strong>Maquinaria:</strong> {{ op.maquinaria.tipo || 'registrada' }}<span v-if="op.maquinaria.cantidad"> · {{ op.maquinaria.cantidad }}</span></p>
+                  </div>
                   <div class="nivel-resumen" v-if="nivelPorClave('despacho')">
                     <p><strong>Estado:</strong> {{ nivelPorClave('despacho')?.estado || '—' }}</p>
                     <p v-if="nivelPorClave('despacho')?.observacion"><strong>Observación:</strong> {{ nivelPorClave('despacho')?.observacion }}</p>
@@ -394,6 +433,7 @@ import { rehabilitacionService } from '../api/rehabilitacion'
 import { solicitudesService } from '../api/solicitudes'
 import ProcesoTimeline from '../components/procesos/ProcesoTimeline.vue'
 import ManualModal from '../components/rida/ManualModal.vue'
+import FichaPaso from '../components/expediente/FichaPaso.vue'
 import DocumentosExpediente from '../components/expediente/DocumentosExpediente.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import { ridaEventosService } from '../api/ridaEventos'
@@ -555,12 +595,6 @@ function seleccionarPasoRehab(key: string) {
     const el = document.getElementById(`rh-panel-${key}`)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
-}
-function notaPaso(key: string): string {
-  const st = estadoPasoRehab(key)
-  if (st === 'done') return 'Este paso ya fue completado. Puedes revisar la información registrada.'
-  if (st === 'active') return 'Este paso está activo. Completa la información requerida y usa el motor de aprobación de la cabecera cuando corresponda.'
-  return 'Este paso se habilitará cuando se complete el paso anterior. Aun así puedes revisar la información disponible.'
 }
 function nivelPorClave(key: string): any | null {
   const list = niveles.value || []
@@ -1061,6 +1095,24 @@ const rehabManualSteps = [
     errores: ['Cerrar sin descargo documental.', 'Dejar bitácora incompleta o sin evidencia de entrega.']
   }
 ]
+
+/* Ficha operativa por paso: reutiliza el contenido del manual (rehabManualSteps)
+ * para que cada panel muestre responsable/acciones/gate/resultado en vez de un
+ * aviso genérico. La clave se normaliza desde el título del paso. */
+const normalizarTitulo = (t: string) =>
+  String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '')
+
+const rhFichas: Record<string, { rol: string; hacer: string[]; gate: string; resultado: string }> = Object.fromEntries(
+  rehabManualSteps.map((s) => [
+    normalizarTitulo(s.title).startsWith('descargo') ? 'descargo' : normalizarTitulo(s.title),
+    { rol: s.rol, hacer: s.hacer, gate: s.gate, resultado: s.resultado }
+  ])
+)
+function fichaRehab(key: string) {
+  const f = rhFichas[key] || null
+  if (!f) return null
+  return { ...f, color: colorPasoRehab(key) }
+}
 
 const manualPages = computed<ManualPagina[]>(() => {
   const pages: ManualPagina[] = [
