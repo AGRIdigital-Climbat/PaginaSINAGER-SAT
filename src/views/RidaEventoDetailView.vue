@@ -1022,15 +1022,15 @@
     <ManualModal
       v-model="mostrarManualEvento"
       :pages="manualPaginasEvento"
-      sistema="Gestión integral del evento"
+      sistema="Registro de Intervenciones y Ayuda Humanitaria"
       :perfil="rolActualNombre"
       badge="RIDA"
       portada-sub="Empadronamiento, solicitudes y documentos"
       accent="#3F6212"
       anchor-id="evt-manual-libro"
-      titulo="Manual de la ficha del evento"
-      titulo-line1="Manual de la ficha"
-      titulo-line2="del evento"
+      titulo="Manual del RIDA"
+      titulo-line1="Manual del"
+      titulo-line2="RIDA"
     />
   </div>
 </template>
@@ -3007,8 +3007,12 @@ const manualPaginasEvento = computed<ManualPagina[]>(() => [
   {
     kicker: 'La ficha',
     title: 'El RIDA: centro de atención del evento',
-    lead: 'Esta pantalla es el expediente central del evento: nace cuando el EDAN Municipal es habilitado, y desde ella se empadrona a las familias, se crean las solicitudes de atención (hasta 3 modalidades) y se respalda todo con documentos y PDFs oficiales.',
+    lead: 'RIDA son siglas usadas en el sistema con dos lecturas complementarias: "Registro de Daños y Análisis de Necesidades" (la ficha de respuesta que nace del EDAN) y, en el producto de consultoría, "Registro de Intervenciones y Ayuda Humanitaria" (todo lo que se gestiona para atender el evento). En la práctica: es el expediente central del evento.',
     blocks: [
+      {
+        title: 'Qué es esta pantalla',
+        text: 'El RIDA nace cuando el EDAN Municipal es habilitado. Desde aquí se empadrona a las familias, se crean las solicitudes de atención (hasta 3 modalidades) y se respalda todo con documentos y PDFs oficiales.'
+      },
       {
         title: 'Qué se puede hacer aquí',
         items: [
@@ -3094,6 +3098,157 @@ const manualPaginasEvento = computed<ManualPagina[]>(() => [
       }
     ],
     accent: '#0E7490'
+  },
+  {
+    kicker: 'Guías',
+    title: 'Qué abre cada fase: la guía-modal de la modalidad',
+    lead: 'Cada una de las 3 fases abre su propia guía en un modal. La guía es el "manual operativo" de esa modalidad: contiene información vital que conviene leer ANTES de crear la solicitud. Cada guía tiene su página dedicada más adelante.',
+    blocks: [
+      {
+        title: 'Las 3 secciones de toda guía',
+        items: [
+          '1 · Pasos: el recorrido completo de la modalidad, con el rol responsable de cada paso (subir documentos → envío → revisión → inicio del motor → aprobación por niveles → operación).',
+          '2 · Documentos de instancia 1: la lista de PDFs exigidos para iniciar, con su descripción normativa (Art. 63 del DS 2342) y la carga directa desde la misma guía.',
+          '3 · Quién interviene: fichas de rol con lo que cada uno hace (crea, revisa, autoriza, despacha, entrega, cierra).'
+        ]
+      },
+      {
+        title: 'El botón final de la guía (CTA) cambia según el estado',
+        items: [
+          'Sin expediente creado: botón de crear/iniciar la solicitud. Si faltan documentos bloqueantes está deshabilitado y avisa: "Sube primero los documentos obligatorios".',
+          'Expediente ya creado y editable: "Abrir sin subir" (ir al expediente sin cargar nada) + el CTA principal (crear/enviar lo que falte).',
+          'Expediente ya enviado: solo "Abrir expediente #N →" (el seguimiento sigue dentro del expediente).',
+          'Expediente cerrado: la guía bloquea todo con "Expediente cerrado: no se pueden modificar documentos.".'
+        ]
+      },
+      {
+        title: 'Detección automática de documentos',
+        kind: 'rule',
+        text: 'La guía consulta el repositorio del evento y del EDAN: si un PDF requerido (mismo tipo de documento) ya fue subido en cualquier parte, la fila aparece marcada como subida. No hace falta duplicarlo: con que exista en el repositorio del RIDA o del EDAN, la guía lo da por satisfecho.'
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Subiste el EDAN Municipal firmado en la pantalla de documentos del consolidado. Al abrir la guía de Ayuda Humanitaria, la fila "Formulario EDAN firmado" ya aparece "Subida ✓": te queda solo subir RIDA, informe técnico, informe financiero y declaratoria.'
+      }
+    ],
+    hint: 'Las tres guías comparten estructura pero cambian su contenido: documentos exigidos, número de niveles del motor y roles. Revisa cada guía por modalidad: tiene su página en este manual.',
+    accent: '#CA8A04'
+  },
+  {
+    kicker: 'Guía · Ayuda Humanitaria',
+    title: 'Modalidad 1: Ayuda Humanitaria (motor de 7 niveles)',
+    lead: 'Resumen oficial de la guía: "Entrega de kits de asistencia a familias damnificadas desde los almacenes de VIDECI (fase de Respuesta, Ley 602)".',
+    blocks: [
+      {
+        title: 'Pasos de la guía (con su responsable)',
+        items: [
+          'Documentos: sube los de instancia 1 — EDAN, RIDA, informes técnico/financiero y declaratoria (UGR Municipio · Alcalde).',
+          'Envío: la solicitud pasa a revisión (UGR Municipio · Alcalde).',
+          'Revisión: VIDECI Regional/Departamental valida u observa.',
+          'Inicio del motor: VIDECI Departamental arranca la aprobación → EN_APROBACIÓN.',
+          'Aprobación ×7: los niveles de la cadena (VIDECI · Almacén · Suministro).',
+          'Operación: PECOSA → despacho → entregas por familia con foto → cierre (Almacén · Suministro).'
+        ]
+      },
+      {
+        title: 'Los 7 niveles y su gate',
+        kind: 'rule',
+        items: [
+          'Evaluación (UGR Sectores · VIDECI Dep) → Determinación (VIDECI Dep) → Autorización (VIDECI Reg; gate: necesidades persistidas).',
+          'Almacén (gate: PECOSA creada) → Despacho (gate: orden de despacho) → Entrega (gate: despacho registrado) → Cierre (gate: acta de recepción).'
+        ]
+      },
+      {
+        title: 'Documentos exigidos (instancia 1, bloqueantes)',
+        items: [
+          'Formulario EDAN firmado (tipo 6): validación técnica de daños — EDAN (Art. 63 c-d DS 2342).',
+          'Formulario RIDA (tipo 74): el PDF que genera "Exportar RIDA".',
+          'Informe técnico del municipio (tipo 2): descripción y cuantificación de daños (Art. 63).',
+          'Informe técnico financiero (tipo 3): costos estimados de la atención (Art. 63).',
+          'Declaratoria de desastre (tipo 18): formaliza el evento (Art. 63).'
+        ]
+      },
+      {
+        title: 'Ejemplo de uso correcto de la guía',
+        kind: 'example',
+        text: 'UGR abre la guía de Ayuda Humanitaria, sube los 5 PDFs en sus filas (la guía detecta el EDAN que ya estaba), y el CTA pasa de "crea" a "enviar": al enviar nace el expediente #212 y la fase queda con puntito azul en trámite.'
+      }
+    ],
+    accent: '#2563EB'
+  },
+  {
+    kicker: 'Guía · Respuesta Inmediata',
+    title: 'Modalidad 2: Respuesta Inmediata UMEE (motor de 8 niveles)',
+    lead: 'Resumen oficial de la guía: "Equipamiento y logística para la respuesta inmediata ante eventos adversos (fase de Respuesta, Ley 602 / DS 2342; operación coordinada por VIDECI/SINAGER)".',
+    blocks: [
+      {
+        title: 'Pasos de la guía (con su responsable)',
+        items: [
+          'Expediente: crea el expediente UMEE y registra el evento adverso / conformación del comando — checklist de instancia 1 (UGR Municipio · Alcalde).',
+          'Requerimientos: registra requerimientos, disponibilidad y documentación de soporte de instancia 2 (UGR Municipio · Almacén).',
+          'Envío a motor: gate = checklist de instancia 1 completo → EN_APROBACIÓN (VIDECI Departamental).',
+          'Aprobación ×8: validación → conformación → requerimiento → factibilidad → autorización → suministro → entrega → cierre (VIDECI · Viceministro · DGEA · Suministro).',
+          'Operación logística: solicitud de salida/PECOSA → despacho → entrega/acta → cierre (Almacén · Suministro · UGR).'
+        ]
+      },
+      {
+        title: 'Lo que hace única a esta guía',
+        kind: 'rule',
+        items: [
+          'La instancia 1 NO exige PDFs en la guía: se cumple registrando el "Evento adverso" y la "Conformación del comando" desde el propio expediente (checklist). Por eso la lista de documentos de la guía aparece vacía: no es un error.',
+          'Los niveles "factibilidad" y "requerimiento" son propios de UMEE: se evalúa si el equipo pedido corresponde y está disponible antes de autorizar.',
+          'La autorización la dan Viceministro · DGEA (no VIDECI): el gate de suministro es la PECOSA creada; la entrega la registra la UGR Municipio con despacho previo; el cierre es de VIDECI Regional.'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Acueducto comunal destruido: la UGR crea el expediente UMEE, registra evento + comando (checklist ✓), agrega el requerimiento "2 cisternas + 1 motobomba" con disponibilidad de almacén. VIDECI Departamental envía al motor; tras factibilidad y autorización del Viceministro/DGEA, Suministro crea la PECOSA y la UGR registra la entrega con acta. Cierre: VIDECI Regional.'
+      }
+    ],
+    hint: 'El seguimiento de este expediente se hace en la pantalla de UMEE (expediente con su propio manual).',
+    accent: '#D97706'
+  },
+  {
+    kicker: 'Guía · Rehabilitación',
+    title: 'Modalidad 3: Rehabilitación e Insumos (motor de 8 niveles)',
+    lead: 'Resumen oficial de la guía: "Insumos y maquinaria para restituir servicios básicos, acceso vial y medios de vida (fase de Rehabilitación, Ley 602 / DS 2342; operación coordinada por VIDECI/SINAGER)".',
+    blocks: [
+      {
+        title: 'Pasos de la guía (con su responsable)',
+        items: [
+          'Documentos: sube los de instancia 1 — documentación MUNICIPAL (EDAN firmado, informe técnico, informe financiero, declaratoria, solicitud MAE, formulario RIDA) y SOCIAL (fotograma, lista de familias) (UGR Municipio · Alcalde).',
+          'Envío: la solicitud pasa a revisión (UGR Municipio · Alcalde).',
+          'Revisión: VIDECI Regional/Departamental valida u observa.',
+          'Inicio del motor (si corresponde) → EN_APROBACIÓN (VIDECI Departamental).',
+          'Aprobación ×8: validación → viceministro → DGPR → revisión → suministro → despacho → entrega → descargo.',
+          'Operación: PECOSA de insumos → maquinaria → despacho → acta de entrega → descargo → cierre (Almacén · Suministro · Alcalde · VIDECI Regional).'
+        ]
+      },
+      {
+        title: 'Documentos exigidos (instancia 1, bloqueantes)',
+        items: [
+          'Formulario EDAN firmado (6) · Informe técnico (2) · Informe técnico financiero (3) · Declaratoria de desastre (18) · Solicitud MAE municipal (23, Art. 63 i DS 2342) · Formulario RIDA (74).',
+          'La Solicitud MAE (Maquinaria y Equipos) es EL documento distintivo de esta modalidad sin paralelo en ayuda humanitaria.'
+        ]
+      },
+      {
+        title: 'La cadena con sus gates',
+        kind: 'rule',
+        items: [
+          'Validación (VIDECI Dep; gate: documentos iniciales) → Viceministro → DGPR (visación nacional) → Revisión (Viceministro).',
+          'Suministro (gate: PECOSA creada) → Despacho (VIDECI Dep; gate: orden de despacho) → Entrega (UGR Municipio; gate: acta de entrega firmada por el Alcalde) → Descargo (VIDECI Reg/Dep; gate: carpeta de descargo).'
+        ]
+      },
+      {
+        title: 'Ejemplo',
+        kind: 'example',
+        text: 'Camino a 3 comunidades cortado por deslizamiento: la UGR sube en la guía el EDAN firmado, informes, declaratoria y la SOLICITUD MAE para retroexcavadora. El motor avanza viceministro → visación DGPR → Suministro prepara la maquinaria, VIDECI Dep despacha, la UGR registra la entrega con ACTA firmada por el Alcalde y VIDECI Regional cierra con la carpeta de descargo.'
+      }
+    ],
+    hint: 'El seguimiento con formularios operativos (suministro, entrega, descargo) está en la pantalla de Rehabilitación (su propio manual).',
+    accent: '#15803D'
   },
   {
     kicker: 'Ayuda humanitaria',
