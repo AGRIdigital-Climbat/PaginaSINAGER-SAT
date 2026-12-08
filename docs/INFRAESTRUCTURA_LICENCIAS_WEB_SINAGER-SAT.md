@@ -102,8 +102,8 @@
 | API | **FastAPI (Python)** | MIT | No está en este repo (repo front-end); endpoints probados vía proxy |
 | Base de datos | **PostgreSQL** | PostgreSQL License (libre, perpetua) | Externa al repo |
 | Proxy / servidor inverso | **OpenResty** (nginx+Lua, citado en comentarios de `vite.config.ts` y `apiEnv.ts`) | BSD-2-Clause | Externo al repo |
-| Host producción | `https://sinagersat.defensacivil.gob.bo` | — | **Certificado TLS / vigencia: no verificado aquí** |
-| Host desarrollo | `https://api.climbat.net` (activo: `API_ENV = 'dev'`) | — | Probado: `motor-ia/health` → 200 |
+| Host producción | `https://sinagersat.defensacivil.gob.bo` (activo: `API_ENV = 'prod'`) | — | **Certificado TLS / vigencia: no verificado aquí** |
+| Host desarrollo | `https://api.climbat.net` | — | Probado: `motor-ia/health` → 200 |
 | Autenticación | JWT en `localStorage` (`rea_token`) + interceptor 401 | Propio | Verificado en `src/api/config.ts` |
 | Migraciones SQL | `migrations/001_motor_necesidades.sql` | Propio | Presente |
 | Pruebas backend | `tests/test_motor.py` (pytest → MIT) | Propio | Presente (no ejecutado aquí) |

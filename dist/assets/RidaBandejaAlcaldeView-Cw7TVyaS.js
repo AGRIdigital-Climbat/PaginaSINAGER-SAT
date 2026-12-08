@@ -1,0 +1,1 @@
+import{D as e,g as t,l as n}from"./_plugin-vue_export-helper-CB4DQ27b.js";import{t as r}from"./BandejaPanel-CjJJl7gv.js";var i=t({__name:`RidaBandejaAlcaldeView`,setup(t){return(t,i)=>(e(),n(r,{rol:8}))}});export{i as default};
