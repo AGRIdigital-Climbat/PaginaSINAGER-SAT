@@ -121,7 +121,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { procesosService } from '../api/procesos'
 import type { ProcesoSeguimiento } from '../api/procesos'
 import { ayudaHumanitariaService } from '../api/ayudaHumanitaria'
@@ -132,7 +132,6 @@ import ProcesoTimeline from '../components/procesos/ProcesoTimeline.vue'
 import ProcesoBitacora from '../components/procesos/ProcesoBitacora.vue'
 
 const route = useRoute()
-const router = useRouter()
 const idSolicitud = Number(route.params.id)
 
 const loading = ref(false)

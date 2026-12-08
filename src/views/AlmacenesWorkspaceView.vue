@@ -641,7 +641,6 @@ function requiereGestion(): boolean {
 
 const nombreAlmacen = computed(() => f(almacen.value, 'nombre', 'nombreAlmacen') || `Almacén #${selId.value}`)
 const etiquetaNivel = computed(() => {
-  const r = Number((almacen.value as any)?.idRol ?? 0)
   return String(f(almacen.value,'nivel') || 'municipal')
 })
 const actualizadoLabel = computed(() => actualizadoAt.value ? actualizadoAt.value.toLocaleString('es-BO', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')
@@ -1077,7 +1076,6 @@ const almTuyoPorNivel: Record<NivelPerfil, string[]> = {
 
 const manualPages = computed<ManualPagina[]>(() => {
   const niv = nivelPerfil.value
-  const gestiona = puedeGestionar.value
   return [
     {
       kicker: 'Empecemos',

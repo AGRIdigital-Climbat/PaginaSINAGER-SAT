@@ -1,0 +1,1 @@
+import{I as e,K as t}from"./_plugin-vue_export-helper-CB4DQ27b.js";function n(n,r=650){let i=t(0),a=0;return e(n,e=>{cancelAnimationFrame(a);let t=i.value,n=performance.now(),o=s=>{let c=Math.min(1,(s-n)/r),l=1-(1-c)**3;i.value=Math.round(t+(e-t)*l),c<1&&(a=requestAnimationFrame(o))};a=requestAnimationFrame(o)},{immediate:!0}),i}export{n as t};

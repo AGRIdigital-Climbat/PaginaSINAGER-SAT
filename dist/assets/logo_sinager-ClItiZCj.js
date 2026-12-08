@@ -1,0 +1,1 @@
+var e=`/images/logo_sinager.png`;export{e as t};

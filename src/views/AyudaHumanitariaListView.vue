@@ -209,7 +209,6 @@ const actualizadoAt = ref<Date | null>(null)
 
 const q = ref('')
 const estadoFiltro = ref('')
-const municipioFiltro = ref('')
 
 const alcanceGeo = computed(() => getAlcanceGeo(auth.idRol))
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
@@ -283,7 +282,7 @@ function siguientePaso(p: Expediente): string {
   return 'Revisar expediente'
 }
 
-const municipios = computed(() => [...new Set(filas.value.map(f => f.nombreMunicipio).filter(Boolean) as string[])].sort((a,b)=>a.localeCompare(b,'es')))
+
 
 const kpis = computed(() => {
   const all = filas.value

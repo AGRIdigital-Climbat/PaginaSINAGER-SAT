@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 50" width="120" height="50">
+  <rect width="120" height="50" rx="6" fill="#7F1D1D"/>
+  <text x="60" y="18" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" font-weight="bold" fill="white">BAT. INGENIEROS</text>
+  <text x="60" y="32" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="bold" fill="#FEE2E2">N-40</text>
+  <text x="60" y="44" text-anchor="middle" font-family="Arial, sans-serif" font-size="6" fill="rgba(255,255,255,0.7)">Fuerza Aerea Boliviana</text>
+</svg>

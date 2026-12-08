@@ -1,0 +1,1 @@
+var e=`/images/LOGO_VIDECI-2026.png`;export{e as t};

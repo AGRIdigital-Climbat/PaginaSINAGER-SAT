@@ -1051,7 +1051,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import ManualModal from '../components/rida/ManualModal.vue'
 import type { ManualPagina } from '../types/manual'
 import { useRoute, useRouter } from 'vue-router'
@@ -1224,23 +1224,6 @@ function seleccionarPasoAyuda(key: string) {
   })
   irAManualPaso(key)
 }
-/* unused by template now: */
-const _ctaAyuda = computed(() => {
-  const c = estadoAyudaCodigo.value
-  const ex: any = expedienteAyuda.value || {}
-  const motorIniciado = !!(ex?.motorIniciado ?? ex?.motor_iniciado ?? ex?.tieneMotor ?? ex?.tiene_motor)
-  if (c.includes('CERR')) return { label: 'Caso cerrado', hint: 'Este expediente ya fue cerrado.' }
-  if (c.includes('ENTREG')) return { label: 'Registrar cierre', hint: 'Confirma el cierre y el acta del expediente.' }
-  if (c.includes('DESPACH')) return { label: 'Confirmar entrega', hint: 'Registra la recepción/entrega al beneficiario.' }
-  if (c.includes('PREPAR')) return { label: 'Despachar ayuda', hint: 'Genera/ejecuta el despacho desde el almacén.' }
-  if (c.includes('AUTORIZ') || c.includes('APROBADA')) return { label: 'Preparar despacho', hint: 'La solicitud está autorizada; continúa con almacén y orden de despacho.' }
-  if (c.includes('RECHAZ') || c.includes('OBSERV')) return { label: 'Corregir y reenviar', hint: 'Revisa observaciones, ajusta la determinación y vuelve a enviar.' }
-  if (!motorIniciado && (c.includes('APROBACION') || c.includes('ENVIAD') || c.includes('BORRADOR'))) {
-    return { label: 'Iniciar aprobación', hint: 'La solicitud está enviada pero el motor de aprobación aún no se inició. Inícialo en el Paso 1 (Evaluación).' }
-  }
-  return { label: 'Completar determinación', hint: 'Calcula necesidades, define artículos y avanza la aprobación.' }
-})
-const _ayudaContextoAbierto = ref(false)
 function fmtFechaCorta(v: any): string {
   if (!v) return '—'
   const s = String(v)
@@ -1987,90 +1970,6 @@ function totalDe(fila: (f: CalculoLocalidad | CalculoArticulo) => number | null)
 const motorTotalPeso = computed(() => totalDe(pesoDe))
 const motorTotalVolumen = computed(() => totalDe(volumenDe))
 
-/**
- * Abre el consolidado: resuelve (o crea) el expediente AH y ejecuta el motor
- * `POST /{id}/motor-calculo`, que **guarda** los artículos del expediente.
- */
-/** Etapas desde las que `POST /motor-calculo` ya no reclama «motor iniciado». */
-const ETAPAS_CON_MOTOR_AH = [
-  'EN_APROBACION',
-  'APROBADA',
-  'AUTORIZADA',
-  'EN_PREPARACION',
-  'PREPARADA',
-  'DESPACHADA',
-  'EN_TRANSITO',
-  'RECIBIDA',
-  'EN_DISTRIBUCION',
-  'ENTREGADA',
-  'CERRADA'
-]
-
-/** Motivo legible cuando el expediente no puede entrar al motor. */
-const MOTIVO_BLOQUEO: Record<string, string> = {
-  BORRADOR:
-    'La solicitud sigue en borrador: envíala desde el evento RIDA para iniciar la aprobación.',
-  ENVIADA:
-    'La solicitud está enviada pero el motor aún no inició: vuelve a enviarla para arrancar la aprobación.',
-  RECHAZADA: 'La solicitud fue rechazada y no admite más acciones.',
-  CERRADA: 'La solicitud está cerrada y no admite más acciones.'
-}
-
-/** Lee la etapa real del expediente tal como la ve el backend. */
-async function refrescarEtapa(): Promise<string> {
-  await cargarEtapaSolicitudAyuda()
-  return String(etapaSolicitudAyuda.value ?? solicitudesStore.solicitud?.etapa ?? '').toUpperCase()
-}
-
-/**
- * `POST /motor-calculo` exige etapa `EN_APROBACION`. Si el expediente está en
- * `ENVIADA` (creado y aún sin motor), `POST /{id}/enviar` lo inicia en una sola
- * llamada; si ya está en el motor, se continúa sin tocar la etapa.
- */
-async function prepararMotor(): Promise<number | null> {
-  const idSol = await asegurarExpedienteAyuda()
-  if (idSol == null) return null
-
-  let etapa = await refrescarEtapa()
-  if (!ETAPAS_CON_MOTOR_AH.includes(etapa)) {
-    /* Envío idempotente: arranca el motor desde BORRADOR/ENVIADA. */
-    const ok = await solicitudesStore.transicionar(idSol, 'enviar')
-    if (ok) {
-      timelineKey.value++
-      etapa = await refrescarEtapa()
-    }
-  }
-
-  if (ETAPAS_CON_MOTOR_AH.includes(etapa)) return idSol
-
-  const motivo =
-    solicitudesStore.error ||
-    MOTIVO_BLOQUEO[etapa] ||
-    `El expediente está en «${etapa || 'estado desconocido'}»; el motor de cálculo solo corre desde EN APROBACIÓN.`
-  motorError.value = motivo
-  store.notificar(motivo, 'error')
-  return null
-}
-
-async function _abrirMotorCalculo() {
-  if (motorCargando.value) return
-
-  motorModalAbierto.value = true
-  motorCargando.value = true
-  motorError.value = ''
-  motorResultado.value = null
-  try {
-    const idSol = await prepararMotor()
-    if (idSol == null) return
-    motorResultado.value = await ayudaHumanitariaService.ejecutarMotor(idSol, true)
-    timelineKey.value++
-  } catch (e: unknown) {
-    motorError.value = mensajeErrorMotor(e)
-  } finally {
-    motorCargando.value = false
-  }
-}
-
 function cerrarMotor() {
   if (motorCargando.value) return
   motorModalAbierto.value = false
@@ -2126,34 +2025,6 @@ async function descargarEstimado(calc: CalculoPreview): Promise<void> {
   await descargarPdfMotorCalculo(datos)
 }
 
-/** Botón de cabecera: ejecuta el motor y descarga el PDF del estimado. */
-async function _generarPdfEstimado() {
-  if (motorCargando.value || pdfCargando.value) return
-
-  pdfCargando.value = true
-  motorError.value = ''
-  try {
-    const idSol = await prepararMotor()
-    if (idSol == null) return
-
-    const calc = await ayudaHumanitariaService.ejecutarMotor(idSol, true)
-    motorResultado.value = calc
-
-    if (!calc?.calculados?.length) {
-      store.notificar('El motor no devolvió artículos calculados para este expediente.', 'error')
-      return
-    }
-    await descargarEstimado(calc)
-    timelineKey.value++
-    store.notificar('PDF del estimado generado correctamente.', 'ok')
-  } catch (e: unknown) {
-    const msg = mensajeErrorMotor(e, 'No se pudo generar el PDF del estimado.')
-    motorError.value = msg
-    store.notificar(msg, 'error')
-  } finally {
-    pdfCargando.value = false
-  }
-}
 
 /** Botón «Descargar PDF» del modal: reusa el último cálculo en pantalla. */
 async function descargarPdfDesdeModal() {
@@ -2204,10 +2075,6 @@ const filtradas = computed(() => {
 
 function claveEstadoFormularioDe(l: LocalidadEvento): ClaveEstadoFormulario {
   return claveEstadoFormulario(l.estadoCodigo || l.estadoNombre)
-}
-
-function conteo(clave: ClaveEstadoFormulario): number {
-  return localidades.value.filter((l) => claveEstadoFormularioDe(l) === clave).length
 }
 
 function etiquetaAccion(l: LocalidadEvento): string {

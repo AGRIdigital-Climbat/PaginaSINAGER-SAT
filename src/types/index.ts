@@ -43,6 +43,8 @@ export interface Usuario {
   id_municipio?: number
   id_rol: number
   activo?: boolean
+  /** Alta del usuario (campo real del backend; la tabla de administración lo ordena/muestra). */
+  creado_en?: string
   departamento?: Departamento
   provincia?: Provincia
   municipio?: Municipio

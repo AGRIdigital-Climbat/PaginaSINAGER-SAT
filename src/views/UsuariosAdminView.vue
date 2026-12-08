@@ -596,32 +596,6 @@ watch([searchQuery, () => filters.rol, () => filters.activo, filtroDepto, filtro
   }, 350)
 })
 
-const hasActiveFilters = computed(() => {
-  const r = rangoUltimoAnio()
-  return searchQuery.value || 
-    filters.rol !== '' || 
-    filters.activo !== undefined ||
-    filtroDepto.value !== null ||
-    filtroProv.value !== null ||
-    filtroMun.value !== null ||
-    filtroDesde.value !== r.desde ||
-    filtroHasta.value !== r.hasta
-})
-
-const activeFiltersCount = computed(() => {
-  let count = 0
-  if (searchQuery.value) count++
-  if (filters.rol) count++
-  if (filters.activo !== undefined) count++
-  if (filtroDepto.value) count++
-  if (filtroProv.value) count++
-  if (filtroMun.value) count++
-  const r = rangoUltimoAnio()
-  if (filtroDesde.value !== r.desde) count++
-  if (filtroHasta.value !== r.hasta) count++
-  return count
-})
-
 
 /* Búsqueda rápida (sugerencias geo) */
 const qAbierto = ref(false)

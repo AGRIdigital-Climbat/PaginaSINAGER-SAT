@@ -1166,7 +1166,7 @@ const toast = reactive<{ message: string; error: boolean; visible: boolean }>({
 })
 const fotoGrandeUrl = ref<string | null>(null)
 const mostrarManual = ref(false)
-const manualPerfil = computed(() => auth.rol?.nombre || auth.nombre || 'Usuario')
+const manualPerfil = computed(() => auth.rol || auth.nombre || 'Usuario')
 const manualPaginas = manualEdanLocalPages
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
