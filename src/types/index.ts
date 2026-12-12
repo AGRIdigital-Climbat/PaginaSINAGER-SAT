@@ -429,6 +429,15 @@ export interface EdanLocalidad {
   pendienteEliminacion?: boolean
   pendienteActualizacion?: boolean
   fechaModificacion?: string | null
+  // v2.92 fuerza mayor (edición admin sobre localidad)
+  edicionFuerzaMayor?: boolean
+  edicion_fuerza_mayor?: boolean
+  idUsuarioEditorFuerzaMayor?: number | null
+  id_usuario_editor_fuerza_mayor?: number | null
+  fechaEdicionFuerzaMayor?: string | null
+  fecha_edicion_fuerza_mayor?: string | null
+  camposEditadosFuerzaMayor?: string | null
+  campos_editados_fuerza_mayor?: string | null
   tipoLocalidad: string
   nombre: string
   idTipoLocalidad: number | null

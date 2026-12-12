@@ -223,6 +223,9 @@
                 <span v-if="tipoEvento(l) && tipoEvento(l) !== 'Sin tipo'" class="tl-badge-evento" :style="estiloEvento(l)">{{ tipoEvento(l) }}</span>
               </div>
               <div class="tl-badges">
+                <span v-if="esFuerzaMayor(l)" class="tl-badge tl-badge-fm" :title="detalleFuerzaMayor(l)">
+                  Fuerza mayor
+                </span>
                 <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
                   Consolidada
@@ -442,6 +445,18 @@ onUnmounted(() => {
 
 function idLoc(l: any): number {
   return Number(l.idEdanLocalidad ?? l.id_edan_localidad ?? l.id_local ?? 0)
+}
+
+function esFuerzaMayor(l: any): boolean {
+  return !!(l?.edicionFuerzaMayor ?? l?.edicion_fuerza_mayor)
+}
+function detalleFuerzaMayor(l: any): string {
+  const fecha = l?.fechaEdicionFuerzaMayor ?? l?.fecha_edicion_fuerza_mayor
+  const campos = l?.camposEditadosFuerzaMayor ?? l?.campos_editados_fuerza_mayor
+  const partes = ['Edición por fuerza mayor (rol 1)']
+  if (fecha) partes.push('Fecha: ' + new Date(fecha).toLocaleString('es-BO'))
+  if (campos) partes.push('Campos: ' + campos)
+  return partes.join(' · ')
 }
 
 function nombreLoc(l: any): string {
@@ -1735,6 +1750,10 @@ const manualPages = computed<ManualPagina[]>(() => [
   background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;
 }
 .tl-badge-consolidada svg { flex-shrink: 0; }
+.tl-badge-fm {
+  background: #fff7ed; color: #c2410c; border: 1px solid #fdba74;
+  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+}
 
 .tl-meta {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
