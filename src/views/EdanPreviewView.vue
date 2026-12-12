@@ -143,7 +143,7 @@
     </div>
 
     <div class="actions-bar">
-      <button class="btn btn-primary btn-lg" @click="submitEdan" :disabled="submitting || !puedeGuardarEdan" :title="!puedeGuardarEdan ? 'No tiene permiso para guardar/enviar' : ''">
+      <button class="btn btn-primary btn-lg" @click="submitEdan" :disabled="submitting || !puedeGuardarEdan" :title="!puedeGuardarEdan ? 'No tiene permiso para guardar borrador ni enviar' : ''">
         <span v-if="submitting" class="loading-spinner" style="width:16px;height:16px;border-width:2px;"></span>
         {{ submitting ? 'Enviando...' : 'Confirmar y Enviar Evaluacion' }}
       </button>
@@ -192,7 +192,7 @@ onMounted(() => {
 
 async function submitEdan() {
   if (!data.value) return
-  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar/enviar el EDAN. Solo roles autorizados (1, 2, 6, 7) pueden registrar.'); return }
+  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 (y admin/superadmin) pueden registrar.'); return }
   submitting.value = true
   try {
     await edan.crearEvaluacion({
