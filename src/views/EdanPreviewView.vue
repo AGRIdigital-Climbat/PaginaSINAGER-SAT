@@ -143,7 +143,7 @@
     </div>
 
     <div class="actions-bar">
-      <button class="btn btn-primary btn-lg" @click="submitEdan" :disabled="submitting">
+      <button class="btn btn-primary btn-lg" @click="submitEdan" :disabled="submitting || !puedeGuardarEdan" :title="!puedeGuardarEdan ? 'No tiene permiso para guardar/enviar' : ''">
         <span v-if="submitting" class="loading-spinner" style="width:16px;height:16px;border-width:2px;"></span>
         {{ submitting ? 'Enviando...' : 'Confirmar y Enviar Evaluacion' }}
       </button>
@@ -152,7 +152,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useEdanStore } from '../stores/edan'
 import { useAuthStore } from '../stores/auth'
@@ -192,6 +192,7 @@ onMounted(() => {
 
 async function submitEdan() {
   if (!data.value) return
+  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar/enviar el EDAN. Solo roles autorizados (1, 2, 6, 7) pueden registrar.'); return }
   submitting.value = true
   try {
     await edan.crearEvaluacion({

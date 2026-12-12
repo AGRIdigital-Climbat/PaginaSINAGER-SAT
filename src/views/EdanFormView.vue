@@ -473,10 +473,11 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
               <span>Verifique que todos los datos sean correctos antes de enviar.</span>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:12px">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:12px" :disabled="!puedeGuardarEdan" :title="!puedeGuardarEdan ? 'No tiene permiso para guardar/enviar' : ''">
               Revisar y Enviar
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
+            <p v-if="!puedeGuardarEdan" class="hint-readonly" style="margin-top:8px; color:#b91c1c; font-size:0.85rem;">Solo roles autorizados (1, 2, 6, 7) pueden guardar/enviar. Puede revisar el formulario en modo lectura.</p>
           </div>
         </div>
       </div>
@@ -837,7 +838,10 @@ onMounted(async () => {
   if (auth.userId) sincronizar()
 })
 
+const puedeGuardarEdan = computed(() => [1, 2, 6, 7, 18].includes(auth.idRol ?? -1))
+
 async function goToPreview() {
+  if (!puedeGuardarEdan.value) return alert('No tiene permiso para guardar/enviar el EDAN. Solo roles autorizados (1, 2, 6, 7) pueden registrar.')
   if (!form.idTipoEvento) return alert('Seleccione un tipo de evento')
   if (!form.idTipoLocalidad) return alert('Seleccione el tipo de localidad')
   if (!form.localidad.trim()) return alert('Ingrese el nombre de la localidad')
