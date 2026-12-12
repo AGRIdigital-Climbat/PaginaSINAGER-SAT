@@ -364,6 +364,15 @@ export const edanV2Service = {
     return unwrap<any>(data)
   },
 
+  /**
+   * Actualiza una localidad EDAN (v2.92). Para rol 1 permite edición por fuerza mayor
+   * (el backend registra auditoría y recalcula totales del EDAN si está consolidada).
+   */
+  async actualizarLocalidad(idLocalidad: number, payload: Record<string, any>) {
+    const { data } = await apiV2.put(`/edan/localidades/${idLocalidad}`, payload)
+    return unwrap<any>(data)
+  },
+
   /* ═══════ REPORTES AGREGADOS ═══════ */
 
   /** Totales agregados de reportes locales. */

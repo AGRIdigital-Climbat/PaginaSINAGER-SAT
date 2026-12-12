@@ -184,6 +184,28 @@
     </div>
 
     <!-- ═══════ CARGA / VACÍO ═══════ -->
+    <!-- MODAL EDICION FUERZA MAYOR (rol 1) -->
+    <div v-if="editTarget" class="rechazo-overlay" @click.self="editTarget = null">
+      <div class="rechazo-modal">
+        <h3 class="rechazo-titulo">Editar localidad (fuerza mayor)</h3>
+        <p class="rechazo-nota">Solo rol 1. El cambio queda registrado como edición por fuerza mayor.</p>
+        <label class="fm-label">Nombre de localidad</label>
+        <input v-model="editForm.nombre_localidad" class="input fm-input" type="text" />
+        <div class="fm-grid">
+          <div><label class="fm-label">Población afectada</label><input v-model.number="editForm.total_poblacion_afectada" class="input fm-input" type="number" min="0" /></div>
+          <div><label class="fm-label">Familias afectadas</label><input v-model.number="editForm.total_familias_afectadas" class="input fm-input" type="number" min="0" /></div>
+          <div><label class="fm-label">Familias damnificadas</label><input v-model.number="editForm.total_familias_damnificadas" class="input fm-input" type="number" min="0" /></div>
+        </div>
+        <p v-if="editError" class="rechazo-hint" style="color:#b91c1c">{{ editError }}</p>
+        <div class="rechazo-acciones">
+          <button type="button" class="btn-acc" @click="editTarget = null">Cancelar</button>
+          <button type="button" class="btn-acc btn-aprobar" :disabled="editSaving" @click="guardarEdicionFuerzaMayor">
+            {{ editSaving ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <div v-if="loading" class="cp-loading">
       <div class="loading-spinner" style="width:34px;height:34px"></div>
     </div>
@@ -272,6 +294,9 @@
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                   Aprobar
                 </button>
+              </div>
+              <div v-if="Number(auth.idRol) === 1" class="tl-acciones" @click.stop>
+                <button type="button" class="btn-acc btn-editar-fm" :disabled="store.procesando" @click="abrirEdicionFuerzaMayor(l)" title="Edición por fuerza mayor">Editar</button>
               </div>
             </div>
           </div>
@@ -869,6 +894,12 @@ async function aprobar(l: any) {
 const rechazarTarget = ref<any | null>(null)
 const rechazoTexto = ref('')
 
+/* Edición por fuerza mayor (v2.92, solo rol 1). */
+const editTarget = ref<any | null>(null)
+const editSaving = ref(false)
+const editError = ref('')
+const editForm = ref({ nombre_localidad: '', total_poblacion_afectada: 0, total_familias_afectadas: 0, total_familias_damnificadas: 0 })
+
 function rechazar(l: any) {
   rechazarTarget.value = l
   rechazoTexto.value = ''
@@ -879,6 +910,39 @@ async function confirmarRechazo() {
   if (!rechazarTarget.value || texto.length < 10) return
   const ok = await store.cambiarEstado(rechazarTarget.value, 4, texto)
   if (ok) rechazarTarget.value = null
+}
+
+function abrirEdicionFuerzaMayor(l: any) {
+  editTarget.value = l
+  editError.value = ''
+  editForm.value = {
+    nombre_localidad: String(l?.nombre || l?.nombreLocalidad || l?.localidad || ''),
+    total_poblacion_afectada: Number(l?.totalPoblacionAfectada ?? l?.total_poblacion_afectada ?? 0),
+    total_familias_afectadas: Number(l?.totalFamiliasAfectadas ?? l?.total_familias_afectadas ?? 0),
+    total_familias_damnificadas: Number(l?.totalFamiliasDamnificadas ?? l?.total_familias_damnificadas ?? 0),
+  }
+}
+
+async function guardarEdicionFuerzaMayor() {
+  if (!editTarget.value) return
+  const id = Number(editTarget.value.idEdanLocalidad || editTarget.value.id_edan_localidad || editTarget.value.id)
+  if (!id) { editError.value = 'No se pudo identificar la localidad.'; return }
+  editSaving.value = true
+  editError.value = ''
+  try {
+    await edanV2Service.actualizarLocalidad(id, {
+      nombre_localidad: editForm.value.nombre_localidad,
+      total_poblacion_afectada: Number(editForm.value.total_poblacion_afectada || 0),
+      total_familias_afectadas: Number(editForm.value.total_familias_afectadas || 0),
+      total_familias_damnificadas: Number(editForm.value.total_familias_damnificadas || 0),
+    })
+    editTarget.value = null
+    await store.cargar(extraActual())
+  } catch (e: any) {
+    editError.value = e?.response?.data?.detail || e?.message || 'Error al guardar la edición.'
+  } finally {
+    editSaving.value = false
+  }
 }
 
 /* ── Consolidación ── */
@@ -1754,6 +1818,12 @@ const manualPages = computed<ManualPagina[]>(() => [
   background: #fff7ed; color: #c2410c; border: 1px solid #fdba74;
   font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
 }
+.btn-editar-fm { background: transparent; color: #94a3b8; border: 1px dashed #cbd5e1; font-size: 11px; padding: 4px 10px; }
+.btn-editar-fm:hover { color: #475569; border-color: #94a3b8; background: #f8fafc; }
+.fm-label { font-size: 12px; color: #475569; font-weight: 600; margin-top: 6px; display:block; }
+.fm-input { width: 100%; margin-top: 4px; }
+.fm-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 6px; }
+@media (max-width: 640px) { .fm-grid { grid-template-columns: 1fr; } }
 
 .tl-meta {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
