@@ -37,7 +37,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
           <div>
             <strong>Acceso de solo consulta</strong>
-            <p>Tu rol puede ver este formulario, pero no puede registrar ni subir información. Solo los usuarios con rol UGR Municipal o Técnico EGR pueden completar y enviar el EDAN Local.</p>
+            <p>Tu rol puede ver y practicar este formulario, pero no puede guardar borrador ni enviar. Solo los roles 1, 6, 7 y 16 pueden registrar.</p>
           </div>
         </div>
         <Transition name="wizard-fade" mode="out-in">
@@ -1148,7 +1148,7 @@ const pendientesEliminar: FilaConocida[] = []
 /** uuid_registro → uuid_fotografia ya subido (para el DELETE al quitar). */
 const fotosConocidas = new Map<string, string>()
 
-const puedeLlenarPorRol = computed(() => auth.idRol === 6 || auth.idRol === 7)
+const puedeLlenarPorRol = computed(() => [1, 6, 7, 16].includes(Number(auth.idRol)))
 const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
 
 const confirm = reactive<{ open: boolean; titulo: string; mensaje: string; accion: 'enviar' | 'salir' | 'eliminar' | null; tipo: string; index: number }>({
