@@ -11,7 +11,7 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
           Manual
         </button>
-        <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': [2, 3, 4, 9].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
+        <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': ![1, 2, 6].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
           Consolidar EDAN
         </button>
@@ -948,14 +948,14 @@ async function guardarEdicionFuerzaMayor() {
 /* ── Consolidación ── */
 
 function puedeConsolidarEdan(): boolean {
-  // v2.92: rol 6 consolida cualquier aprobada (no tocar); rol 1 solo sus propios registros, jamás otros.
-  return [1, 6].includes(auth.idRol ?? -1)
+  // v2.92: rol 6 consolida cualquier aprobada (no tocar); rol 1 (y rol 2=admin) solo sus propios registros.
+  return [1, 2, 6].includes(auth.idRol ?? -1)
 }
 
 function esLocalidadPropia(l: any): boolean {
   const rol = auth.idRol ?? -1
   if (rol === 6) return true // UGR: cualquier aprobada (sin cambios)
-  if (rol !== 1) return false
+  if (rol !== 1 && rol !== 2) return false
   const uid = Number(l?.idUsuario ?? l?.id_usuario ?? l?.id_usuario_creo ?? 0)
   const myId = Number(auth.userId ?? 0)
   return uid > 0 && myId > 0 && uid === myId
@@ -1071,8 +1071,8 @@ function todosSeleccionados(grupo: GrupoTipo): boolean {
 function vistaPreviaConsolidacion() {
   if (seleccionadas.value.size === 0) return
   const lista = consolidadoras.value.filter(l => seleccionadas.value.has(idLoc(l)))
-  // Rol 1: puede ver todo, pero solo consolidar sus propios registros.
-  if (Number(auth.idRol) === 1) {
+  // Rol 1/2: puede ver todo, pero solo consolidar sus propios registros.
+  if (Number(auth.idRol) === 1 || Number(auth.idRol) === 2) {
     const propias = lista.filter(l => esLocalidadPropia(l))
     if (propias.length === 0) {
       avisarTipoEvento('Solo puede consolidar sus propios registros.')
