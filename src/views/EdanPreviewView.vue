@@ -192,7 +192,7 @@ onMounted(() => {
 
 async function submitEdan() {
   if (!data.value) return
-  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 (y admin/superadmin) pueden registrar.'); return }
+  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 pueden registrar.'); return }
   submitting.value = true
   try {
     await edan.crearEvaluacion({

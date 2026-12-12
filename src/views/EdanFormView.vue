@@ -477,7 +477,7 @@
               Revisar y Enviar
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </button>
-            <p v-if="!puedeGuardarEdan" class="hint-readonly" style="margin-top:8px; color:#b91c1c; font-size:0.85rem;">Puede ver y practicar, pero no guardar borrador ni enviar. Solo roles 1, 6 y 7 (y admin/superadmin) pueden registrar.</p>
+            <p v-if="!puedeGuardarEdan" class="hint-readonly" style="margin-top:8px; color:#b91c1c; font-size:0.85rem;">Puede ver y practicar, pero no guardar borrador ni enviar. Solo roles 1, 6 y 7 pueden registrar.</p>
           </div>
         </div>
       </div>
@@ -838,10 +838,10 @@ onMounted(async () => {
   if (auth.userId) sincronizar()
 })
 
-const puedeGuardarEdan = computed(() => [1, 2, 6, 7, 18].includes(auth.idRol ?? -1))
+const puedeGuardarEdan = computed(() => [1, 6, 7].includes(auth.idRol ?? -1))
 
 async function goToPreview() {
-  if (!puedeGuardarEdan.value) return alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 (y admin/superadmin) pueden registrar.')
+  if (!puedeGuardarEdan.value) return alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 pueden registrar.')
   if (!form.idTipoEvento) return alert('Seleccione un tipo de evento')
   if (!form.idTipoLocalidad) return alert('Seleccione el tipo de localidad')
   if (!form.localidad.trim()) return alert('Ingrese el nombre de la localidad')
