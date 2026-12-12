@@ -440,7 +440,8 @@ interface MenuItem {
 
 const menuSections = computed(() => {
   const rol = auth.idRol
-  const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 9 || rol === 18
+  // v2.92: rol 7 (técnico) también crea/edita localidades EDAN; se incluye en acceso al módulo.
+  const canRea = rol === 1 || rol === 2 || rol === 3 || rol === 4 || rol === 6 || rol === 7 || rol === 9 || rol === 18
   const canEdan = true
   const canRida = rol === 1 || rol === 2 || rol === 6 || rol === 8 || rol === 9 || rol === 18
   // Solicitudes de ayuda: el rol 2 entra como supervisor de solo lectura y el
@@ -458,7 +459,7 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/edanlocal/nuevo',
           label: 'Registrar',
-          visible: rol !== 2 && rol !== 3 && rol !== 4 && rol !== 9,
+          visible: rol === 1 || rol === 2 || rol === 6 || rol === 7 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>'
         },
         {
