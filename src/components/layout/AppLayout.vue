@@ -556,7 +556,7 @@ const menuSections = computed(() => {
           to: '/sinagersat/almacenes',
           match: ['/sinagersat/almacenes'],
           label: 'Almacenes',
-          visible: rol === 1 || rol === 6,
+          visible: rol === 1 || rol === 2 || rol === 6,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9"/><path d="M9 22V12h6v10"/><path d="M3 9h18"/></svg>'
         },
         {
@@ -588,25 +588,25 @@ const menuSections = computed(() => {
         {
           to: '/sinagersat/motor-ia/tipos',
           label: 'Tipos de norma',
-          visible: rol === 1 || rol === 18,
+          visible: rol === 1 || rol === 2 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/llm',
           label: 'Modo IA',
-          visible: rol === 1 || rol === 18,
+          visible: rol === 1 || rol === 2 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/proveedores',
           label: 'Proveedores de IA',
-          visible: rol === 1 || rol === 18,
+          visible: rol === 1 || rol === 2 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h2"/><path d="M6 13h12"/><path d="M22 15V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v9"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>'
         },
         {
           to: '/sinagersat/motor-ia/uso',
           label: 'Métricas de uso',
-          visible: rol === 1 || rol === 18,
+          visible: rol === 1 || rol === 2 || rol === 18,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>'
         }
       ]

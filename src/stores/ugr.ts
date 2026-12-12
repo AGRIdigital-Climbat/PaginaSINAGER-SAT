@@ -4,6 +4,7 @@ import { edanV2Service } from '../api/edanV2'
 import { edanLocalidadesService } from '../api/edanLocalidades'
 import { mergeScopeParams } from '../utils/scope'
 import { fechaEdanTS } from '../utils/fechas'
+import { useAuthStore } from './auth'
 
 export const ESTADOS_LOCALIDAD: Record<number, { key: string; label: string; color: string }> = {
   1: { key: 'borrador', label: 'Borrador', color: '#B45309' },
@@ -205,7 +206,27 @@ export const useUgrStore = defineStore('ugr', () => {
     }
   }
 
+  function puedeConsolidarRol(): boolean {
+    const auth = useAuthStore()
+    return [1, 2, 6, 18].includes(auth.idRol ?? -1)
+  }
+
+  function esLocalidadPropia(l: UgrLocalidad): boolean {
+    const auth = useAuthStore()
+    const rol = auth.idRol ?? -1
+    if (rol === 6) return true
+    if (![1, 2, 18].includes(rol)) return false
+    const uid = Number(l?.idUsuario ?? l?.id_usuario ?? l?.id_usuario_creo ?? 0)
+    const myId = Number(auth.userId ?? 0)
+    return uid > 0 && myId > 0 && uid === myId
+  }
+
   function activarConsolidacion(): boolean {
+    if (!puedeConsolidarRol()) {
+      mensaje.value = 'No tiene permiso para consolidar EDANs. Solo la UGR (rol 6) puede consolidar cualquier aprobada; Superadmin/Admin solo sus propias localidades.'
+      mensajeTipo.value = 'error'
+      return false
+    }
     if (aprobadasSinConsolidar.value.length === 0) {
       mensaje.value = 'No hay localidades aprobadas sin consolidar para consolidar'
       mensajeTipo.value = 'error'
@@ -218,6 +239,9 @@ export const useUgrStore = defineStore('ugr', () => {
 
   function toggleSeleccion(l: UgrLocalidad): string | null {
     if (!modoConsolidacion.value || !esSeleccionable(l)) return null
+    if (!esLocalidadPropia(l)) {
+      return 'Solo puede consolidar sus propias localidades'
+    }
     const id = Number(l.idEdanLocalidad || l.id_edan_localidad)
     if (!id) return null
     const sel = idsSeleccionados.value

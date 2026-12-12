@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="usuarios-page">
     <div class="page-header">
       <div>
@@ -452,6 +452,8 @@ const auth = useAuthStore()
 const isUgrMunicipio = computed(() => auth.idRol === 6)
 const esAdminGlobal = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 3 || auth.idRol === 4 || auth.idRol === 9 || auth.idRol === 18)
 const esSuperadmin = computed(() => auth.idRol === 1 || auth.idRol === 18)
+// Backend v2.92: rol 2 (admin) = bypass total como superadmin, salvo no poder asignar id_rol=1.
+const esAdminTotal = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 18)
 const puedeCrear = computed(() => esAdminGlobal.value || isUgrMunicipio.value)
 
 const alcanceGeo = computed(() => {
@@ -463,14 +465,14 @@ const alcanceGeo = computed(() => {
 const isLockedGeo = computed(() => alcanceGeo.value !== 'nacional')
 
 function puedeEditar(u: Usuario): boolean {
-  if (esSuperadmin.value) return true
+  if (esAdminTotal.value) return true
   if (isUgrMunicipio.value) return u.id_municipio === auth.idMunicipio
   return false
 }
 
 function puedeToggle(u: Usuario): boolean {
   if (u.id_usuario === auth.userId) return false
-  if (esSuperadmin.value) return true
+  if (esAdminTotal.value) return true
   return false
 }
 

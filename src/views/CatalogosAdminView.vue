@@ -284,7 +284,8 @@ const cfg = computed<CatalogoDef>(() => CATALOGOS.find(c => c.key === activoKey.
 const CATALOGOS_GEOGRAFIA = ['departamentos', 'provincias', 'municipios']
 const CATALOGOS_AGRI_PECUARIO = ['cultivos', 'pecuario']
 
-const esSuperadmin = computed(() => auth.idRol === 1 || auth.idRol === 18)
+// Backend v2.92: rol 2 (admin) = bypass total como superadmin.
+const esSuperadmin = computed(() => auth.idRol === 1 || auth.idRol === 2 || auth.idRol === 18)
 const esUgr = computed(() => auth.idRol === 6)
 
 /** Campos padre de ambito geografico: no-superadmin no puede reasignarlos. */

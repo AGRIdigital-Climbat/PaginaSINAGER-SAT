@@ -868,9 +868,23 @@ async function confirmarRechazo() {
 
 /* ── Consolidación ── */
 
+function puedeConsolidarEdan(): boolean {
+  // Backend v2.92: rol 6 consolida cualquier aprobada; rol 1/2 (y 18 superadmin) solo las propias; rol 7 no.
+  return [1, 2, 6, 18].includes(auth.idRol ?? -1)
+}
+
+function esLocalidadPropia(l: any): boolean {
+  const rol = auth.idRol ?? -1
+  if (rol === 6) return true // UGR: cualquier aprobada
+  if (![1, 2, 18].includes(rol)) return false
+  const uid = Number(l?.idUsuario ?? l?.id_usuario ?? l?.id_usuario_creo ?? 0)
+  const myId = Number(auth.userId ?? 0)
+  return uid > 0 && myId > 0 && uid === myId
+}
+
 function activarConsolidacion() {
-  if ([2, 3, 4, 9].includes(auth.idRol ?? -1)) {
-    mostrarPermiso({ mensaje: 'Solo la UGR puede consolidar EDANs, luego de verificar y revisar la información.' })
+  if (!puedeConsolidarEdan()) {
+    mostrarPermiso({ mensaje: 'No tiene permiso para consolidar EDANs. Solo la UGR (rol 6) puede consolidar cualquier aprobada; Superadmin/Admin solo sus propias localidades.' })
     return
   }
   modoConsolidacion.value = true
@@ -924,20 +938,32 @@ function toggle(id: number) {
     seleccionadas.value = new Set(s)
     return
   }
+  if (fila && !esLocalidadPropia(fila)) {
+    avisarTipoEvento('Solo puede consolidar sus propias localidades')
+    seleccionadas.value = new Set(s)
+    return
+  }
   s.add(id)
   seleccionadas.value = s
 }
 
 function seleccionarTodos(grupo: GrupoTipo) {
   const s = new Set(seleccionadas.value)
-  const ids = grupo.items.map(l => idLoc(l))
+  // Backend v2.92: rol 1/2/18 solo consolida propias; rol 6 cualquier aprobada.
+  const elegibles = grupo.items.filter(l => esLocalidadPropia(l))
+  const ids = elegibles.map(l => idLoc(l))
+  if (ids.length === 0) {
+    avisarTipoEvento('Solo puede consolidar sus propias localidades')
+    seleccionadas.value = new Set(s)
+    return
+  }
   const allSelected = ids.every(id => s.has(id))
   if (allSelected) {
     ids.forEach(id => s.delete(id))
     seleccionadas.value = s
     return
   }
-  const tipoGrupo = grupo.items.length ? tipoDe(grupo.items[0]) : 0
+  const tipoGrupo = elegibles.length ? tipoDe(elegibles[0]) : 0
   let reemplazado = false
   if (s.size > 0) {
     for (const sel of consolidadoras.value) {
@@ -958,7 +984,9 @@ function seleccionarTodos(grupo: GrupoTipo) {
 }
 
 function todosSeleccionados(grupo: GrupoTipo): boolean {
-  return grupo.items.every(l => seleccionadas.value.has(idLoc(l)))
+  const elegibles = grupo.items.filter(l => esLocalidadPropia(l))
+  const items = elegibles.length ? elegibles : grupo.items
+  return items.length > 0 && items.every(l => seleccionadas.value.has(idLoc(l)))
 }
 
 function vistaPreviaConsolidacion() {
