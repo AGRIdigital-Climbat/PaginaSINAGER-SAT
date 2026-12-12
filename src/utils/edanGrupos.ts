@@ -238,7 +238,7 @@ const CAMPOS_POR_SECCION: Record<string, ParJson[]> = {
   ],
   danos_agricultura: [
     ['id_seccion', 'string'], ['fecha_modificacion', 'string', true], ['tipo_cultivo', 'string', true],
-    ['id_cultivo', 'integer', true], ['hectareas_afectadas', 'integer', true], ['hectareas_perdidas', 'integer', true],
+    ['id_cultivo', 'integer', true], ['hectareas_afectadas', 'number', true], ['hectareas_perdidas', 'number', true],
     ['necesidades_inmediatas', 'string', true], ['observaciones', 'string', true], ['fotografia', 'string', true],
     ['coordenada_lat', 'number', true], ['coordenada_lon', 'number', true]
   ],

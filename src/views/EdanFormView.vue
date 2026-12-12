@@ -353,8 +353,8 @@
               </div>
               <div class="form-grid grid-3">
                 <div class="input-group"><label>Tipo de cultivo</label><input v-model="a.tipoCultivo" type="text" class="input" /></div>
-                <div class="input-group"><label>Hectareas afectadas</label><input v-model.number="a.hectareasAfectadas" type="number" min="0" class="input" placeholder="0" /></div>
-                <div class="input-group"><label>Hectareas perdidas</label><input v-model.number="a.hectareasPerdidas" type="number" min="0" class="input" placeholder="0" /></div>
+                <div class="input-group"><label>Hectareas afectadas</label><input v-model.number="a.hectareasAfectadas" type="number" min="0" step="0.1" class="input" placeholder="0" /></div>
+                <div class="input-group"><label>Hectareas perdidas</label><input v-model.number="a.hectareasPerdidas" type="number" min="0" step="0.1" class="input" placeholder="0" /></div>
               </div>
               <div class="input-group"><label>Necesidades inmediatas</label><input v-model="a.necesidadesInmediatas" type="text" class="input" /></div>
               <div class="input-group"><label>Observaciones</label><input v-model="a.observaciones" type="text" class="input" /></div>
