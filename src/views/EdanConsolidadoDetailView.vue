@@ -836,7 +836,7 @@ import RidaPdfVerModal from '../components/rida/RidaPdfVerModal.vue'
 import FotogramaEvidencia from '../components/fotograma/FotogramaEvidencia.vue'
 import type { FotoEvidencia } from '../components/fotograma/FotogramaEvidencia.vue'
 import { listarFotos, urlDescargaFoto, descargarFotoBlob } from '../api/fotosEdan'
-import { referenciaFoto } from '../utils/fotoItems'
+import { referenciaFoto, filtrarFotosDeItem, coordsDeFoto } from '../utils/fotoItems'
 
 interface PhotoEntry {
   url: string
@@ -1520,6 +1520,24 @@ function fotoDe(l: any, section: string, index: unknown): PhotoEntry[] {
   const arr = (meta && meta.length) ? meta : (l?.[section] || [])
   const item = arr[idx]
   if (!item) return []
+
+  /* Fuente v2 (uuid-first): las filas de `edan.fotografias` de la localidad se
+   * enlazan al ítem por uuid_registro propio o de sus HIJOS (p. ej. viviendas[])
+   * o por la ruta espejada en `fotografia`. Resuelve la miniatura con la misma
+   * descarga ya hecha por el fotograma (fotoUrlPorUuid). */
+  const filas = fotosPorLoc.value[claveFotos(l)] || []
+  if (filas.length) {
+    const enlazadas = filtrarFotosDeItem(item, filas).map((f: any) => {
+      const uuid = String(f?.uuidFotografia ?? f?.uuid_fotografia ?? '')
+      const ruta = String(f?.rutaArchivo ?? f?.ruta_archivo ?? '')
+      const url = (uuid && fotoUrlPorUuid.value[uuid]) || (ruta && blobCache.get(ruta)) || ''
+      const c = coordsDeFoto(item, f)
+      return { url, lat: c.lat, lon: c.lon, precision: 0 } as PhotoEntry
+    }).filter((p: PhotoEntry) => p.url)
+    if (enlazadas.length) return enlazadas
+  }
+
+  /* Respaldo (payloads viejos con `fotos`/`fotografia` embebidos en el ítem). */
   const paths: string[] = []
   const seen = new Set<string>()
   if (Array.isArray(item.fotos)) {
@@ -1550,23 +1568,47 @@ function seccionLabelRel(section: string): string {
  * los bytes bajan con la cola/caché de api/fotosEdan. Cada foto
  * referencia su LOCALIDAD (edan local) y el GRUPO · SECCIÓN derivados
  * de su `tipo_entidad` (utils/fotoItems → referenciaFoto). */
-const fotosFotograma = ref<FotoEvidencia[]>([])
+ const fotosFotograma = ref<FotoEvidencia[]>([])
 const fotogramaCargando = ref(false)
+
+/* Mapa compartido uuid→objectURL y filas de foto por localidad. Lo alimenta
+ * cargarFotosFotograma() (una sola pasada) y lo consume fotoDe() para colgar
+ * las miniaturas por ítem. Así el fotograma y las secciones usan la MISMA
+ * fuente v2 (edan.fotografias), no solo `item.fotografia` del padre. */
+const fotoUrlPorUuid = ref<Record<string, string>>({})
+const fotosPorLoc = ref<Record<string, any[]>>({})
+
+/** Clave de la localidad para `GET /edan/fotografias` (id|uuid, uuid-first).
+ *  En el consolidado el id/uuid vive en `cabecera`, no en el top-level. */
+function claveFotos(l: any): string {
+  const cab = (l?.cabecera || {}) as Record<string, any>
+  const uuid = l?.uuidEdanLocalidad ?? l?.uuid_edan_localidad ?? cab.uuidEdanLocalidad ?? cab.uuid_edan_localidad
+  if (uuid) return String(uuid)
+  const id = locId(l) ?? cab.idEdanLocalidad ?? cab.id_edan_localidad
+  return id != null ? String(id) : ''
+}
 
 async function cargarFotosFotograma() {
   const locs = localidades.value
-  if (!locs.length) { fotosFotograma.value = []; return }
+  if (!locs.length) { fotosFotograma.value = []; fotoUrlPorUuid.value = {}; fotosPorLoc.value = {}; return }
   fotogramaCargando.value = true
   try {
     const pares: Array<{ l: any; f: any }> = []
+    const porLoc: Record<string, any[]> = {}
     await Promise.all(locs.map(async (l: any) => {
-      const clave = String(l.uuidEdanLocalidad ?? l.uuid_edan_localidad ?? locId(l) ?? '')
+      const clave = claveFotos(l)
       if (!clave) return
       try {
         const { items } = await listarFotos({ id_edan_localidad: clave })
-        items.forEach((f: any) => pares.push({ l, f }))
+        const filas = items || []
+        // Respaldo: localidades cuyo payload ya trae el arreglo `fotos` embebido.
+        const fuente = filas.length ? filas : (Array.isArray(l.fotos) ? l.fotos : [])
+        if (!fuente.length) return
+        porLoc[clave] = fuente
+        fuente.forEach((f: any) => pares.push({ l, f }))
       } catch { /* localidad sin acceso a fotos: continuar */ }
     }))
+    fotosPorLoc.value = porLoc
     const vistos = new Set<string>()
     const resueltas = await Promise.all(pares.map(async ({ l, f }) => {
       const uuid = String(f.uuidFotografia ?? f.uuid_fotografia ?? '')
@@ -1575,6 +1617,7 @@ async function cargarFotosFotograma() {
       vistos.add(key)
       const url = await descargarFotoBlob(urlDescargaFoto(f))
       if (!url) return null
+      if (uuid) fotoUrlPorUuid.value = { ...fotoUrlPorUuid.value, [uuid]: url }
       const ref = referenciaFoto(f.tipoEntidad ?? f.tipo_entidad)
       return {
         id: key,
@@ -1635,7 +1678,11 @@ function localidadEstadoColor(s: string): string {
 }
 
 function etiqueta(l: any): string {
-  return String(l?.etiquetaLugar ?? l?.etiqueta_lugar ?? l?.nombre ?? '')
+  const cab = (l?.cabecera || {}) as Record<string, any>
+  return String(
+    l?.etiquetaLugar ?? l?.etiqueta_lugar ?? l?.nombre ?? l?.localidad ?? l?.comunidad
+    ?? cab.localidad ?? cab.nombre ?? cab.comunidad ?? ''
+  )
 }
 
 function tipoLocalidadNombre(l: any): string {

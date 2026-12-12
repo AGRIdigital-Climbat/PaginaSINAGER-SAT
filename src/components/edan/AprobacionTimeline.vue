@@ -14,7 +14,7 @@
       <template v-for="(paso, i) in pasos" :key="paso.key">
         <div v-if="i > 0" class="aprob-line" :class="connectorClass(pasos[i - 1].key)" aria-hidden="true"></div>
 
-        <div class="aprob-cell" :class="stepClass(paso.key)" role="listitem">
+        <div class="aprob-cell" :class="[stepClass(paso.key), { 'is-turno': pasoActivo === paso.key && !flujoCompleto }]" role="listitem">
           <div class="aprob-node" :title="estadoLabel(paso.key)">
             <svg v-if="estadoNivel(paso.key) === 'aprobado'" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="20 6 9 17 4 12" />
@@ -35,6 +35,39 @@
               {{ quien(paso.key) }}
             </span>
           </div>
+
+          <!-- Turno pegado al nodo activo (Opción A): las acciones aparecen
+               BAJO el nodo al que pertenecen, no en una fila suelta a la
+               izquierda. Solo el nodo `pasoActivo` lleva este bloque. -->
+          <div v-if="pasoActivo === paso.key && !flujoCompleto" class="aprob-cell-turno">
+            <template v-if="accionVisible">
+              <span class="aprob-turno-label">{{ labelDe(paso.key) }}:</span>
+              <div class="aprob-turno-btns">
+                <button
+                  type="button"
+                  class="btn btn-success aprob-btn"
+                  :disabled="enviando"
+                  @click="pedirConfirmacion(paso.key, true)"
+                >
+                  <span v-if="enviando && confirmacion?.aprobado" class="loading-spinner" style="width:10px;height:10px;border-width:2px"></span>
+                  Aprobar
+                </button>
+                <button
+                  v-if="paso.key !== 'ugr'"
+                  type="button"
+                  class="btn btn-danger aprob-btn"
+                  :disabled="enviando"
+                  @click="pedirConfirmacion(paso.key, false)"
+                >
+                  Devolver
+                </button>
+              </div>
+            </template>
+            <span v-else class="aprob-turno-readonly">
+              <template v-if="esCorreccion">Te toca corregir — Espera: {{ nombresRoles(paso.key) }}</template>
+              <template v-else>Espera: {{ nombresRoles(paso.key) }}</template>
+            </span>
+          </div>
         </div>
       </template>
     </div>
@@ -46,31 +79,8 @@
       <span>{{ motivoObservado }}</span>
     </div>
 
-    <div v-if="accionVisible && pasoActivo" class="aprob-actions">
-      <span class="aprob-actions-label">{{ labelDe(pasoActivo) }}:</span>
-      <button
-        type="button"
-        class="btn btn-success aprob-btn"
-        :disabled="enviando"
-        @click="pedirConfirmacion(pasoActivo, true)"
-      >
-        <span v-if="enviando && confirmacion?.aprobado" class="loading-spinner" style="width:10px;height:10px;border-width:2px"></span>
-        Aprobar
-      </button>
-      <button
-        v-if="pasoActivo !== 'ugr'"
-        type="button"
-        class="btn btn-danger aprob-btn"
-        :disabled="enviando"
-        @click="pedirConfirmacion(pasoActivo, false)"
-      >
-        Devolver
-      </button>
-    </div>
-    <div v-else-if="pasoActivo && !flujoCompleto" class="aprob-readonly">
-      <template v-if="esCorreccion">Te toca corregir — Espera: {{ nombresRoles(pasoActivo) }}</template>
-      <template v-else>Espera: {{ nombresRoles(pasoActivo) }}</template>
-    </div>
+    <!-- El bloque de turno ya se renderiza DENTRO del nodo activo (.aprob-cell-turno),
+         pegado bajo su rótulo, en lugar de una fila suelta a la izquierda. -->
 
     <p v-if="error" class="aprob-error">{{ error }}</p>
 
@@ -532,13 +542,14 @@ onMounted(async () => {
 
 .aprob-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .aprob-line {
   flex: 1 1 0;
   min-width: 10px;
   height: 2px;
+  margin-top: 12px; /* alinea el conector con el centro del nodo (26px/2) */
   background: var(--gray-200);
   border-radius: 2px;
 }
@@ -553,6 +564,7 @@ onMounted(async () => {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
@@ -681,19 +693,31 @@ onMounted(async () => {
   -webkit-box-orient: vertical;
 }
 
-.aprob-actions {
+.aprob-cell-turno {
+  width: 100%;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--gray-200);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aprob-turno-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gray-600);
+}
+.aprob-turno-btns {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--gray-200);
+  flex-wrap: wrap;
 }
-.aprob-actions-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--gray-600);
-  margin-right: 2px;
+.aprob-turno-readonly {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--gray-400);
+  line-height: 1.3;
 }
 .aprob-btn {
   font-size: 11.5px;
@@ -701,15 +725,6 @@ onMounted(async () => {
   padding: 5px 12px;
   border-radius: 7px;
   line-height: 1.2;
-}
-
-.aprob-readonly {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--gray-200);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--gray-400);
 }
 
 .aprob-error {
@@ -796,8 +811,10 @@ onMounted(async () => {
     width: 46%;
     justify-content: center;
   }
-  .aprob-actions {
-    flex-wrap: wrap;
+  .aprob-cell-turno {
+    justify-content: center;
+    text-align: center;
+    align-items: center;
   }
 }
 </style>

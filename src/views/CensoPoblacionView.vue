@@ -5,44 +5,6 @@
         <h1 class="page-title">Censo 2024 — Población, Vivienda y Hogares</h1>
         <p class="page-subtitle">Datos de respaldo del Censo 2024 para la toma de decisiones</p>
       </div>
-      <div class="search-wrap">
-        <div class="global-search">
-          <svg class="search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="Buscar departamento, provincia, municipio, comunidad o manzana..."
-            @focus="searchOpen = true"
-            @blur="closeSearch"
-            @keydown.enter="seleccionar(searchResults[0])"
-            @keydown.esc="searchOpen = false; searchQuery = ''"
-          />
-          <svg v-if="searchLoading" class="search-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6V3M12 21v-3M6 12H3M21 12h-3M7.5 7.5L5 5M19 19l-2.5-2.5M16.5 7.5L19 5M5 19l2.5-2.5"/></svg>
-          <button v-else-if="searchQuery" class="search-clear" @mousedown.prevent="searchQuery = ''">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-
-          <div v-if="searchOpen && searchResults.length" class="search-results">
-            <template v-for="g in grupoResultados" :key="g.tipo">
-              <div v-if="g.items.length" class="search-group">
-                <span class="search-group-label">{{ g.titulo }} <b>{{ g.items.length }}</b></span>
-                <button
-                  v-for="r in g.items"
-                  :key="g.tipo + r.codigo_ine"
-                  class="search-item"
-                  type="button"
-                  :class="r.tipo"
-                  @mousedown.prevent="seleccionar(r)"
-                >
-                  <span class="si-badge" :class="r.tipo">{{ tipoCorto(r.tipo) }}</span>
-                  <span class="si-nombre">{{ r.nombre }}</span>
-                  <span class="si-ine">{{ r.codigo_ine || '' }}</span>
-                </button>
-              </div>
-            </template>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- ═══════ FILTROS GEOGRAFIA ═══════ -->
@@ -66,21 +28,21 @@
             <label>Departamento</label>
             <select v-model="filtroDepto" @change="onDeptoChange" class="input">
               <option :value="null">Todos</option>
-              <option v-for="d in catalogos.departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+              <option v-for="d in departamentosOrdenados" :key="d.id" :value="d.id">{{ d.nombre }}</option>
             </select>
           </div>
           <div class="filtro-group">
             <label>Provincia</label>
             <select v-model="filtroProv" @change="onProvChange" class="input" :disabled="!filtroDepto">
               <option :value="null">Todas</option>
-              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+              <option v-for="p in provinciasOrdenadas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
             </select>
           </div>
           <div class="filtro-group">
             <label>Municipio</label>
             <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
               <option :value="null">Todos</option>
-              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+              <option v-for="m in municipiosOrdenados" :key="m.id" :value="m.id">{{ m.nombre }}</option>
             </select>
           </div>
         </template>
@@ -95,14 +57,14 @@
             <label>Provincia</label>
             <select v-model="filtroProv" @change="onProvChange" class="input">
               <option :value="null">Todas</option>
-              <option v-for="p in catalogos.provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+              <option v-for="p in provinciasOrdenadas" :key="p.id" :value="p.id">{{ p.nombre }}</option>
             </select>
           </div>
           <div class="filtro-group">
             <label>Municipio</label>
             <select v-model="filtroMun" @change="onMunChange" class="input" :disabled="!filtroProv">
               <option :value="null">Todos</option>
-              <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+              <option v-for="m in municipiosOrdenados" :key="m.id" :value="m.id">{{ m.nombre }}</option>
             </select>
           </div>
         </template>
@@ -129,14 +91,14 @@
           <label>Comunidad</label>
           <select v-model="filtroCom" @change="onComChange" class="input">
             <option :value="null">Todas</option>
-            <option v-for="c in filasComunidades" :key="c.codigo_ine" :value="c.codigo_ine">{{ c.nombre }}</option>
+            <option v-for="c in comunidadesOrdenadas" :key="c.codigo_ine" :value="c.codigo_ine">{{ c.nombre }}</option>
           </select>
         </div>
         <div v-else-if="filtroMun && unidadesModo === 'manzanos'" class="filtro-group">
           <label>Manzano</label>
           <select v-model="filtroManz" @change="onManzChange" class="input">
             <option :value="null">Todos</option>
-            <option v-for="mz in filasManzanos" :key="mz.codigo_ine" :value="mz.codigo_ine">{{ mz.nombre }}</option>
+            <option v-for="mz in manzanosOrdenados" :key="mz.codigo_ine" :value="mz.codigo_ine">{{ mz.nombre }}</option>
           </select>
         </div>
         <div class="filtros-actions">
@@ -474,11 +436,6 @@ function esPphDudoso(v?: number | null): boolean {
   return typeof v === 'number' && v >= pphUmbralDudoso.value
 }
 
-function tipoCorto(tipo: string): string {
-  const t: Record<string, string> = { departamento: 'DEP', provincia: 'PRO', municipio: 'MUN', comunidad: 'COM', manzano: 'MAN' }
-  return t[tipo] || tipo.slice(0, 3).toUpperCase()
-}
-
 function tipoLargo(tipo: string): string {
   const t: Record<string, string> = {
     departamento: 'Departamento', provincia: 'Provincia', municipio: 'Municipio',
@@ -520,33 +477,24 @@ function limpiarUnidad() {
   if (tablaModo.value === 'unidad') tablaModo.value = 'resumen'
 }
 
-// ═══════ BUSCADOR GLOBAL ═══════
-interface ResultadoBusqueda {
-  tipo: string
-  nombre: string
-  codigo_ine?: string | null
-  id?: number
-  id_departamento?: number | null
-  id_provincia?: number | null
-  id_municipio?: number | null
-}
-
-const searchQuery = ref('')
-const searchLoading = ref(false)
-const searchOpen = ref(false)
-const searchResults = ref<ResultadoBusqueda[]>([])
-let searchTimer: number | undefined
-let searchSeq = 0
+// ═══════ CATÁLOGO GEO (caché para tabla/etiquetas) ═══════
 const cacheProvincias = ref<Provincia[] | null>(null)
 const cacheMunicipios = ref<Municipio[] | null>(null)
 
-const grupoResultados = computed(() => [
-  { tipo: 'manzano', titulo: 'Manzanos', items: searchResults.value.filter(r => r.tipo === 'manzano') },
-  { tipo: 'comunidad', titulo: 'Comunidades', items: searchResults.value.filter(r => r.tipo === 'comunidad') },
-  { tipo: 'municipio', titulo: 'Municipios', items: searchResults.value.filter(r => r.tipo === 'municipio') },
-  { tipo: 'provincia', titulo: 'Provincias', items: searchResults.value.filter(r => r.tipo === 'provincia') },
-  { tipo: 'departamento', titulo: 'Departamentos', items: searchResults.value.filter(r => r.tipo === 'departamento') }
-])
+/* Coincidencia tolerante: sin tildes, sin importar mayúsculas ni espacios, y por código INE.
+   Puntúa relevancia: 4 exacta · 3 empieza · 2 contiene · 1 contiene sin espacios · 0 solo código INE. */
+function compacto(s: string): string { return s.replace(/[\s·.-]/g, '') }
+function scorePrio(nombre: string, codigoIne: string | null | undefined, q: string, qc: string, qnum: boolean, num: string): number {
+  const nn = norm(nombre)
+  let s = nn === q ? 4 : nn.startsWith(q) ? 3 : nn.includes(q) ? 2 : compacto(nn).includes(qc) ? 1 : -1
+  if (qnum && num) {
+    // Comparar códigos INE sin ceros a la izquierda (el usuario escribe "21002", el dato es "021002").
+    const code = String(codigoIne ?? '').replace(/^0+/, '')
+    const qn = num.replace(/^0+/, '')
+    if (qn.length >= 4 && code && (code.startsWith(qn) || (qn.length >= code.length && qn.startsWith(code)))) s = Math.max(s, 2)
+  }
+  return s
+}
 
 async function cargarProvincias(): Promise<Provincia[]> {
   if (!cacheProvincias.value) cacheProvincias.value = await censoService.todasProvincias()
@@ -558,112 +506,6 @@ async function cargarMunicipios(): Promise<Municipio[]> {
   return cacheMunicipios.value
 }
 
-function closeSearch() {
-  setTimeout(() => { searchOpen.value = false }, 120)
-}
-
-watch(searchQuery, (q) => {
-  window.clearTimeout(searchTimer)
-  if (!q || !q.trim()) {
-    searchSeq++
-    searchResults.value = []
-    searchOpen.value = false
-    searchLoading.value = false
-    return
-  }
-  searchTimer = window.setTimeout(() => buscar(q.trim()), 250)
-})
-
-async function buscar(q: string) {
-  const seq = ++searchSeq
-  searchLoading.value = true
-  try {
-    const unDepto = (scope.value === 'departamento' ? auth.idDepartamento : null) ?? undefined
-    const unMun = (scope.value === 'municipio' ? auth.idMunicipio : null) ?? undefined
-    const ql = q.toLowerCase()
-
-    const provs = await cargarProvincias()
-    const muns = await cargarMunicipios()
-    const [coms, manz] = await Promise.all([
-      censoService.buscarComunidades(q, unMun),
-      censoService.buscarManzanos(q, unMun)
-    ])
-
-    const departamentos: ResultadoBusqueda[] = scope.value === 'nacional'
-      ? catalogos.departamentos
-          .filter(d => d.nombre.toLowerCase().includes(ql))
-          .slice(0, 6)
-          .map(d => ({ tipo: 'departamento', nombre: d.nombre, codigo_ine: d.codigo_ine, id: d.id }))
-      : []
-
-    const provinciasR: ResultadoBusqueda[] = provs
-      .filter(p => p.nombre.toLowerCase().includes(ql))
-      .filter(p => unDepto == null || p.id_departamento === unDepto)
-      .slice(0, 6)
-      .map(p => ({ tipo: 'provincia', nombre: p.nombre, codigo_ine: p.codigo_ine, id: p.id, id_departamento: p.id_departamento }))
-
-    const municipiosR: ResultadoBusqueda[] = muns
-      .filter(m => m.nombre.toLowerCase().includes(ql))
-      .filter(m => unDepto == null || m.id_departamento === unDepto)
-      .slice(0, 6)
-      .map(m => ({ tipo: 'municipio', nombre: m.nombre, codigo_ine: m.codigo_ine, id: m.id, id_departamento: m.id_departamento, id_provincia: m.id_provincia }))
-
-    const comunidadesR: ResultadoBusqueda[] = coms
-      .filter(c => unDepto == null || c.id_departamento == null || c.id_departamento === unDepto)
-      .slice(0, 5)
-      .map(c => ({ tipo: 'comunidad', nombre: c.nombre, codigo_ine: c.codigo_ine, id_departamento: c.id_departamento, id_provincia: c.id_provincia, id_municipio: c.id_municipio }))
-
-    const manzanosR: ResultadoBusqueda[] = manz
-      .filter(m => unDepto == null || m.id_departamento == null || m.id_departamento === unDepto)
-      .slice(0, 5)
-      .map(m => ({ tipo: 'manzano', nombre: m.nombre, codigo_ine: m.codigo_ine, id_departamento: m.id_departamento, id_provincia: m.id_provincia, id_municipio: m.id_municipio }))
-
-    if (seq !== searchSeq) return
-    searchResults.value = [...departamentos, ...provinciasR, ...municipiosR, ...comunidadesR, ...manzanosR]
-    searchOpen.value = true
-  } catch {
-    if (seq === searchSeq) searchResults.value = []
-  } finally {
-    if (seq === searchSeq) searchLoading.value = false
-  }
-}
-
-function seleccionar(r?: ResultadoBusqueda) {
-  if (!r) return
-  searchOpen.value = false
-  searchQuery.value = ''
-  limpiarUnidad()
-  resetTabla()
-
-  const targets = (d?: number | null, p?: number | null, m?: number | null) => {
-    filtroDepto.value = d ?? null
-    filtroProv.value = p ?? null
-    filtroMun.value = m ?? null
-    if (d) catalogos.fetchProvincias(d)
-    if (p && d) catalogos.fetchMunicipios(p, d)
-  }
-
-  if (r.tipo === 'departamento' && r.id != null) {
-    targets(r.id)
-  } else if (r.tipo === 'provincia' && r.id != null && r.id_departamento != null) {
-    targets(r.id_departamento, r.id)
-  } else if (r.tipo === 'municipio' && r.id != null && r.id_departamento != null) {
-    targets(r.id_departamento, r.id_provincia, r.id)
-  } else if ((r.tipo === 'comunidad' || r.tipo === 'manzano') && r.id_municipio != null) {
-    unidadSel.value = {
-      tipo: r.tipo, codigo_ine: r.codigo_ine || '', nombre: r.nombre,
-      id_departamento: r.id_departamento, id_provincia: r.id_provincia, id_municipio: r.id_municipio
-    }
-    targets(r.id_departamento, r.id_provincia, r.id_municipio)
-    unidadesModo.value = r.tipo === 'manzano' ? 'manzanos' : 'comunidades'
-    filtroCom.value = r.tipo === 'comunidad' ? (r.codigo_ine || null) : null
-    filtroManz.value = r.tipo === 'manzano' ? (r.codigo_ine || null) : null
-    tablaModo.value = 'unidad'
-  } else {
-    return
-  }
-  load()
-}
 
 // ═══════ TABLA (modos resumen / comunidades / manzanos) ═══════
 interface FilaView {
@@ -695,6 +537,21 @@ const tablaModo = ref<ModoTabla>('resumen')
 const filasComunidades = ref<UnidadCenso[]>([])
 const filasManzanos = ref<UnidadCenso[]>([])
 const unidadesLoading = ref(false)
+
+/* ── Selectores geográficos ordenados alfabéticamente (locale es, sin distinguir tildes/mayúsculas) ── */
+function porNombreAsc(a?: string | null, b?: string | null): number {
+  return (a || '').localeCompare(b || '', 'es', { sensitivity: 'base' })
+}
+const departamentosOrdenados = computed(() =>
+  [...catalogos.departamentos].sort((x, y) => porNombreAsc(x.nombre, y.nombre)))
+const provinciasOrdenadas = computed(() =>
+  [...catalogos.provincias].sort((x, y) => porNombreAsc(x.nombre, y.nombre)))
+const municipiosOrdenados = computed(() =>
+  [...catalogos.municipios].sort((x, y) => porNombreAsc(x.nombre, y.nombre)))
+const comunidadesOrdenadas = computed(() =>
+  [...filasComunidades.value].sort((x, y) => porNombreAsc(x.nombre, y.nombre)))
+const manzanosOrdenados = computed(() =>
+  [...filasManzanos.value].sort((x, y) => porNombreAsc(x.nombre, y.nombre)))
 
 const opcionesVista = computed<Array<{ id: ModoTabla; t: string }>>(() => {
   const opts: Array<{ id: ModoTabla; t: string }> = [
@@ -1710,14 +1567,20 @@ const todasProvGeo = computed(() => { const m = new Map<number, any>(); for (con
 interface Sugg { cat: string; val: string; sub: string; aplicar: () => void | Promise<void> }
 const sugerencias = computed<Sugg[]>(() => {
   const n = norm(qRapida.value.trim()); if (n.length < 2) return []
-  const out: Sugg[] = []; const esMunicipal = scope.value === 'municipio'; const esDepto = scope.value === 'departamento'
+  const nc = compacto(n); const qnum = /^\d+$/.test(qRapida.value.trim()); const num = qRapida.value.trim()
+  const s = (nombre: string, codigo?: string | null) => scorePrio(nombre, codigo, n, nc, qnum, num)
+  const items: Array<Sugg & { _s: number }> = []
+  const esMunicipal = scope.value === 'municipio'; const esDepto = scope.value === 'departamento'
   if (!esMunicipal) {
-    if (scope.value === 'nacional') for (const d of catalogos.departamentos) { if (norm(d.nombre).includes(n)) out.push({ cat: 'Departamento', val: String(d.nombre), sub: '', aplicar: () => aplicarDeptoRapido(d.id) }) }
-    for (const m of todosMunGeo.value) { if (esDepto && Number(m.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(m.nombre).includes(n)) out.push({ cat: 'Municipio', val: String(m.nombre), sub: [m.provincia?.nombre, m.departamento?.nombre].filter(Boolean).join(' · '), aplicar: () => aplicarMunicipioRapido(m.id, m.id_provincia, m.id_departamento) }) }
-    for (const p of todasProvGeo.value) { if (esDepto && Number(p.id_departamento) !== Number(auth.idDepartamento)) continue; if (norm(p.nombre).includes(n)) out.push({ cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvinciaRapida(p.id, p.id_departamento) }) }
+    if (scope.value === 'nacional') for (const d of catalogos.departamentos) { const v = s(d.nombre, d.codigo_ine); if (v >= 0) items.push({ _s: v, cat: 'Departamento', val: String(d.nombre), sub: '', aplicar: () => aplicarDeptoRapido(d.id) }) }
+    for (const m of todosMunGeo.value) { if (esDepto && Number(m.id_departamento) !== Number(auth.idDepartamento)) continue; const v = s(m.nombre, m.codigo_ine); if (v >= 0) items.push({ _s: v, cat: 'Municipio', val: String(m.nombre), sub: [m.provincia?.nombre, m.departamento?.nombre].filter(Boolean).join(' · '), aplicar: () => aplicarMunicipioRapido(m.id, m.id_provincia, m.id_departamento) }) }
+    for (const p of todasProvGeo.value) { if (esDepto && Number(p.id_departamento) !== Number(auth.idDepartamento)) continue; const v = s(p.nombre, p.codigo_ine); if (v >= 0) items.push({ _s: v, cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvinciaRapida(p.id, p.id_departamento) }) }
   }
   const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2 } as Record<string, number>)[c] ?? 5
-  out.sort((a, b) => (peso(a.cat) - peso(b.cat)) || a.val.localeCompare(b.val, 'es', { sensitivity: 'base' })); return out.slice(0, 12)
+  // Relevancia primero (exacta > empieza > contiene > sin espacios > código INE),
+  // luego nivel (depto > municipio > provincia) y por último orden alfabético.
+  items.sort((a, b) => (b._s - a._s) || (peso(a.cat) - peso(b.cat)) || a.val.localeCompare(b.val, 'es', { sensitivity: 'base' }))
+  return items.slice(0, 12)
 })
 async function aplicarDeptoRapido(id: number) { if (scope.value !== 'nacional') return; filtroDepto.value = id; await onDeptoChange() }
 async function aplicarProvinciaRapida(idProv: number, idDepto: number) {
@@ -1738,7 +1601,24 @@ async function aplicarMunicipioRapido(id: number, idProv: number, idDepto: numbe
 }
 function elegirSugg(s: Sugg) { qAbierto.value = false; qActIdx.value = -1; qRapida.value = s.val; s.aplicar() }
 function tecladoRapido(ev: KeyboardEvent) { if (ev.key === 'Escape') { qAbierto.value = false; return } if (!qAbierto.value || !sugerencias.value.length) return; if (ev.key === 'ArrowDown') { ev.preventDefault(); qActIdx.value = Math.min(qActIdx.value + 1, sugerencias.value.length - 1) } else if (ev.key === 'ArrowUp') { ev.preventDefault(); qActIdx.value = Math.max(qActIdx.value - 1, 0) } else if (ev.key === 'Enter' && qActIdx.value >= 0) { ev.preventDefault(); elegirSugg(sugerencias.value[qActIdx.value]) } }
-function partesRapida(val: string): [string, string, string] { const n = norm(qRapida.value.trim()); const i = n ? norm(val).indexOf(n) : -1; if (i < 0) return [val, '', '']; return [val.slice(0, i), val.slice(i, i + n.length), val.slice(i + n.length)] }
+/** Devuelve [ini,fin) en el string original de la primera coincidencia tolerante (con/sin tildes y espacios). */
+function rangoCoincidencia(val: string, q: string, qc: string): [number, number] | null {
+  const folded: string[] = []
+  const map: number[] = []
+  for (let i = 0; i < val.length; i++) {
+    for (const cc of norm(val[i])) { folded.push(cc); map.push(i) }
+  }
+  const fs = folded.join('')
+  let i = q ? fs.indexOf(q) : -1
+  if (i >= 0) return [map[i], map[i + q.length - 1] + 1]
+  const cf: string[] = []; const cm: number[] = []
+  for (let k = 0; k < folded.length; k++) { if (/[\s·.\-]/.test(folded[k])) continue; cf.push(folded[k]); cm.push(map[k]) }
+  const cs = cf.join('')
+  i = qc ? cs.indexOf(qc) : -1
+  if (i >= 0) return [cm[i], cm[i + qc.length - 1] + 1]
+  return null
+}
+function partesRapida(val: string): [string, string, string] { const n = norm(qRapida.value.trim()); const rg = n ? rangoCoincidencia(val, n, compacto(n)) : null; if (!rg) return [val, '', '']; return [val.slice(0, rg[0]), val.slice(rg[0], rg[1]), val.slice(rg[1])] }
 
 function clearGeograficos() {
   limpiarUnidad()
@@ -1852,7 +1732,6 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(searchTimer)
   resizeObserver?.disconnect()
   instancias.forEach(c => c.dispose())
   instancias.clear()
@@ -1874,60 +1753,6 @@ onBeforeUnmount(() => {
 }
 .page-title { font-size: 24px; font-weight: 800; color: var(--gray-900); letter-spacing: -0.03em; }
 .page-subtitle { color: var(--gray-500); font-size: 14px; margin-top: 4px; }
-
-/* ═══ BUSCADOR GLOBAL ═══ */
-.search-wrap { flex: 1; max-width: 460px; min-width: 280px; }
-.global-search { position: relative; }
-.global-search .search-ico {
-  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
-  color: var(--gray-400); pointer-events: none;
-}
-.global-search input {
-  width: 100%; padding: 12px 40px; border: 1px solid var(--gray-200);
-  border-radius: 12px; font-size: 14px; color: var(--gray-800);
-  background: var(--white); box-shadow: var(--shadow-sm); transition: border-color 0.2s, box-shadow 0.2s;
-}
-.global-search input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-50); }
-.search-clear {
-  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-  display: inline-flex; padding: 4px; border: none; background: none;
-  color: var(--gray-400); cursor: pointer;
-}
-.search-clear:hover { color: var(--gray-700); }
-.search-spin {
-  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
-  color: var(--primary); animation: spin 1s linear infinite; pointer-events: none;
-}
-@keyframes spin { to { transform: translateY(-50%) rotate(360deg); } }
-
-.search-results {
-  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 60;
-  background: var(--white); border: 1px solid var(--gray-200); border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); max-height: 380px; overflow-y: auto;
-  padding: 8px;
-}
-.search-group + .search-group { margin-top: 6px; border-top: 1px solid var(--gray-50); padding-top: 6px; }
-.search-group-label {
-  display: flex; justify-content: space-between; padding: 4px 8px;
-  font-size: 11px; font-weight: 700; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.5px;
-}
-.search-group-label b { color: var(--gray-300); font-weight: 700; }
-.search-item {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 8px 10px; border: none; background: none; border-radius: 8px; cursor: pointer; text-align: left;
-}
-.search-item:hover { background: var(--gray-50); }
-.si-badge {
-  flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
-  padding: 3px 7px; border-radius: 6px; color: var(--white);
-}
-.si-badge.departamento { background: #3B82F6; }
-.si-badge.provincia { background: #0F766E; }
-.si-badge.municipio { background: #7C3AED; }
-.si-badge.comunidad { background: #f59e0b; }
-.si-badge.manzano { background: #DC2626; }
-.si-nombre { flex: 1; font-size: 13px; color: var(--gray-800); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.si-ine { font-size: 11px; color: var(--gray-400); font-family: monospace; }
 
 /* Filters */
 .filtros-card {
@@ -2271,7 +2096,6 @@ onBeforeUnmount(() => {
   .kpi-grid { grid-template-columns: 1fr; }
   .filtros-row { flex-direction: column; }
   .filtro-group { min-width: 100%; }
-  .search-wrap { max-width: none; }
   .table-toolbar { flex-direction: column; align-items: stretch; }
   .search-box { max-width: none; }
   .unidad-card { flex-direction: column; align-items: flex-start; }

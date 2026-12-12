@@ -236,7 +236,13 @@
               </div>
               <div class="input-group">
                 <label :class="{ required: !editingUser }">Contrasena</label>
-                <input v-model="form.contrasena" type="password" class="input" :placeholder="editingUser ? 'Dejar vacio para no cambiar' : 'Minimo 6 caracteres'" :required="!editingUser" minlength="6" />
+                <div class="password-field">
+                  <input v-model="form.contrasena" :type="verContrasena ? 'text' : 'password'" class="input" :placeholder="editingUser ? 'Dejar vacio para no cambiar' : 'Minimo 6 caracteres'" :required="!editingUser" minlength="6" autocomplete="new-password" />
+                  <button v-if="form.contrasena" type="button" class="btn-toggle-pw" @click="verContrasena = !verContrasena" :title="verContrasena ? 'Ocultar contrasena' : 'Mostrar contrasena'" :aria-label="verContrasena ? 'Ocultar contrasena' : 'Mostrar contrasena'" tabindex="-1">
+                    <svg v-if="!verContrasena" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -297,14 +303,27 @@
               </div>
               <div class="input-group">
                 <label class="required">Municipio</label>
-                <select v-model="form.id_municipio" class="input" required :disabled="isUgrMunicipio || !form.id_provincia">
+                <select v-model="form.id_municipio" class="input" @change="onMunicipioFormChange" required :disabled="isUgrMunicipio || !form.id_provincia">
                   <option value="" disabled>Seleccione</option>
                   <option v-for="m in municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
                 </select>
               </div>
               <div class="input-group">
                 <label>Comunidad</label>
-                <input v-model="form.comunidad" type="text" class="input" placeholder="Nombre de la comunidad" />
+                <select v-model="comunidadSel" class="input" @change="onComunidadSelChange" :disabled="!form.id_municipio">
+                  <option value="" disabled>{{ form.id_municipio ? 'Seleccione una comunidad' : 'Seleccione antes un municipio' }}</option>
+                  <option v-for="c in comunidades" :key="c.codigo_ine || c.nombre" :value="c.nombre">{{ c.nombre }}</option>
+                  <option :value="COMUNIDAD_OTRA">Otra (escribir)…</option>
+                </select>
+                <p v-if="cargandoComunidades" class="comunidad-hint">Cargando comunidades del censo…</p>
+                <p v-else-if="form.id_municipio && !comunidades.length" class="comunidad-hint">El censo no registra comunidades para este municipio; puede escribirla en «Otra».</p>
+                <input
+                  v-if="comunidadSel === COMUNIDAD_OTRA"
+                  v-model="form.comunidad"
+                  type="text"
+                  class="input comunidad-otra"
+                  placeholder="Escriba el nombre de la comunidad"
+                />
               </div>
             </div>
           </div>
@@ -344,11 +363,23 @@
             <div class="form-grid">
               <div class="input-group">
                 <label class="required">Nueva contrasena</label>
-                <input v-model="newPass" type="password" class="input" placeholder="Minimo 6 caracteres" minlength="6" required autofocus />
+                <div class="password-field">
+                  <input v-model="newPass" :type="verNuevaPass ? 'text' : 'password'" class="input" placeholder="Minimo 6 caracteres" minlength="6" required autofocus autocomplete="new-password" />
+                  <button v-if="newPass" type="button" class="btn-toggle-pw" @click="verNuevaPass = !verNuevaPass" :title="verNuevaPass ? 'Ocultar contrasena' : 'Mostrar contrasena'" :aria-label="verNuevaPass ? 'Ocultar contrasena' : 'Mostrar contrasena'" tabindex="-1">
+                    <svg v-if="!verNuevaPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  </button>
+                </div>
               </div>
               <div class="input-group">
                 <label class="required">Confirmar contrasena</label>
-                <input v-model="confirmPass" type="password" class="input" placeholder="Repite la contrasena" minlength="6" required />
+                <div class="password-field">
+                  <input v-model="confirmPass" :type="verConfirmarPass ? 'text' : 'password'" class="input" placeholder="Repite la contrasena" minlength="6" required autocomplete="new-password" />
+                  <button v-if="confirmPass" type="button" class="btn-toggle-pw" @click="verConfirmarPass = !verConfirmarPass" :title="verConfirmarPass ? 'Ocultar contrasena' : 'Mostrar contrasena'" :aria-label="verConfirmarPass ? 'Ocultar contrasena' : 'Mostrar contrasena'" tabindex="-1">
+                    <svg v-if="!verConfirmarPass" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -410,6 +441,7 @@ import { rangoUltimoAnio } from '../utils/fechas'
 import { catalogosService } from '../api/catalogos'
 import { useAuthStore } from '../stores/auth'
 import { usuariosService } from '../api/usuarios'
+import { censoService } from '../api/censo'
 import { esRolBloqueado, esRolNombreBloqueado } from '../utils/roles'
 import AppIcon from '../components/motoria/AppIcon.vue'
 import type { Usuario } from '../types'
@@ -469,6 +501,66 @@ const toggleWillDeactivate = computed(() => toggleUser.value?.activo !== false)
 
 const provincias = ref<any[]>([])
 const municipios = ref<any[]>([])
+
+/* ── Comunidad: lista del censo (INE) + opción «Otra (escribir)» ──
+ * Fuente: GET /shared/comunidades?id_municipio=… (la misma que usa el censo).
+ * Se carga al fijarse el municipio del formulario y se ordena alfabéticamente. */
+const COMUNIDAD_OTRA = '__otra__'
+const comunidades = ref<{ nombre: string; codigo_ine?: string }[]>([])
+const comunidadSel = ref('')
+const cargandoComunidades = ref(false)
+/* Ojo para ver la contrasena (registro/edición y modal de cambio).
+ * El botón solo se pinta con el campo con texto (v-if en la plantilla); los
+ * watchers que reestablecen «oculto» van tras declarar `form`. */
+const verContrasena = ref(false)
+const verNuevaPass = ref(false)
+const verConfirmarPass = ref(false)
+
+async function cargarComunidades(idMunicipio: string | number) {
+  const id = Number(idMunicipio)
+  if (!id) { comunidades.value = []; return }
+  cargandoComunidades.value = true
+  try {
+    const rows = await censoService.buscarComunidades('', id, 1000)
+    const vistos = new Set<string>()
+    const nombres: string[] = []
+    for (const r of rows) {
+      const n = String((r as any).nombre ?? '').trim()
+      if (!n) continue
+      const k = n.toLowerCase()
+      if (vistos.has(k)) continue
+      vistos.add(k); nombres.push(n)
+    }
+    nombres.sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }))
+    comunidades.value = nombres.map(n => ({ nombre: n }))
+  } catch {
+    comunidades.value = []
+  } finally {
+    cargandoComunidades.value = false
+  }
+  sincronizarComunidadSel()
+}
+
+/** Ubica el valor guardado en la lista: si coincide la selecciona; si no, «Otra». */
+function sincronizarComunidadSel() {
+  const val = String(form.comunidad || '').trim()
+  if (!val) { comunidadSel.value = ''; return }
+  const hit = comunidades.value.find(c => c.nombre.toLowerCase() === val.toLowerCase())
+  comunidadSel.value = hit ? hit.nombre : COMUNIDAD_OTRA
+}
+
+/** Selección desde la lista del censo (con match tolerante a tildes/mayúsculas). */
+function onComunidadSelChange() {
+  if (comunidadSel.value === COMUNIDAD_OTRA) return
+  form.comunidad = comunidadSel.value
+}
+
+/** El municipio manda sobre la comunidad: al cambiarlo se limpia y se recarga la lista. */
+async function onMunicipioFormChange() {
+  comunidadSel.value = ''
+  form.comunidad = ''
+  await cargarComunidades(form.id_municipio)
+}
 
 // Filtros y busqueda
 const searchQuery = ref('')
@@ -741,6 +833,11 @@ const form = reactive({
   comunidad: ''
 })
 
+/* Al vaciar la contraseña, el ojo vuelve a su estado «oculto» por defecto. */
+watch(() => form.contrasena, (v) => { if (!v) verContrasena.value = false })
+watch(newPass, (v) => { if (!v) verNuevaPass.value = false })
+watch(confirmPass, (v) => { if (!v) verConfirmarPass.value = false })
+
 onMounted(async () => {
   if (isLockedGeo.value) {
     filtroDepto.value = auth.idDepartamento
@@ -753,12 +850,14 @@ onMounted(async () => {
   await Promise.all(tasks)
 })
 
-/** Params server-side del API /usuarios/ (soporta q, rol, activo, geo y fecha_desde). */
+/** Params server-side del API /usuarios/ (soporta q, rol, activo, geo y fecha_desde).
+ *  La API acepta SOLO UN filtro geográfico a la vez (400 si se combinan);
+ *  se envía siempre el más específico de los seleccionados. */
 function filtrosUsuariosParams(): Record<string, any> {
   const p: Record<string, any> = {}
-  if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
-  if (filtroProv.value != null) p.id_provincia = filtroProv.value
   if (filtroMun.value != null) p.id_municipio = filtroMun.value
+  else if (filtroProv.value != null) p.id_provincia = filtroProv.value
+  else if (filtroDepto.value != null) p.id_departamento = filtroDepto.value
   if (filters.rol) p.id_rol = Number(filters.rol)
   if (filters.activo !== undefined) p.activo = filters.activo
   // El server filtra por fecha_desde; fecha_hasta provoca 500 (bug backend) y se aplica en cliente.
@@ -792,6 +891,7 @@ async function loadUsuarios() {
 function openCreateModal() {
   editingUser.value = null
   formError.value = ''
+  verContrasena.value = false
 
   if (isUgrMunicipio.value) {
     Object.assign(form, {
@@ -811,6 +911,8 @@ function openCreateModal() {
 
   provincias.value = []
   municipios.value = []
+  comunidadSel.value = ''
+  comunidades.value = []
 
   if (isUgrMunicipio.value && auth.idDepartamento) {
     catalogos.fetchProvincias(Number(auth.idDepartamento)).then(() => {
@@ -821,6 +923,8 @@ function openCreateModal() {
         })
       }
     })
+    // UGR Municipio: su municipio ya está fijado → comunidades desde el inicio.
+    cargarComunidades(auth.idMunicipio ?? '')
   }
 
   showModal.value = true
@@ -829,6 +933,7 @@ function openCreateModal() {
 function openEditModal(user: Usuario) {
   editingUser.value = user
   formError.value = ''
+  verContrasena.value = false
   Object.assign(form, {
     usuario: user.usuario || '',
     contrasena: '',
@@ -843,6 +948,8 @@ function openEditModal(user: Usuario) {
   })
   provincias.value = []
   municipios.value = []
+  comunidadSel.value = ''
+  comunidades.value = []
   if (form.id_departamento) {
     catalogos.fetchProvincias(Number(form.id_departamento)).then(() => {
       provincias.value = catalogos.provincias
@@ -853,6 +960,7 @@ function openEditModal(user: Usuario) {
       }
     })
   }
+  cargarComunidades(form.id_municipio)
   showModal.value = true
 }
 
@@ -868,6 +976,8 @@ function openPasswordModal(u: Usuario) {
   confirmPass.value = ''
   passError.value = ''
   passSuccess.value = ''
+  verNuevaPass.value = false
+  verConfirmarPass.value = false
   showPassModal.value = true
 }
 
@@ -912,6 +1022,8 @@ async function onDepartamentoChange() {
   form.id_municipio = ''
   provincias.value = []
   municipios.value = []
+  comunidadSel.value = ''
+  comunidades.value = []
   if (form.id_departamento) {
     await catalogos.fetchProvincias(Number(form.id_departamento))
     provincias.value = catalogos.provincias
@@ -921,6 +1033,8 @@ async function onDepartamentoChange() {
 async function onProvinciaChange() {
   form.id_municipio = ''
   municipios.value = []
+  comunidadSel.value = ''
+  comunidades.value = []
   if (form.id_provincia) {
     await catalogos.fetchMunicipios(Number(form.id_provincia), Number(form.id_departamento))
     municipios.value = catalogos.municipios
@@ -1413,6 +1527,15 @@ function getRolBadgeClass(id?: number) {
   color: var(--gray-500);
   margin-top: 6px;
 }
+
+/* Comunidad: aviso de la lista del censo + input de texto «Otra» */
+.comunidad-hint {
+  font-size: 11.5px;
+  color: var(--gray-500);
+  margin-top: 5px;
+  line-height: 1.35;
+}
+.comunidad-otra { margin-top: 6px; }
 
 .rol-hint-error {
   color: var(--danger);

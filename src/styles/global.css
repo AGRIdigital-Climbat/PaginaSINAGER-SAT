@@ -380,10 +380,15 @@ a:hover { color: var(--primary); }
 }
 .btn-login:hover { background: var(--primary-dark); }
 
+/* Campo de contraseña con botón «mostrar/ocultar» (ojo).
+   Contenedor relativo + input con espacio a la derecha para el icono. */
+.password-field { position: relative; }
+.password-field .input { padding-right: 44px; }
+
 .btn-toggle-pw {
   position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
   background: none; border: none; cursor: pointer;
-  color: var(--gray-400); padding: 4px;
+  color: var(--gray-400); padding: 4px; display: inline-flex;
 }
 .btn-toggle-pw:hover { color: var(--gray-600); }
 
