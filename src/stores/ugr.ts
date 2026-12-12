@@ -208,14 +208,15 @@ export const useUgrStore = defineStore('ugr', () => {
 
   function puedeConsolidarRol(): boolean {
     const auth = useAuthStore()
-    return [1, 2, 6, 18].includes(auth.idRol ?? -1)
+    // v2.92: rol 6 consolida cualquier aprobada (no tocar); rol 1 solo sus propios registros.
+    return [1, 6].includes(auth.idRol ?? -1)
   }
 
   function esLocalidadPropia(l: UgrLocalidad): boolean {
     const auth = useAuthStore()
     const rol = auth.idRol ?? -1
-    if (rol === 6) return true
-    if (![1, 2, 18].includes(rol)) return false
+    if (rol === 6) return true // UGR: sin cambios
+    if (rol !== 1) return false
     const uid = Number(l?.idUsuario ?? l?.id_usuario ?? l?.id_usuario_creo ?? 0)
     const myId = Number(auth.userId ?? 0)
     return uid > 0 && myId > 0 && uid === myId
@@ -223,7 +224,7 @@ export const useUgrStore = defineStore('ugr', () => {
 
   function activarConsolidacion(): boolean {
     if (!puedeConsolidarRol()) {
-      mensaje.value = 'No tiene permiso para consolidar EDANs. Solo la UGR (rol 6) puede consolidar cualquier aprobada; Superadmin/Admin solo sus propias localidades.'
+      mensaje.value = 'No tiene permiso para consolidar EDANs. Solo la UGR (rol 6) puede consolidar; el rol 1 solo puede consolidar sus propios registros.'
       mensajeTipo.value = 'error'
       return false
     }
