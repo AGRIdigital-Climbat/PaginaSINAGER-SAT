@@ -1017,8 +1017,8 @@ function toggle(id: number) {
     seleccionadas.value = new Set(s)
     return
   }
+  // Rol 1: puede ver todo, pero solo consolidar sus propios registros.
   if (fila && !esLocalidadPropia(fila)) {
-    avisarTipoEvento('Solo puede consolidar sus propias localidades')
     seleccionadas.value = new Set(s)
     return
   }
@@ -1031,8 +1031,8 @@ function seleccionarTodos(grupo: GrupoTipo) {
   // Backend v2.92: rol 1/2/18 solo consolida propias; rol 6 cualquier aprobada.
   const elegibles = grupo.items.filter(l => esLocalidadPropia(l))
   const ids = elegibles.map(l => idLoc(l))
+  // Rol 1 sin registros propios: no selecciona nada (solo puede consolidar los suyos).
   if (ids.length === 0) {
-    avisarTipoEvento('Solo puede consolidar sus propias localidades')
     seleccionadas.value = new Set(s)
     return
   }
@@ -1071,6 +1071,14 @@ function todosSeleccionados(grupo: GrupoTipo): boolean {
 function vistaPreviaConsolidacion() {
   if (seleccionadas.value.size === 0) return
   const lista = consolidadoras.value.filter(l => seleccionadas.value.has(idLoc(l)))
+  // Rol 1: puede ver todo, pero solo consolidar sus propios registros.
+  if (Number(auth.idRol) === 1) {
+    const propias = lista.filter(l => esLocalidadPropia(l))
+    if (propias.length === 0) {
+      avisarTipoEvento('Solo puede consolidar sus propios registros.')
+      return
+    }
+  }
   const tipos = new Set(lista.map(tipoDe).filter(n => n > 0))
   if (tipos.size > 1) {
     avisarTipoEvento('Solo puede consolidar localidades del mismo tipo de evento')

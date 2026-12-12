@@ -1004,6 +1004,18 @@ const showConfirmModal = ref(false)
 
 function consolidar() {
   if (!puedeConsolidar.value || consolidando.value) return
+  // Rol 1: puede ver todo, pero solo consolidar sus propios registros.
+  if (Number(auth.idRol) === 1) {
+    const myId = Number(auth.userId ?? 0)
+    const propias = localidades.value.filter((l: any) => {
+      const uid = Number(l?.idUsuario ?? l?.id_usuario ?? l?.id_usuario_creo ?? 0)
+      return uid > 0 && myId > 0 && uid === myId
+    })
+    if (propias.length === 0) {
+      window.alert('Solo puede consolidar sus propios registros.')
+      return
+    }
+  }
   showConfirmModal.value = true
 }
 
