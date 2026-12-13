@@ -1093,6 +1093,28 @@ export function parsearCompleto(data: any): DocumentoParseado {
     id_edan_localidad: aNum(cab.id_edan_localidad ?? cuerpo.id_edan_localidad),
     id_edan_localidad_estado: idEstadoAnidado ?? idEstado,
     id_usuario: aNum(cab.id_usuario ?? cuerpo.id_usuario),
+    /*
+     * Geografía del documento. El servidor la devuelve desagregada
+     * (`id_departamento` + `departamento: { nombre }`). Se conserva aquí para
+     * que el superadmin (rol 1) pueda ver/editar la ubicación real del EDAN en
+     * lugar de heredarla de su propio perfil. Los roles 6/7 no la usan: el
+     * formulario sigue tomando la suya del token.
+     */
+    id_departamento: aNum(cab.id_departamento ?? cuerpo.id_departamento),
+    id_provincia: aNum(cab.id_provincia ?? cuerpo.id_provincia),
+    id_municipio: aNum(cab.id_municipio ?? cuerpo.id_municipio),
+    departamento_nombre:
+      cab.departamento && typeof cab.departamento === 'object'
+        ? String(cab.departamento.nombre ?? '')
+        : '',
+    provincia_nombre:
+      cab.provincia && typeof cab.provincia === 'object'
+        ? String(cab.provincia.nombre ?? '')
+        : '',
+    municipio_nombre:
+      cab.municipio && typeof cab.municipio === 'object'
+        ? String(cab.municipio.nombre ?? '')
+        : '',
     id_tipo_evento: aNum(cab.id_tipo_evento ?? cuerpo.id_tipo_evento) ?? 0,
     /*
      * Nombre legible del evento (campo LOCAL del wizard, no viaja al payload).

@@ -75,7 +75,48 @@
               <WizardSectionInstruction pagina="datos" :icono="ICONO_PASO.datos" titulo="Datos generales" instruccion="Registre la localidad afectada y marque los impactos. Los impactos marcados determinan las secciones del formulario." :completada="esCompleta('datos')" />
 
               <div class="fl-section-title">Ubicación:</div>
-              <div class="geo-box">
+              <!-- Rol 1 (superadmin): elige la ubicación a nivel nacional. -->
+              <div v-if="esSuperadmin" class="geo-box">
+                <div class="geo-row geo-row-select">
+                  <span class="geo-label">Departamento</span>
+                  <select
+                    v-model="form.id_departamento"
+                    class="input geo-select"
+                    :disabled="cargandoGeo || !geoDepartamentos.length"
+                    @change="onCambioDepartamento"
+                  >
+                    <option :value="null" disabled>Seleccione departamento</option>
+                    <option v-for="d in geoDepartamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+                  </select>
+                </div>
+                <div class="geo-row geo-row-select">
+                  <span class="geo-label">Provincia</span>
+                  <select
+                    v-model="form.id_provincia"
+                    class="input geo-select"
+                    :disabled="!form.id_departamento || !geoProvincias.length"
+                    @change="onCambioProvincia"
+                  >
+                    <option :value="null" disabled>Seleccione provincia</option>
+                    <option v-for="p in geoProvincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+                  </select>
+                </div>
+                <div class="geo-row geo-row-select">
+                  <span class="geo-label">Municipio</span>
+                  <select
+                    v-model="form.id_municipio"
+                    class="input geo-select"
+                    :disabled="!form.id_provincia || !geoMunicipios.length"
+                    @change="onCambioMunicipio"
+                  >
+                    <option :value="null" disabled>Seleccione municipio</option>
+                    <option v-for="m in geoMunicipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+                  </select>
+                </div>
+                <p v-if="fallaGeo" class="geo-falla">{{ fallaGeo }}</p>
+              </div>
+              <!-- Roles 6/7: ubicación heredada del usuario (informativa). -->
+              <div v-else class="geo-box">
                 <div v-for="fila in geoFilas" :key="fila.label" class="geo-row">
                   <span class="geo-label">{{ fila.label }}</span>
                   <span class="geo-value">{{ fila.value || '—' }}</span>
@@ -87,7 +128,7 @@
               <div class="fl-section-title">Afectación:</div>
 
               <!-- OT: la app filtra por departamento y ofrece el toggle -->
-              <div class="ot-toggle-row">
+              <div v-if="!esSuperadmin" class="ot-toggle-row">
                 <button type="button" class="ot-toggle" @click="mostrarTodosTipos = !mostrarTodosTipos">
                   {{ mostrarTodosTipos ? 'Mostrar solo los de mi departamento' : 'Mostrar todos los tipos' }}
                 </button>
@@ -1039,7 +1080,9 @@ import { useCatalogosStore } from '../stores/catalogos'
 import { useReportesStore } from '../stores/reportes'
 import { censoService, type UnidadCenso } from '../api/censo'
 import { edanFormulariosService, detalleError } from '../api/edanFormularios'
+import { catalogosService } from '../api/catalogos'
 import { API_HOST } from '../api/config'
+import type { Departamento, Municipio, Provincia } from '../types'
 import {
   construirPayloadV2,
   parsearCompleto,
@@ -1337,6 +1380,13 @@ const form = reactive<any>({
   id_edan_localidad: null,
   id_edan_localidad_estado: 1,
   id_usuario: auth.userId,
+  /*
+   * Ubicación del EDAN. Para los roles 6/7 se toma del token al enviar; el rol
+   * 1 (superadmin) la elige en el formulario porque opera a nivel nacional.
+   */
+  id_departamento: null as number | null,
+  id_provincia: null as number | null,
+  id_municipio: null as number | null,
   id_tipo_evento: 0,
   /*
    * Nombre legible del evento elegido. Es LOCAL (el payload manda
@@ -1448,22 +1498,47 @@ const horaEvento = computed(() => {
   return `${String(h).padStart(2, '0')}:00`
 })
 
-const geoFilas = computed(() => [
-  { label: 'Departamento', value: auth.departamentoNombre || '' },
-  { label: 'Provincia', value: auth.provinciaNombre || '' },
-  { label: 'Municipio', value: auth.municipioNombre || '' }
-])
+/** Rol 1 (superadmin) opera a nivel nacional: elige la ubicación del EDAN. */
+const esSuperadmin = computed(() => Number(auth.idRol) === 1)
 
-const responsableFilas = computed(() => [
-  { label: 'Nombre', value: auth.nombre || '' },
-  { label: 'Cargo', value: auth.cargo || auth.rol || '' },
-  { label: 'Teléfono', value: auth.celular || '' },
-  { label: 'Carnet', value: auth.carnet || '' },
-  { label: 'Correo', value: auth.correo || '' },
-  { label: 'Departamento', value: auth.departamentoNombre || '' },
-  { label: 'Provincia', value: auth.provinciaNombre || '' },
-  { label: 'Municipio', value: auth.municipioNombre || '' }
-])
+/* Catálogos de la cascada nacional (solo se usan para rol 1). */
+const geoDepartamentos = ref<Departamento[]>([])
+const geoProvincias = ref<Provincia[]>([])
+const geoMunicipios = ref<Municipio[]>([])
+const cargandoGeo = ref(false)
+const fallaGeo = ref('')
+
+const nombreGeo = (lista: { id: number; nombre: string }[], id: any): string =>
+  lista.find((x) => Number(x.id) === Number(id))?.nombre || ''
+
+/** Ubicación que se muestra y se envía: elegida (rol 1) o del token (resto). */
+const ubicacionFilas = computed(() => esSuperadmin.value
+  ? [
+      { label: 'Departamento', value: nombreGeo(geoDepartamentos.value, form.id_departamento) || form.departamento_nombre || '' },
+      { label: 'Provincia', value: nombreGeo(geoProvincias.value, form.id_provincia) || form.provincia_nombre || '' },
+      { label: 'Municipio', value: nombreGeo(geoMunicipios.value, form.id_municipio) || form.municipio_nombre || '' }
+    ]
+  : [
+      { label: 'Departamento', value: auth.departamentoNombre || '' },
+      { label: 'Provincia', value: auth.provinciaNombre || '' },
+      { label: 'Municipio', value: auth.municipioNombre || '' }
+    ])
+
+/** Caja informativa de los roles 6/7 (el rol 1 usa selects en su lugar). */
+const geoFilas = ubicacionFilas
+
+const responsableFilas = computed(() => {
+  const filas = [
+    { label: 'Nombre', value: auth.nombre || '' },
+    { label: 'Cargo', value: auth.cargo || auth.rol || '' },
+    { label: 'Teléfono', value: auth.celular || '' },
+    { label: 'Carnet', value: auth.carnet || '' },
+    { label: 'Correo', value: auth.correo || '' }
+  ]
+  // La geografía del usuario no aplica al superadmin: su ubicación es la del EDAN.
+  if (!esSuperadmin.value) filas.push(...ubicacionFilas.value)
+  return filas
+})
 
 /* ══════════════ LUGAR DEL EDAN (ámbito + censo) ══════════════
  *
@@ -1508,7 +1583,8 @@ const TIPOS_PRIORITARIOS: Record<string, string[]> = {
 
 const tiposLocalidadVisibles = computed(() => {
   const todos = catalogos.tiposLocalidad
-  if (mostrarTodosTipos.value) return todos
+  // El superadmin opera a nivel nacional: siempre ve el catálogo completo.
+  if (esSuperadmin.value || mostrarTodosTipos.value) return todos
   const dep = String(auth.departamentoNombre || '').toLowerCase()
   const prioritarios = TIPOS_PRIORITARIOS[dep]
   if (!prioritarios) return todos
@@ -1546,12 +1622,138 @@ function limpiarCensoLugar() {
   form.codigoIneCenso = null
 }
 
+/* ══════════════ UBICACIÓN NACIONAL (rol 1) ══════════════
+ *
+ * Los roles 6/7 heredan departamento/provincia/municipio del token; el
+ * superadmin no tiene geografía fija, así que la elige aquí y ese valor es el
+ * que viaja en el payload. El resto de roles conserva el comportamiento
+ * anterior sin cambios.
+ */
+
+async function cargarDepartamentosGeo() {
+  if (!esSuperadmin.value || geoDepartamentos.value.length) return
+  cargandoGeo.value = true
+  fallaGeo.value = ''
+  try {
+    geoDepartamentos.value = await catalogosService.getDepartamentos()
+  } catch (e: any) {
+    fallaGeo.value = `No se pudieron cargar los departamentos. ${mensajeError(e)}`
+  } finally {
+    cargandoGeo.value = false
+  }
+}
+
+async function cargarProvinciasGeo(idDepartamento: number) {
+  geoProvincias.value = []
+  geoMunicipios.value = []
+  if (!idDepartamento) return
+  cargandoGeo.value = true
+  fallaGeo.value = ''
+  try {
+    geoProvincias.value = await catalogosService.getProvincias(idDepartamento)
+  } catch (e: any) {
+    fallaGeo.value = `No se pudieron cargar las provincias. ${mensajeError(e)}`
+  } finally {
+    cargandoGeo.value = false
+  }
+}
+
+async function cargarMunicipiosGeo(idProvincia: number, idDepartamento: number) {
+  geoMunicipios.value = []
+  if (!idProvincia || !idDepartamento) return
+  cargandoGeo.value = true
+  fallaGeo.value = ''
+  try {
+    geoMunicipios.value = await catalogosService.getMunicipios(idProvincia, idDepartamento)
+  } catch (e: any) {
+    fallaGeo.value = `No se pudieron cargar los municipios. ${mensajeError(e)}`
+  } finally {
+    cargandoGeo.value = false
+  }
+}
+
+/*
+ * Cambiar de departamento/provincia/municipio invalida el lugar elegido: no
+ * puede quedar una comunidad de un municipio distinto en el formulario. Se
+ * limpia el nombre y el censo, y se descarta cualquier carga en vuelo.
+ */
+function reiniciarLugar() {
+  cargaLugaresSeq += 1
+  nombreSeleccionado.value = null
+  limpiarCensoLugar()
+  lugares.value = []
+  mostrarLugares.value = false
+  fallaLugares.value = ''
+  sinMunicipio.value = false
+  form.pphMunicipioCenso = null
+  form.pphMunicipioNombre = null
+  form.localidad.nombre = ''
+}
+
+async function onCambioDepartamento() {
+  form.id_provincia = null
+  form.id_municipio = null
+  reiniciarLugar()
+  await cargarProvinciasGeo(Number(form.id_departamento) || 0)
+}
+
+async function onCambioProvincia() {
+  form.id_municipio = null
+  reiniciarLugar()
+  await cargarMunicipiosGeo(Number(form.id_provincia) || 0, Number(form.id_departamento) || 0)
+}
+
+function onCambioMunicipio() {
+  reiniciarLugar()
+  if (municipioLugar()) void cargarLugares()
+}
+
 /**
- * El municipio de trabajo: el del borrador si viene, si no el del token
- * (`edan_page01.dart:118-125` usa el token cuando falta).
+ * Reabrir un EDAN como superadmin: preselecciona la geografía que trae el
+ * documento. Si es un registro viejo sin provincia/departamento, se derivan del
+ * municipio con el catálogo nacional (el servidor hace lo mismo al guardar).
+ */
+async function sincronizarGeoDesdeDocumento() {
+  if (form.id_municipio && (!form.id_departamento || !form.id_provincia)) {
+    try {
+      const todos = await catalogosService.getTodosMunicipios()
+      const mun = todos.find((m) => Number(m.id) === Number(form.id_municipio))
+      if (mun) {
+        form.id_departamento = form.id_departamento ?? mun.id_departamento
+        form.id_provincia = form.id_provincia ?? mun.id_provincia
+      }
+    } catch {
+      /* Sin catálogo nacional: el usuario elige la ubicación a mano. */
+    }
+  }
+  if (!form.id_departamento) return
+  await cargarProvinciasGeo(Number(form.id_departamento))
+  if (!form.id_provincia) return
+  await cargarMunicipiosGeo(Number(form.id_provincia), Number(form.id_departamento))
+  if (form.id_municipio && !geoMunicipios.value.some((m) => Number(m.id) === Number(form.id_municipio))) {
+    // Municipio fuera de la provincia guardada: se corrige con el catálogo.
+    try {
+      const todos = await catalogosService.getTodosMunicipios()
+      const mun = todos.find((m) => Number(m.id) === Number(form.id_municipio))
+      if (mun) {
+        form.id_departamento = mun.id_departamento
+        form.id_provincia = mun.id_provincia
+        await cargarProvinciasGeo(Number(mun.id_departamento))
+        await cargarMunicipiosGeo(Number(mun.id_provincia), Number(mun.id_departamento))
+      }
+    } catch {
+      /* Se deja la selección tal como vino del documento. */
+    }
+  }
+}
+
+/**
+ * El municipio de trabajo: el elegido por el superadmin o, para los roles
+ * 6/7, el del token (`edan_page01.dart:118-125` usa el token cuando falta).
  */
 function municipioLugar(): number | null {
-  return Number(form.id_municipio ?? auth.idMunicipio) || null
+  if (esSuperadmin.value) return Number(form.id_municipio) || null
+  return Number(auth.idMunicipio) || null
 }
 
 async function cargarLugares() {
@@ -1601,7 +1803,9 @@ async function cargarLugares() {
 const razonLugaresVacios = computed(() => {
   if (cargandoLugares.value || lugares.value.length) return ''
   if (sinMunicipio.value)
-    return 'Su usuario no tiene municipio asignado: escriba el nombre del lugar y presione «Otro».'
+    return esSuperadmin.value
+      ? 'Seleccione el municipio para cargar los lugares, o escriba el nombre y presione «Otro».'
+      : 'Su usuario no tiene municipio asignado: escriba el nombre del lugar y presione «Otro».'
   if (fallaLugares.value)
     return `No se pudo cargar el listado del municipio. ${fallaLugares.value}`
   return 'El municipio no trae lugares en el censo: escriba el nombre y presione «Otro».'
@@ -2552,21 +2756,37 @@ const stepIconos = computed(() => steps.value.map((s) => ICONO_PASO[s.id] || '')
 /*
  * Enviar exige, como en la app, estado editable (dueño + borrador/rechazado)
  * Y completitud real de todas las secciones activas
- * (`edan_form_wizard.dart:1415-1422`).
+ * (`edan_form_wizard.dart:1415-1422`). Para el superadmin, además, la
+ * ubicación nacional es obligatoria: el EDAN no puede quedar sin municipio.
  */
+const UBICACION_NACIONAL_MSG = 'Página 1: seleccione departamento, provincia y municipio'
+
+const tieneUbicacionNacional = computed(() =>
+  !esSuperadmin.value ||
+  (Number(form.id_departamento) > 0 &&
+    Number(form.id_provincia) > 0 &&
+    Number(form.id_municipio) > 0)
+)
+
 const formularioCompleto = computed(() =>
+  tieneUbicacionNacional.value &&
   puedeEnviar(estadoServidor.value, steps.value.map((s) => s.id), form)
 )
 
 /** Bloqueos del paso actual: apagan "Siguiente" y alimentan su tooltip. */
-const bloqueosPasoActual = computed(() =>
-  bloqueosPaso(currentKey.value, form, { horaValida: horaValida.value })
-)
+const bloqueosPasoActual = computed(() => {
+  const bloqueos = bloqueosPaso(currentKey.value, form, { horaValida: horaValida.value })
+  if (currentKey.value === 'datos' && !tieneUbicacionNacional.value) {
+    bloqueos.unshift(UBICACION_NACIONAL_MSG)
+  }
+  return bloqueos
+})
 const tooltipSiguiente = computed(() => tooltipBloqueo(bloqueosPasoActual.value))
 const avisoPaso = computed(() => avisoCoherencia(currentKey.value, form))
 
 /** Espejo de `EdanResumenPage.calcularSeccionesCompletas`. */
 function esCompleta(id: string): boolean {
+  if (id === 'datos' && !tieneUbicacionNacional.value) return false
   return seccionCompleta(id, form)
 }
 
@@ -2653,7 +2873,10 @@ const resumenSections = computed(() => {
     resumenLinea('Tipo de evento', tipoEvento),
     resumenLinea('Fecha del evento', form.fecha_evento),
     resumenLinea('Hora del evento', horaEvento.value),
-    resumenLinea('Ubicación', [auth.departamentoNombre, auth.provinciaNombre, auth.municipioNombre].filter(Boolean).join(' - '))
+    resumenLinea('Ubicación', ubicacionFilas.value
+      .map((f) => String(f.value || '').trim())
+      .filter(Boolean)
+      .join(' - '))
   ])
   push('poblacion', '02', 'Población damnificada y afectada', [
     resumenLinea('Familias damnificadas', numeroConPunto(form.totalFamiliasDamnificadas)),
@@ -2810,11 +3033,13 @@ function encolarBorrado(item: any) {
 }
 
 function ctx() {
+  const nacional = esSuperadmin.value
   return {
     idUsuario: auth.userId,
-    idDepartamento: auth.idDepartamento,
-    idProvincia: auth.idProvincia,
-    idMunicipio: auth.idMunicipio,
+    // Rol 1: la ubicación la elige el usuario. Roles 6/7: la heredan del token.
+    idDepartamento: nacional ? (Number(form.id_departamento) || null) : auth.idDepartamento,
+    idProvincia: nacional ? (Number(form.id_provincia) || null) : auth.idProvincia,
+    idMunicipio: nacional ? (Number(form.id_municipio) || null) : auth.idMunicipio,
     horaEvento: horaEvento.value,
     tipoLocalidadNombre: tipoLocalidadNombre.value
   }
@@ -2864,6 +3089,14 @@ async function guardarDraft(estadoDestino?: number): Promise<boolean> {
     saveState.value = 'error'
     errorMsg.value = motivo
     toastShow(motivo, true)
+    return false
+  }
+
+  // EDAN de superadmin sin ubicación: no se guarda a ciegas (quedaría sin municipio).
+  if (!tieneUbicacionNacional.value) {
+    saveState.value = 'error'
+    errorMsg.value = UBICACION_NACIONAL_MSG
+    toastShow(UBICACION_NACIONAL_MSG, true)
     return false
   }
 
@@ -3006,7 +3239,9 @@ async function vaciarFotos(filas: FilaConocida[]) {
 async function guardarBorrador() {
   if (!puedeLlenarPorRol.value) { toastShow('Tu rol no puede guardar ni enviar información en el EDAN Local.', true); return }
   const ok = await guardarDraft()
-  toastShow(ok ? 'Borrador guardado' : 'Error al guardar el borrador. Intente nuevamente.', !ok)
+  // `guardarDraft` ya explica el motivo (ubicación, solo lectura, sección vacía);
+  // no se reemplaza por un mensaje genérico que lo oculte.
+  toastShow(ok ? 'Borrador guardado' : (errorMsg.value || 'Error al guardar el borrador. Intente nuevamente.'), !ok)
 }
 
 async function salirPagina() {
@@ -3140,7 +3375,9 @@ onMounted(async () => {
    * "Nombre de lugar" no tenía opciones hasta que se tocaba Ámbito.
    */
   cargarFrecuencia()
-  if (!route.query.editar) void cargarLugares()
+  // El superadmin elige la ubicación: sin municipio no hay listado que bajar aún.
+  if (esSuperadmin.value) await cargarDepartamentosGeo()
+  if (!route.query.editar && !esSuperadmin.value) void cargarLugares()
 
   catalogos.fetchCatalogs()
   await Promise.all([
@@ -3187,6 +3424,9 @@ onMounted(async () => {
         }
 
         applyParsedForm(parsed.form, parsed.idEdanLocalidad)
+
+        // Rol 1: recuperar la geografía real del documento antes de buscar el lugar.
+        if (esSuperadmin.value) await sincronizarGeoDesdeDocumento()
 
         // El censo del lugar es transitorio: recuperar lista, ámbito y respaldo.
         await inferirAmbitoDesdeNombre()
@@ -3309,6 +3549,15 @@ onMounted(async () => {
   overflow-wrap: anywhere;
   min-width: 0;
   flex: 1;
+}
+/* Cascada departamento → provincia → municipio (rol 1). */
+.geo-row-select { align-items: center; }
+.geo-select { flex: 1; min-width: 0; }
+.geo-falla {
+  margin: 0;
+  padding: 4px 14px 12px;
+  font-size: 12px;
+  color: var(--danger);
 }
 
 /* Campos */
