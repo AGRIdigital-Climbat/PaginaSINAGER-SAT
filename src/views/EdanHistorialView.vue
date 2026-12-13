@@ -937,7 +937,7 @@ async function guardarEdicionFuerzaMayor() {
       total_familias_damnificadas: Number(editForm.value.total_familias_damnificadas || 0),
     })
     editTarget.value = null
-    await store.cargar(extraActual())
+    await store.cargar(filtrosServer())
   } catch (e: any) {
     editError.value = e?.response?.data?.detail || e?.message || 'Error al guardar la edición.'
   } finally {
