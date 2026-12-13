@@ -48,12 +48,22 @@ function recargar() {
   timer = setTimeout(() => { ond.tab && ond.cargarTab() }, 180)
 }
 
-function limpiar() {
+/* Modo Aprobados/Todos: se combina en AND con el resto de filtros.
+   El store limpia datasets, recarga el catálogo de eventos y la pestaña. */
+function cambiarModo(historico: boolean) {
+  if (ond.incluirHistorico === historico) return
+  ond.setIncluirHistorico(historico)
+}
+
+async function limpiar() {
   ond.limpiarFiltros()
   catalogos.provincias = []
   catalogos.municipios = []
   q.value = ''
   abierto.value = false
+  /* El modo por defecto es Todos: el catálogo de eventos debe recuperar
+     los eventos que se ocultaron en modo Aprobados. */
+  await ond.cargarEventosFiltro(true)
   recargar()
 }
 
@@ -275,6 +285,25 @@ function partes(val: string): [string, string, string] {
           <input type="date" v-model="ond.hasta" @change="recargar" class="input" title="Hasta" />
         </div>
       </div>
+      <div class="filtro-group filtro-estado">
+        <label>Registros</label>
+        <div class="seg" role="group" aria-label="Modo de registros">
+          <button
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-on': !ond.incluirHistorico }"
+            title="Sólo EDAN aprobados (estado 3/5)"
+            @click="cambiarModo(false)"
+          >Aprobados</button>
+          <button
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-on': ond.incluirHistorico }"
+            title="Incluye EDAN no aprobados e histórico completo"
+            @click="cambiarModo(true)"
+          >Todos</button>
+        </div>
+      </div>
       <div class="filtros-actions">
         <button type="button" class="btn btn-ghost btn-sm" @click="limpiar" title="Limpiar filtros">Limpiar</button>
       </div>
@@ -292,6 +321,14 @@ function partes(val: string): [string, string, string] {
 .filtro-group .input:focus { outline: none; border-color: var(--primary, #1A365D); box-shadow: 0 0 0 3px rgba(26, 54, 93, .12); }
 .filtro-group .input:disabled { background: var(--gray-100, #f1f5f9); color: var(--gray-400, #94a3b8); cursor: not-allowed; }
 .filtro-fechas { min-width: 230px; }
+.filtro-estado { min-width: 176px; }
+/* Control segmentado: riel gris claro + píldora activa en color primario,
+   con la misma altura (32px) que los selects e inputs de la barra. */
+.seg { display: flex; gap: 2px; height: 32px; padding: 2px; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 8px; background: var(--gray-100, #f1f5f9); }
+.seg-btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 12.5px; font-weight: 600; line-height: 1; letter-spacing: .01em; border: 0; border-radius: 6px; background: transparent; color: var(--gray-600, #475569); cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.seg-btn:hover { background: #fff; color: var(--gray-800, #1e293b); }
+.seg-btn:focus-visible { outline: 2px solid var(--primary, #1A365D); outline-offset: 1px; }
+.seg-on, .seg-on:hover { background: var(--primary, #1A365D); color: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .18); }
 
 /* ── Búsqueda rápida (sugerencias) ── */
 .filtro-buscador { min-width: 240px; flex: 1 1 240px; max-width: 340px; }
@@ -345,7 +382,7 @@ function partes(val: string): [string, string, string] {
 .fechas-inputs { display: flex; align-items: center; gap: 6px; }
 .fechas-inputs .input { flex: 1; min-width: 0; }
 .fechas-sep { color: var(--gray-400, #94a3b8); font-weight: 700; }
-.filtros-actions { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 1px; }
+.filtros-actions { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 1px; margin-left: auto; }
 .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
 .btn-sm { padding: 6px 12px; font-size: 12px; }
 .btn-ghost { background: #fff; border-color: var(--gray-200, #e2e8f0); color: var(--gray-600, #475569); }

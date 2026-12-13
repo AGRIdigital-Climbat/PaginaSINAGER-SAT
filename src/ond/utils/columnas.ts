@@ -164,7 +164,9 @@ export const colsInconsistentes: ColDef[] = [
       el Excel y el portapapeles los muestran sin tocar código. ──────── */
 const TITULOS_CAMPO: Record<string, string> = {
   id: 'ID', id_declaratoria: 'ID', id_entrega: 'ID', id_corte: 'ID',
+  id_documento: 'ID documento', codigo_documento: 'Código documento',
   nivel: 'Nivel', tipo: 'Tipo', numero: 'N°', numero_norma: 'N° Ley/Decreto',
+  numero_ley_decreto: 'N° Ley/Decreto',
   norma: 'Norma', ley: 'Ley/Decreto', codigo: 'Código',
   fecha_promulgacion: 'Fecha promulgación', fecha_publicacion: 'Fecha publicación',
   fecha: 'Fecha', fecha_corte: 'Fecha de corte', fecha_registro: 'Fecha registro',
@@ -177,6 +179,8 @@ const TITULOS_CAMPO: Record<string, string> = {
   municipios_atendidos: 'Municipios atendidos', municipios: 'Municipios',
   familias_damnificadas: 'Fam. damnificadas', familias_afectadas: 'Fam. afectadas',
   recursos: 'Recursos movilizados', etapa: 'Etapa', estado: 'Estado',
+  id_estado: 'ID estado', estado_edan: 'Estado EDAN', origen: 'Origen',
+  id_edan: 'ID EDAN', codigo_edan: 'Código EDAN', id_evento_rida: 'ID evento RIDA',
   procedencia: 'Procedencia', fuente: 'Fuente', total_registros: 'Total registros'
 }
 

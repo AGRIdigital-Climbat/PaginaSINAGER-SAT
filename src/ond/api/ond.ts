@@ -52,6 +52,8 @@ export interface Qafectacion {
   id_departamento?: number | null
   id_municipio?: number | null
   procedencia?: string | null
+  /** false = sólo aprobados (3,5); true = histórico completo. */
+  incluir_historico?: boolean
 }
 
 export interface Qperiodo {
@@ -60,6 +62,8 @@ export interface Qperiodo {
   id_departamento?: number | null
   id_municipio?: number | null
   id_tipo_evento?: number | null
+  /** false = sólo aprobados (3,5); true = histórico completo. */
+  incluir_historico?: boolean
 }
 
 export const ondApi = {
@@ -99,7 +103,7 @@ export const ondApi = {
   },
 
   /* 8 · Solicitudes de asistencia pendientes */
-  solicitudesPendientes(q: { hasta?: string | null; id_departamento?: number | null; todos?: boolean } = {}) {
+  solicitudesPendientes(q: { hasta?: string | null; id_departamento?: number | null; todos?: boolean; incluir_historico?: boolean } = {}) {
     return get<{
       summary: { municipios?: number; familias_damnificadas?: number; comunidades?: number }
       items: OndSolicitudPendiente[]
@@ -108,17 +112,17 @@ export const ondApi = {
   },
 
   /* 9 · Trazabilidad registradas vs atendidas */
-  trazabilidad(q: { id_tipo_evento?: number | null; desde?: string | null; hasta?: string | null } = {}) {
+  trazabilidad(q: { id_tipo_evento?: number | null; desde?: string | null; hasta?: string | null; incluir_historico?: boolean } = {}) {
     return get<OndTrazabilidad[]>('/atenciones/trazabilidad', q)
   },
 
   /* 10 · Situación nacional consolidada */
-  situacionNacional(q: { fecha_corte?: string | null } = {}) {
+  situacionNacional(q: { fecha_corte?: string | null; incluir_historico?: boolean } = {}) {
     return get<OndSituacion>('/situacion-nacional', q)
   },
 
   /* 11 · Proyección de riesgo a 3 meses */
-  proyeccionRiesgo(q: { id_tipo_evento?: number | null; trimestre?: string | null; todos?: boolean } = {}) {
+  proyeccionRiesgo(q: { id_tipo_evento?: number | null; trimestre?: string | null; todos?: boolean; incluir_historico?: boolean } = {}) {
     return get<OndProyeccion[]>('/proyeccion-riesgo', { todos: true, ...q })
   },
 

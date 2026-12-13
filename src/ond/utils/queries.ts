@@ -9,6 +9,7 @@ type Ond = ReturnType<typeof useOndStore>
 
 function comunes(o: Ond): Record<string, any> {
   const q: Record<string, any> = { todos: true }
+  if (o.incluirHistorico) q.incluir_historico = true
   if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
   if (o.desde) q.desde = o.desde
   if (o.hasta) q.hasta = o.hasta
@@ -36,12 +37,14 @@ export const ondQueries = {
   },
   solicitudes: (o: Ond) => {
     const q: Record<string, any> = { todos: true }
+    if (o.incluirHistorico) q.incluir_historico = true
     if (o.hasta) q.hasta = o.hasta
     if (o.idDepartamento != null) q.id_departamento = o.idDepartamento
     return q
   },
   trazabilidad: (o: Ond) => {
     const q: Record<string, any> = {}
+    if (o.incluirHistorico) q.incluir_historico = true
     if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
     if (o.desde) q.desde = o.desde
     if (o.hasta) q.hasta = o.hasta
@@ -49,6 +52,7 @@ export const ondQueries = {
   },
   proyeccion: (o: Ond) => {
     const q: Record<string, any> = { todos: true }
+    if (o.incluirHistorico) q.incluir_historico = true
     if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
     return q
   },

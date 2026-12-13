@@ -36,6 +36,11 @@ export const useOndStore = defineStore('ond', () => {
   const nivelDeclaratoria = ref<string | null>(null)
   const tipoDeclaratoria = ref<string | null>(null)
 
+  /* Modo de aprobación: `true` = histórico completo (Todos),
+     `false` = sólo EDAN aprobados 3/5 (Aprobados). Default: Todos.
+     Se combina en AND con el resto de filtros (evento, geo, fechas…). */
+  const incluirHistorico = ref(true)
+
   /* IDs de municipios de la provincia elegida (la API OND no acepta
      id_provincia: con ese filtro se recorta client-side el detalle). */
   const provMunicipioIds = ref<number[] | null>(null)
@@ -94,7 +99,8 @@ export const useOndStore = defineStore('ond', () => {
       hasta: hasta.value || null,
       id_departamento: idDepartamento.value,
       id_municipio: idMunicipio.value,
-      procedencia: procedencia.value
+      procedencia: procedencia.value,
+      incluir_historico: incluirHistorico.value || undefined
     }
   }
 
@@ -130,7 +136,7 @@ export const useOndStore = defineStore('ond', () => {
     setEst('situacion', { cargando: true, error: '' })
     try {
       /* Corte por defecto: la fecha de la última actualización de la base. */
-      situacion.value = (await ondApi.situacionNacional({})).data
+      situacion.value = (await ondApi.situacionNacional({ incluir_historico: incluirHistorico.value || undefined })).data
     } catch (e: any) { setEst('situacion', { error: e?.message || 'Error' }) }
     finally { setEst('situacion', { cargando: false }) }
   }
@@ -200,7 +206,7 @@ export const useOndStore = defineStore('ond', () => {
 
   async function cargarAtenciones() {
     for (const k of ['atencionesResumen', 'entregas', 'solicitudes', 'trazabilidad']) setEst(k, { cargando: true, error: '' })
-    const p = { desde: desde.value || null, hasta: hasta.value || null, id_departamento: idDepartamento.value, id_municipio: idMunicipio.value, id_tipo_evento: idTipoEvento.value }
+    const p = { desde: desde.value || null, hasta: hasta.value || null, id_departamento: idDepartamento.value, id_municipio: idMunicipio.value, id_tipo_evento: idTipoEvento.value, incluir_historico: incluirHistorico.value || undefined }
     try { atencionesResumen.value = filtrarGeoClient((await ondApi.atencionesResumen(p)).data || []) }
     catch (e: any) { setEst('atencionesResumen', { error: e?.message || 'Error' }) }
     finally { setEst('atencionesResumen', { cargando: false }) }
@@ -211,7 +217,7 @@ export const useOndStore = defineStore('ond', () => {
       /* El server de solicitudes solo entiende hasta / id_departamento:
          municipio y provincia se recortan aquí y el summary se recalcula
          sobre las filas visibles (coherente con la tabla y el mapa). */
-      const resp = (await ondApi.solicitudesPendientes({ hasta: hasta.value || null, id_departamento: idDepartamento.value })).data
+      const resp = (await ondApi.solicitudesPendientes({ hasta: hasta.value || null, id_departamento: idDepartamento.value, incluir_historico: incluirHistorico.value || undefined })).data
       const items = filtrarGeoClient(resp?.items || [], true)
       const municipios = new Set(items.map(x => geoMuniId(x)).filter(Boolean) as number[])
       solicitudes.value = {
@@ -228,7 +234,7 @@ export const useOndStore = defineStore('ond', () => {
     finally { setEst('solicitudes', { cargando: false }) }
     try {
       trazabilidad.value = filtrarGeoClient(
-        (await ondApi.trazabilidad({ id_tipo_evento: idTipoEvento.value, desde: desde.value || null, hasta: hasta.value || null })).data || [],
+        (await ondApi.trazabilidad({ id_tipo_evento: idTipoEvento.value, desde: desde.value || null, hasta: hasta.value || null, incluir_historico: incluirHistorico.value || undefined })).data || [],
         true
       )
     } catch (e: any) { setEst('trazabilidad', { error: e?.message || 'Error' }) }
@@ -239,7 +245,7 @@ export const useOndStore = defineStore('ond', () => {
     setEst('proyeccion', { cargando: true, error: '' })
     try {
       proyeccion.value = filtrarGeoClient(
-        (await ondApi.proyeccionRiesgo({ id_tipo_evento: idTipoEvento.value })).data || [],
+        (await ondApi.proyeccionRiesgo({ id_tipo_evento: idTipoEvento.value, incluir_historico: incluirHistorico.value || undefined })).data || [],
         true
       )
     } catch (e: any) { setEst('proyeccion', { error: e?.message || 'Error' }) }
@@ -284,18 +290,47 @@ export const useOndStore = defineStore('ond', () => {
     }
   }
 
-  /** Catálogo público de eventos para el filtro (una sola vez). */
+  /** Catálogo público de eventos para el filtro. Respeta el modo
+      Aprobados/Todos (los filtros se combinan en AND): en «Aprobados»
+      sólo se listan eventos con EDAN aprobado. `forzar` recarga tras
+      cambiar de modo o limpiar filtros. */
   let eventosCargados = false
-  async function cargarEventosFiltro() {
-    if (eventosCargados) return
+  async function cargarEventosFiltro(forzar = false) {
+    if (eventosCargados && !forzar) return
     eventosCargados = true
     try {
-      const rows = (await ondApi.porEvento({ todos: true })).data || []
+      const rows = (await ondApi.porEvento({
+        todos: true,
+        incluir_historico: incluirHistorico.value || undefined
+      })).data || []
       eventosFiltro.value = rows
         .filter(r => r.id_tipo_evento != null)
         .map(r => ({ id: Number(r.id_tipo_evento), nombre: String(r.evento?.nombre || r.id_tipo_evento) }))
         .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      /* Si el evento elegido deja de existir con el nuevo modo, vuelve a "Todos". */
+      if (idTipoEvento.value != null && !eventosFiltro.value.some(e => e.id === idTipoEvento.value)) {
+        idTipoEvento.value = null
+      }
     } catch { /* el select queda solo con "Todos" */ }
+  }
+
+  /** Vacía los datasets cacheados (tablas, KPIs y "Excel completo") para
+      no mezclar cifras de modos o filtros distintos. */
+  function limpiarDatos() {
+    indicadores.value = null
+    porDepto.value = []
+    porEvento.value = []
+    porMunicipio.value = []
+    declaratorias.value = []
+    atencionesResumen.value = []
+    entregas.value = []
+    solicitudes.value = { summary: {}, items: [], total: 0 }
+    trazabilidad.value = []
+    situacion.value = null
+    proyeccion.value = []
+    inconsistentes.value = []
+    cortes.value = []
+    edanes.value = []
   }
 
   function limpiarFiltros() {
@@ -310,12 +345,26 @@ export const useOndStore = defineStore('ond', () => {
     nivelDeclaratoria.value = null
     tipoDeclaratoria.value = null
     provMunicipioIds.value = null
+    /* Default del módulo: histórico completo (Todos). */
+    incluirHistorico.value = true
+    limpiarDatos()
+  }
+
+  /** Cambia el modo Aprobados/Todos. Limpia los datasets cargados para
+      que tablas, KPIs y "Excel completo" no mezclen cifras de ambos
+      modos; recarga el catálogo de eventos y la pestaña activa. */
+  async function setIncluirHistorico(v: boolean) {
+    if (incluirHistorico.value === v) return
+    incluirHistorico.value = v
+    limpiarDatos()
+    await cargarEventosFiltro(true)
+    await cargarTab()
   }
 
   return {
     /* filtros */
     idDepartamento, idProvincia, idMunicipio, idTipoEvento, procedencia, desde, hasta,
-    nivelDeclaratoria, tipoDeclaratoria,
+    nivelDeclaratoria, tipoDeclaratoria, incluirHistorico, setIncluirHistorico,
     provMunicipioIds, cargarProvMunicipios, limpiarFiltros, qafectacion,
     /* estado */
     tab, estados, cargando, geoScope, fechaCorte, fuente, eventosFiltro, cargarEventosFiltro,
