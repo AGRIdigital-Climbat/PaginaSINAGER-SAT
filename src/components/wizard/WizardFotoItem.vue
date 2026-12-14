@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { API_HOST } from '../../api/config'
+import { downloadUrl } from '../../api/config'
 import {
   registrarFotoPendiente,
   descartarFotoPendiente,
@@ -189,9 +189,8 @@ const photoSrc = computed(() => {
   // Un token pendiente aun no tiene URL: solo se ve el preview local.
   if (!p || esFotoPendiente(p)) return undefined
   if (p.startsWith('http') || p.startsWith('data:') || p.startsWith('blob:')) return p
-  // Igual que Flutter (descargarBytesFoto): host + ruta_archivo estatica.
-  const ruta = p.startsWith('/') ? p : '/' + p
-  return API_HOST + ruta
+  // Ruta del servidor (/uploads/...): usar endpoint de descarga v2 (compatible con proxy dev).
+  return downloadUrl(p, 2)
 })
 const coordsOk = computed(() => {
   const lat = Number(latInput.value)

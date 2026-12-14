@@ -449,12 +449,26 @@ function serializar(
 
 /* ─────────────── predicado "fila con datos reales" ─────────────── */
 
+function tieneFotoReferencia(row: any): boolean {
+  if (!row || typeof row !== 'object') return false
+  const foto = String(row.fotografia ?? row.foto ?? '').trim()
+  if (foto && foto !== 'null' && foto !== 'undefined') return true
+  const uidFoto = String(row.uuidFotografia ?? row.uuid_fotografia ?? '').trim()
+  return !!uidFoto && uidFoto !== 'null' && uidFoto !== 'undefined'
+}
+
 /**
  * Espejo de `filaSeccionConDatos` (edan.dart): una fila sembrada vacía no se
  * persiste ni viaja. Se evalúa sobre el objeto YA serializado (snake_case),
  * ignorando claves estructurales.
+ * `origen` (fila UI/original) se usa para no perder filas que solo tienen foto
+ * pendiente (`pend:`) o referencia de foto, que se excluye del payload pero sí
+ * debe subir.
  */
-function filaConDatos(campo: string, f: Record<string, any>): boolean {
+function filaConDatos(campo: string, f: Record<string, any>, origen?: any): boolean {
+  // Foto capturada (pendiente o ya en servidor) cuenta como dato real: la fila
+  // debe existir en el servidor para poder asociar/subir la foto.
+  if (tieneFotoReferencia(origen) || tieneFotoReferencia(f)) return true
   switch (campo) {
     case 'impactoPoblacion':
       return (
@@ -514,7 +528,8 @@ function filaConDatos(campo: string, f: Record<string, any>): boolean {
       const vivos = Array.isArray(f.viviendas)
         ? f.viviendas.filter((v: any) => v && (String(v.tipo_dano ?? '') !== ''))
         : []
-      return !!String(f.comunidad ?? '').trim() || vivos.length > 0 ||
+      const hayFotoVivienda = (Array.isArray(f.viviendas) ? f.viviendas : []).some((v: any) => tieneFotoReferencia(v))
+      return !!String(f.comunidad ?? '').trim() || vivos.length > 0 || hayFotoVivienda ||
         aEntero(f.dano_parcial) > 0 || aEntero(f.dano_total) > 0 ||
         !!String(f.necesidades_inmediatas ?? '').trim() || !!String(f.observaciones ?? '').trim()
     }
@@ -578,7 +593,7 @@ export async function construirPayloadV2(
     if (sec.tipo === '1:1' && sec.campo !== 'danosVivienda') {
       if (!origen) continue
       const fila = serializar(sec.campo, origen)
-      if (!fila || !filaConDatos(sec.campo, fila)) continue
+      if (!fila || !filaConDatos(sec.campo, fila, origen)) continue
       fila.uuid_registro = await idDeFila({ ...origen, ...fila }, uuid, sec.rutaV2, 0)
       delete fila.fotografia
       payload[sec.llave] = fila
@@ -597,7 +612,7 @@ export async function construirPayloadV2(
     const emitidas: Record<string, any>[] = []
     for (let i = 0; i < fuente.length; i++) {
       const fila = serializar(sec.campo, fuente[i]!)
-      if (!fila || !filaConDatos(sec.campo, fila)) continue
+      if (!fila || !filaConDatos(sec.campo, fila, fuente[i])) continue
       fila.uuid_registro = await idDeFila({ ...fuente[i], ...fila }, uuid, sec.rutaV2, i)
       delete fila.fotografia
       emitidas.push(fila)

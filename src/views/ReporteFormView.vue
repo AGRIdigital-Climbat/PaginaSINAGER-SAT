@@ -1123,6 +1123,48 @@
       </div>
     </div>
 
+    <!-- Modal de subida de fotos / reintentos -->
+    <div v-if="fotosModal.open" class="modal-overlay" @click.self="cerrarModalFotos">
+      <div class="modal-card" style="max-width:720px;width:min(720px,96vw);">
+        <h3 class="modal-title">Subida de fotos</h3>
+        <p class="modal-mensaje" style="margin-bottom:10px;">
+          Las fotos se suben después de guardar los datos del formulario. Si alguna falla, puedes reintentar sin volver a capturarla.
+        </p>
+        <div v-if="progresoFotos.fase === 'fotos'" class="upload-progress-card" style="margin-bottom:12px;">
+          <div class="upload-progress-head">
+            <span class="autosave-spinner"></span>
+            <strong>Subiendo foto {{ Math.min(progresoFotos.done + 1, progresoFotos.total) }} de {{ progresoFotos.total }}</strong>
+          </div>
+          <p class="upload-progress-text">{{ progresoFotos.nombre || 'Procesando…' }}</p>
+          <div v-if="progresoFotos.total > 0" class="upload-progress-bar">
+            <div class="upload-progress-fill" :style="{ width: `${Math.round((progresoFotos.done / Math.max(progresoFotos.total,1)) * 100)}%` }"></div>
+          </div>
+        </div>
+
+        <div v-if="fotosModalItems.length === 0 && progresoFotos.fase !== 'fotos'" class="upload-progress-card" style="margin-bottom:12px;">
+          <strong>No hay fotos pendientes para este formulario.</strong>
+        </div>
+
+        <div v-else class="foto-modal-lista">
+          <div v-for="f in fotosModalItems" :key="f.token" class="foto-modal-item">
+            <div class="foto-modal-item-main">
+              <strong class="foto-modal-nombre">{{ f.nombre }}</strong>
+              <span class="foto-modal-estado" :class="'is-' + f.estado">{{ estadoFotoLabel(f.estado) }}</span>
+            </div>
+            <div class="foto-modal-meta">
+              <span v-if="f.intentos > 0">Intentos: {{ f.intentos }}</span>
+              <span v-if="f.ultimoError" class="foto-modal-error">{{ f.ultimoError }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top:14px;">
+          <button type="button" class="btn btn-outline" :disabled="progresoFotos.fase === 'fotos'" @click="cerrarModalFotos">Cerrar</button>
+          <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar || progresoFotos.fase === 'fotos'" @click="reintentarFotosPendientes">Reintentar pendientes</button>
+        </div>
+      </div>
+    </div>
+
     <Transition name="toast-fade">
       <div v-if="toast.visible" class="toast" :class="{ 'is-error': toast.error }">{{ toast.message }}</div>
     </Transition>
@@ -1160,7 +1202,7 @@ import { useReportesStore } from '../stores/reportes'
 import { censoService, type UnidadCenso } from '../api/censo'
 import { edanFormulariosService, detalleError } from '../api/edanFormularios'
 import { catalogosService } from '../api/catalogos'
-import { API_HOST } from '../api/config'
+import { downloadUrl } from '../api/config'
 import type { Departamento, Municipio, Provincia } from '../types'
 import {
   construirPayloadV2,
@@ -1285,6 +1327,7 @@ const progresoFotos = reactive<{ total: number; done: number; nombre: string; fa
   nombre: '',
   fase: 'idle'
 })
+const fotosModal = reactive({ open: false })
 const colaFotosTick = ref(0)
 function refrescarColaFotos() { colaFotosTick.value++ }
 
@@ -2700,9 +2743,8 @@ function fotoUrl(v: any): string | undefined {
   const p = String(v ?? '').trim()
   if (!p || esFotoPendiente(p)) return undefined
   if (p.startsWith('http') || p.startsWith('data:') || p.startsWith('blob:')) return p
-  // Igual que Flutter (descargarBytesFoto): host + ruta_archivo estǭtica.
-  const ruta = p.startsWith('/') ? p : `/${p}`
-  return `${API_HOST}${ruta}`
+  // Ruta del servidor: endpoint de descarga v2 (compatible con proxy dev / CORS).
+  return downloadUrl(p, 2)
 }
 
 /**
@@ -3559,6 +3601,38 @@ function nombreFotoPendiente(rec: FotoPendiente): string {
   return nombreSeccionFoto(fila, fila?.row)
 }
 
+const fotosModalItems = computed(() => {
+  colaFotosTick.value
+  const loc = String(uuidLocalidad.value || '').toLowerCase()
+  const items = listarFotosPendientes().filter((r) => {
+    if (!r || !esFotoPendiente(r.token)) return false
+    const recLoc = String(r.uuidLocalidad || '').toLowerCase()
+    if (recLoc) return !!loc && recLoc === loc
+    return tokenEstaEnFormulario(r.token)
+  }).map((r) => ({
+    token: r.token,
+    nombre: nombreFotoPendiente(r),
+    estado: r.estado,
+    intentos: r.intentos || 0,
+    ultimoError: r.ultimoError || '',
+    proximo: r.fechaProximoIntento || null
+  }))
+  return items
+})
+
+function estadoFotoLabel(estado: string): string {
+  switch (estado) {
+    case 'subiendo': return 'Subiendo'
+    case 'subida': return 'Subida'
+    case 'rechazado': return 'Rechazada'
+    case 'error': return 'Error'
+    default: return 'Pendiente'
+  }
+}
+
+function abrirModalFotos() { fotosModal.open = true }
+function cerrarModalFotos() { if (progresoFotos.fase !== 'fotos') fotosModal.open = false }
+
 /**
  * Fotos V2 (`POST /edan/fotografias`): se suben DESPUÉS de confirmar el
  * documento, con `tipo_entidad` = nombre de tabla y `uuid_registro` de la fila
@@ -3587,6 +3661,7 @@ async function vaciarFotos(filas: FilaConocida[], opts: { force?: boolean } = {}
   progresoFotos.total = pendientesDeFilas.length
   progresoFotos.done = 0
   progresoFotos.nombre = ''
+  if (pendientesDeFilas.length > 0) fotosModal.open = true
 
   for (const { fila, row, token } of pendientesDeFilas) {
     const nombre = nombreSeccionFoto(fila, row)
@@ -3688,6 +3763,9 @@ async function vaciarFotos(filas: FilaConocida[], opts: { force?: boolean } = {}
   progresoFotos.fase = 'idle'
   progresoFotos.nombre = ''
   refrescarColaFotos()
+  if (fallidas > 0 || fotosModalItems.value.some((x) => x.estado !== 'subida')) {
+    fotosModal.open = true
+  }
   return fallidas
 }
 
@@ -4701,6 +4779,18 @@ onMounted(async () => {
 .upload-progress-bar { margin-top: 10px; height: 8px; background: rgba(30,58,95,0.12); border-radius: 999px; overflow: hidden; }
 .upload-progress-fill { height: 100%; background: #2563EB; border-radius: 999px; transition: width .2s ease; }
 .upload-progress-list { margin: 8px 0 10px; padding-left: 18px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+
+.foto-modal-lista { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow: auto; margin-top: 6px; }
+.foto-modal-item { border: 1px solid var(--gray-200, #e5e7eb); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.foto-modal-item-main { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.foto-modal-nombre { font-size: 13px; color: #1f2937; }
+.foto-modal-estado { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #f3f4f6; color: #374151; white-space: nowrap; }
+.foto-modal-estado.is-subiendo { background: #dbeafe; color: #1d4ed8; }
+.foto-modal-estado.is-subida { background: #dcfce7; color: #166534; }
+.foto-modal-estado.is-rechazado, .foto-modal-estado.is-error { background: #fee2e2; color: #b91c1c; }
+.foto-modal-estado.is-pendiente { background: #fef3c7; color: #92400e; }
+.foto-modal-meta { margin-top: 4px; font-size: 12px; color: #6b7280; display: flex; gap: 10px; flex-wrap: wrap; }
+.foto-modal-error { color: #b91c1c; }
 .btn-sm { padding: 6px 10px; font-size: 12px; }
 
 /* Botón bloqueado y aviso de solo lectura */
