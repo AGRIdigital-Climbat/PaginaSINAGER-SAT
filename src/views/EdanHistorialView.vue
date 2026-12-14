@@ -263,7 +263,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 Revise la información y proceda a aprobar o rechazar para consolidar.
               </p>
-              <div v-if="esRevisable(l) && Number(auth.idRol) === 6" class="tl-acciones" @click.stop>
+              <div v-if="esRevisable(l) && (Number(auth.idRol) === 6 || (Number(auth.idRol) === 1 && esLocalidadPropia(l)))" class="tl-acciones" @click.stop>
                 <button type="button" class="btn-acc btn-rechazar" :disabled="store.procesando" @click="rechazar(l)">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   Rechazar
@@ -1074,7 +1074,7 @@ const consolTuyoPorPerfil: Record<PerfilConsol, string[]> = {
   ],
   nacional: [
     'Ves el flujo completo de cualquier territorio (filtros de departamento, provincia y municipio libres).',
-    'Puedes entrar al modo consolidación para supervisión, pero la aprobación/rechazo por tarjeta está reservado a la UGR (rol 6).',
+    'Puedes entrar al modo consolidación para supervisión. La aprobación/rechazo por tarjeta es de la UGR (rol 6); el rol 1 solo puede aprobar/rechazar registros propios.',
     'Úsala para auditoría: verifica que no haya localidades "Enviado UGR" acumuladas sin revisar en tu alcance.'
   ],
   visor: [
@@ -1187,7 +1187,7 @@ const manualPages = computed<ManualPagina[]>(() => [
         title: 'Aprobar',
         items: [
           'Botón "Aprobar" (verde) directo en la tarjeta: deja la localidad en "Aprobado UGR" sin pasos extra.',
-          'Solo aparece para la UGR Municipio (rol 6) y solo en localidades "Enviado UGR / En revisión UGR" aún no consolidadas.'
+          'Aparece para la UGR Municipio (rol 6) y, como excepción, para el rol 1 (admin) solo en registros propios; únicamente en localidades "Enviado UGR / En revisión UGR" aún no consolidadas.'
         ]
       },
       {
