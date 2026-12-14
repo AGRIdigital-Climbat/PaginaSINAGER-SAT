@@ -347,9 +347,11 @@
                 <label class="fl-label required">N° Total de familias damnificadas *</label>
                 <input
                   type="text" inputmode="numeric" class="input" placeholder="Ej: 10"
+                  :class="{ 'is-error': !!avisoDamnificadas }"
                   :value="form.totalFamiliasDamnificadas || ''"
                   @input="onDamnificadasInput"
                 />
+                <p v-if="avisoDamnificadas" class="field-error">{{ avisoDamnificadas }}</p>
               </div>
 
               <div class="def-expander">
@@ -2209,6 +2211,18 @@ const superaCenso = computed(
 const avisoSuperaCenso = computed(
   () => `La cantidad es mayor a la registrada en el censo 2024 (${form.poblacionCenso})`
 )
+
+const avisoDamnificadas = computed(() => {
+  const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
+  const afec = Math.max(0, Math.trunc(Number(form.totalFamiliasAfectadas) || 0))
+  if (afec > 0 && damn > afec) return `No puede superar las familias afectadas (${afec}).`
+  const hogares = Math.max(0, Math.trunc(Number(form.hogaresCenso) || 0))
+  const pobCenso = Math.max(0, Math.trunc(Number(form.poblacionCenso) || 0))
+  const { pph } = pphActual.value
+  const maxCenso = hogares > 0 ? hogares : (pobCenso > 0 && pph > 0 ? Math.ceil(pobCenso / pph) : 0)
+  if (maxCenso > 0 && damn > maxCenso) return `No puede superar los hogares/familias del lugar según Censo 2024 (${maxCenso}).`
+  return ''
+})
 
 /**
  * `FilteringTextInputFormatter.digitsOnly` de los tres campos de page02
