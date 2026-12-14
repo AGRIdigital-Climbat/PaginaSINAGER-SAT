@@ -101,10 +101,6 @@
         Todos los datos cargados — {{ total }} localidades EDAN
       </span>
       <template v-else>
-        <span class="strip-chip strip-partial">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg>
-          Mostrando {{ mostrando }} de {{ total }} localidades EDAN
-        </span>
         <span v-for="chip in filtrosActivos" :key="chip" class="strip-chip strip-filter">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
           {{ chip }}
