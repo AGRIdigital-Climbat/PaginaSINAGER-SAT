@@ -3527,13 +3527,30 @@ function esRechazoDefinitivoFoto(status: number | null): boolean {
   return status === 400 || status === 403 || status === 404 || status === 422
 }
 
+function tokenEstaEnFormulario(token: string): boolean {
+  const t = String(token)
+  const walk = (v: any): boolean => {
+    if (!v) return false
+    if (typeof v === 'string') return v === t
+    if (Array.isArray(v)) return v.some(walk)
+    if (typeof v === 'object') {
+      for (const val of Object.values(v)) if (walk(val)) return true
+    }
+    return false
+  }
+  return walk(form)
+}
+
 const fotosPendientesVisibles = computed(() => {
   colaFotosTick.value
   const loc = String(uuidLocalidad.value || '').toLowerCase()
   return listarFotosPendientes().filter((r) => {
     if (!r || !esFotoPendiente(r.token)) return false
-    if (!loc) return true
-    return !r.uuidLocalidad || String(r.uuidLocalidad).toLowerCase() === loc
+    // Si la foto ya está vinculada a una localidad, solo mostrarla en esa localidad.
+    const recLoc = String(r.uuidLocalidad || '').toLowerCase()
+    if (recLoc) return !!loc && recLoc === loc
+    // Sin vínculo aún (capturada pero no guardada): mostrar solo si pertenece al formulario actual.
+    return tokenEstaEnFormulario(r.token)
   })
 })
 
