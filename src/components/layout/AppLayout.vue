@@ -383,7 +383,7 @@ const pageTitle = computed(() => {
   if (path.endsWith('/solicitudes')) return 'Solicitudes'
   if (path.match(/\/sinagersat\/solicitud\//)) return 'Detalle de solicitud'
   if (path.match(/\/sinagersat\/proceso\//)) return 'Detalle de proceso'
-  if (path.match(/\/sinagersat\/rida\/bandeja/)) return 'Bandeja de tareas pendientes'
+  if (path.match(/\/sinagersat\/rida\/bandeja/)) return 'Bandeja de tareas'
   if (path === '/sinagersat' || path === '/sinagersat/') return 'Inicio'
   return ''
 })
@@ -521,7 +521,7 @@ const menuSections = computed(() => {
           /* Bandeja de trabajo del rol: cada rol ve sólo lo que le toca hacer. */
           to: rutaBandeja(rol),
           match: [PREFIJO_BANDEJA],
-          label: 'Bandeja de tareas pendientes',
+          label: 'Bandeja de tareas',
           visible: perfilBandeja(rol) != null,
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>'
         },

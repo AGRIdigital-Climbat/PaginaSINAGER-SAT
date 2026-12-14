@@ -2,7 +2,7 @@
   <div class="rida-page">
     <div class="page-head">
       <div>
-        <h1 class="page-title">Bandeja de tareas pendientes</h1>
+        <h1 class="page-title">Bandeja de tareas</h1>
         <p class="page-subtitle">
           Consulta tus procesos RIDA por modalidad y su estado en el motor de aprobación, para saber qué requiere tu atención y a dónde ingresar.
         </p>
