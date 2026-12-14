@@ -28,6 +28,7 @@ export const ESTADO_ENVIADO_UGR = 2
  * donde la app ofrece "Editar": historial, detalle y wizard.
  *
  *   editable  ⇔  es el dueño  Y  el estado está en ESTADOS_EDITABLES (1, 4)
+ *   excepción ⇔  rol 1 (superadmin) puede editar excepcionalmente cualquier EDAN
  *
  * Se centraliza aquí para que ningún listado ofrezca un botón que el wizard
  * luego abriría en modo solo-lectura (`puedeEditar` de ReporteFormView).
@@ -37,8 +38,12 @@ export const ESTADO_ENVIADO_UGR = 2
 export function esFormularioEditable(
   idUsuario: unknown,
   estado: unknown,
-  idUsuarioActual: unknown
+  idUsuarioActual: unknown,
+  idRolActual?: unknown
 ): boolean {
+  // Excepción: rol 1 (superadmin) puede editar excepcionalmente cualquier formulario.
+  if (Number(idRolActual) === 1) return true
+
   const dueno = Number(idUsuario)
   const actual = Number(idUsuarioActual)
   // Sin dato de dueño no se asume propiedad (fail-closed en listados).
@@ -51,9 +56,10 @@ export function esFormularioEditable(
 export function motivoNoEditable(
   idUsuario: unknown,
   estado: unknown,
-  idUsuarioActual: unknown
+  idUsuarioActual: unknown,
+  idRolActual?: unknown
 ): string | null {
-  if (esFormularioEditable(idUsuario, estado, idUsuarioActual)) return null
+  if (esFormularioEditable(idUsuario, estado, idUsuarioActual, idRolActual)) return null
   const dueno = Number(idUsuario)
   const actual = Number(idUsuarioActual)
   if (!Number.isFinite(dueno) || dueno <= 0 || dueno !== actual) {

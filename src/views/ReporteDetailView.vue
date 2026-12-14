@@ -540,11 +540,11 @@ const estadoNumReporte = computed(() => {
   return 1
 })
 const puedeEditarReporte = computed(() =>
-  esFormularioEditable(reporte.value?.id_usuario, estadoNumReporte.value, auth.userId)
+  esFormularioEditable(reporte.value?.id_usuario, estadoNumReporte.value, auth.userId, auth.idRol)
 )
 const motivoNoEditar = computed(() =>
   reporte.value
-    ? motivoNoEditable(reporte.value.id_usuario, estadoNumReporte.value, auth.userId)
+    ? motivoNoEditable(reporte.value.id_usuario, estadoNumReporte.value, auth.userId, auth.idRol)
     : null
 )
 

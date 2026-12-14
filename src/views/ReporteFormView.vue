@@ -1289,7 +1289,9 @@ const colaFotosTick = ref(0)
 function refrescarColaFotos() { colaFotosTick.value++ }
 
 const puedeLlenarPorRol = computed(() => [1, 6, 7].includes(Number(auth.idRol)))
-const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
+// Excepción: rol 1 (superadmin) puede editar excepcionalmente cualquier EDAN.
+// Rol 6/7 mantienen la regla original: dueño + estado borrador(1)/rechazado(4).
+const puedeEditar = computed(() => esSuperadmin.value || (esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value)))
 
 const confirm = reactive<{ open: boolean; titulo: string; mensaje: string; accion: 'enviar' | 'salir' | 'eliminar' | null; tipo: string; index: number }>({
   open: false,
@@ -3275,7 +3277,7 @@ const restriccionesEnvio = computed<Array<{ titulo: string; detalle: string }>>(
   if (!puedeEditar.value) {
     out.push({
       titulo: 'Solo lectura',
-      detalle: motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId) ?? TEXTOS.soloLectura
+      detalle: motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId, auth.idRol) ?? TEXTOS.soloLectura
     })
   }
   for (const sec of resumenSections.value) {
@@ -3380,7 +3382,7 @@ async function guardarDraft(
    */
   if (!puedeEditar.value) {
     const motivo =
-      motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId) ??
+      motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId, auth.idRol) ??
       TEXTOS.soloLectura
     saveState.value = 'error'
     errorMsg.value = motivo

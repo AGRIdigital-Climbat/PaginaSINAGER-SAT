@@ -654,7 +654,8 @@ function esBorrador(r: any): boolean {
  * `id_usuario` llega en el listado (`/edan/localidades/filtrar`), verificado.
  */
 function puedeEditarReporte(r: any): boolean {
-  return esFormularioEditable(r.id_usuario ?? r.idUsuario, estadoNum(r), auth.userId)
+  // Rol 1 (superadmin) puede editar excepcionalmente cualquier EDAN; rol 6/7: dueño + borrador/rechazado.
+  return esFormularioEditable(r.id_usuario ?? r.idUsuario, estadoNum(r), auth.userId, auth.idRol)
 }
 
 /** Eliminar conserva su semántica actual (solo borrador, y roles de captura). */
