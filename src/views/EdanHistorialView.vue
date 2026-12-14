@@ -223,9 +223,9 @@
                 <span v-if="tipoEvento(l) && tipoEvento(l) !== 'Sin tipo'" class="tl-badge-evento" :style="estiloEvento(l)">{{ tipoEvento(l) }}</span>
               </div>
               <div class="tl-badges">
-                <span v-if="esFuerzaMayor(l)" class="tl-badge tl-badge-fm" :title="detalleFuerzaMayor(l)">
+                <button v-if="esFuerzaMayor(l)" type="button" class="tl-badge tl-badge-fm tl-badge-fm-btn" :title="detalleFuerzaMayor(l) + ' (clic para ver detalle)'" @click.stop="abrirFuerzaMayor(l)">
                   Editado por autoridad nacional
-                </span>
+                </button>
                 <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
                   Consolidada
@@ -279,6 +279,43 @@
             </div>
           </div>
           <svg class="tl-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: detalle de edicion por autoridad nacional (fuerza mayor) -->
+    <div v-if="fmModal.open" class="rechazo-overlay" @click.self="cerrarFuerzaMayor">
+      <div class="rechazo-modal fm-modal">
+        <h3 class="rechazo-titulo">Edicion por autoridad nacional</h3>
+        <p class="rechazo-desc" v-if="fmModal.localidad">Localidad: <b>{{ fmModal.localidad }}</b></p>
+
+        <div v-if="fmModal.loading" class="fm-state">Cargando cambios...</div>
+        <div v-else-if="fmModal.error" class="fm-state fm-state-error">{{ fmModal.error }}</div>
+        <template v-else>
+          <div v-if="!fmModal.ediciones.length" class="fm-state">No se encontraron cambios registrados para esta localidad.</div>
+          <div v-for="ed in fmModal.ediciones" :key="ed.id_edicion_fuerza_mayor" class="fm-edicion">
+            <div class="fm-meta">
+              <span><b>Fecha:</b> {{ fmtFechaHora(ed.fecha_edicion) }}</span>
+              <span><b>Editor:</b> {{ ed.editor?.nombre || ed.editor?.usuario || '-' }} <template v-if="ed.editor?.rol_nombre">({{ ed.editor.rol_nombre }})</template></span>
+            </div>
+            <div class="fm-cambios" v-if="(ed.cambios_detallados || []).length">
+              <div class="fm-cambios-head"><span>Campo</span><span>Antes</span><span>Despues</span></div>
+              <div v-for="(camb, i) in ed.cambios_detallados" :key="i" class="fm-cambio-row">
+                <span class="fm-ruta">{{ etiquetaRutaFm(camb.ruta) }}</span>
+                <span class="fm-antes">{{ valorFm(camb.antes) }}</span>
+                <span class="fm-despues">{{ valorFm(camb.despues) }}</span>
+              </div>
+            </div>
+            <div v-else class="fm-campos">
+              <span class="fm-campos-label">Campos editados:</span>
+              <span class="fm-chip" v-for="campo in (ed.campos_editados || [])" :key="campo">{{ etiquetaRutaFm(campo) }}</span>
+              <span v-if="!(ed.campos_editados || []).length" class="fm-muted">Sin detalle de campos.</span>
+            </div>
+          </div>
+        </template>
+
+        <div class="rechazo-acciones">
+          <button type="button" class="btn-acc" @click="cerrarFuerzaMayor">Cerrar</button>
         </div>
       </div>
     </div>
@@ -359,7 +396,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUgrStore, ESTADOS_LOCALIDAD } from '../stores/ugr'
 import { useAuthStore } from '../stores/auth'
@@ -370,6 +407,7 @@ import { catalogosService } from '../api/catalogos'
 import { usePermiso } from '../composables/usePermiso'
 import { edanV2Service } from '../api/edanV2'
 import { listarFotos } from '../api/fotosEdan'
+import { apiV2 } from '../api/config'
 import ManualModal from '../components/rida/ManualModal.vue'
 import type { ManualPagina } from '../types/manual'
 
@@ -871,6 +909,90 @@ async function aprobar(l: any) {
    Se abre un modal con textarea obligatorio (mín. 10 caracteres). */
 const rechazarTarget = ref<any | null>(null)
 const rechazoTexto = ref('')
+
+const fmModal = reactive({
+  open: false,
+  loading: false,
+  error: '',
+  localidad: '',
+  ediciones: [] as any[]
+})
+
+function fmtFechaHora(v: any): string {
+  if (!v) return '-'
+  const d = new Date(v)
+  if (Number.isNaN(d.getTime())) return String(v)
+  return d.toLocaleString('es-BO')
+}
+
+function valorFm(v: any): string {
+  if (v === null || v === undefined || v === '') return '(vacío)'
+  if (typeof v === 'object') return JSON.stringify(v)
+  return String(v)
+}
+
+const FM_LABELS: Record<string, string> = {
+  'cabecera.total_familias_afectadas': 'Familias afectadas',
+  'cabecera.total_poblacion_afectada': 'Población afectada',
+  'cabecera.total_familias_damnificadas': 'Familias damnificadas',
+  'cabecera.total_personas_damnificadas': 'Personas damnificadas',
+  'cabecera.localidad': 'Localidad',
+  'cabecera.id_edan_localidad_estado': 'Estado del formulario',
+  'cabecera.fecha_evento': 'Fecha del evento',
+  'cabecera.hora_evento': 'Hora del evento',
+  'cabecera.pendiente_actualizacion': 'Pendiente de actualización',
+  'proteccion': 'Protección',
+  'danos_agricultura': 'Daños agricultura',
+  'danos_viales': 'Daños viales',
+  'danos_infra_publica': 'Infraestructura pública',
+  'servicios_basicos': 'Servicios básicos',
+  'unidades_educativas': 'Unidades educativas',
+  'establecimientos_salud': 'Establecimientos de salud',
+  'necesidad_salud': 'Necesidad en salud',
+  'viviendas': 'Viviendas',
+  'impacto_poblacion': 'Impacto en población'
+}
+function etiquetaRutaFm(ruta: string): string {
+  const r = String(ruta || '')
+  if (FM_LABELS[r]) return FM_LABELS[r]
+  const parts = r.split('.')
+  if (parts.length >= 2 && FM_LABELS[parts[0]]) {
+    if (parts.length === 2) return FM_LABELS[parts[0]] + ' / ' + parts[1]
+    return FM_LABELS[parts[0]] + ' / ' + parts.slice(2).join('.')
+  }
+  return r || '-'
+}
+
+async function abrirFuerzaMayor(l: any) {
+  fmModal.open = true
+  fmModal.loading = true
+  fmModal.error = ''
+  fmModal.localidad = nombreLoc(l)
+  fmModal.ediciones = []
+  try {
+    const id = Number(l?.idEdanLocalidad ?? l?.id_edan_localidad ?? l?.id ?? 0)
+    const params: any = { limit: 20 }
+    if (id > 0) params.id_edan_localidad = id
+    else {
+      const uuid = String(l?.uuidEdanLocalidad ?? l?.uuid_edan_localidad ?? '')
+      if (uuid) params.uuid_edan_localidad = uuid
+    }
+    const { data } = await apiV2.get('/edan/fuerza-mayor/ediciones', { params })
+    const list = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : [])
+    fmModal.ediciones = list
+  } catch (e: any) {
+    fmModal.error = e?.response?.data?.detail || e?.response?.data?.message || 'No se pudo cargar el detalle de cambios.'
+  } finally {
+    fmModal.loading = false
+  }
+}
+
+function cerrarFuerzaMayor() {
+  fmModal.open = false
+  fmModal.loading = false
+  fmModal.error = ''
+  fmModal.ediciones = []
+}
 
 function rechazar(l: any) {
   rechazarTarget.value = l
@@ -1827,6 +1949,24 @@ const manualPages = computed<ManualPagina[]>(() => [
 /* Modal de rechazo: motivo obligatorio (observacion_estado) */
 .rechazo-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
 .rechazo-modal { background: #fff; border-radius: 12px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 18px 20px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
+.fm-modal { max-width: 760px; }
+.fm-state { padding: 14px 0; color: #64748B; font-size: 13px; }
+.fm-state-error { color: #b91c1c; }
+.fm-edicion { border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-top: 8px; background: #F8FAFC; }
+.fm-meta { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 12px; color: #334155; margin-bottom: 10px; }
+.fm-cambios { border: 1px solid #E2E8F0; border-radius: 8px; overflow: hidden; background: #fff; }
+.fm-cambios-head, .fm-cambio-row { display: grid; grid-template-columns: minmax(160px,1.4fr) minmax(120px,1fr) minmax(120px,1fr); gap: 10px; padding: 8px 10px; font-size: 12px; }
+.fm-cambios-head { background: #F1F5F9; font-weight: 700; color: #334155; }
+.fm-cambio-row { border-top: 1px solid #EEF2F7; color: #0f172a; align-items: start; }
+.fm-ruta { font-weight: 600; word-break: break-word; }
+.fm-antes { color: #b91c1c; white-space: pre-wrap; word-break: break-word; }
+.fm-despues { color: #166534; white-space: pre-wrap; word-break: break-word; }
+.fm-campos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fm-campos-label { font-size: 12px; color: #475569; font-weight: 600; margin-right: 4px; }
+.fm-chip { font-size: 11px; background: #EEF2FF; color: #3730A3; border: 1px solid #C7D2FE; padding: 2px 8px; border-radius: 999px; }
+.fm-muted { font-size: 12px; color: #64748B; }
+.tl-badge-fm-btn { cursor: pointer; border: 1px solid #F59E0B; }
+.tl-badge-fm-btn:hover { filter: brightness(0.97); transform: translateY(-1px); }
 .rechazo-titulo { font-size: 15px; font-weight: 800; color: #1E293B; margin: 0; }
 .rechazo-nota { font-size: 12.5px; color: #64748B; line-height: 1.5; margin: 0; }
 .rechazo-textarea { width: 100%; min-height: 88px; resize: vertical; font-size: 13px; font-family: inherit; padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 8px; box-sizing: border-box; }
