@@ -795,7 +795,7 @@
                 pagina="resumen"
                 :icono="ICONO_PASO.resumen"
                 titulo="Resumen y envío"
-                instruccion="Revise el resumen de la información. Solo aquí puede enviar el formulario a &quot;Enviado UGR&quot;."
+                :instruccion="esExcepcionFuerzaMayorRol1 ? 'Revise el resumen de la información. Al enviar se guardarán los cambios manteniendo el estado actual del formulario.' : 'Revise el resumen de la información. Solo aquí puede enviar el formulario a &quot;Enviado UGR&quot;.'"
                 :completada="formularioCompleto"
               />
               <div class="resumen-titulo-block">
@@ -853,7 +853,7 @@
                   <div v-if="!sec.lineas.length" class="resumen-vacio">Sección no marcada, actualmente sin datos, solo marque si es necesario.</div>
                 </div>
               </div>
-              <p v-if="formularioCompleto" class="resumen-pie">Al presionar "Enviar", el formulario cambiará a estado "Enviado UGR".</p>
+              <p v-if="formularioCompleto" class="resumen-pie">{{ esExcepcionFuerzaMayorRol1 ? 'Al presionar "Enviar", se guardarán los cambios manteniendo el estado actual del formulario.' : 'Al presionar "Enviar", el formulario cambiará a estado "Enviado UGR".' }}</p>
             </template>
 
           </div>
@@ -3912,16 +3912,25 @@ async function confirmarModal() {
   }
 }
 
+const esExcepcionFuerzaMayorRol1 = computed(() =>
+  Number(auth.idRol) === 1 && isEditing.value && ![1, 4].includes(Number(estadoServidor.value) || 0)
+)
+
 async function enviarFormulario() {
-  const ok = await guardarDraft(2)
+  const destino = esExcepcionFuerzaMayorRol1.value ? (Number(estadoServidor.value) || 2) : 2
+  const ok = await guardarDraft(destino)
   if (!ok) {
     toastShow('Error al enviar. Intente nuevamente.', true)
     return
   }
   const detalle = fotosFallidasDetalle.value[0] ? ` ${fotosFallidasDetalle.value[0]}` : ''
-  toastShow(fotosFallidas.value > 0
-    ? `Formulario enviado a UGR. ${fotosFallidas.value} foto(s) quedaron pendientes de subida.${detalle}`
-    : 'Formulario enviado a UGR', fotosFallidas.value > 0)
+  const msgOk = esExcepcionFuerzaMayorRol1.value
+    ? 'Cambios guardados (se mantuvo el estado actual del formulario).'
+    : 'Formulario enviado a UGR'
+  const msgWarn = esExcepcionFuerzaMayorRol1.value
+    ? `Cambios guardados (se mantuvo el estado actual). ${fotosFallidas.value} foto(s) quedaron pendientes de subida.${detalle}`
+    : `Formulario enviado a UGR. ${fotosFallidas.value} foto(s) quedaron pendientes de subida.${detalle}`
+  toastShow(fotosFallidas.value > 0 ? msgWarn : msgOk, fotosFallidas.value > 0)
   try {
     await reportesStore.loadReportes()
   } catch {
