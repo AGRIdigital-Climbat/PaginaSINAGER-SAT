@@ -405,9 +405,10 @@ export function formularioCompletoV2(
   )
 }
 
-/** Enviar solo con estado borrador(1) o rechazado(4). */
-export function puedeEnviar(estado: number, idsPasos: string[], form: any): boolean {
-  return ESTADOS_EDITABLES.includes(Number(estado)) && formularioCompletoV2(idsPasos, form)
+/** Enviar solo con estado borrador(1) o rechazado(4). Rol 1 (superadmin) puede enviar excepcionalmente. */
+export function puedeEnviar(estado: number, idsPasos: string[], form: any, idRolActual?: unknown): boolean {
+  const estadoOk = Number(idRolActual) === 1 || ESTADOS_EDITABLES.includes(Number(estado))
+  return estadoOk && formularioCompletoV2(idsPasos, form)
 }
 
 /* ─────────────── 3. Avisos de incoherencia (ámbar, no bloquean) ─────────────── */

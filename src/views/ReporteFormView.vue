@@ -821,7 +821,7 @@
                       <strong>{{ r.titulo }}:</strong> {{ r.detalle }}
                     </li>
                   </ul>
-                  <p v-else>Revise que todas las secciones estén completas y que el formulario siga en borrador o devuelto.</p>
+                  <p v-else>Revise que todas las secciones estén completas y que el formulario siga en borrador o devuelto. Si solo necesita guardar cambios, use «Guardar borrador».</p>
                 </div>
               </div>
               <div v-for="sec in resumenSections" :key="sec.id" class="resumen-card" :style="{ borderLeftColor: sec.color }">
@@ -2917,7 +2917,7 @@ const tieneUbicacionNacional = computed(() =>
 
 const formularioCompleto = computed(() =>
   tieneUbicacionNacional.value &&
-  puedeEnviar(estadoServidor.value, steps.value.map((s) => s.id), form)
+  puedeEnviar(estadoServidor.value, steps.value.map((s) => s.id), form, auth.idRol)
 )
 
 /** Bloqueos del paso actual: apagan "Siguiente" y alimentan su tooltip. */
