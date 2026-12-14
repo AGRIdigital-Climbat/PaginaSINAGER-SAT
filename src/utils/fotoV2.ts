@@ -127,7 +127,25 @@ export async function sha256Blob(blob: Blob): Promise<string> {
     .join('')
 }
 
-/* ─────────────── cola de fotos pendientes (online-only) ─────────────── */
+/* ─────────────── cola de fotos pendientes (paridad `cola_fotos`) ───────────────
+ *
+ * La app guarda cada foto en SQLite (`fotografias` + `cola_fotos`) con su
+ * `uuid_fotografia`, la fila dueña, `estado`, `intentos`, `ultimo_error` y
+ * `fecha_proximo_intento`. La cola sobrevive a reinicios y el motor la vacía
+ * DESPUÉS de confirmar la fila dueña (`POST /formularios/completo`).
+ *
+ * La web replica ese contrato con IndexedDB: el binario ya no vive solo en
+ * memoria, así que una foto capturada no se pierde si la pestaña se recarga
+ * o si la subida falla y se reintenta más tarde.
+ *
+ * Estados (los mismos de la app):
+ *   pendiente  → en cola, se reintenta (con backoff exponencial)
+ *   subiendo   → intento en curso
+ *   rechazado  → 400/403/404/422: reintentar solo no sirve (dato/permiso/orden)
+ *   error      → archivo local perdido o 401 (sesión)
+ */
+
+export type EstadoFoto = 'pendiente' | 'subiendo' | 'rechazado' | 'error'
 
 /**
  * Una fila dueña puede tener fotos pendientes que aún no se suben: la app solo
@@ -135,18 +153,26 @@ export async function sha256Blob(blob: Blob): Promise<string> {
  * encola aquí y vacía la cola después del `/completo` exitoso.
  */
 export interface FotoPendiente {
+  /** Token que queda en `item.fotografia` (`pend:<uuid>`). */
+  token: string
   uuidFotografia: string
-  /** `tipo_entidad` canónico (nombre de tabla; `vivienda` para las hijas). */
-  tipoEntidad: string
-  uuidRegistro: string
-  blob: Blob
+  /** Binario final que se sube (ya optimizado si se capturó desde la web). */
+  file: File
   mime: string
-  lat: number | null
-  lon: number | null
-}
-
-export interface FotoParaBorrar {
-  uuidFotografia: string
+  nombre: string
+  /** true si `file` ya pasó por `optimizarFoto` (evita recomprimir). */
+  optimizada: boolean
+  /** `tipo_entidad` canónico (nombre de tabla; `vivienda` para las hijas). */
+  tipoEntidad: string | null
+  uuidRegistro: string | null
+  /** Localidad dueña: permite retomar la cola al reabrir el EDAN. */
+  uuidLocalidad: string | null
+  estado: EstadoFoto
+  intentos: number
+  ultimoError: string | null
+  /** epoch ms; `null` = se puede intentar ya. */
+  fechaProximoIntento: number | null
+  creada: number
 }
 
 export function nuevaUuidFoto(): string {
@@ -171,22 +197,169 @@ export function nuevaUuidFoto(): string {
 
 export const PENDIENTE_PREFIX = 'pend:'
 
-const pendientes = new Map<string, { file: File; uuidFotografia: string }>()
+const IDB_NOMBRE = 'rea_edan_fotos'
+const IDB_STORE = 'cola_fotos'
+
+let idbPromise: Promise<IDBDatabase | null> | null = null
+
+/** Abre (o crea) la base de la cola. `null` si IndexedDB no está disponible. */
+function abrirBd(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null)
+  if (idbPromise) return idbPromise
+  idbPromise = new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NOMBRE, 1)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'token' })
+        }
+      }
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => resolve(null)
+      req.onblocked = () => resolve(null)
+    } catch {
+      resolve(null)
+    }
+  })
+  return idbPromise
+}
+
+async function idbPut(rec: FotoPendiente): Promise<void> {
+  const db = await abrirBd()
+  if (!db) return
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite')
+      tx.objectStore(IDB_STORE).put(rec)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => resolve()
+      tx.onabort = () => resolve()
+    })
+  } catch { /* la cola sigue en memoria */ }
+}
+
+async function idbDelete(token: string): Promise<void> {
+  const db = await abrirBd()
+  if (!db) return
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite')
+      tx.objectStore(IDB_STORE).delete(token)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => resolve()
+      tx.onabort = () => resolve()
+    })
+  } catch { /* se limpia al hidratar */ }
+}
+
+async function idbAll(): Promise<FotoPendiente[]> {
+  const db = await abrirBd()
+  if (!db) return []
+  try {
+    return await new Promise<FotoPendiente[]>((resolve) => {
+      const tx = db.transaction(IDB_STORE, 'readonly')
+      const req = tx.objectStore(IDB_STORE).getAll()
+      req.onsuccess = () => resolve((req.result || []) as FotoPendiente[])
+      req.onerror = () => resolve([])
+      tx.onabort = () => resolve([])
+    })
+  } catch {
+    return []
+  }
+}
+
+/** Backoff de la app: `2 << intentos` segundos, tope 1 h. */
+export function backoffFoto(intentos: number): number {
+  const segundos = 2 << (intentos > 10 ? 10 : intentos)
+  return Math.min(segundos * 1000, 60 * 60 * 1000)
+}
+
+const pendientes = new Map<string, FotoPendiente>()
 
 /** Devuelve el token que debe quedar en `item.fotografia`. */
-export function registrarFotoPendiente(file: File): string {
+export function registrarFotoPendiente(
+  file: File,
+  opts: { optimizada?: boolean } = {}
+): string {
   const uuidFotografia = nuevaUuidFoto()
   const token = `${PENDIENTE_PREFIX}${uuidFotografia}`
-  pendientes.set(token, { file, uuidFotografia })
+  const rec: FotoPendiente = {
+    token,
+    uuidFotografia,
+    file,
+    mime: file.type || 'image/jpeg',
+    nombre: file.name || `${uuidFotografia}.jpg`,
+    optimizada: opts.optimizada === true,
+    // El vínculo con la fila dueña se completa al guardar (`vincular…`): en ese
+    // momento existe el `uuid_registro` que el payload envió al servidor.
+    tipoEntidad: null,
+    uuidRegistro: null,
+    uuidLocalidad: null,
+    estado: 'pendiente',
+    intentos: 0,
+    ultimoError: null,
+    fechaProximoIntento: null,
+    creada: Date.now()
+  }
+  pendientes.set(token, rec)
+  void idbPut(rec)
   return token
 }
 
-export function obtenerFotoPendiente(token: string): { file: File; uuidFotografia: string } | undefined {
+export function obtenerFotoPendiente(token: string): FotoPendiente | undefined {
   return pendientes.get(token)
+}
+
+/** Completa (y persiste) el vínculo con la fila dueña y la localidad. */
+export function vincularFotoPendiente(
+  token: string,
+  datos: { tipoEntidad: string; uuidRegistro: string; uuidLocalidad?: string | null }
+): FotoPendiente | undefined {
+  const rec = pendientes.get(token)
+  if (!rec) return undefined
+  rec.tipoEntidad = datos.tipoEntidad
+  rec.uuidRegistro = datos.uuidRegistro
+  if (datos.uuidLocalidad !== undefined) rec.uuidLocalidad = datos.uuidLocalidad
+  void idbPut(rec)
+  return rec
+}
+
+/** Actualiza el estado del intento (paridad con las columnas de `cola_fotos`). */
+export function marcarFotoPendiente(
+  token: string,
+  patch: Partial<Pick<FotoPendiente, 'estado' | 'intentos' | 'ultimoError' | 'fechaProximoIntento'>>
+): FotoPendiente | undefined {
+  const rec = pendientes.get(token)
+  if (!rec) return undefined
+  Object.assign(rec, patch)
+  void idbPut(rec)
+  return rec
 }
 
 export function descartarFotoPendiente(token: string): void {
   pendientes.delete(token)
+  void idbDelete(token)
+}
+
+/**
+ * Carga la cola persistida (IndexedDB) en memoria. Se llama al montar la vista:
+ * permite pintar miniaturas y reintentar fotos que fallaron antes de recargar.
+ */
+export async function hidratarFotosPendientes(): Promise<FotoPendiente[]> {
+  const guardadas = await idbAll()
+  for (const rec of guardadas) {
+    if (!rec?.token) continue
+    const viva = pendientes.get(rec.token)
+    // La memoria manda (puede tener el último estado aún sin escribir).
+    if (!viva) pendientes.set(rec.token, rec)
+  }
+  return listarFotosPendientes()
+}
+
+/** Cola en memoria, ordenada por antigüedad (como `ORDER BY intentos`). */
+export function listarFotosPendientes(): FotoPendiente[] {
+  return [...pendientes.values()].sort((a, b) => a.creada - b.creada)
 }
 
 /** true si el valor de `fotografia` es un token pendiente (no una URL del server). */

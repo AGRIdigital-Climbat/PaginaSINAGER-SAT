@@ -140,7 +140,9 @@ import { API_HOST } from '../../api/config'
 import {
   registrarFotoPendiente,
   descartarFotoPendiente,
-  esFotoPendiente
+  esFotoPendiente,
+  obtenerFotoPendiente,
+  optimizarFoto
 } from '../../utils/fotoV2'
 
 const props = withDefaults(
@@ -173,9 +175,16 @@ const errorFoto = ref('')
 const imgError = ref(false)
 const geoLoading = ref(false)
 const dragOver = ref(false)
+/**
+ * Preview de una foto pendiente (`pend:<uuid>`) cuando este componente se
+ * remonta: el binario vive en el registro de `fotoV2`, no en `localPreview`.
+ * Sin esto la tarjeta decía "Foto OK" pero sin imagen.
+ */
+const pendPreview = ref<string | null>(null)
 
 const photoSrc = computed(() => {
   if (localPreview.value) return localPreview.value
+  if (pendPreview.value) return pendPreview.value
   const p = props.path
   // Un token pendiente aun no tiene URL: solo se ve el preview local.
   if (!p || esFotoPendiente(p)) return undefined
@@ -192,7 +201,24 @@ const coordsOk = computed(() => {
 
 const fotoOk = computed(() => !!props.path || !!localPreview.value)
 
-watch(() => props.path, () => { imgError.value = false })
+watch(
+  () => props.path,
+  (p) => {
+    imgError.value = false
+    // Rehacer el preview de un token pendiente cuando el componente se
+    // remonta (el objeto local `localPreview` se pierde, el binario no).
+    if (pendPreview.value) {
+      URL.revokeObjectURL(pendPreview.value)
+      pendPreview.value = null
+    }
+    if (localPreview.value) return
+    if (p && esFotoPendiente(p)) {
+      const pend = obtenerFotoPendiente(p)
+      if (pend) pendPreview.value = URL.createObjectURL(pend.file)
+    }
+  },
+  { immediate: true }
+)
 
 const coordsTexto = computed(() => {
   const lat = Number(latInput.value)
@@ -228,8 +254,12 @@ function quitarFoto() {
  * token `pend:<uuid_fotografia>` en la fila; la vista lo sube por
  * `POST /edan/fotografias` después de confirmar el documento (orden de la app:
  * la foto solo viaja cuando su fila dueña existe en el servidor).
+ *
+ * Igual que `ImageService._optimizarFoto` de la app, la compresión ocurre al
+ * capturar (1280/q75 → 1024/q65, tope ~300 KB), así la cola persistida no
+ * acumula originales de varios MB.
  */
-function aplicarArchivo(file: File) {
+async function aplicarArchivo(file: File) {
   if (!coordsOk.value) {
     errorCoord.value = 'Ingrese coordenadas válidas antes de seleccionar la imagen.'
     return
@@ -243,18 +273,28 @@ function aplicarArchivo(file: File) {
   imgError.value = false
   if (localPreview.value) URL.revokeObjectURL(localPreview.value)
   localPreview.value = URL.createObjectURL(file)
-  const anterior = String(props.path ?? '')
-  if (esFotoPendiente(anterior)) descartarFotoPendiente(anterior)
-  emit('update:path', registrarFotoPendiente(file))
-  emit('update:lat', Number(latInput.value))
-  emit('update:lon', Number(lonInput.value))
+
+  uploading.value = true
+  try {
+    const opt = await optimizarFoto(file)
+    const final = opt.comprimido
+      ? new File([opt.blob], `${Date.now()}.${opt.extension}`, { type: opt.mime })
+      : file
+    const anterior = String(props.path ?? '')
+    if (esFotoPendiente(anterior)) descartarFotoPendiente(anterior)
+    emit('update:path', registrarFotoPendiente(final, { optimizada: true }))
+    emit('update:lat', Number(latInput.value))
+    emit('update:lon', Number(lonInput.value))
+  } finally {
+    uploading.value = false
+  }
 }
 
 function onFile(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  aplicarArchivo(file)
+  void aplicarArchivo(file)
   if (fileInput.value) fileInput.value.value = ''
   if (cameraInput.value) cameraInput.value.value = ''
 }
@@ -262,7 +302,7 @@ function onFile(e: Event) {
 function onDrop(e: DragEvent) {
   dragOver.value = false
   const file = e.dataTransfer?.files?.[0]
-  if (file) aplicarArchivo(file)
+  if (file) void aplicarArchivo(file)
 }
 
 function obtenerUbicacion() {
@@ -291,7 +331,11 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => document.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  if (localPreview.value) URL.revokeObjectURL(localPreview.value)
+  if (pendPreview.value) URL.revokeObjectURL(pendPreview.value)
+})
 </script>
 
 <style scoped>

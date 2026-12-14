@@ -8,7 +8,10 @@
       <div class="page-header-actions">
         <span class="autosave" :class="saveState">
           <span v-if="saveState === 'saving'" class="autosave-spinner"></span>
-          <template v-if="saveState === 'saving'">Guardando...</template>
+          <template v-if="saveState === 'saving' && progresoFotos.fase === 'fotos'">
+            Subiendo fotos {{ progresoFotos.done }}/{{ progresoFotos.total }}...
+          </template>
+          <template v-else-if="saveState === 'saving'">Guardando datos...</template>
           <template v-else-if="saveState === 'saved'">Guardado {{ lastSaveTime ? lastSaveTime.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }) : '' }}</template>
           <template v-else-if="saveState === 'error'">Error al guardar</template>
         </span>
@@ -17,8 +20,15 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
+        <button
+          v-if="fotosPendientesVisibles.length > 0 && !saving"
+          type="button"
+          class="btn btn-ghost"
+          title="Reintentar la subida de fotos pendientes"
+          @click="reintentarFotosPendientes"
+        >Reintentar fotos ({{ fotosPendientesVisibles.length }})</button>
         <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar || !puedeLlenarPorRol" @click="guardarBorrador">Guardar borrador</button>
-        <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving || !puedeLlenarPorRol" @click="abrirEnviar">Enviar</button>
+        <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving || !puedeLlenarPorRol || !puedeEditar" :title="tooltipEnviar" @click="abrirEnviar">Enviar</button>
       </div>
     </div>
 
@@ -39,6 +49,37 @@
             <strong>Acceso de solo consulta</strong>
             <p>Tu rol puede ver y practicar este formulario, pero no puede guardar borrador ni enviar. Solo los roles 1, 6 y 7 pueden registrar.</p>
           </div>
+        </div>
+
+        <div v-if="saveState === 'saving'" class="upload-progress-card" aria-live="polite">
+          <div class="upload-progress-head">
+            <span class="autosave-spinner"></span>
+            <strong>{{ progresoFotos.fase === 'fotos' ? 'Subiendo fotos…' : 'Guardando datos del formulario…' }}</strong>
+          </div>
+          <p class="upload-progress-text">
+            {{ progresoFotos.fase === 'fotos'
+              ? `Datos guardados. Subiendo foto ${Math.min(progresoFotos.done + 1, progresoFotos.total)} de ${progresoFotos.total}${progresoFotos.nombre ? ` (${progresoFotos.nombre})` : ''}.`
+              : 'Primero se guarda la información del EDAN. Las fotos se suben después, cuando la fila ya existe en el servidor.' }}
+          </p>
+          <div v-if="progresoFotos.fase === 'fotos' && progresoFotos.total > 0" class="upload-progress-bar">
+            <div class="upload-progress-fill" :style="{ width: `${Math.round((progresoFotos.done / progresoFotos.total) * 100)}%` }"></div>
+          </div>
+        </div>
+
+        <div v-if="saveState !== 'saving' && fotosPendientesVisibles.length > 0" class="upload-progress-card upload-progress-card--warn">
+          <div class="upload-progress-head">
+            <strong>Fotos pendientes de subida ({{ fotosPendientesVisibles.length }})</strong>
+          </div>
+          <p class="upload-progress-text">
+            Las fotos se suben después de guardar los datos. Puedes reintentarlas sin volver a capturarlas.
+          </p>
+          <ul class="upload-progress-list">
+            <li v-for="f in fotosPendientesVisibles.slice(0, 4)" :key="f.token">
+              {{ nombreFotoPendiente(f) }}<span v-if="f.ultimoError"> — {{ f.ultimoError }}</span>
+            </li>
+            <li v-if="fotosPendientesVisibles.length > 4">… y {{ fotosPendientesVisibles.length - 4 }} más.</li>
+          </ul>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="saving || !puedeEditar" @click="reintentarFotosPendientes">Reintentar subida de fotos</button>
         </div>
         <Transition name="wizard-fade" mode="out-in">
           <div :key="currentKey" class="wizard-page">
@@ -766,16 +807,54 @@
                 <h2 class="resumen-titulo">Vista previa de la evaluación</h2>
                 <p class="resumen-sub">Solo lectura. Revise la información antes de enviar; puede volver a las secciones para modificar.</p>
               </div>
+              <!--
+                Restricciones del envío, visibles (no solo en el tooltip): el
+                usuario ve qué campo de qué sección falta o está mal llenado.
+              -->
+              <div v-if="!formularioCompleto" class="resumen-bloqueo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div>
+                  <strong>«Enviar» está bloqueado</strong>
+                  <p v-if="restriccionesEnvio.length">Complete estas restricciones para habilitar el envío:</p>
+                  <ul v-if="restriccionesEnvio.length">
+                    <li v-for="(r, ri) in restriccionesEnvio" :key="ri">
+                      <strong>{{ r.titulo }}:</strong> {{ r.detalle }}
+                    </li>
+                  </ul>
+                  <p v-else>Revise que todas las secciones estén completas y que el formulario siga en borrador o devuelto.</p>
+                </div>
+              </div>
               <div v-for="sec in resumenSections" :key="sec.id" class="resumen-card" :style="{ borderLeftColor: sec.color }">
                 <button type="button" class="resumen-head" @click="toggleResumen(sec.id)">
-                  <span class="resumen-icon" :style="{ background: sec.color + '1A', color: sec.color }" v-html="ICONOS[sec.id === 'responsable' ? 'user' : sec.id]"></span>
+                  <span class="resumen-icon" :style="{ background: sec.color + '1A', color: sec.color }" v-html="ICONO_PASO[sec.id] || ''"></span>
                   <span class="resumen-num" :style="{ color: sec.color }">{{ sec.numero }}</span>
                   <span class="resumen-titulo-text">{{ sec.titulo }}</span>
                   <span class="ws-badge" :class="sec.completada ? 'is-done' : 'is-pending'">{{ sec.completada ? 'Sección completada' : 'Sección pendiente' }}</span>
                   <span class="resumen-chevrone">{{ resumenAbiertas.includes(sec.id) ? '—' : '+' }}</span>
                 </button>
+                <!-- El motivo del "pendiente" se muestra sin tener que desplegar. -->
+                <div v-if="!sec.completada && sec.motivos.length" class="resumen-motivos">
+                  <p class="resumen-motivos-titulo">Falta completar:</p>
+                  <ul>
+                    <li v-for="(m, mi) in sec.motivos" :key="mi">{{ m }}</li>
+                  </ul>
+                </div>
                 <div v-if="resumenAbiertas.includes(sec.id)" class="resumen-body">
-                  <div v-for="(l, li) in sec.lineas" :key="li" class="resumen-linea" v-html="l"></div>
+                  <div v-for="(l, li) in sec.lineas" :key="li" class="resumen-linea">
+                    <div v-if="l.html" v-html="l.html"></div>
+                    <div v-if="l.fotos && l.fotos.length" class="resumen-fotos">
+                      <button
+                        v-for="(f, fi) in l.fotos"
+                        :key="fi"
+                        type="button"
+                        class="resumen-foto"
+                        :title="`Ver foto · ${f.alt}`"
+                        @click="fotoGrandeUrl = f.src"
+                      >
+                        <img :src="f.src" :alt="f.alt" loading="lazy" />
+                      </button>
+                    </div>
+                  </div>
                   <div v-if="!sec.lineas.length" class="resumen-vacio">Sección no marcada, actualmente sin datos, solo marque si es necesario.</div>
                 </div>
               </div>
@@ -822,8 +901,8 @@
           v-else
           type="button"
           class="btn btn-success"
-          :disabled="!formularioCompleto || saving"
-          :title="formularioCompleto ? '' : TEXTOS.faltanSecciones"
+          :disabled="!formularioCompleto || saving || !puedeEditar"
+          :title="tooltipEnviar"
           @click="abrirEnviar"
         >Enviar formulario</button>
       </div>
@@ -1073,7 +1152,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useCatalogosStore } from '../stores/catalogos'
@@ -1120,7 +1199,13 @@ import {
   sha256Blob,
   obtenerFotoPendiente,
   descartarFotoPendiente,
-  esFotoPendiente
+  esFotoPendiente,
+  hidratarFotosPendientes,
+  vincularFotoPendiente,
+  marcarFotoPendiente,
+  listarFotosPendientes,
+  backoffFoto,
+  type FotoPendiente
 } from '../utils/fotoV2'
 import WizardStepIndicator from '../components/wizard/WizardStepIndicator.vue'
 import WizardSectionInstruction from '../components/wizard/WizardSectionInstruction.vue'
@@ -1190,6 +1275,18 @@ const pendientesEliminar: FilaConocida[] = []
    el documento (la app solo sube fotos cuya fila dueña está confirmada). */
 /** uuid_registro → uuid_fotografia ya subido (para el DELETE al quitar). */
 const fotosConocidas = new Map<string, string>()
+/** Fotos que fallaron al subir en el último guardado (se reintentan después). */
+const fotosFallidas = ref(0)
+const fotosFallidasDetalle = ref<string[]>([])
+const subiendoFotos = ref(false)
+const progresoFotos = reactive<{ total: number; done: number; nombre: string; fase: 'idle' | 'datos' | 'fotos' }>({
+  total: 0,
+  done: 0,
+  nombre: '',
+  fase: 'idle'
+})
+const colaFotosTick = ref(0)
+function refrescarColaFotos() { colaFotosTick.value++ }
 
 const puedeLlenarPorRol = computed(() => [1, 6, 7].includes(Number(auth.idRol)))
 const puedeEditar = computed(() => esDueno.value && ESTADOS_EDITABLES.includes(estadoServidor.value))
@@ -1528,17 +1625,40 @@ const ubicacionFilas = computed(() => esSuperadmin.value
 const geoFilas = ubicacionFilas
 
 const responsableFilas = computed(() => {
+  // Se lee `form.responsable` (lo que viaja en el payload), con el token como
+  // respaldo: así la tarjeta y la validación de "Sección completada" coinciden.
+  const r = form.responsable
   const filas = [
-    { label: 'Nombre', value: auth.nombre || '' },
-    { label: 'Cargo', value: auth.cargo || auth.rol || '' },
-    { label: 'Teléfono', value: auth.celular || '' },
+    { label: 'Nombre', value: r?.nombre || auth.nombre || '' },
+    { label: 'Cargo', value: r?.cargo || auth.cargo || auth.rol || '' },
+    { label: 'Teléfono', value: r?.fono || auth.celular || '' },
     { label: 'Carnet', value: auth.carnet || '' },
-    { label: 'Correo', value: auth.correo || '' }
+    { label: 'Correo', value: r?.correo || auth.correo || '' }
   ]
-  // La geografía del usuario no aplica al superadmin: su ubicación es la del EDAN.
-  if (!esSuperadmin.value) filas.push(...ubicacionFilas.value)
+  /*
+   * Geografía del responsable. En la app (page13) salen Departamento/Provincia/
+   * Municipio del token; para el superadmin (rol 1) el token no trae geografía,
+   * así que como excepción se repite la ubicación elegida del EDAN.
+   */
+  filas.push(...ubicacionFilas.value)
   return filas
 })
+
+/**
+ * Page13 de la app (`edan_page13.dart:22-25`): los campos VACÍOS del
+ * responsable se rellenan desde el token antes de validar/enviar. La tarjeta
+ * del paso lee `auth`, pero `seccionCompleta` valida `form.responsable`; sin
+ * este espejo, al editar un EDAN de otro usuario el paso quedaba "Pendiente"
+ * aunque mostrara Nombre y Cargo.
+ */
+function asegurarResponsable() {
+  const r = form.responsable
+  if (!r) return
+  if (!String(r.nombre || '').trim()) r.nombre = auth.nombre || ''
+  if (!String(r.cargo || '').trim()) r.cargo = auth.cargo || auth.rol || ''
+  if (!String(r.fono || '').trim()) r.fono = auth.celular || ''
+  if (!String(r.correo || '').trim()) r.correo = auth.correo || ''
+}
 
 /* ══════════════ LUGAR DEL EDAN (ámbito + censo) ══════════════
  *
@@ -2583,6 +2703,31 @@ function fotoUrl(v: any): string | undefined {
   return `${API_HOST}${ruta}`
 }
 
+/**
+ * Fotos capturadas y aún no subidas (`pend:<uuid>`): el blob vive solo en
+ * memoria, así que se crea UN object URL por token y se reutiliza. La app
+ * Flutter pinta la ruta local en el resumen; la web la ocultaba hasta guardar.
+ */
+const previewsPendientes = new Map<string, string>()
+
+function srcFoto(v: any): string | undefined {
+  const p = String(v ?? '').trim()
+  if (!p || p === 'null') return undefined
+  if (!esFotoPendiente(p)) return fotoUrl(p)
+  const cache = previewsPendientes.get(p)
+  if (cache) return cache
+  const pend = obtenerFotoPendiente(p)
+  if (!pend) return undefined
+  const url = URL.createObjectURL(pend.file)
+  previewsPendientes.set(p, url)
+  return url
+}
+
+onBeforeUnmount(() => {
+  for (const url of previewsPendientes.values()) URL.revokeObjectURL(url)
+  previewsPendientes.clear()
+})
+
 function pedirEliminar(tipo: string, index: number) {
   confirm.tipo = tipo
   confirm.index = index
@@ -2847,11 +2992,72 @@ function numeroConPunto(n: number | null | undefined): string {
   return v.toLocaleString('es-BO')
 }
 
+interface FotoResumen {
+  src: string
+  alt: string
+}
+
+/**
+ * Una línea del resumen. `html` pinta el texto (como antes) y `fotos` agrega
+ * la evidencia de la fila: la app (`_fotoLineas`/`_Linea.fotos`) muestra la
+ * miniatura en el resumen y la web solo pintaba texto.
+ */
+interface LineaResumen {
+  html: string
+  fotos?: FotoResumen[]
+}
+
+/** Línea con la foto de su fila, o '' si la fila no tiene texto ni foto.
+ *  La app pinta la miniatura dentro de la sub-línea del registro (`_fotoLineas`),
+ *  por eso cada ítem del resumen usa esta función y no un bloque de fotos. */
+function lineaResumen(html: string, item: any, alt: string): LineaResumen | '' {
+  const src = srcFoto(item?.fotografia)
+  if (!html && !src) return ''
+  return { html, fotos: src ? [{ src, alt }] : undefined }
+}
+
+/**
+ * Restricciones de una sección: qué campo falta o está mal llenado.
+ *
+ * `bloqueosPaso` es el MISMO literal del gate del wizard, así que el resumen
+ * repite exactamente lo que el usuario vio al intentar avanzar; `avisoCoherencia`
+ * agrega el caso de sumas mayores al total, que también apaga "Enviar" aunque
+ * el paso se haya podido completar.
+ */
+function motivosSeccion(id: string): string[] {
+  if (id === 'intro' || id === 'resumen' || esCompleta(id)) return []
+  const motivos: string[] = []
+  /*
+   * Rol 1 (excepción de la web): la ubicación nacional no existe en la app ni
+   * en `bloqueosPaso`. Sin este aviso el botón quedaba apagado sin decir qué
+   * selector faltaba.
+   */
+  if (id === 'datos' && esSuperadmin.value && !tieneUbicacionNacional.value) {
+    const faltan = [
+      Number(form.id_departamento) > 0 ? '' : 'departamento',
+      Number(form.id_provincia) > 0 ? '' : 'provincia',
+      Number(form.id_municipio) > 0 ? '' : 'municipio'
+    ].filter(Boolean)
+    if (faltan.length) motivos.push(`Seleccione ${faltan.join(', ')} (obligatorio para el rol 1).`)
+  }
+  for (const m of bloqueosPaso(id, form, { horaValida: horaValida.value })) {
+    if (!motivos.includes(m)) motivos.push(m)
+  }
+  const aviso = avisoCoherencia(id, form)
+  if (aviso && !motivos.includes(aviso)) motivos.push(aviso)
+  if (!motivos.length) motivos.push(TEXTOS.faltanSecciones)
+  return motivos
+}
+
 const resumenSections = computed(() => {
   const imp = form.localidad.impactos
-  const secs: Array<{ id: string; numero: string; titulo: string; color: string; completada: boolean; lineas: string[] }> = []
-  const push = (id: string, numero: string, titulo: string, lineas: string[]) => {
-    secs.push({ id, numero, titulo, color: RESUMEN_COLORS[id] || '#334155', completada: esCompleta(id), lineas: lineas.filter(Boolean) })
+  const secs: Array<{ id: string; numero: string; titulo: string; color: string; completada: boolean; lineas: LineaResumen[]; motivos: string[] }> = []
+  const push = (id: string, numero: string, titulo: string, lineas: Array<string | LineaResumen>) => {
+    const normalizadas = lineas
+      .filter(Boolean)
+      .map((l) => (typeof l === 'string' ? { html: l } : l))
+      .filter((l) => l.html || (l.fotos && l.fotos.length))
+    secs.push({ id, numero, titulo, color: RESUMEN_COLORS[id] || '#334155', completada: esCompleta(id), lineas: normalizadas, motivos: motivosSeccion(id) })
   }
 
   /*
@@ -2902,34 +3108,67 @@ const resumenSections = computed(() => {
     push('impacto-poblacion', '03', 'Impacto en la población', lineas)
   }
   if (imp.salud) {
-    const lineas: string[] = []
+    const lineas: Array<string | LineaResumen> = []
     for (const s of form.establecimientosSalud) {
-      if (s.nombreEstablecimiento) lineas.push(`<strong>${escapeHtml(s.nombreEstablecimiento)}</strong>${s.comunidad ? ` · ${escapeHtml(s.comunidad)}` : ''}${s.danoParcial ? ' · daño parcial' : ''}${s.danoTotal ? ' · daño total' : ''}`)
+      const html = s.nombreEstablecimiento
+        ? `<strong>${escapeHtml(s.nombreEstablecimiento)}</strong>${s.comunidad ? ` · ${escapeHtml(s.comunidad)}` : ''}${s.danoParcial ? ' · daño parcial' : ''}${s.danoTotal ? ' · daño total' : ''}`
+        : ''
+      lineas.push(lineaResumen(html, s, 'Establecimiento'))
     }
     lineas.push(resumenLinea('Personas que requieren atención', numeroConPunto(form.necesidadSalud.numeroPersonas)))
     push('salud', '04', 'Impacto en la salud', lineas)
   }
   if (imp.infraestructura) {
-    const lineas: string[] = []
+    /*
+     * Paridad con `_infra()` (`edan_resumen_page.dart:551-622`): sub-línea por
+     * registro (vía y estructura pública) con su foto, y bloque de totales.
+     * Antes la infraestructura pública iba en una sola línea de conteo con
+     * todas las miniaturas juntas.
+     */
+    const lineas: Array<string | LineaResumen> = []
     for (const d of form.danosViales) {
-      if (d.viaPuente || d.tramo) lineas.push(`<strong>${escapeHtml(d.viaPuente || 'Vía')}</strong>${d.tramo ? ` · ${escapeHtml(d.tramo)}` : ''}${d.danoParcial ? ' · daño parcial' : ''}${d.danoTotal ? ' · daño total' : ''}`)
+      const html = `<strong>${escapeHtml(d.viaPuente || 'Sin especificar')}</strong>${d.tramo ? ` · ${escapeHtml(d.tramo)}` : ''}${d.danoParcial ? ' · daño parcial' : ''}${d.danoTotal ? ' · daño total' : ''}${Number(d.kmDanio) > 0 ? ` · ${d.kmDanio} km` : ''}`
+      lineas.push(lineaResumen(html, d, 'Vía/puente'))
     }
-    lineas.push(`Infraestructura pública: ${form.danosInfraPublica.filter((d: any) => d.tipoEstructura || d.comunidad).length} registro(s)`)
+    for (const d of form.danosInfraPublica) {
+      const html = `<strong>${escapeHtml(d.tipoEstructura || 'Sin especificar')}</strong>${d.comunidad ? ` · ${escapeHtml(d.comunidad)}` : ''}${d.danoParcial ? ' · daño parcial' : ''}${d.danoTotal ? ' · daño total' : ''}`
+      lineas.push(lineaResumen(html, d, 'Infraestructura'))
+    }
+    const vialesTotal = form.danosViales.filter((d: any) => d.danoTotal).length
+    const vialesParcial = form.danosViales.filter((d: any) => d.danoParcial).length
+    const vialesKm = form.danosViales.reduce((s: number, d: any) => s + Number(d.kmDanio || 0), 0)
+    const publicaTotal = form.danosInfraPublica.filter((d: any) => d.danoTotal).length
+    const publicaParcial = form.danosInfraPublica.filter((d: any) => d.danoParcial).length
+    lineas.push(
+      resumenLinea('Vías/puentes afectados', numeroConPunto(form.danosViales.length)),
+      resumenLinea('Daño total', numeroConPunto(vialesTotal + publicaTotal)),
+      resumenLinea('Daño parcial', numeroConPunto(vialesParcial + publicaParcial)),
+      resumenLinea('Km de daño', vialesKm > 0 ? vialesKm.toFixed(1) : ''),
+      resumenLinea('Infraestructura pública', numeroConPunto(form.danosInfraPublica.length))
+    )
     push('infraestructura', '05', 'Impacto en infraestructuras', lineas)
   }
   if (imp.servicios) {
     const afectados = form.serviciosBasicos.filter((s: any) => s.afectado).map((s: any) => servicioEtiqueta(s.tipo))
-    push('servicios', '06', 'Servicios básicos', [
-      resumenLinea('Servicios afectados', afectados.join(', ')),
-      ...form.serviciosBasicos
-        .filter((s: any) => s.afectado)
-        .map((s: any) => `<strong>${escapeHtml(servicioEtiqueta(s.tipo))}</strong>${s.danoParcial ? ' · daño parcial' : ''}${s.danoTotal ? ' · daño total' : ''}`)
-    ])
+    const lineas: Array<string | LineaResumen> = [resumenLinea('Servicios afectados', afectados.join(', '))]
+    for (const s of form.serviciosBasicos) {
+      if (!s.afectado) continue
+      const etiqueta = servicioEtiqueta(s.tipo)
+      lineas.push(lineaResumen(
+        `<strong>${escapeHtml(etiqueta)}</strong>${s.danoParcial ? ' · daño parcial' : ''}${s.danoTotal ? ' · daño total' : ''}`,
+        s,
+        etiqueta
+      ))
+    }
+    push('servicios', '06', 'Servicios básicos', lineas)
   }
   if (imp.educacion) {
-    const lineas: string[] = []
+    const lineas: Array<string | LineaResumen> = []
     for (const u of form.unidadesEducativas) {
-      if (u.nombreEstablecimiento) lineas.push(`<strong>${escapeHtml(u.nombreEstablecimiento)}</strong>${u.comunidad ? ` · ${escapeHtml(u.comunidad)}` : ''}${u.suspensionClases ? ' · suspensión de clases' : ''}${u.danoParcial ? ' · daño parcial' : ''}${u.danoTotal ? ' · daño total' : ''}`)
+      const html = u.nombreEstablecimiento
+        ? `<strong>${escapeHtml(u.nombreEstablecimiento)}</strong>${u.comunidad ? ` · ${escapeHtml(u.comunidad)}` : ''}${u.suspensionClases ? ' · suspensión de clases' : ''}${u.danoParcial ? ' · daño parcial' : ''}${u.danoTotal ? ' · daño total' : ''}`
+        : ''
+      lineas.push(lineaResumen(html, u, 'Educación'))
     }
     push('educacion', '07', 'Impacto en educación', lineas)
   }
@@ -2937,29 +3176,49 @@ const resumenSections = computed(() => {
     // Contadores DERIVADOS de las hijas (si las hay), como `parcialDe/totalDe`
     // del resumen de la app (`edan_resumen_page.dart:702-705`).
     const { parcial, total } = contadoresVivienda.value
-    const lineas: string[] = [
+    const lineas: Array<string | LineaResumen> = [
       resumenLinea('Viviendas con daño parcial', numeroConPunto(parcial)),
       resumenLinea('Viviendas con daño total', numeroConPunto(total)),
       resumenLinea('Total viviendas afectadas', numeroConPunto(parcial + total))
     ]
+    // Foto legacy del padre (registros viejos sin hijas, p. ej. 342607): la
+    // app la pinta con `_fotoLineas(v, 'Vivienda')` y la web la ocultaba.
+    if (vivPadre.value?.fotografia) {
+      lineas.push(lineaResumen('', vivPadre.value, 'Vivienda'))
+    }
     // Detalle por vivienda: tipo + coordenadas (la app pinta sub-cards por hija).
     viviendasLista.value.forEach((h: any, i: number) => {
       const tipo = String(h.tipoDano || '').toUpperCase()
-      const foto = tieneFotoVivienda(h) ? ' · con foto' : ''
-      lineas.push(`<strong>VIVIENDA ${i + 1}</strong> · ${escapeHtml(tipo)} · ${escapeHtml(coordsVivienda(h))}${foto}`)
+      lineas.push(lineaResumen(
+        `<strong>VIVIENDA ${i + 1}</strong> · ${escapeHtml(tipo)} · ${escapeHtml(coordsVivienda(h))}`,
+        h,
+        `Vivienda ${i + 1}`
+      ))
     })
     push('vivienda', '08', 'Impacto en viviendas', lineas)
   }
   if (imp.agropecuario) {
-    const lineas: string[] = []
+    const lineas: Array<string | LineaResumen> = []
     for (const a of form.danosAgricultura) {
-      if (a.tipoCultivo) lineas.push(`<strong>${escapeHtml(a.tipoCultivo)}</strong>${(a.hectareasAfectadas || 0) > 0 ? ` · ${a.hectareasAfectadas} ha afectadas` : ''}${(a.hectareasPerdidas || 0) > 0 ? ` · ${a.hectareasPerdidas} ha perdidas` : ''}`)
+      const html = a.tipoCultivo
+        ? `<strong>${escapeHtml(a.tipoCultivo)}</strong>${(a.hectareasAfectadas || 0) > 0 ? ` · ${a.hectareasAfectadas} ha afectadas` : ''}${(a.hectareasPerdidas || 0) > 0 ? ` · ${a.hectareasPerdidas} ha perdidas` : ''}`
+        : ''
+      lineas.push(lineaResumen(html, a, 'Cultivos'))
     }
     for (const p of form.danosPecuarios) {
-      if (p.especie) lineas.push(`<strong>${escapeHtml(p.especie)}</strong>${p.raza ? ` · ${escapeHtml(p.raza)}` : ''}${(p.animalesAfectados || 0) > 0 ? ` · ${p.animalesAfectados} afectados` : ''}${(p.animalesMuertos || 0) > 0 ? ` · ${p.animalesMuertos} muertos` : ''}`)
+      const html = p.especie
+        ? `<strong>${escapeHtml(p.especie)}</strong>${p.raza ? ` · ${escapeHtml(p.raza)}` : ''}${(p.animalesAfectados || 0) > 0 ? ` · ${p.animalesAfectados} afectados` : ''}${(p.animalesMuertos || 0) > 0 ? ` · ${p.animalesMuertos} muertos` : ''}`
+        : ''
+      lineas.push(lineaResumen(html, p, 'Pecuario'))
     }
-    const iprod = form.infraProductiva.reduce((s: number, i: any) => s + (i.danoParcial || 0) + (i.danoTotal || 0), 0)
-    if (iprod > 0) lineas.push(`Infraestructura productiva: ${iprod} afectada(s)`)
+    for (const i of form.infraProductiva) {
+      const parcial = Number(i.danoParcial || 0)
+      const total = Number(i.danoTotal || 0)
+      const html = `<strong>${escapeHtml(i.tipo || 'Sin especificar')}</strong>${parcial > 0 ? ` · daño parcial ${parcial}` : ''}${total > 0 ? ` · daño total ${total}` : ''}`
+      lineas.push(lineaResumen(html, i, 'Infra productiva'))
+    }
+    const iprod = form.infraProductiva.reduce((s: number, i: any) => s + Number(i.danoParcial || 0) + Number(i.danoTotal || 0), 0)
+    lineas.push(resumenLinea('Infraestructura productiva afectada', iprod > 0 ? numeroConPunto(iprod) : ''))
     push('agropecuario', '09', 'Impacto agropecuario', lineas)
   }
   if (imp.proteccion) {
@@ -2992,12 +3251,46 @@ const resumenSections = computed(() => {
     ])
   }
   push('responsable', '13', 'Responsable del formulario', [
-    resumenLinea('Nombre', auth.nombre),
-    resumenLinea('Cargo', auth.cargo || auth.rol),
-    resumenLinea('Teléfono', auth.celular),
-    resumenLinea('Correo', auth.correo)
+    resumenLinea('Nombre', form.responsable?.nombre || auth.nombre),
+    resumenLinea('Cargo', form.responsable?.cargo || auth.cargo || auth.rol),
+    resumenLinea('Teléfono', form.responsable?.fono || auth.celular),
+    resumenLinea('Correo', form.responsable?.correo || auth.correo),
+    // Geografía del responsable (para el rol 1, la ubicación elegida del EDAN):
+    // la tarjeta del paso la muestra y la vista previa también debe hacerlo.
+    ...ubicacionFilas.value.map((f) => resumenLinea(f.label, f.value))
   ])
   return secs
+})
+
+/**
+ * Todo lo que impide enviar, en texto visible. Además de las secciones
+ * pendientes incluye los motivos que NO son de sección: rol sin permiso y
+ * formulario en solo lectura (estado/dueño), porque el botón también los mira.
+ */
+const restriccionesEnvio = computed<Array<{ titulo: string; detalle: string }>>(() => {
+  const out: Array<{ titulo: string; detalle: string }> = []
+  if (!puedeLlenarPorRol.value) {
+    out.push({ titulo: 'Permisos', detalle: 'Solo los roles 1, 6 y 7 pueden registrar y enviar un EDAN Local.' })
+  }
+  if (!puedeEditar.value) {
+    out.push({
+      titulo: 'Solo lectura',
+      detalle: motivoNoEditable(duenoId.value, estadoServidor.value, auth.userId) ?? TEXTOS.soloLectura
+    })
+  }
+  for (const sec of resumenSections.value) {
+    for (const m of sec.motivos) {
+      out.push({ titulo: `${sec.numero} ${sec.titulo}`.trim(), detalle: m })
+    }
+  }
+  return out
+})
+
+const tooltipEnviar = computed(() => {
+  if (formularioCompleto.value) return ''
+  const r = restriccionesEnvio.value
+  if (!r.length) return TEXTOS.faltanSecciones
+  return r.length === 1 ? `${r[0]!.titulo}: ${r[0]!.detalle}` : TEXTOS.faltanSecciones
 })
 
 function resumenLinea(label: string, value: any): string {
@@ -3072,7 +3365,10 @@ function formTieneDatos(): boolean {
  *  - Sin confirmación el estado visible NO cambia ("no se miente").
  * Después: DELETE de filas quitadas (`/completo` no borra) y subida de fotos.
  */
-async function guardarDraft(estadoDestino?: number): Promise<boolean> {
+async function guardarDraft(
+  estadoDestino?: number,
+  opts: { forceFotos?: boolean } = {}
+): Promise<boolean> {
   if (saving.value) return false
 
   /*
@@ -3110,6 +3406,11 @@ async function guardarDraft(estadoDestino?: number): Promise<boolean> {
 
   saving.value = true
   saveState.value = 'saving'
+  progresoFotos.fase = 'datos'
+  progresoFotos.total = 0
+  progresoFotos.done = 0
+  progresoFotos.nombre = ''
+  fotosFallidasDetalle.value = []
   const destino = Number(estadoDestino ?? form.id_edan_localidad_estado) || 1
 
   try {
@@ -3155,7 +3456,7 @@ async function guardarDraft(estadoDestino?: number): Promise<boolean> {
     filasServidor = filas
 
     await vaciarBorrados()
-    await vaciarFotos(filas)
+    fotosFallidas.value = await vaciarFotos(filas, { force: opts.forceFotos === true })
     return true
   } catch (e: any) {
     saveState.value = 'error'
@@ -3163,6 +3464,8 @@ async function guardarDraft(estadoDestino?: number): Promise<boolean> {
     return false
   } finally {
     saving.value = false
+    subiendoFotos.value = false
+    progresoFotos.fase = 'idle'
   }
 }
 
@@ -3185,43 +3488,170 @@ async function vaciarBorrados() {
   }
 }
 
+function nombreSeccionFoto(fila: FilaConocida | undefined, row: any): string {
+  const campo = String(fila?.campo || '')
+  const nombres: Record<string, string> = {
+    establecimientosSalud: 'Salud',
+    danosViales: 'Vías y puentes',
+    danosInfraPublica: 'Infraestructura pública',
+    serviciosBasicos: 'Servicios básicos',
+    unidadesEducativas: 'Educación',
+    danosVivienda: 'Vivienda',
+    danosAgricultura: 'Agricultura',
+    danosPecuarios: 'Pecuario',
+    infraProductiva: 'Infraestructura productiva',
+    viviendas: 'Vivienda (detalle)'
+  }
+  const base = nombres[campo] || 'Foto'
+  const detalle = String(row?.nombreEstablecimiento || row?.nombre || row?.tipoEstructura || row?.tipo || row?.tramo || row?.comunidad || row?.especie || row?.tipoCultivo || '').trim()
+  return detalle ? `${base}: ${detalle}` : base
+}
+
+function estadoHttp(e: any): number | null {
+  return Number(e?.response?.status) || null
+}
+
+function mensajeFotoError(e: any): string {
+  const status = estadoHttp(e)
+  const detail = e?.response?.data?.detail || e?.response?.data?.message || e?.message
+  if (status === 401) return 'Sesión expirada. Vuelve a iniciar sesión.'
+  if (status === 404) return 'La fila dueña aún no existe en el servidor (se reintentará tras guardar).'
+  if (status === 400 || status === 403 || status === 422) return String(detail || `Rechazada por el servidor (${status}).`)
+  if (status) return String(detail || `Error ${status} al subir.`)
+  return String(detail || 'Error de conexión al subir.')
+}
+
+function esRechazoDefinitivoFoto(status: number | null): boolean {
+  return status === 400 || status === 403 || status === 404 || status === 422
+}
+
+const fotosPendientesVisibles = computed(() => {
+  colaFotosTick.value
+  const loc = String(uuidLocalidad.value || '').toLowerCase()
+  return listarFotosPendientes().filter((r) => {
+    if (!r || !esFotoPendiente(r.token)) return false
+    if (!loc) return true
+    return !r.uuidLocalidad || String(r.uuidLocalidad).toLowerCase() === loc
+  })
+})
+
+function nombreFotoPendiente(rec: FotoPendiente): string {
+  const fila = filasServidor.find((f) => String(f.uuidRegistro).toLowerCase() === String(rec.uuidRegistro || '').toLowerCase())
+  return nombreSeccionFoto(fila, fila?.row)
+}
+
 /**
  * Fotos V2 (`POST /edan/fotografias`): se suben DESPUÉS de confirmar el
  * documento, con `tipo_entidad` = nombre de tabla y `uuid_registro` de la fila
- * dueña. El binario se comprime igual que la app (1280/q75 → 1024/q65, tope
- * ~300 KB, sin EXIF) y el `sha256` es del blob final.
+ * dueña. Orden paridad Flutter: datos primero, fotos después.
+ *
+ * - El binario se comprime igual que la app (1280/q75 → 1024/q65, tope ~300 KB, sin EXIF)
+ *   y el `sha256` es del blob final.
+ * - Un token `pend:` sin blob (p. ej. captura perdida por recarga antes de la
+ *   persistencia) NO se ignora en silencio: se reporta como fallo visible.
+ * - 400/403/404/422 => rechazado (no reintento ciego). 401 => sesión expirada.
+ *   Red/5xx => pendiente con backoff (reintentar).
  */
-async function vaciarFotos(filas: FilaConocida[]) {
-  if (!uuidLocalidad.value) return
+async function vaciarFotos(filas: FilaConocida[], opts: { force?: boolean } = {}): Promise<number> {
+  if (!uuidLocalidad.value) return 0
+  let fallidas = 0
+  fotosFallidasDetalle.value = []
+  const force = opts.force === true
+  const ahora = Date.now()
 
-  for (const fila of filas) {
-    const row = fila.row
-    const token = String(row?.fotografia ?? '')
-    if (!row || !esFotoPendiente(token)) continue
-    const pend = obtenerFotoPendiente(token)
-    if (!pend) continue
+  const pendientesDeFilas = filas
+    .map((fila) => ({ fila, row: fila.row, token: String(fila.row?.fotografia ?? '') }))
+    .filter((x) => x.row && esFotoPendiente(x.token))
+
+  subiendoFotos.value = pendientesDeFilas.length > 0
+  progresoFotos.fase = pendientesDeFilas.length > 0 ? 'fotos' : 'idle'
+  progresoFotos.total = pendientesDeFilas.length
+  progresoFotos.done = 0
+  progresoFotos.nombre = ''
+
+  for (const { fila, row, token } of pendientesDeFilas) {
+    const nombre = nombreSeccionFoto(fila, row)
+    progresoFotos.nombre = nombre
+
+    const rec = obtenerFotoPendiente(token)
+    if (!rec) {
+      // Antes esto hacía `continue` silencioso: la foto se perdía sin aviso.
+      fallidas++
+      fotosFallidasDetalle.value.push(`${nombre}: la foto ya no está disponible en este dispositivo; vuelve a capturarla.`)
+      progresoFotos.done++
+      continue
+    }
+
+    vincularFotoPendiente(token, {
+      tipoEntidad: fila.tipoEntidad,
+      uuidRegistro: fila.uuidRegistro,
+      uuidLocalidad: uuidLocalidad.value
+    })
+
+    if (!force && rec.estado === 'rechazado') {
+      fallidas++
+      fotosFallidasDetalle.value.push(`${nombre}: ${rec.ultimoError || 'rechazada por el servidor'}`)
+      progresoFotos.done++
+      continue
+    }
+    if (!force && rec.fechaProximoIntento && rec.fechaProximoIntento > ahora && rec.intentos > 0) {
+      fallidas++
+      fotosFallidasDetalle.value.push(`${nombre}: reintento programado (espera un momento y vuelve a intentar).`)
+      progresoFotos.done++
+      continue
+    }
+
+    marcarFotoPendiente(token, { estado: 'subiendo', ultimoError: null })
     try {
-      const opt = await optimizarFoto(pend.file)
+      const opt = rec.optimizada
+        ? { blob: rec.file as Blob, mime: rec.mime || rec.file.type || 'image/jpeg', extension: (rec.nombre.split('.').pop() || 'jpg').toLowerCase() }
+        : await optimizarFoto(rec.file)
       const sha = await sha256Blob(opt.blob)
       const r = await edanFormulariosService.subirFoto({
         file: opt.blob,
-        uuidFotografia: pend.uuidFotografia,
+        uuidFotografia: rec.uuidFotografia,
         tipoEntidad: fila.tipoEntidad,
         uuidRegistro: fila.uuidRegistro,
         sha256: sha,
         mime: opt.mime,
-        nombreArchivo: `${pend.uuidFotografia}.${opt.extension}`
+        nombreArchivo: `${rec.uuidFotografia}.${opt.extension}`
       })
       // El servidor responde la ruta real; se espeja en la fila dueña.
       if (r.rutaArchivo) {
         row.fotografia = r.rutaArchivo
-        row.uuidFotografia = pend.uuidFotografia
-        fotosConocidas.set(String(fila.uuidRegistro).toLowerCase(), pend.uuidFotografia)
+        row.uuidFotografia = rec.uuidFotografia
+        fotosConocidas.set(String(fila.uuidRegistro).toLowerCase(), rec.uuidFotografia)
         descartarFotoPendiente(token)
+      } else {
+        // Respuesta sin ruta: tratar como pendiente.
+        const intentos = (rec.intentos || 0) + 1
+        marcarFotoPendiente(token, {
+          estado: 'pendiente',
+          intentos,
+          ultimoError: 'El servidor no devolvió la ruta de la foto.',
+          fechaProximoIntento: Date.now() + backoffFoto(intentos)
+        })
+        fallidas++
+        fotosFallidasDetalle.value.push(`${nombre}: el servidor no devolvió la ruta de la foto.`)
       }
-    } catch {
-      // Queda pendiente: el próximo guardado la reintenta.
+    } catch (e: any) {
+      const status = estadoHttp(e)
+      const intentos = (rec.intentos || 0) + 1
+      const definitivo = esRechazoDefinitivoFoto(status)
+      marcarFotoPendiente(token, {
+        estado: status === 401 ? 'error' : (definitivo ? 'rechazado' : 'pendiente'),
+        intentos,
+        ultimoError: mensajeFotoError(e),
+        fechaProximoIntento: definitivo || status === 401 ? null : Date.now() + backoffFoto(intentos)
+      })
+      fallidas++
+      fotosFallidasDetalle.value.push(`${nombre}: ${mensajeFotoError(e)}`)
+      if (status === 401) {
+        progresoFotos.done++
+        break
+      }
     }
+    progresoFotos.done++
   }
 
   // Fotos quitadas: borrado lógico en el servidor.
@@ -3234,6 +3664,12 @@ async function vaciarFotos(filas: FilaConocida[]) {
       } catch { /* reintento en el próximo guardado */ }
     }
   }
+
+  subiendoFotos.value = false
+  progresoFotos.fase = 'idle'
+  progresoFotos.nombre = ''
+  refrescarColaFotos()
+  return fallidas
 }
 
 async function guardarBorrador() {
@@ -3241,7 +3677,34 @@ async function guardarBorrador() {
   const ok = await guardarDraft()
   // `guardarDraft` ya explica el motivo (ubicación, solo lectura, sección vacía);
   // no se reemplaza por un mensaje genérico que lo oculte.
-  toastShow(ok ? 'Borrador guardado' : (errorMsg.value || 'Error al guardar el borrador. Intente nuevamente.'), !ok)
+  // Si el documento se guardó pero alguna foto no subió, se avisa (antes el
+  // `catch` silencioso la perdía sin que el usuario lo supiera).
+  const detalle = fotosFallidasDetalle.value[0] ? ` ${fotosFallidasDetalle.value[0]}` : ''
+  const msg = ok
+    ? (fotosFallidas.value > 0
+        ? `Borrador guardado, pero ${fotosFallidas.value} foto(s) no se pudieron subir.${detalle}`
+        : 'Borrador guardado')
+    : (errorMsg.value || 'Error al guardar el borrador. Intente nuevamente.')
+  toastShow(msg, !ok || fotosFallidas.value > 0)
+}
+
+async function reintentarFotosPendientes() {
+  if (!puedeLlenarPorRol.value) { toastShow('Tu rol no puede guardar ni enviar información en el EDAN Local.', true); return }
+  // Igual que Flutter: primero se guardan/confirmarían datos y luego se suben fotos.
+  // guardarDraft() ya sube fotos pendientes al final; forzamos el intento aunque
+  // hubiera backoff previo.
+  const ok = await guardarDraft(undefined, { forceFotos: true })
+  if (!ok) {
+    toastShow(errorMsg.value || 'No se pudo guardar antes de reintentar las fotos.', true)
+    return
+  }
+  const detalle = fotosFallidasDetalle.value[0] ? ` ${fotosFallidasDetalle.value[0]}` : ''
+  toastShow(
+    fotosFallidas.value > 0
+      ? `${fotosFallidas.value} foto(s) siguen pendientes.${detalle}`
+      : 'Fotos subidas correctamente.',
+    fotosFallidas.value > 0
+  )
 }
 
 async function salirPagina() {
@@ -3322,7 +3785,10 @@ async function enviarFormulario() {
     toastShow('Error al enviar. Intente nuevamente.', true)
     return
   }
-  toastShow('Formulario enviado a UGR')
+  const detalle = fotosFallidasDetalle.value[0] ? ` ${fotosFallidasDetalle.value[0]}` : ''
+  toastShow(fotosFallidas.value > 0
+    ? `Formulario enviado a UGR. ${fotosFallidas.value} foto(s) quedaron pendientes de subida.${detalle}`
+    : 'Formulario enviado a UGR', fotosFallidas.value > 0)
   try {
     await reportesStore.loadReportes()
   } catch {
@@ -3375,6 +3841,9 @@ onMounted(async () => {
    * "Nombre de lugar" no tenía opciones hasta que se tocaba Ámbito.
    */
   cargarFrecuencia()
+  // Recupera fotos pendientes persistidas (IndexedDB) para poder reintentar/subir
+  // después de una recarga. Sin esto el token `pend:` quedaba sin blob y se perdía.
+  try { await hidratarFotosPendientes(); refrescarColaFotos() } catch { /* no bloquea la carga */ }
   // El superadmin elige la ubicación: sin municipio no hay listado que bajar aún.
   if (esSuperadmin.value) await cargarDepartamentosGeo()
   if (!route.query.editar && !esSuperadmin.value) void cargarLugares()
@@ -3389,6 +3858,7 @@ onMounted(async () => {
   ])
 
   form.responsable = { nombre: auth.nombre || '', cargo: auth.cargo || '', fono: auth.celular || '', correo: auth.correo || '' }
+  asegurarResponsable()
 
   const editData = sessionStorage.getItem('localidad_edit')
   if (route.query.editar && editData) {
@@ -3424,6 +3894,8 @@ onMounted(async () => {
         }
 
         applyParsedForm(parsed.form, parsed.idEdanLocalidad)
+        // page13: completar los campos vacíos del responsable desde el token.
+        asegurarResponsable()
 
         // Rol 1: recuperar la geografía real del documento antes de buscar el lugar.
         if (esSuperadmin.value) await sincronizarGeoDesdeDocumento()
@@ -3768,6 +4240,34 @@ onMounted(async () => {
 .resumen-titulo-block { padding: 4px 2px 2px; }
 .resumen-titulo { font-size: 22px; font-weight: 800; color: var(--gray-800); }
 .resumen-sub { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+/*
+ * Restricciones del envío visibles (además del tooltip): bloqueo global y
+ * motivo debajo de cada tarjeta pendiente.
+ */
+.resumen-bloqueo {
+  display: flex; gap: 10px;
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid #FCD34D;
+  border-left: 4px solid #D97706;
+  border-radius: var(--radius-md);
+  background: #FFFBEB;
+  color: #78350F;
+  font-size: 12px;
+}
+.resumen-bloqueo svg { flex-shrink: 0; margin-top: 1px; color: #B45309; }
+.resumen-bloqueo strong { font-size: 13px; }
+.resumen-bloqueo p { margin: 2px 0 6px; }
+.resumen-bloqueo ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.resumen-motivos {
+  padding: 8px 14px 10px 16px;
+  background: #FFFBEB;
+  border-top: 1px solid #FDE68A;
+  font-size: 12px;
+  color: #78350F;
+}
+.resumen-motivos-titulo { font-weight: 700; margin-bottom: 2px; }
+.resumen-motivos ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 1px; }
 .resumen-card {
   border: 1px solid var(--gray-200);
   border-left: 4px solid var(--gray-400);
@@ -3804,6 +4304,15 @@ onMounted(async () => {
   display: flex; flex-direction: column; gap: 4px;
 }
 .resumen-linea { font-size: 12px; color: var(--gray-700); line-height: 1.5; }
+/* Evidencia del resumen: miniaturas por fila, igual que `_Linea.fotos` de la app. */
+.resumen-fotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.resumen-foto {
+  width: 64px; height: 64px; padding: 0;
+  border: 1px solid var(--gray-200, #e5e7eb); border-radius: 8px;
+  overflow: hidden; background: #fff; cursor: zoom-in;
+}
+.resumen-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.resumen-foto:hover { border-color: var(--primary, #2563eb); }
 .resumen-vacio { font-size: 12px; color: var(--gray-400); font-style: italic; }
 
 /* Nota de envío: solo aparece cuando el formulario ya se puede enviar
@@ -4154,6 +4663,26 @@ onMounted(async () => {
 }
 .nav-bloqueo svg { flex: none; }
 .nav-aviso { margin: 8px 0 0; font-size: 11px; font-style: italic; color: var(--gray-500); }
+
+.upload-progress-card {
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1E3A5F;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.upload-progress-card--warn {
+  border-color: #FCD34D;
+  background: #FFFBEB;
+  color: #78350F;
+}
+.upload-progress-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.upload-progress-text { margin: 0; font-size: 12px; line-height: 1.45; }
+.upload-progress-bar { margin-top: 10px; height: 8px; background: rgba(30,58,95,0.12); border-radius: 999px; overflow: hidden; }
+.upload-progress-fill { height: 100%; background: #2563EB; border-radius: 999px; transition: width .2s ease; }
+.upload-progress-list { margin: 8px 0 10px; padding-left: 18px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.btn-sm { padding: 6px 10px; font-size: 12px; }
 
 /* Botón bloqueado y aviso de solo lectura */
 .btn.is-blocked { opacity: .45; cursor: not-allowed; }
