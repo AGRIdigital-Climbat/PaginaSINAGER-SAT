@@ -224,7 +224,7 @@
               </div>
               <div class="tl-badges">
                 <span v-if="esFuerzaMayor(l)" class="tl-badge tl-badge-fm" :title="detalleFuerzaMayor(l)">
-                  Fuerza mayor
+                  Editado por autoridad nacional
                 </span>
                 <span v-if="consolidada(l)" class="tl-badge tl-badge-consolidada">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
@@ -456,7 +456,7 @@ function esFuerzaMayor(l: any): boolean {
 function detalleFuerzaMayor(l: any): string {
   const fecha = l?.fechaEdicionFuerzaMayor ?? l?.fecha_edicion_fuerza_mayor
   const campos = l?.camposEditadosFuerzaMayor ?? l?.campos_editados_fuerza_mayor
-  const partes = ['Edición por fuerza mayor (rol 1)']
+  const partes = ['Editado por autoridad nacional (rol 1)']
   if (fecha) partes.push('Fecha: ' + new Date(fecha).toLocaleString('es-BO'))
   if (campos) partes.push('Campos: ' + campos)
   return partes.join(' · ')
