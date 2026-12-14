@@ -352,6 +352,7 @@
                   @input="onDamnificadasInput"
                 />
                 <p v-if="avisoDamnificadas" class="field-error">{{ avisoDamnificadas }}</p>
+                <p v-else-if="ayudaDamnificadas" class="pph-fuente">{{ ayudaDamnificadas }}</p>
               </div>
 
               <div class="def-expander">
@@ -2212,14 +2213,28 @@ const avisoSuperaCenso = computed(
   () => `La cantidad es mayor a la registrada en el censo 2024 (${form.poblacionCenso})`
 )
 
-const avisoDamnificadas = computed(() => {
-  const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
-  // No se limita por familias afectadas: se limita por hogares/familias del lugar (Censo).
+const refHogaresLugar = computed(() => {
   const hogares = Math.max(0, Math.trunc(Number(form.hogaresCenso) || 0))
   const pobCenso = Math.max(0, Math.trunc(Number(form.poblacionCenso) || 0))
   const { pph } = pphActual.value
-  const maxCenso = hogares > 0 ? hogares : (pobCenso > 0 && pph > 0 ? Math.ceil(pobCenso / pph) : 0)
-  if (maxCenso > 0 && damn > maxCenso) return `No puede superar los hogares/familias del lugar según Censo 2024 (${maxCenso}).`
+  if (hogares > 0) return { max: hogares, fuente: 'hogares del lugar (Censo 2024)' }
+  if (pobCenso > 0 && pph > 0) return { max: Math.ceil(pobCenso / pph), fuente: `estimado por población del lugar (Censo 2024) ÷ ${pph}` }
+  return { max: 0, fuente: '' }
+})
+
+const avisoDamnificadas = computed(() => {
+  const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
+  const { max } = refHogaresLugar.value
+  if (max > 0 && damn > max) return `No puede superar los hogares/familias del lugar según Censo 2024 (${max}).`
+  return ''
+})
+
+const ayudaDamnificadas = computed(() => {
+  const { max, fuente } = refHogaresLugar.value
+  if (max > 0) return `Referencia Censo 2024: máximo ${max} hogares/familias (${fuente}).`
+  // Sin referencia confiable: advertencia suave, no bloqueo.
+  const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
+  if (damn > 0) return 'Sin referencia de hogares del Censo 2024 para este lugar. Verifique que no supere los hogares reales.'
   return ''
 })
 
