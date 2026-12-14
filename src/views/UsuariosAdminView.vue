@@ -276,10 +276,6 @@
                   <option value="" disabled>Seleccione un rol</option>
                   <option v-for="r in rolesCreables" :key="r.id" :value="r.id">{{ r.orden }}. {{ r.nombre }}</option>
                 </select>
-                <p class="rol-hint">Solo puede existir un Superadmin en el sistema.</p>
-                <p v-if="(form.id_rol === 1 || form.id_rol === 18) && superadminsActivos.length >= 1 && ![1, 18].includes(editingUser?.id_rol ?? -1)" class="rol-hint rol-hint-error">
-                  Ya existe un Superadmin: {{ superadminsActivos[0]?.nombre }}.
-                </p>
               </div>
             </div>
           </div>
@@ -1057,17 +1053,10 @@ async function handleSubmit() {
     return
   }
   if (editingUser.value) {
-    if (nuevoEsSuperadmin && !objetivoEsSuperadmin && superadminsActivos.value.length >= 1) {
-      formError.value = 'Ya existe un usuario con rol Superadmin/Sistemas activo. Solo puede existir uno.'
-      return
-    }
     if (objetivoEsSuperadmin && !nuevoEsSuperadmin && superadminsActivos.value.length === 1) {
       formError.value = 'No puede dejar el sistema sin un Superadmin/Sistemas activo.'
       return
     }
-  } else if (nuevoEsSuperadmin && superadminsActivos.value.length >= 1) {
-    formError.value = 'Ya existe un usuario con rol Superadmin/Sistemas activo. Solo puede existir uno.'
-    return
   }
   submitting.value = true
   try {
