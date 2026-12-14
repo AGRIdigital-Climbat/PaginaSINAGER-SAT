@@ -882,8 +882,7 @@
           :disabled="currentStep === 0"
           @click="anterior"
         >← Anterior</button>
-        <span v-else class="spacer"></span>
-        <span class="spacer"></span>
+
         <!--
           GATE DE LA APP (`edan_form_wizard.dart:1409-1414`): con bloqueos el
           boton "Siguiente" se APAGA y su tooltip dice el motivo (el unico
@@ -4104,12 +4103,11 @@ onMounted(async () => {
 .wizard-fade-leave-to { opacity: 0; transform: translateX(-16px); }
 
 .wizard-nav {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
   padding: 12px 16px 16px; border-top: 1px solid var(--gray-100);
   background: var(--white); box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
   position: sticky; bottom: 0; z-index: 5;
 }
-.wizard-nav .spacer { flex: 1; }
 
 /* Encabezados de sección (estilo Flutter) */
 .fl-section-title {
@@ -4554,7 +4552,6 @@ onMounted(async () => {
   .page-header-actions .btn { flex: 1 1 140px; min-width: 0; }
   .page-header-actions .autosave { width: 100%; justify-content: flex-start; white-space: normal; }
   .wizard-nav { flex-direction: column-reverse; align-items: stretch; }
-  .wizard-nav .spacer { display: none; }
   .wizard-nav .btn { width: 100%; }
   .geo-row, .resp-fila { flex-direction: column; gap: 4px; }
   .geo-label, .resp-label { width: auto; flex-shrink: 1; }
