@@ -7,8 +7,8 @@
         <p class="page-subtitle">{{ resumen.total }} localidad{{ resumen.total === 1 ? '' : 'es' }} · {{ resumen.sinConsolidar }} sin consolidar · {{ resumen.consolidadas }} consolidada{{ resumen.consolidadas === 1 ? '' : 's' }}</p>
       </div>
       <div class="head-actions">
-        <button type="button" class="btn eh-btn-manual btn-head" @click="mostrarManual = true" title="Ver manual de verificación y consolidación">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+        <button type="button" class="btn manual-btn eh-btn-manual btn-head" style="--manual-accent:#7C3AED" @click="mostrarManual = true" title="Ver manual de verificación y consolidación">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
         <button v-if="!modoConsolidacion" type="button" class="btn btn-primary btn-head" :class="{ 'btn-no-permiso': ![1, 2, 6].includes(auth.idRol ?? -1) }" @click="activarConsolidacion" :disabled="aprobadasSinConsolidar.length === 0">

@@ -1561,8 +1561,7 @@ function exportarKardex() {
 .aw-top-side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; margin-left: auto; }
 .aw-top-actions { display: flex; gap: 0.5rem; align-items: center; }
 /* Botón Manual: mismo color de acento que el modal del manual del almacén (#4338CA) */
-.aw-btn-manual { background: #4338CA !important; color: #fff !important; border: 1px solid #4338CA !important; }
-.aw-btn-manual:hover:not(:disabled) { background: #3730A3 !important; border-color: #3730A3 !important; }
+.aw-btn-manual { --manual-accent:#4338CA; background: var(--manual-accent) !important; color:#fff !important; border-color: var(--manual-accent) !important; }
 .aw-readonly { margin: 0; font-size: 0.72rem; font-weight: 700; color: #92400E; background: #FEF3C7; border: 1px solid #FDE68A; padding: 0.3rem 0.65rem; border-radius: 999px; }
 .aw-updated { margin: 0; font-size: 0.72rem; color: var(--gray-400); }
 
