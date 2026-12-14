@@ -11,8 +11,8 @@
           <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           {{ deshaciendo ? 'Deshaciendo...' : 'Deshacer consolidación' }}
         </button>
-        <button type="button" class="btn edan-btn-manual" @click="mostrarManual = true" title="Ver manual del EDAN consolidado">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+        <button type="button" class="btn manual-btn edan-btn-manual" style="--manual-accent:#0891B2" @click="mostrarManual = true" title="Ver manual del EDAN consolidado">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
         <button class="btn btn-success" :disabled="pdfGenerando" @click="exportarPdf">
@@ -2115,8 +2115,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* Botón Manual: mismo color de acento que el modal del manual del consolidado (#0891B2) */
-.edan-btn-manual { background:#0891B2; color:#fff; border:1px solid #0891B2; font-weight:700; }
-.edan-btn-manual:hover { background:#0E7490; border-color:#0E7490; color:#fff; }
+.edan-btn-manual { --manual-accent:#0891B2; }
 .detail-page {
   display: flex;
   flex-direction: column;

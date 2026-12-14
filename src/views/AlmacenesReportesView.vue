@@ -15,7 +15,10 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Exportar Excel
         </button>
-        <button type="button" class="btn btn-ghost arp-btn-manual" @click="mostrarManual = true" title="Ver manual de reportes de almacenes">Manual</button>
+        <button type="button" class="btn btn-ghost manual-btn arp-btn-manual" style="--manual-accent:#4338CA" @click="mostrarManual = true" title="Ver manual de reportes de almacenes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
       </div>
     </div>
 
@@ -821,8 +824,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* Botón Manual: mismo color de acento que el modal del manual de reportes (#4338CA) */
-.arp-btn-manual { background:#4338CA; color:#fff; border:1px solid #4338CA; }
-.arp-btn-manual:hover { background:#3730A3; border-color:#3730A3; color:#fff; }
+.arp-btn-manual { --manual-accent:#4338CA; }
 .arp-page { width: 100%; padding: 1rem 1.25rem 1.5rem; box-sizing: border-box; color: var(--gray-800); }
 .arp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .arp-kicker { margin: 0 0 0.2rem; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gray-500); }

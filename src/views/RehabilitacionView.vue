@@ -24,7 +24,10 @@
         </div>
         <div class="ahx-hero-actions">
           <span v-if="seguimiento" class="ahx-estado" :class="'is-' + estadoTono">{{ seguimiento.estadoGlobal }}</span>
-          <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
+          <button type="button" class="btn btn-sm manual-btn ahx-btn-manual" style="--manual-accent:#B45309" @click="irAlManual" title="Ver manual del expediente">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Manual
+          </button>
           <button type="button" class="btn btn-primary btn-sm" @click="irADocumentos">Agregar documento</button>
           <router-link v-if="idEventoRida" class="btn btn-ghost btn-sm" :to="`/sinagersat/rida/evento/${idEventoRida}`">Ver evento RIDA</router-link>
           <button v-if="puedeEnviar" class="btn btn-primary btn-sm" :disabled="actuando" @click="enviarSolicitud">Enviar a revisión</button>

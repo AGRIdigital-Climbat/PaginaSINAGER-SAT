@@ -190,7 +190,10 @@
           </div>
           <div class="ahx-hero-actions">
             <span class="ahx-estado" :class="'is-' + estadoAyudaTono">{{ estadoAyudaNombre }}</span>
-            <button type="button" class="btn btn-sm ahx-btn-manual" @click="irAlManual">Manual del expediente</button>
+            <button type="button" class="btn btn-sm manual-btn ahx-btn-manual" style="--manual-accent:#C81E45" @click="irAlManual" title="Ver manual del expediente">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              Manual
+            </button>
             <button type="button" class="btn btn-primary btn-sm" :disabled="evento?.anulado" @click="abrirSubirRepoDoc">Agregar documento</button>
             <button type="button" class="btn btn-ghost btn-sm" @click="cargarExpedienteAyuda(); cargarEtapaSolicitudAyuda(); timelineKey++">Actualizar</button>
           </div>
@@ -3391,8 +3394,7 @@ onMounted(async () => {
 
 <style scoped>
 /* Botón Manual de la ficha: mismo color de acento que su modal (#3F6212 oliva) */
-.evt-btn-manual { background:#3F6212; color:#fff; border:1px solid #3F6212; font-weight:700; }
-.evt-btn-manual:hover { background:#365314; border-color:#365314; color:#fff; }
+.evt-btn-manual { --manual-accent:#3F6212; }
 .rida-page {
   display: flex;
   flex-direction: column;
@@ -4496,8 +4498,7 @@ onMounted(async () => {
 .ahx-sub-sep { color:var(--gray-400); font-size:.8rem; line-height:1; }
 .ahx-sub-event { color:var(--gray-600); }
 .ahx-hero-actions { display:flex; align-items:center; gap:.55rem; margin-left:auto; flex-wrap:wrap; }
-.ahx-btn-manual { background:#C81E45; color:#fff; border:1px solid #C81E45; font-weight:700; }
-.ahx-btn-manual:hover { background:#9F1737; border-color:#9F1737; color:#fff; }
+.ahx-btn-manual { --manual-accent:#C81E45; }
 .ahx-totales { margin-top: .55rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; font-size: .82rem; color: #64748b; }
 .ahx-totales-item strong { color: #0f172a; font-weight: 800; }
 .ahx-totales-sep { color: #cbd5e1; }

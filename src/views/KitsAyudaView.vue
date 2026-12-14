@@ -9,7 +9,10 @@
       <div class="kits-top-actions">
         <button class="btn btn-secondary" @click="cargar" :disabled="cargando">{{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
         <button class="btn btn-primary" @click="abrirNuevo" :disabled="!puedeGestionar">+ Nuevo kit</button>
-        <button class="btn btn-secondary kits-btn-manual" @click="mostrarManual = true" title="Ver manual de kits de ayuda humanitaria">Manual</button>
+        <button type="button" class="btn btn-secondary manual-btn kits-btn-manual" style="--manual-accent:#047857" @click="mostrarManual = true" title="Ver manual de kits de ayuda humanitaria">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
       </div>
     </div>
 
@@ -807,8 +810,7 @@ onMounted(async () => {
 .kits-sub { margin:8px 0 0; color:#6b7280; font-size:14px; max-width:760px; }
 .kits-top-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 /* Botón Manual: mismo color de acento que el modal del manual de kits (#047857) */
-.kits-btn-manual { background:#047857 !important; color:#fff !important; border:1px solid #047857 !important; }
-.kits-btn-manual:hover:not(:disabled) { background:#065F46 !important; border-color:#065F46 !important; }
+.kits-btn-manual { --manual-accent:#047857; background: var(--manual-accent) !important; color:#fff !important; border-color: var(--manual-accent) !important; }
 
 .card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(0,0,0,.03); }
 .note-card { display:flex; gap:14px; align-items:flex-start; background:#f8fbff; border-color:#dbeafe; }

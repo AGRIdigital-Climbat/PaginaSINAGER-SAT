@@ -15,10 +15,10 @@
         </div>
 
         <div class="hero-derecha" v-if="formulario">
-          <button type="button" class="btn rida-btn-manual" @click="mostrarManual = true" title="Ver manual del empadronamiento">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
-            Manual
-          </button>
+          <button type="button" class="btn manual-btn rida-btn-manual" style="--manual-accent:#A21CAF" @click="mostrarManual = true" title="Ver manual del empadronamiento">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
           <button type="button" class="btn btn-primary" @click="nuevaFamilia">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nueva familia
@@ -673,8 +673,7 @@ onMounted(async () => {
 
 <style scoped>
 /* Botón Manual: mismo color de acento que el modal del manual de empadronamiento (#A21CAF) */
-.rida-btn-manual { background:#A21CAF; color:#fff; border:1px solid #A21CAF; font-weight:700; }
-.rida-btn-manual:hover { background:#86198F; border-color:#86198F; color:#fff; }
+.rida-btn-manual { --manual-accent:#A21CAF; }
 .rida-page {
   display: flex;
   flex-direction: column;

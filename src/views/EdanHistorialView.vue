@@ -1411,8 +1411,7 @@ const manualPages = computed<ManualPagina[]>(() => [
 }
 .head-actions { display: flex; align-items: flex-start; gap: 10px; }
 /* Botón Manual: mismo color de acento que el modal del manual de consolidación (#7C3AED) */
-.eh-btn-manual { background: #7C3AED; color: #fff; border: 1px solid #7C3AED; }
-.eh-btn-manual:hover { background: #6D28D9; border-color: #6D28D9; color: #fff; }
+.eh-btn-manual { --manual-accent: #7C3AED; }
 .page-title { font-size: 22px; font-weight: 800; color: var(--gray-800); margin: 0 0 2px; }
 .page-subtitle { font-size: 12.5px; color: var(--gray-500); margin: 0; }
 .btn-head { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }

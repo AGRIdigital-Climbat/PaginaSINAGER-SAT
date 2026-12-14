@@ -31,7 +31,10 @@
           <div class="aw-top-actions">
             <button type="button" class="btn btn-ghost btn-sm" @click="cargarTodo()" :disabled="cargandoRefresco">{{ cargandoRefresco ? 'Actualizando…' : 'Actualizar' }}</button>
             <router-link class="btn btn-ghost btn-sm" to="/sinagersat/almacenes/reportes">Reportes</router-link>
-            <button type="button" class="btn btn-ghost btn-sm aw-btn-manual" @click="mostrarManual = true" title="Ver manual del almacén">Manual</button>
+            <button type="button" class="btn btn-ghost btn-sm manual-btn aw-btn-manual" style="--manual-accent:#4338CA" @click="mostrarManual = true" title="Ver manual del almacén">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              Manual
+            </button>
           </div>
         </div>
       </header>

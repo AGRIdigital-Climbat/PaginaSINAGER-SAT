@@ -576,3 +576,23 @@ textarea { resize: vertical; min-height: 80px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--gray-400); }
+
+/* -- Boton Manual (llamativo, color configurable) -- */
+.manual-btn{
+  --manual-accent: #2563EB;
+  --manual-accent-contrast: #fff;
+  display:inline-flex; align-items:center; gap:8px;
+  background:var(--manual-accent); color:var(--manual-accent-contrast);
+  border:1px solid var(--manual-accent); font-weight:700;
+  animation:manual-pulse 1.8s ease-in-out infinite; transform-origin:center;
+}
+.manual-btn:hover,.manual-btn:focus-visible{
+  background:color-mix(in srgb,var(--manual-accent) 85%, #000);
+  border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);
+  color:var(--manual-accent-contrast); animation:none; transform:translateY(-1px);
+}
+@keyframes manual-pulse{
+  0%,100%{transform:scale(1); box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}
+  50%{transform:scale(1.06); box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}
+}
+@media (prefers-reduced-motion: reduce){ .manual-btn{ animation:none !important; } }
