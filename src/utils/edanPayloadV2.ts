@@ -303,8 +303,7 @@ function serializar(
       // El server usa `enfermeras_afectadas` (plural), no `..._afectados`.
       out.enfermeras_afectadas = aEntero(fila.enfermerasAfectados ?? fila.enfermeras_afectadas)
       out.otros_afectados = aEntero(fila.otrosAfectados)
-      out.necesidades_inmediatas = String(fila.necesidadesInmediatas ?? '')
-      out.observaciones = String(fila.observaciones ?? '')
+      // salud_establecimientos (backend v2) no acepta necesidades_inmediatas ni observaciones.
       break
     }
     case 'danosViales': {
