@@ -4852,5 +4852,8 @@ onMounted(async () => {
 .foto-lightbox-img{max-width:min(96vw,1200px);max-height:90vh;object-fit:contain;border-radius:10px;display:block;background:#111827}
 .foto-lightbox-close{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border:none;border-radius:999px;background:#fff;color:#111827;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 
-.manual-btn{display:inline-flex;align-items:center;gap:8px;background:#2563EB;color:#fff;border:1px solid #2563EB;font-weight:700}.manual-btn:hover{background:#1D4ED8;border-color:#1D4ED8;color:#fff}
+.manual-btn{--manual-accent:#2563EB;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>
