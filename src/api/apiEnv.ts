@@ -8,7 +8,7 @@
    ═══════════════════════════════════════════════════════════════════ */
 export type ApiEnv = 'prod' | 'dev'
 
-export const API_ENV: ApiEnv = 'dev'
+export const API_ENV: ApiEnv = 'prod'
 
 export const HOSTS: Record<ApiEnv, string> = {
   prod: 'https://sinagersat.defensacivil.gob.bo',
