@@ -136,7 +136,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { downloadUrl } from '../../api/config'
+import { apiV2 } from '../../api/config'
 import {
   registrarFotoPendiente,
   descartarFotoPendiente,
@@ -181,16 +181,20 @@ const dragOver = ref(false)
  * Sin esto la tarjeta decía "Foto OK" pero sin imagen.
  */
 const pendPreview = ref<string | null>(null)
+/** Preview de foto de servidor cargada con Authorization (el <img> no envía Bearer). */
+const serverPreview = ref<string | null>(null)
+let serverPreviewPath = ''
 
 const photoSrc = computed(() => {
   if (localPreview.value) return localPreview.value
   if (pendPreview.value) return pendPreview.value
+  if (serverPreview.value) return serverPreview.value
   const p = props.path
   // Un token pendiente aun no tiene URL: solo se ve el preview local.
   if (!p || esFotoPendiente(p)) return undefined
-  if (p.startsWith('http') || p.startsWith('data:') || p.startsWith('blob:')) return p
-  // Ruta del servidor (/uploads/...): usar endpoint de descarga v2 (compatible con proxy dev).
-  return downloadUrl(p, 2)
+  if (p.startsWith('data:') || p.startsWith('blob:') || p.startsWith('http')) return p
+  // Ruta servidor: se carga por fetch autenticado (ver watch). Mientras carga, sin src.
+  return undefined
 })
 const coordsOk = computed(() => {
   const lat = Number(latInput.value)
@@ -202,18 +206,41 @@ const fotoOk = computed(() => !!props.path || !!localPreview.value)
 
 watch(
   () => props.path,
-  (p) => {
+  async (p) => {
     imgError.value = false
-    // Rehacer el preview de un token pendiente cuando el componente se
-    // remonta (el objeto local `localPreview` se pierde, el binario no).
+    // Rehacer el preview de un token pendiente cuando el componente se remonta
+    // (el objeto local localPreview se pierde, el binario no).
     if (pendPreview.value) {
       URL.revokeObjectURL(pendPreview.value)
       pendPreview.value = null
     }
+    if (serverPreview.value) {
+      URL.revokeObjectURL(serverPreview.value)
+      serverPreview.value = null
+    }
+    serverPreviewPath = ''
     if (localPreview.value) return
     if (p && esFotoPendiente(p)) {
       const pend = obtenerFotoPendiente(p)
       if (pend) pendPreview.value = URL.createObjectURL(pend.file)
+      return
+    }
+    // Foto de servidor: cargar como blob con Authorization (el img src no envia Bearer).
+    if (p && !esFotoPendiente(p) && !p.startsWith('data:') && !p.startsWith('blob:') && !p.startsWith('http')) {
+      const wanted = p
+      serverPreviewPath = wanted
+      try {
+        const resp = await apiV2.get('/upload/descargar/' + encodeURIComponent(wanted), { responseType: 'blob' })
+        if (props.path !== wanted || serverPreviewPath !== wanted) return
+        const blob = resp.data as Blob
+        if (blob && blob.size > 0) {
+          serverPreview.value = URL.createObjectURL(blob)
+        } else {
+          imgError.value = true
+        }
+      } catch {
+        if (props.path === wanted) imgError.value = true
+      }
     }
   },
   { immediate: true }
@@ -334,6 +361,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
   if (localPreview.value) URL.revokeObjectURL(localPreview.value)
   if (pendPreview.value) URL.revokeObjectURL(pendPreview.value)
+  if (serverPreview.value) URL.revokeObjectURL(serverPreview.value)
 })
 </script>
 

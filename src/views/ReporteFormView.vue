@@ -1196,7 +1196,7 @@ import { useReportesStore } from '../stores/reportes'
 import { censoService, type UnidadCenso } from '../api/censo'
 import { edanFormulariosService, detalleError } from '../api/edanFormularios'
 import { catalogosService } from '../api/catalogos'
-import { downloadUrl } from '../api/config'
+import { apiV2 } from '../api/config'
 import type { Departamento, Municipio, Provincia } from '../types'
 import {
   construirPayloadV2,
@@ -2761,17 +2761,32 @@ function tieneFotoVivienda(h: any): boolean {
 function fotoUrl(v: any): string | undefined {
   const p = String(v ?? '').trim()
   if (!p || esFotoPendiente(p)) return undefined
-  if (p.startsWith('http') || p.startsWith('data:') || p.startsWith('blob:')) return p
-  // Ruta del servidor: endpoint de descarga v2 (compatible con proxy dev / CORS).
-  return downloadUrl(p, 2)
+  if (p.startsWith('data:') || p.startsWith('blob:') || p.startsWith('http')) return p
+  // Ruta del servidor: se carga por fetch autenticado (el <img> no envia Bearer).
+  const cache = previewsServidor.get(p)
+  if (cache) return cache
+  void cargarFotoServidor(p)
+  return undefined
 }
 
 /**
- * Fotos capturadas y aún no subidas (`pend:<uuid>`): el blob vive solo en
- * memoria, así que se crea UN object URL por token y se reutiliza. La app
- * Flutter pinta la ruta local en el resumen; la web la ocultaba hasta guardar.
+ * Fotos capturadas y aun no subidas (pend:<uuid>): el blob vive solo en
+ * memoria, asi que se crea UN object URL por token y se reutiliza.
  */
 const previewsPendientes = new Map<string, string>()
+const previewsServidor = reactive(new Map<string, string>())
+const cargandoServidor = new Set<string>()
+
+async function cargarFotoServidor(p: string) {
+  if (cargandoServidor.has(p) || previewsServidor.has(p)) return
+  cargandoServidor.add(p)
+  try {
+    const resp = await apiV2.get('/upload/descargar/' + encodeURIComponent(p), { responseType: 'blob' })
+    const blob = resp.data as Blob
+    if (blob && blob.size > 0) previewsServidor.set(p, URL.createObjectURL(blob))
+  } catch { /* no mostrar */ }
+  finally { cargandoServidor.delete(p) }
+}
 
 function srcFoto(v: any): string | undefined {
   const p = String(v ?? '').trim()
@@ -2789,6 +2804,8 @@ function srcFoto(v: any): string | undefined {
 onBeforeUnmount(() => {
   for (const url of previewsPendientes.values()) URL.revokeObjectURL(url)
   previewsPendientes.clear()
+  for (const url of previewsServidor.values()) URL.revokeObjectURL(url)
+  previewsServidor.clear()
 })
 
 function pedirEliminar(tipo: string, index: number) {
