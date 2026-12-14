@@ -31,9 +31,9 @@
             <div class="doc-grid">
               <div class="doc-field"><label>Código EDAN</label><span>Pendiente de asignación</span></div>
               <div class="doc-field"><label>Tipo de evento</label><span>{{ nombreTipoEvento || '-' }}</span></div>
-              <div class="doc-field"><label>Departamento</label><span>{{ auth.departamentoNombre || '-' }}</span></div>
-              <div class="doc-field"><label>Provincia</label><span>{{ auth.provinciaNombre || '-' }}</span></div>
-              <div class="doc-field"><label>Municipio</label><span>{{ auth.municipioNombre || '-' }}</span></div>
+              <div class="doc-field"><label>Departamento</label><span>{{ geoDepto }}</span></div>
+              <div class="doc-field"><label>Provincia</label><span>{{ geoProvincia }}</span></div>
+              <div class="doc-field"><label>Municipio</label><span>{{ geoMunicipio }}</span></div>
               <div class="doc-field"><label>Fecha llenado</label><span>{{ formatDate(verFechaLlenado) }}</span></div>
               <div class="doc-field"><label>Fecha evento</label><span>{{ formatDate(verFechaEvento) }}</span></div>
               <div class="doc-field"><label>Hora evento</label><span>{{ formatHora(verHoraEvento) }}</span></div>
@@ -438,9 +438,9 @@
               <div class="doc-field"><label>Correo</label><span>{{ respCorreo }}</span></div>
               <div class="doc-field"><label>Carnet</label><span>{{ auth.carnet || '-' }}</span></div>
               <div class="doc-field"><label>Comunidad</label><span>{{ auth.comunidad || '-' }}</span></div>
-              <div class="doc-field"><label>Departamento</label><span>{{ auth.departamentoNombre || '-' }}</span></div>
-              <div class="doc-field"><label>Provincia</label><span>{{ auth.provinciaNombre || '-' }}</span></div>
-              <div class="doc-field"><label>Municipio</label><span>{{ auth.municipioNombre || '-' }}</span></div>
+              <div class="doc-field"><label>Departamento</label><span>{{ geoDepto }}</span></div>
+              <div class="doc-field"><label>Provincia</label><span>{{ geoProvincia }}</span></div>
+              <div class="doc-field"><label>Municipio</label><span>{{ geoMunicipio }}</span></div>
             </div>
           </div>
 
@@ -577,6 +577,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUgrStore } from '../stores/ugr'
 import { useCatalogosStore } from '../stores/catalogos'
+import { catalogosService } from '../api/catalogos'
 import { edanV2Service } from '../api/edanV2'
 import { listarFotos, urlDescargaFoto, descargarFotoBlob, limpiarFotoCache } from '../api/fotosEdan'
 import { filtrarFotosDeItem, coordsDeFoto } from '../utils/fotoItems'
@@ -654,6 +655,65 @@ const totalDamnificadas = computed(() =>
   localidades.value.reduce((acc, l: any) => acc + (Number(l.totalFamiliasDamnificadas ?? l.total_familias_damnificadas) || 0), 0))
 
 const puedeConsolidar = computed(() => localidades.value.length > 0 && idTipoEvento.value != null)
+
+function nombreGeo(v: any): string {
+  if (v && typeof v === 'object') return String(v.nombre || v.name || '').trim()
+  const s = String(v ?? '').trim()
+  if (!s || s === '0' || s === 'null' || s === 'undefined') return ''
+  return s
+}
+function resolverGeo(list: any[], id: any, ...keys: string[]): string {
+  const n = Number(id)
+  if (!n) return ''
+  const item = (list || []).find((x: any) => keys.some(k => Number(x?.[k]) === n))
+  return nombreGeo(item?.nombre)
+}
+const geoNombres = ref<{dep:string;prov:string;muni:string}>({dep:'',prov:'',muni:''})
+async function cargarGeoNombres() {
+  const l: any = primera.value || {}
+  const idDep = Number(l.idDepartamento ?? l.id_departamento ?? 0)
+  const idProv = Number(l.idProvincia ?? l.id_provincia ?? 0)
+  const idMun = Number(l.idMunicipio ?? l.id_municipio ?? 0)
+  try {
+    if (idDep && !geoNombres.value.dep) {
+      const deps = catalogos.departamentos?.length ? catalogos.departamentos : await catalogosService.getDepartamentos().catch(()=>[])
+      const d: any = (deps as any[]).find((x:any)=>Number(x.id_departamento ?? x.idDepartamento ?? x.id)===idDep)
+      geoNombres.value.dep = nombreGeo(d?.nombre)
+    }
+    if (idDep && idProv && !geoNombres.value.prov) {
+      const provs = await catalogosService.getProvincias(idDep).catch(()=>[])
+      const p: any = (provs as any[]).find((x:any)=>Number(x.id_provincia ?? x.idProvincia ?? x.id)===idProv)
+      geoNombres.value.prov = nombreGeo(p?.nombre)
+    }
+    if (idDep && idProv && idMun && !geoNombres.value.muni) {
+      const munis = await catalogosService.getMunicipios(idProv, idDep).catch(()=>[])
+      const m: any = (munis as any[]).find((x:any)=>Number(x.id_municipio ?? x.idMunicipio ?? x.id)===idMun)
+      geoNombres.value.muni = nombreGeo(m?.nombre)
+    }
+  } catch { /* fallback a auth */ }
+}
+
+const geoDepto = computed(() => {
+  const l: any = primera.value || {}
+  const directo = nombreGeo(l.departamentoNombre || l.departamento_nombre || l.nombreDepartamento || l.nombre_departamento || (typeof l.departamento === 'string' ? l.departamento : l.departamento?.nombre))
+  if (directo) return directo
+  const id = l.idDepartamento ?? l.id_departamento ?? l.departamento?.id ?? l.departamento?.id_departamento
+  return resolverGeo(catalogos.departamentos, id, 'id', 'id_departamento') || nombreGeo(geoNombres.value.dep) || nombreGeo(auth.departamentoNombre) || '-'
+})
+const geoProvincia = computed(() => {
+  const l: any = primera.value || {}
+  const directo = nombreGeo(l.provinciaNombre || l.provincia_nombre || l.nombreProvincia || l.nombre_provincia || (typeof l.provincia === 'string' ? l.provincia : l.provincia?.nombre))
+  if (directo) return directo
+  const id = l.idProvincia ?? l.id_provincia ?? l.provincia?.id ?? l.provincia?.id_provincia
+  return resolverGeo(catalogos.provincias, id, 'id', 'id_provincia') || nombreGeo(geoNombres.value.prov) || nombreGeo(auth.provinciaNombre) || '-'
+})
+const geoMunicipio = computed(() => {
+  const l: any = primera.value || {}
+  const directo = nombreGeo(l.municipioNombre || l.municipio_nombre || l.nombreMunicipio || l.nombre_municipio || (typeof l.municipio === 'string' ? l.municipio : l.municipio?.nombre))
+  if (directo) return directo
+  const id = l.idMunicipio ?? l.id_municipio ?? l.municipio?.id ?? l.municipio?.id_municipio
+  return resolverGeo(catalogos.municipios, id, 'id', 'id_municipio') || nombreGeo(geoNombres.value.muni) || nombreGeo(auth.municipioNombre) || '-'
+})
 
 const respNombre = computed(() => String(auth.nombre || '') || '-')
 const respCargo = computed(() => String(auth.cargo || '') || '-')
@@ -1107,6 +1167,7 @@ onMounted(async () => {
       /* conservar los datos ya cargados */
     }
   }
+  await cargarGeoNombres()
   enriquecerGruposEtarios()
   window.addEventListener('keydown', onKeydown)
   try {
