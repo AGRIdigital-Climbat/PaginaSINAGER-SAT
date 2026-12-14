@@ -2214,8 +2214,7 @@ const avisoSuperaCenso = computed(
 
 const avisoDamnificadas = computed(() => {
   const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
-  const afec = Math.max(0, Math.trunc(Number(form.totalFamiliasAfectadas) || 0))
-  if (afec > 0 && damn > afec) return `No puede superar las familias afectadas (${afec}).`
+  // No se limita por familias afectadas: se limita por hogares/familias del lugar (Censo).
   const hogares = Math.max(0, Math.trunc(Number(form.hogaresCenso) || 0))
   const pobCenso = Math.max(0, Math.trunc(Number(form.poblacionCenso) || 0))
   const { pph } = pphActual.value

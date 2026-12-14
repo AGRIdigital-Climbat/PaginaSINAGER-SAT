@@ -263,12 +263,9 @@ export function bloqueosPaso(id: string, form: any, opts: OptsBloqueo): string[]
       if (!(Number(form.totalPoblacionAfectada) > 0))
         fuera.push('Página 2: ingrese la población total afectada')
 
-      // Control: damnificadas no puede superar afectadas ni los hogares/familias del lugar (Censo).
+      // Control: damnificadas no puede superar los hogares/familias del lugar (Censo).
+      // No se limita por familias afectadas (puede ser mayor cuando la afectación es parcial).
       const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
-      const afec = Math.max(0, Math.trunc(Number(form.totalFamiliasAfectadas) || 0))
-      if (afec > 0 && damn > afec) {
-        fuera.push(`Página 2: las familias damnificadas (${damn}) no pueden superar a las familias afectadas (${afec})`)
-      }
       const hogaresCenso = Math.max(0, Math.trunc(Number(form.hogaresCenso) || 0))
       const pobCenso = Math.max(0, Math.trunc(Number(form.poblacionCenso) || 0))
       const { pph } = resolverPph(
