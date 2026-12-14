@@ -20,13 +20,6 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
-        <button
-          v-if="fotosPendientesVisibles.length > 0 && !saving"
-          type="button"
-          class="btn btn-ghost"
-          title="Reintentar la subida de fotos pendientes"
-          @click="reintentarFotosPendientes"
-        >Reintentar fotos ({{ fotosPendientesVisibles.length }})</button>
         <button type="button" class="btn btn-secondary" :disabled="saving || !puedeEditar || !puedeLlenarPorRol" @click="guardarBorrador">Guardar borrador</button>
         <button type="button" class="btn btn-success" :disabled="!formularioCompleto || saving || !puedeLlenarPorRol || !puedeEditar" :title="tooltipEnviar" @click="abrirEnviar">Enviar</button>
       </div>
@@ -71,7 +64,7 @@
             <strong>Fotos pendientes de subida ({{ fotosPendientesVisibles.length }})</strong>
           </div>
           <p class="upload-progress-text">
-            Las fotos se suben después de guardar los datos. Puedes reintentarlas sin volver a capturarlas.
+            Las fotos se subirán después de guardar los datos del formulario (al usar Guardar borrador o Enviar).
           </p>
           <ul class="upload-progress-list">
             <li v-for="f in fotosPendientesVisibles.slice(0, 4)" :key="f.token">
@@ -79,7 +72,6 @@
             </li>
             <li v-if="fotosPendientesVisibles.length > 4">… y {{ fotosPendientesVisibles.length - 4 }} más.</li>
           </ul>
-          <button type="button" class="btn btn-secondary btn-sm" :disabled="saving || !puedeEditar" @click="reintentarFotosPendientes">Reintentar subida de fotos</button>
         </div>
         <Transition name="wizard-fade" mode="out-in">
           <div :key="currentKey" class="wizard-page">
