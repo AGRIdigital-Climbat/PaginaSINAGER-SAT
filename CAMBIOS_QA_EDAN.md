@@ -27,10 +27,10 @@ Contexto: pruebas web + API con usuario RESP (rol 7, CI 7051296, Santa Cruz de l
 - **Requerimiento:** las familias damnificadas no deben superar los hogares/familias del lugar según Censo 2024 (no se limita por familias afectadas).
   - Ejemplo: población lugar 100, pph 5 => 20 hogares; afectadas 50 => 10 familias afectadas; damnificadas puede ser cualquier valor <= 20.
 - **Corrección aplicada:**
-  - Máximo (caso 1): `hogaresCenso` del lugar seleccionado (manzano/comunidad).
-  - Máximo (caso 2, sin hogares pero con población del lugar): `ceil(poblacionCensoLugar / pph_referencia)` (pph sector/lugar > municipio > nacional 5).
-  - Caso 3 (sin referencia censo): no bloquea; muestra advertencia suave para verificación manual.
-  - UI: muestra referencia Censo 2024 y error en rojo cuando se supera el máximo; el bloqueo aplica a Siguiente/Enviar solo en casos 1 y 2 (`ReporteFormView.vue`, `edanWizardRules.ts`).
+  - Máximo de referencia (caso 1): `hogaresCenso` del lugar seleccionado (manzano/comunidad).
+  - Máximo de referencia (caso 2, sin hogares pero con población del lugar): `ceil(poblacionCensoLugar / pph_referencia)` (pph sector/lugar > municipio > nacional 5).
+  - Caso 3 (sin referencia censo): advertencia suave para verificación manual.
+  - UI: muestra referencia Censo 2024 y aviso en rojo cuando se supera el máximo, pero **NO bloquea Siguiente/Enviar** (es advertencia para corregir; el usuario puede continuar). Implementado en `ReporteFormView.vue` (aviso) y `edanWizardRules.ts` (sin bloqueo).
 
 ## Verificación
 - `vue-tsc --noEmit`: OK.

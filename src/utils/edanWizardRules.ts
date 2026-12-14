@@ -263,24 +263,8 @@ export function bloqueosPaso(id: string, form: any, opts: OptsBloqueo): string[]
       if (!(Number(form.totalPoblacionAfectada) > 0))
         fuera.push('Página 2: ingrese la población total afectada')
 
-      // Control: damnificadas no puede superar los hogares/familias del lugar (Censo).
-      // No se limita por familias afectadas (puede ser mayor cuando la afectación es parcial).
-      const damn = Math.max(0, Math.trunc(Number(form.totalFamiliasDamnificadas) || 0))
-      const hogaresCenso = Math.max(0, Math.trunc(Number(form.hogaresCenso) || 0))
-      const pobCenso = Math.max(0, Math.trunc(Number(form.poblacionCenso) || 0))
-      const { pph } = resolverPph(
-        form.personasPorHogarCenso,
-        form.pphMunicipioCenso,
-        String(form.localidad?.nombre || ''),
-        form.ambitoLugar === 'urbano' ? 'urbano' : 'rural',
-        form.pphMunicipioNombre
-      )
-      const maxCenso = hogaresCenso > 0
-        ? hogaresCenso
-        : (pobCenso > 0 && pph > 0 ? Math.ceil(pobCenso / pph) : 0)
-      if (maxCenso > 0 && damn > maxCenso) {
-        fuera.push(`Página 2: las familias damnificadas (${damn}) no pueden superar los hogares/familias del lugar según Censo 2024 (${maxCenso})`)
-      }
+      // Aviso (no bloqueante): damnificadas sobre hogares/familias del lugar (Censo 2024).
+      // Se muestra en la UI (ReporteFormView) pero NO bloquea Siguiente/Enviar.
       return fuera
     }
 
