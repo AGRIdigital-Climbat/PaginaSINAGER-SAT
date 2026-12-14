@@ -901,7 +901,8 @@ export function matrizGruposPorLocalidad(
 ): MatrizSecciones {
   const list = localidades || []
   const etiquetas = list.map((loc, i) => {
-    const n = String(loc?.localidad ?? loc?.localidad_nombre ?? '').trim()
+    const cab = (loc as any)?.cabecera || {}
+    const n = String(loc?.localidad ?? loc?.localidad_nombre ?? cab?.localidad ?? cab?.nombre_localidad ?? '').trim()
     return n || `Localidad ${i + 1}`
   })
   const grupos = GRUPO_LIST.map((g) => {

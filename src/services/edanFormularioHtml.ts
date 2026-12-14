@@ -133,10 +133,14 @@ function normalizarEspecie(item: any): any {
 
 function transformarLocalidad(loc: any): any {
   const base = { ...(loc || {}) }
+  const cab = base.cabecera || {}
+  const localidad = base.localidad || base.localidad_nombre || cab.localidad || cab.nombre_localidad || ''
+  const id_edan_localidad = base.id_edan_localidad ?? cab.id_edan_localidad ?? null
   return {
     ...base,
-    localidad: base.localidad || base.localidad_nombre || '',
-    danos_salud: transformarEstablecimientosSalud(base),
+    id_edan_localidad,
+    localidad,
+    danos_salud: transformarEstablecimientosSalud({ ...base, localidad }),
     danos_pecuarios: lista(base.danos_pecuarios).map(normalizarEspecie)
   }
 }
@@ -154,10 +158,11 @@ function construirResumenSalud(datos: any): any[] {
 
   return localidades
     .map((loc: any) => {
+      const cab = loc?.cabecera || {}
       const ns = unico(loc?.necesidad_salud)
       return {
-        id_edan_localidad: loc?.id_edan_localidad ?? null,
-        localidad: loc?.localidad || '',
+        id_edan_localidad: loc?.id_edan_localidad ?? cab?.id_edan_localidad ?? null,
+        localidad: loc?.localidad || cab?.localidad || '',
         bucket,
         personas: Number(ns?.numero_personas || 0),
         otras_necesidades: ns ? String(ns.otras_necesidades || '').trim() : '',
