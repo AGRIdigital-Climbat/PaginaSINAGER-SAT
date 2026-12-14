@@ -979,7 +979,11 @@ async function abrirFuerzaMayor(l: any) {
     }
     const { data } = await apiV2.get('/edan/fuerza-mayor/ediciones', { params })
     const list = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : [])
-    fmModal.ediciones = list
+    fmModal.ediciones = list.map((ed: any) => ({
+      ...ed,
+      cambios_detallados: (ed.cambios_detallados || []).filter((c: any) => c?.ruta !== 'cabecera.id_edan_localidad_estado'),
+      campos_editados: (ed.campos_editados || []).filter((c: any) => c !== 'cabecera.id_edan_localidad_estado')
+    }))
   } catch (e: any) {
     fmModal.error = e?.response?.data?.detail || e?.response?.data?.message || 'No se pudo cargar el detalle de cambios.'
   } finally {
