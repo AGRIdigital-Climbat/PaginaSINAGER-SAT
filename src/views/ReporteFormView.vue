@@ -3666,7 +3666,6 @@ function estadoFotoLabel(estado: string): string {
   }
 }
 
-function abrirModalFotos() { fotosModal.open = true }
 function cerrarModalFotos() { if (progresoFotos.fase !== 'fotos') fotosModal.open = false }
 
 /**
@@ -3799,7 +3798,7 @@ async function vaciarFotos(filas: FilaConocida[], opts: { force?: boolean } = {}
   progresoFotos.fase = 'idle'
   progresoFotos.nombre = ''
   refrescarColaFotos()
-  if (fallidas > 0 || fotosModalItems.value.some((x) => x.estado !== 'subida')) {
+  if (fallidas > 0 || fotosModalItems.value.length > 0) {
     fotosModal.open = true
   }
   return fallidas
