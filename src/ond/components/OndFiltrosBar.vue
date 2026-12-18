@@ -268,6 +268,13 @@ function partes(val: string): [string, string, string] {
           <option v-for="e in ond.eventosFiltro" :key="e.id" :value="e.id">{{ e.nombre }}</option>
         </select>
       </div>
+      <div class="filtro-group filtro-agrupar" v-if="ond.tab === 'reporte'">
+        <label>Agrupar por</label>
+        <select v-model="ond.reporteAgrupacion" @change="recargar" class="input">
+          <option value="tipo_evento">Tipo de evento</option>
+          <option value="categoria">Categoría de evento</option>
+        </select>
+      </div>
       <div class="filtro-group">
         <label>Procedencia</label>
         <select v-model="ond.procedencia" @change="recargar" class="input">

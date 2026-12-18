@@ -291,10 +291,13 @@ export const useOndStore = defineStore('ond', () => {
   /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
   function qReporteAfectacion(extra: Record<string, any> = {}) {
     const q: Record<string, any> = { ...qafectacion() }
-    // Filtros específicos del reporte (multiselección)
+    // Filtros específicos del reporte (multiselección) - usados en Paso 2 (PDF)
     if (reporteTiposEventoSel.value.length) q.id_tipo_evento = [...reporteTiposEventoSel.value]
     if (reporteCategoriasSel.value.length) q.categoria = [...reporteCategoriasSel.value]
-    if (reporteModulosSel.value.length) q.modulo = [...reporteModulosSel.value]
+    // módulos/períodos: se configuran en Paso 2 (PDF). Sin módulo = todos.
+    if (reporteModulosSel.value.length && reporteModulosSel.value.length !== catalogoModulos.value.length) {
+      q.modulo = [...reporteModulosSel.value]
+    }
     const periodos = Object.entries(reportePeriodos.value)
       .filter(([, p]) => p && (p.desde || p.hasta))
       .map(([codigo, p]) => `${codigo}:${p.desde || ''}:${p.hasta || ''}`)

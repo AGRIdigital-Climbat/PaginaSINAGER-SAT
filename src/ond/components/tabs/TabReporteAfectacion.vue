@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { ondApi } from '../../api/ond'
 import {
   colsReportePorEvento, colsReportePorCategoria,
   normalizarFilasPorDisponibilidad, fmtFechaHora
@@ -33,72 +32,8 @@ const modulosSel = computed({
   set: (v: string[]) => { ond.reporteModulosSel = v }
 })
 
-const soloConDatos = computed({
-  get: () => ond.reporteSoloConDatos,
-  set: (v: boolean) => { ond.reporteSoloConDatos = v }
-})
 
-const eventosDisponibles = computed(() => ond.eventosFiltro || [])
-const tiposEventoSel = computed({
-  get: () => ond.reporteTiposEventoSel,
-  set: (v: number[]) => { ond.reporteTiposEventoSel = v }
-})
-const categoriasSel = computed({
-  get: () => ond.reporteCategoriasSel,
-  set: (v: string[]) => { ond.reporteCategoriasSel = v }
-})
 
-const categoriasCargadas = ref<string[]>([])
-
-const categoriasDisponibles = computed(() => {
-  const set = new Set<string>()
-  for (const n of categoriasCargadas.value) set.add(n)
-  // desde catálogo del reporte (si existe)
-  const cat = (reporte.value as any)?.catalogos?.tipo_evento
-  if (Array.isArray(cat)) {
-    for (const it of cat) {
-      const nombre = String(it?.categoria || it?.nombre_categoria || '').trim()
-      if (nombre) set.add(nombre)
-    }
-  }
-  // desde filas por_categoria ya cargadas
-  for (const r of (reporte.value?.por_categoria || [])) {
-    const nombre = String((r as any)?.categoria || (r as any)?.nombre || '').trim()
-    if (nombre) set.add(nombre)
-  }
-  // fallback conocido por catálogo de módulos (solo nombres)
-  if (!set.size) {
-    for (const m of modulos.value) {
-      if (m.tipo === 'datos' && m.nombre) set.add(m.nombre)
-    }
-  }
-  return [...set].sort((a, b) => a.localeCompare(b, 'es'))
-})
-
-async function cargarCategorias() {
-  try {
-    const r = await ondApi.afectacionPorCategoria({ todos: true, incluir_historico: ond.incluirHistorico || undefined })
-    const names = [...new Set((r.data || []).map((x: any) => String(x?.categoria || x?.nombre || '').trim()).filter(Boolean))]
-    categoriasCargadas.value = names.sort((a, b) => a.localeCompare(b, 'es'))
-  } catch {
-    // fallback silencioso: se llenará al generar reporte
-  }
-}
-
-onMounted(() => {
-  if (!categoriasCargadas.value.length) cargarCategorias()
-})
-
-function toggleTipoEvento(id: number) {
-  const s = new Set(tiposEventoSel.value)
-  if (s.has(id)) s.delete(id); else s.add(id)
-  tiposEventoSel.value = [...s]
-}
-function toggleCategoria(nombre: string) {
-  const s = new Set(categoriasSel.value)
-  if (s.has(nombre)) s.delete(nombre); else s.add(nombre)
-  categoriasSel.value = [...s]
-}
 
 const reporte = computed(() => ond.reporteAfectacion)
 const meta = computed(() => reporte.value?.meta || null)
@@ -155,33 +90,8 @@ const donutDatos = computed(() => {
   )
 })
 
-function toggleModulo(codigo: string) {
-  const set = new Set(modulosSel.value)
-  if (set.has(codigo)) set.delete(codigo)
-  else set.add(codigo)
-  modulosSel.value = modulos.value.filter(m => set.has(m.codigo)).map(m => m.codigo)
-}
 
-function seleccionarTodos() {
-  modulosSel.value = modulos.value.map(m => m.codigo)
-}
-function seleccionarDatos() {
-  modulosSel.value = modulos.value.filter(m => m.tipo === 'datos' || m.tipo === 'metadatos').map(m => m.codigo)
-}
-function limpiarModulos() {
-  modulosSel.value = []
-}
 
-function periodoDe(codigo: string) {
-  return ond.reportePeriodos[codigo] || { desde: '', hasta: '' }
-}
-function setPeriodo(codigo: string, campo: 'desde' | 'hasta', valor: string) {
-  const prev = ond.reportePeriodos[codigo] || { desde: '', hasta: '' }
-  ond.reportePeriodos = { ...ond.reportePeriodos, [codigo]: { ...prev, [campo]: valor } }
-}
-function onPeriodoInput(codigo: string, campo: 'desde' | 'hasta', e: Event) {
-  setPeriodo(codigo, campo, (e.target as HTMLInputElement).value)
-}
 
 const periodosAplicados = computed(() => {
   const p = meta.value?.periodos || {}
@@ -285,88 +195,9 @@ const hayReporte = computed(() => !!reporte.value)
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-top">
-        <div>
-          <h3>1) Módulos del reporte</h3>
-          <p class="muted">Selecciona los módulos (catálogo OND). Puedes definir un período por módulo.</p>
-        </div>
-        <div class="panel-actions">
-          <button type="button" class="btn-mini" @click="seleccionarTodos">Todos</button>
-          <button type="button" class="btn-mini" @click="seleccionarDatos">Datos + general</button>
-          <button type="button" class="btn-mini" @click="limpiarModulos">Ninguno</button>
-        </div>
-      </div>
-
-      <div v-if="estCatalogo.cargando" class="state-msg">Cargando catálogo de módulos...</div>
-      <div v-else-if="estCatalogo.error" class="state-msg err">{{ estCatalogo.error }}</div>
-
-      <div v-else class="modulos-grid">
-        <label v-for="m in modulos" :key="m.codigo" class="modulo-item" :class="{ on: modulosSel.includes(m.codigo) }">
-          <input type="checkbox" :checked="modulosSel.includes(m.codigo)" @change="toggleModulo(m.codigo)" />
-          <span class="modulo-main">
-            <span class="modulo-nombre">{{ m.nombre }}</span>
-            <span class="modulo-meta">{{ m.codigo }} · {{ m.tipo }}</span>
-          </span>
-          <span class="modulo-periodo" @click.stop>
-            <input type="date" class="inp-date" :value="periodoDe(m.codigo).desde" @input="onPeriodoInput(m.codigo, 'desde', $event)" placeholder="Desde" title="Período desde (opcional)" />
-            <span class="sep">a</span>
-            <input type="date" class="inp-date" :value="periodoDe(m.codigo).hasta" @input="onPeriodoInput(m.codigo, 'hasta', $event)" placeholder="Hasta" title="Período hasta (opcional)" />
-          </span>
-        </label>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-top">
-        <div>
-          <h3>2) Filtros del reporte (multiselección)</h3>
-          <p class="muted">Opcional: limita el reporte por tipos de evento y/o categorías. Si no seleccionas nada, se usa el filtro global de la barra superior.</p>
-        </div>
-        <div class="panel-actions">
-          <button type="button" class="btn-mini" @click="tiposEventoSel = eventosDisponibles.map(e => e.id)">Todos los eventos</button>
-          <button type="button" class="btn-mini" @click="tiposEventoSel = []">Quitar eventos</button>
-          <button type="button" class="btn-mini" @click="categoriasSel = [...categoriasDisponibles]">Todas las categorías</button>
-          <button type="button" class="btn-mini" @click="categoriasSel = []">Quitar categorías</button>
-        </div>
-      </div>
-      <div class="filtros-multi">
-        <div class="filtros-col">
-          <div class="filtros-col-title">Tipos de evento</div>
-          <div class="checks-list">
-            <label v-for="ev in eventosDisponibles" :key="ev.id" class="check-item">
-              <input type="checkbox" :checked="tiposEventoSel.includes(ev.id)" @change="toggleTipoEvento(ev.id)" />
-              <span>{{ ev.nombre }}</span>
-            </label>
-            <div v-if="!eventosDisponibles.length" class="muted">Sin catálogo de eventos cargado.</div>
-          </div>
-        </div>
-        <div class="filtros-col">
-          <div class="filtros-col-title">Categorías</div>
-          <div class="checks-list">
-            <label v-for="c in categoriasDisponibles" :key="c" class="check-item">
-              <input type="checkbox" :checked="categoriasSel.includes(c)" @change="toggleCategoria(c)" />
-              <span>{{ c }}</span>
-            </label>
-            <div v-if="!categoriasDisponibles.length" class="muted">Las categorías se muestran al generar el reporte (o según catálogo disponible).</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel controles">
-      <div class="controles-left">
-        <label class="grupo-opt">
-          <span class="grupo-lbl">Agrupar por</span>
-          <div class="segmented">
-            <button type="button" :class="{ active: agrupacion === 'tipo_evento' }" @click="agrupacion = 'tipo_evento'">Tipo de evento</button>
-            <button type="button" :class="{ active: agrupacion === 'categoria' }" @click="agrupacion = 'categoria'">Categoría de evento</button>
-          </div>
-        </label>
-        <label class="chk-inline">
-          <input type="checkbox" v-model="soloConDatos" />
-          <span>Solo módulos con datos</span>
-        </label>
+    <div class="panel acciones-reporte">
+      <div>
+        <p class="muted">Usa los filtros superiores (territorio, evento, fechas, procedencia e histórico). Aquí solo eliges la agrupación y generas el reporte.</p>
       </div>
       <div class="controles-right">
         <button type="button" class="btn-generar" :disabled="estReporte.cargando" @click="generar">
@@ -472,10 +303,11 @@ const hayReporte = computed(() => !!reporte.value)
 
 <style scoped>
 .reporte-ond { display: flex; flex-direction: column; gap: 14px; }
-.reporte-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-.reporte-head h2 { margin: 0; font-size: 20px; color: var(--gray-900, #0f172a); }
-.reporte-sub { margin: 6px 0 0; color: var(--gray-600, #475569); font-size: 13px; line-height: 1.55; max-width: 980px; }
-.reporte-sub code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+.reporte-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; padding: 2px 0 4px; }
+.reporte-head h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--gray-900, #0f172a); letter-spacing: -0.01em; }
+.reporte-sub { margin: 6px 0 0; color: var(--gray-600, #475569); font-size: 13px; line-height: 1.6; max-width: 920px; }
+.reporte-sub strong { color: var(--gray-800, #1e293b); font-weight: 600; }
+.reporte-sub code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #334155; }
 .panel { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px 16px; }
 .panel-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
 .panel-top h3 { margin: 0; font-size: 14px; color: var(--gray-900, #0f172a); }
