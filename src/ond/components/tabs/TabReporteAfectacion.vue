@@ -26,11 +26,6 @@ const agrupacion = computed({
   set: (v: 'tipo_evento' | 'categoria') => { ond.reporteAgrupacion = v }
 })
 
-const modulos = computed(() => ond.catalogoModulos || [])
-const modulosSel = computed({
-  get: () => ond.reporteModulosSel,
-  set: (v: string[]) => { ond.reporteModulosSel = v }
-})
 
 
 
@@ -97,7 +92,7 @@ const periodosAplicados = computed(() => {
   const p = meta.value?.periodos || {}
   return Object.entries(p).map(([codigo, rango]: any) => ({
     codigo,
-    nombre: modulos.value.find(m => m.codigo === codigo)?.nombre || codigo,
+    nombre: (ond.catalogoModulos || []).find((m: any) => m.codigo === codigo)?.nombre || codigo,
     desde: rango?.desde || '—',
     hasta: rango?.hasta || '—'
   }))
@@ -125,9 +120,6 @@ function valorFiltro(v: any): string {
   return String(v)
 }
 
-async function generar() {
-  await ond.cargarReporteAfectacion()
-}
 
 const queryReporte = () => ondQueries.reporteAfectacion(ond, {
   modulo: ond.reporteModulosSel,
@@ -182,45 +174,19 @@ const hayReporte = computed(() => !!reporte.value)
 
 <template>
   <div class="reporte-ond">
-    <div class="reporte-head">
-      <div>
-        <h2>Reporte de afectación (agrupado)</h2>
-        <p class="reporte-sub">
-          Genera el dataset para reporte/PDF desde la API OND. Agrupación principal por <strong>tipo de evento</strong> (también puedes ver por categoría).
-          Los valores usan <code>disponibilidad</code>: <strong>0</strong> = cero reportado, <strong>—</strong> = sin registros/no disponible.
-        </p>
-      </div>
-      <div class="reporte-head-actions">
-        <OndApiLink endpoint="/reportes/afectacion" :query="queryReporte" />
-      </div>
-    </div>
-
-    <div class="panel acciones-reporte">
-      <div>
-        <p class="muted">Usa los filtros superiores (territorio, evento, fechas, procedencia e histórico). Aquí solo eliges la agrupación y generas el reporte.</p>
-      </div>
-      <div class="controles-right">
-        <button type="button" class="btn-generar" :disabled="estReporte.cargando" @click="generar">
-          {{ estReporte.cargando ? 'Generando reporte...' : 'Generar reporte' }}
-        </button>
-      </div>
-    </div>
-
-    <div v-if="estReporte.error" class="state-msg err">{{ estReporte.error }}</div>
-
-    <div v-if="hayReporte" class="panel meta-panel">
+    <div class="panel meta-panel" v-if="hayReporte">
       <div class="meta-grid">
         <div class="meta-item"><span class="k">Título</span><span class="v">{{ meta?.titulo || general?.titulo || '—' }}</span></div>
         <div class="meta-item"><span class="k">Fecha de corte</span><span class="v">{{ fmtFechaHora(meta?.fecha_corte || general?.fecha_corte) || '—' }}</span></div>
         <div class="meta-item"><span class="k">Fuente</span><span class="v">{{ meta?.fuente || general?.fuente || '—' }}</span></div>
-        <div class="meta-item"><span class="k">Módulos solicitados</span><span class="v">{{ (meta?.modulos || []).length || modulosSel.length }}</span></div>
+        <div class="meta-item"><span class="k">Módulos</span><span class="v">{{ (meta?.modulos || []).length || '—' }}</span></div>
       </div>
       <div v-if="periodosAplicados.length" class="chips-wrap">
-        <span class="chips-title">Períodos aplicados:</span>
+        <span class="chips-title">Períodos:</span>
         <span v-for="p in periodosAplicados" :key="p.codigo" class="chip">{{ p.nombre }}: {{ p.desde }} a {{ p.hasta }}</span>
       </div>
       <div v-if="filtrosAplicados.length" class="chips-wrap">
-        <span class="chips-title">Filtros aplicados:</span>
+        <span class="chips-title">Filtros:</span>
         <span v-for="[k, v] in filtrosAplicados" :key="k" class="chip chip-muted">{{ etiquetaFiltro(String(k)) }}: {{ valorFiltro(v) }}</span>
       </div>
     </div>
@@ -228,8 +194,8 @@ const hayReporte = computed(() => !!reporte.value)
     <div v-if="hayReporte && resumen" class="panel">
       <div class="panel-top">
         <div>
-          <h3>Resumen nacional (orquestador)</h3>
-          <p class="muted">Valores tomados de <code>resumen_nacional</code>. Los campos “—” son sin registros/no disponibles según <code>disponibilidad</code>.</p>
+          <h3>Resumen nacional</h3>
+          <p class="muted">Valores del reporte (0 = cero reportado, — = sin registros/no disponible).</p>
         </div>
       </div>
       <div class="resumen-grid">
@@ -241,7 +207,7 @@ const hayReporte = computed(() => !!reporte.value)
       </div>
     </div>
 
-    <div v-if="hayReporte" class="charts-grid">
+    <div class="charts-grid">
       <div class="chart-card">
         <div class="chart-head">
           <h3>{{ tituloAgrupacion }} (familias afectadas vs damnificadas)</h3>
@@ -264,25 +230,23 @@ const hayReporte = computed(() => !!reporte.value)
       </div>
     </div>
 
-    <div v-if="hayReporte">
-      <OndTabla
-        :titulo="tituloAgrupacion"
-        :subtitulo="sub"
-        :endpoint="endpointAgrupacion"
-        :query="queryAgrupacion"
-        :cols="cols"
-        :rows="filas"
-        :cargando="estReporte.cargando"
-        :error="estReporte.error"
-        :tam-pagina="15"
-      />
-    </div>
+    <OndTabla
+      :titulo="tituloAgrupacion"
+      :subtitulo="sub"
+      :endpoint="endpointAgrupacion"
+      :query="queryAgrupacion"
+      :cols="cols"
+      :rows="filas"
+      :cargando="estReporte.cargando"
+      :error="estReporte.error"
+      :tam-pagina="15"
+    />
 
     <div v-if="hayReporte && alertas.length" class="panel">
       <div class="panel-top">
         <div>
           <h3>Alertas de calidad</h3>
-          <p class="muted">Observaciones devueltas por la API (no bloquean el reporte). Las alertas de “no disponible/sin registros” explican por qué se muestra “—”.</p>
+          <p class="muted">Observaciones de la API (los “—” indican sin registros/no disponible).</p>
         </div>
       </div>
       <div class="alertas">
@@ -292,11 +256,6 @@ const hayReporte = computed(() => !!reporte.value)
           <span class="alerta-msg">{{ a.mensaje || a.campo || '—' }}</span>
         </div>
       </div>
-    </div>
-
-    <div v-if="!hayReporte && !estReporte.cargando" class="panel empty">
-      <p><strong>Aún no se generó el reporte.</strong></p>
-      <p class="muted">Selecciona módulos, ajusta períodos si corresponde y pulsa “Generar reporte”. El reporte usa los filtros actuales de la barra superior (evento, territorio, fechas, procedencia e histórico).</p>
     </div>
   </div>
 </template>
@@ -326,16 +285,12 @@ const hayReporte = computed(() => !!reporte.value)
 .inp-date { border: 1px solid var(--gray-300, #cbd5e1); border-radius: 7px; padding: 5px 7px; font-size: 11px; color: var(--gray-700, #334155); background: #fff; min-width: 118px; }
 .sep { font-size: 11px; color: var(--gray-400, #94a3b8); }
 .controles { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
-.controles-left { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .grupo-opt { display: flex; align-items: center; gap: 10px; }
 .grupo-lbl { font-size: 12px; font-weight: 700; color: var(--gray-700, #334155); }
 .segmented { display: inline-flex; background: var(--gray-100, #f1f5f9); border: 1px solid var(--gray-200, #e2e8f0); border-radius: 9px; padding: 3px; gap: 3px; }
 .segmented button { border: none; background: transparent; padding: 7px 12px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--gray-600, #475569); cursor: pointer; }
 .segmented button.active { background: #fff; color: var(--primary, #1A365D); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
 .chk-inline { display: inline-flex; gap: 8px; align-items: center; font-size: 12px; color: var(--gray-700, #334155); }
-.btn-generar { background: #0f766e; color: #fff; border: 1px solid #0f766e; border-radius: 9px; padding: 10px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
-.btn-generar:hover { background: #0b5f59; }
-.btn-generar:disabled { opacity: .7; cursor: default; }
 .state-msg { padding: 10px 12px; border-radius: 8px; background: #f8fafc; color: var(--gray-600, #475569); font-size: 13px; }
 .state-msg.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }

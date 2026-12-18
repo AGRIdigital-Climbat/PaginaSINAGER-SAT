@@ -348,7 +348,7 @@ export const useOndStore = defineStore('ond', () => {
       case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
       case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
       case 'edan': return Promise.all([cargarIndicadores(), cargarEdanes()])
-      case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos()])
+      case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos(), cargarReporteAfectacion()])
     }
   }
 
