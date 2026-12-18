@@ -76,6 +76,8 @@ export const useOndStore = defineStore('ond', () => {
   const reporteSoloConDatos = ref(false)
   const reporteTiposEventoSel = ref<number[]>([])
   const reporteCategoriasSel = ref<string[]>([])
+  const categoriaSeleccionada = ref<string | null>(null)
+  const categoriasFiltro = ref<string[]>([])
 
   const estados = ref<Record<string, { cargando: boolean; error: string }>>({
     indicadores: VACIO(), porDepto: VACIO(), porEvento: VACIO(), porMunicipio: VACIO(),
@@ -291,9 +293,17 @@ export const useOndStore = defineStore('ond', () => {
   /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
   function qReporteAfectacion(extra: Record<string, any> = {}) {
     const q: Record<string, any> = { ...qafectacion() }
-    // Filtros específicos del reporte (multiselección) - usados en Paso 2 (PDF)
-    if (reporteTiposEventoSel.value.length) q.id_tipo_evento = [...reporteTiposEventoSel.value]
-    if (reporteCategoriasSel.value.length) q.categoria = [...reporteCategoriasSel.value]
+    // Según agrupación/filtro seleccionado en barra
+    if (reporteAgrupacion.value === 'categoria') {
+      // En modo categoría no forzamos id_tipo_evento único; usamos categoría seleccionada.
+      delete q.id_tipo_evento
+      if (categoriaSeleccionada.value) q.categoria = [categoriaSeleccionada.value]
+      else if (reporteCategoriasSel.value.length) q.categoria = [...reporteCategoriasSel.value]
+    } else {
+      // En modo tipo de evento, prioriza selección única de barra
+      if (idTipoEvento.value != null) q.id_tipo_evento = idTipoEvento.value
+      if (reporteTiposEventoSel.value.length) q.id_tipo_evento = [...reporteTiposEventoSel.value]
+    }
     // módulos/períodos: se configuran en Paso 2 (PDF). Sin módulo = todos.
     if (reporteModulosSel.value.length && reporteModulosSel.value.length !== catalogoModulos.value.length) {
       q.modulo = [...reporteModulosSel.value]
@@ -324,6 +334,17 @@ export const useOndStore = defineStore('ond', () => {
     }
   }
 
+  async function cargarCategoriasFiltro(forzar = false) {
+    if (categoriasFiltro.value.length && !forzar) return
+    try {
+      const r = await ondApi.afectacionPorCategoria({ todos: true, incluir_historico: incluirHistorico.value || undefined })
+      const names = [...new Set((r.data || []).map((x: any) => String(x?.categoria || x?.nombre || '').trim()).filter(Boolean))]
+      categoriasFiltro.value = names.sort((a, b) => a.localeCompare(b, 'es'))
+    } catch {
+      // sin catálogo de categorías, el selector queda vacío
+    }
+  }
+
   async function cargarReporteAfectacion() {
     setEst('reporteAfectacion', { cargando: true, error: '' })
     try {
@@ -348,7 +369,7 @@ export const useOndStore = defineStore('ond', () => {
       case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
       case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
       case 'edan': return Promise.all([cargarIndicadores(), cargarEdanes()])
-      case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos(), cargarReporteAfectacion()])
+      case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos(), cargarCategoriasFiltro(), cargarReporteAfectacion()])
     }
   }
 
@@ -416,6 +437,7 @@ export const useOndStore = defineStore('ond', () => {
     reporteAgrupacion.value = 'tipo_evento'
     reporteTiposEventoSel.value = []
     reporteCategoriasSel.value = []
+    categoriaSeleccionada.value = null
     limpiarDatos()
   }
 
@@ -441,10 +463,10 @@ export const useOndStore = defineStore('ond', () => {
     indicadores, porDepto, porEvento, porMunicipio, declaratorias, declaratoriasCatalogo, atencionesResumen,
     entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes, edanes,
     catalogoModulos, reporteAfectacion, reporteAgrupacion, reporteModulosSel, reportePeriodos, reporteSoloConDatos,
-    reporteTiposEventoSel, reporteCategoriasSel,
+    reporteTiposEventoSel, reporteCategoriasSel, categoriaSeleccionada, categoriasFiltro,
     /* acciones */
     cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,
     cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad,
-    cargarEdanes, cargarCatalogoModulos, cargarReporteAfectacion
+    cargarEdanes, cargarCatalogoModulos, cargarReporteAfectacion, cargarCategoriasFiltro
   }
 })

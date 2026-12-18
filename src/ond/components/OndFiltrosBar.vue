@@ -48,6 +48,16 @@ function recargar() {
   timer = setTimeout(() => { ond.tab && ond.cargarTab() }, 180)
 }
 
+async function cambiarAgrupacion() {
+  if (ond.reporteAgrupacion === 'categoria') {
+    ond.idTipoEvento = null
+    await ond.cargarCategoriasFiltro()
+  } else {
+    ond.categoriaSeleccionada = null
+  }
+  recargar()
+}
+
 /* Modo Aprobados/Todos: se combina en AND con el resto de filtros.
    El store limpia datasets, recarga el catálogo de eventos y la pestaña. */
 function cambiarModo(historico: boolean) {
@@ -261,18 +271,25 @@ function partes(val: string): [string, string, string] {
           <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
         </select>
       </div>
-      <div class="filtro-group">
+      <div class="filtro-group filtro-agrupar" v-if="ond.tab === 'reporte'">
+        <label>Agrupar por</label>
+        <select v-model="ond.reporteAgrupacion" @change="cambiarAgrupacion" class="input">
+          <option value="tipo_evento">Tipo de evento</option>
+          <option value="categoria">Categoría de evento</option>
+        </select>
+      </div>
+      <div class="filtro-group" v-if="ond.tab !== 'reporte' || ond.reporteAgrupacion === 'tipo_evento'">
         <label>Evento adverso</label>
         <select v-model="ond.idTipoEvento" @change="recargar" class="input">
           <option :value="null">Todos</option>
           <option v-for="e in ond.eventosFiltro" :key="e.id" :value="e.id">{{ e.nombre }}</option>
         </select>
       </div>
-      <div class="filtro-group filtro-agrupar" v-if="ond.tab === 'reporte'">
-        <label>Agrupar por</label>
-        <select v-model="ond.reporteAgrupacion" @change="recargar" class="input">
-          <option value="tipo_evento">Tipo de evento</option>
-          <option value="categoria">Categoría de evento</option>
+      <div class="filtro-group" v-else>
+        <label>Categoría de evento</label>
+        <select v-model="ond.categoriaSeleccionada" @change="recargar" class="input">
+          <option :value="null">Todas</option>
+          <option v-for="c in ond.categoriasFiltro" :key="c" :value="c">{{ c }}</option>
         </select>
       </div>
       <div class="filtro-group">
