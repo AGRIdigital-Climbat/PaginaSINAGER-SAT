@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useOndStore } from '../../stores/ond'
+import { ondApi } from '../../api/ond'
 import {
   colsReportePorEvento, colsReportePorCategoria,
   normalizarFilasPorDisponibilidad, fmtFechaHora
@@ -47,8 +48,11 @@ const categoriasSel = computed({
   set: (v: string[]) => { ond.reporteCategoriasSel = v }
 })
 
+const categoriasCargadas = ref<string[]>([])
+
 const categoriasDisponibles = computed(() => {
   const set = new Set<string>()
+  for (const n of categoriasCargadas.value) set.add(n)
   // desde catálogo del reporte (si existe)
   const cat = (reporte.value as any)?.catalogos?.tipo_evento
   if (Array.isArray(cat)) {
@@ -69,6 +73,20 @@ const categoriasDisponibles = computed(() => {
     }
   }
   return [...set].sort((a, b) => a.localeCompare(b, 'es'))
+})
+
+async function cargarCategorias() {
+  try {
+    const r = await ondApi.afectacionPorCategoria({ todos: true, incluir_historico: ond.incluirHistorico || undefined })
+    const names = [...new Set((r.data || []).map((x: any) => String(x?.categoria || x?.nombre || '').trim()).filter(Boolean))]
+    categoriasCargadas.value = names.sort((a, b) => a.localeCompare(b, 'es'))
+  } catch {
+    // fallback silencioso: se llenará al generar reporte
+  }
+}
+
+onMounted(() => {
+  if (!categoriasCargadas.value.length) cargarCategorias()
 })
 
 function toggleTipoEvento(id: number) {
@@ -339,10 +357,10 @@ const hayReporte = computed(() => !!reporte.value)
     <div class="panel controles">
       <div class="controles-left">
         <label class="grupo-opt">
-          <span class="grupo-lbl">Agrupación</span>
+          <span class="grupo-lbl">Agrupar por</span>
           <div class="segmented">
             <button type="button" :class="{ active: agrupacion === 'tipo_evento' }" @click="agrupacion = 'tipo_evento'">Tipo de evento</button>
-            <button type="button" :class="{ active: agrupacion === 'categoria' }" @click="agrupacion = 'categoria'">Categoría</button>
+            <button type="button" :class="{ active: agrupacion === 'categoria' }" @click="agrupacion = 'categoria'">Categoría de evento</button>
           </div>
         </label>
         <label class="chk-inline">
