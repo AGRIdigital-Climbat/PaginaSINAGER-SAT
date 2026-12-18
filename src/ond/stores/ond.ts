@@ -509,24 +509,17 @@ export const useOndStore = defineStore('ond', () => {
     setEst('edanes', { cargando: true, error: '' })
     try {
       /* El espejo de EDAN acepta departamento, municipio y evento único, pero
-         todavía no `categoria` ni provincia. Se corrige en cliente para que
-         la pestaña no muestre EDAN ajenos al criterio de la barra. */
-      const ids = idsCriterioEvento()
-      const llamadas = ids.length
-        ? ids.map(id => ondApi.edanesDetallado({ ...qafectacion(), id_tipo_evento: id, categoria: null }))
-        : [ondApi.edanesDetallado(qafectacion())]
-      const resultados = await Promise.allSettled(llamadas)
-      const porId = new Map<string, any>()
-      let primerError = ''
-      for (const r of resultados) {
-        if (r.status === 'rejected') { primerError = primerError || String((r.reason as any)?.message || 'Error'); continue }
-        for (const row of ((r.value as any)?.data || [])) {
-          const e = toCamelCase(row)
-          porId.set(String(e.idEdan ?? e.id ?? `${e.codigoEdan}-${e.idTipoEvento}`), e)
-        }
+         todavía no `categoria` ni provincia. Se carga el universo territorial y
+         de fecha sin el filtro de criterio, para poder enriquecer alertas y
+         tablas con códigos EDAN; luego se limita al criterio activo. */
+      const q = {
+        ...qafectacion(),
+        id_tipo_evento: null,
+        categoria: null,
+        limit: 500
       }
-      if (primerError) setEst('edanes', { error: primerError })
-      edanes.value = filtrarDatosClient([...porId.values()], { geo: true, evento: true, estricto: true })
+      const r = await ondApi.edanesDetallado(q)
+      edanes.value = filtrarDatosClient(((r as any).data || []).map(toCamelCase), { geo: true, evento: true, estricto: true })
     } catch (e: any) { setEst('edanes', { error: e?.message || 'Error' }) }
     finally { setEst('edanes', { cargando: false }) }
   }
@@ -660,7 +653,7 @@ export const useOndStore = defineStore('ond', () => {
       case 'declaratorias': return Promise.all([cargarIndicadores(), cargarDeclaratorias()])
       case 'atenciones': return Promise.all([cargarIndicadores(), cargarAtenciones()])
       case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
-      case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
+      case 'calidad': return Promise.all([cargarIndicadores(), cargarCatalogoModulos(), cargarCalidad(), cargarEdanes(), cargarReporteAfectacion()])
       case 'edan': return Promise.all([cargarIndicadores(), cargarEdanes()])
       case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos(), cargarCatalogosFiltros(), cargarReporteAfectacion()])
     }

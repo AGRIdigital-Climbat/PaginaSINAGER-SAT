@@ -31,7 +31,6 @@ const reporte = computed(() => ond.reporteAfectacion)
 const meta = computed(() => reporte.value?.meta || null)
 const general = computed(() => reporte.value?.general || null)
 const resumen = computed(() => reporte.value?.resumen_nacional || null)
-const alertas = computed(() => reporte.value?.alertas_calidad || [])
 
 /* El orquestador expone su agrupación principal (MD §9). Se prefiere
    cuando viene con datos; si no, se usa la selección de la barra. */
@@ -192,13 +191,6 @@ const resumenItems = computed(() => {
 })
 
 const hayReporte = computed(() => !!reporte.value)
-
-/* Las alertas del reporte se auditan en la pestaña de Calidad de datos. */
-function irCalidad() {
-  ond.tab = 'calidad'
-  ond.cargarTab('calidad')
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
 </script>
 
 <template>
@@ -284,28 +276,6 @@ function irCalidad() {
       :tam-pagina="15"
     />
 
-    <div v-if="hayReporte && alertas.length" class="panel">
-      <div class="panel-top">
-        <div>
-          <h3><button type="button" class="alertas-enlace" title="Abrir la pestaña Calidad de datos" @click="irCalidad">Alertas de calidad</button></h3>
-          <p class="muted">Observaciones de la API (los “-” indican sin registros/no disponible). <button type="button" class="alertas-enlace" @click="irCalidad">Ir a Calidad de datos →</button></p>
-        </div>
-      </div>
-      <div class="alertas">
-        <button
-          v-for="(a, i) in alertas"
-          :key="i"
-          type="button"
-          class="alerta-item alerta-item-boton"
-          title="Abrir la pestaña Calidad de datos"
-          @click="irCalidad"
-        >
-          <span class="alerta-code">{{ a.codigo || 'ALERTA' }}</span>
-          <span class="alerta-mod" v-if="a.modulo">{{ a.modulo }}</span>
-          <span class="alerta-msg">{{ a.mensaje || a.campo || '-' }}</span>
-        </button>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -365,14 +335,7 @@ function irCalidad() {
 .unit-switch button.active { background: #fff; color: var(--primary, #1A365D); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
 .donut-switch { padding: 2px; }
 .donut-switch button { padding: 4px 9px; font-size: 11px; }
-.alertas { display: flex; flex-direction: column; gap: 8px; }
-.alerta-item { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
-.alerta-code { font-weight: 800; white-space: nowrap; }
-.alerta-mod { background: #fff; border: 1px solid #fcd34d; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
-.alerta-msg { color: #92400e; }
-.alertas-enlace { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
-.alerta-item-boton { width: 100%; text-align: left; font: inherit; cursor: pointer; }
-.alerta-item-boton:hover { background: #fef3c7; border-color: #f59e0b; }
+
 .empty { color: var(--gray-700, #334155); }
 .filtros-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
 .filtros-col { border: 1px solid var(--gray-200, #e2e8f0); border-radius: 10px; padding: 10px; background: #fcfcfd; }

@@ -181,7 +181,7 @@ export const ondApi = {
      Espejo PÚBLICO de GET /edan/detallado: misma forma de respuesta, sin
      token y sin scope por rol (nacional). El alias /edanes/detallado ya
      fuerza modo=detallado. */
-  edanesDetallado(q: Qafectacion & { incluir_historico?: boolean; todos?: boolean } = {}) {
+  edanesDetallado(q: Qafectacion & { incluir_historico?: boolean; todos?: boolean; limit?: number; skip?: number } = {}) {
     return get<any[]>('/edanes/detallado', { todos: true, ...q })
   },
 
