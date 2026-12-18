@@ -69,7 +69,9 @@ async function get<T>(path: string, q: Record<string, any>): Promise<OndRespuest
 
 /* ── Filtros comunes de las secciones de afectación ─────────────── */
 export interface Qafectacion {
-  id_tipo_evento?: number | null
+  /** Un tipo de evento o varios (categoría expandida a sus tipos de evento). */
+  id_tipo_evento?: number | number[] | null
+  categoria?: string | string[] | null
   desde?: string | null
   hasta?: string | null
   id_departamento?: number | null
@@ -84,7 +86,7 @@ export interface Qperiodo {
   hasta?: string | null
   id_departamento?: number | null
   id_municipio?: number | null
-  id_tipo_evento?: number | null
+  id_tipo_evento?: number | number[] | null
   /** false = sólo aprobados (3,5); true = histórico completo. */
   incluir_historico?: boolean
 }
@@ -135,7 +137,7 @@ export const ondApi = {
   },
 
   /* 9 · Trazabilidad registradas vs atendidas */
-  trazabilidad(q: { id_tipo_evento?: number | null; desde?: string | null; hasta?: string | null; incluir_historico?: boolean } = {}) {
+  trazabilidad(q: { id_tipo_evento?: number | number[] | null; desde?: string | null; hasta?: string | null; incluir_historico?: boolean } = {}) {
     return get<OndTrazabilidad[]>('/atenciones/trazabilidad', q)
   },
 
@@ -145,7 +147,7 @@ export const ondApi = {
   },
 
   /* 11 · Proyección de riesgo a 3 meses */
-  proyeccionRiesgo(q: { id_tipo_evento?: number | null; trimestre?: string | null; todos?: boolean; incluir_historico?: boolean } = {}) {
+  proyeccionRiesgo(q: { id_tipo_evento?: number | number[] | null; trimestre?: string | null; todos?: boolean; incluir_historico?: boolean } = {}) {
     return get<OndProyeccion[]>('/proyeccion-riesgo', { todos: true, ...q })
   },
 

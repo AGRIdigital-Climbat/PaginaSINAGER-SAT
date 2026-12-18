@@ -271,14 +271,14 @@ function partes(val: string): [string, string, string] {
           <option v-for="m in catalogos.municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
         </select>
       </div>
-      <div class="filtro-group filtro-agrupar" v-if="ond.tab === 'reporte'">
+      <div class="filtro-group filtro-agrupar">
         <label>Agrupar por</label>
         <select v-model="ond.reporteAgrupacion" @change="cambiarAgrupacion" class="input">
           <option value="tipo_evento">Tipo de evento</option>
           <option value="categoria">Categoría de evento</option>
         </select>
       </div>
-      <div class="filtro-group" v-if="ond.tab !== 'reporte' || ond.reporteAgrupacion === 'tipo_evento'">
+      <div class="filtro-group" v-if="ond.reporteAgrupacion === 'tipo_evento'">
         <label>Evento adverso</label>
         <select v-model="ond.idTipoEvento" @change="recargar" class="input">
           <option :value="null">Todos</option>

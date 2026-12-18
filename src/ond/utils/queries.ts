@@ -7,10 +7,23 @@ import type { useOndStore } from '../stores/ond'
 
 type Ond = ReturnType<typeof useOndStore>
 
+/** Criterio estandar de la barra: tipo de evento o categoría expandida a
+    sus ID de evento. Debe reflejar exactamente lo que consume la store. */
+function filtroEvento(o: Ond): Record<string, any> {
+  if (o.reporteAgrupacion === 'categoria') {
+    if (!o.categoriaSeleccionada) return {}
+    const ids = o.idsEventosDeCategoria(o.categoriaSeleccionada)
+    return {
+      ...(ids.length ? { id_tipo_evento: ids } : {}),
+      categoria: o.categoriaSeleccionada
+    }
+  }
+  return o.idTipoEvento != null ? { id_tipo_evento: o.idTipoEvento } : {}
+}
+
 function comunes(o: Ond): Record<string, any> {
-  const q: Record<string, any> = { todos: true }
+  const q: Record<string, any> = { todos: true, ...filtroEvento(o) }
   if (o.incluirHistorico) q.incluir_historico = true
-  if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
   if (o.desde) q.desde = o.desde
   if (o.hasta) q.hasta = o.hasta
   if (o.idDepartamento != null) q.id_departamento = o.idDepartamento
@@ -43,17 +56,15 @@ export const ondQueries = {
     return q
   },
   trazabilidad: (o: Ond) => {
-    const q: Record<string, any> = {}
+    const q: Record<string, any> = { ...filtroEvento(o) }
     if (o.incluirHistorico) q.incluir_historico = true
-    if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
     if (o.desde) q.desde = o.desde
     if (o.hasta) q.hasta = o.hasta
     return q
   },
   proyeccion: (o: Ond) => {
-    const q: Record<string, any> = { todos: true }
+    const q: Record<string, any> = { todos: true, ...filtroEvento(o) }
     if (o.incluirHistorico) q.incluir_historico = true
-    if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
     return q
   },
   inconsistentes: (o: Ond) => comunes(o),
@@ -65,9 +76,8 @@ export const ondQueries = {
   }),
 
   reporteAfectacion: (o: Ond, extra: Record<string, any> = {}) => {
-    const q: Record<string, any> = {}
+    const q: Record<string, any> = { ...filtroEvento(o) }
     if (o.incluirHistorico) q.incluir_historico = true
-    if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
     if (o.desde) q.desde = o.desde
     if (o.hasta) q.hasta = o.hasta
     if (o.idDepartamento != null) q.id_departamento = o.idDepartamento

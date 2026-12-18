@@ -42,11 +42,11 @@ export const manualOndPages: ManualPagina[] = [
       {
         title: 'Filtros principales',
         items: [
+          'Agrupar por: elige el criterio de filtrado de todo el tablero. Si selecciona «Tipo de evento», aparece «Evento adverso»; si selecciona «Categoría de evento», aparece el selector de categorías.',
           'Departamento / Provincia / Municipio: limita la consulta a un territorio.',
-          'Evento: filtra por tipo de evento adverso.',
           'Fechas (desde/hasta): define el período a consultar.',
-          'Procedencia y otros filtros: afinan el resultado según la pestaña.',
-          'Aprobados / Histórico: cambia si se ven solo registros aprobados o también el histórico.'
+          'Procedencia: afina el resultado por origen del registro.',
+          'Aprobados / Todos: cambia si se ven solo registros aprobados o también el histórico.'
         ]
       },
       {
@@ -202,10 +202,10 @@ export const manualOndPages: ManualPagina[] = [
       {
         title: 'Cómo se usa',
         items: [
-          'Selecciona los módulos del reporte (catálogo OND) y, si corresponde, define período por módulo (desde/hasta).',
-          'Elige la agrupación: Tipo de evento (predeterminada) o Categoría.',
-          'Pulsa “Generar reporte” para consultar el dataset del orquestador.',
-          'Revisa el resumen nacional, el gráfico y la tabla agrupada.'
+          'En la barra de filtros elige «Agrupar por»: Tipo de evento (predeterminado) o Categoría de evento.',
+          'Según esa elección, filtra con «Evento adverso» o con «Categoría de evento». El criterio se aplica a todo el contenido, no solo a esta pestaña.',
+          'El reporte se actualiza automáticamente con los filtros de la barra; no requiere un botón adicional.',
+          'Revisa el resumen nacional, las gráficas y la tabla agrupada según el criterio elegido.'
         ]
       },
       {
@@ -218,7 +218,7 @@ export const manualOndPages: ManualPagina[] = [
         ]
       }
     ],
-    hint: 'Esta vista usa los filtros globales de la barra superior (territorio, fechas, evento, procedencia e histórico).',
+    hint: 'Esta vista usa los filtros globales de la barra superior (agrupación por tipo de evento o categoría, territorio, fechas, procedencia e histórico).',
     accent: '#0F766E',
     stepKey: 'reporte',
     isStepStart: true

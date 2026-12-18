@@ -105,10 +105,15 @@ const filtrosAplicados = computed(() => {
 
 function etiquetaFiltro(k: string): string {
   const map: Record<string, string> = {
-    modulo: 'Módulos', periodo: 'Períodos', id_tipo_evento: 'Tipos de evento', categoria: 'Categorías',
-    id_departamento: 'Departamentos', id_municipio: 'Municipios', id_edan: 'EDAN', id_evento_rida: 'Evento RIDA',
-    procedencia: 'Procedencia', desde: 'Desde', hasta: 'Hasta', nivel: 'Nivel', tipo: 'Tipo',
-    multievento: 'Multievento', incluir_historico: 'Incluye histórico', incluir_catalogos: 'Incluye catálogos',
+    modulo: 'Módulos', periodo: 'Períodos', modulos: 'Módulos', periodos: 'Períodos',
+    id_tipo_evento: 'Tipo de evento', id_tipo_eventos: 'Tipos de evento',
+    categoria: 'Categoría', categorias: 'Categorías',
+    id_departamento: 'Departamento', id_departamentos: 'Departamentos',
+    id_municipio: 'Municipio', id_municipios: 'Municipios',
+    id_edan: 'EDAN', id_edanes: 'EDAN', id_evento_rida: 'Evento RIDA', id_eventos_rida: 'Eventos RIDA',
+    procedencia: 'Procedencia', procedencias: 'Procedencias', desde: 'Desde', hasta: 'Hasta',
+    nivel: 'Nivel', tipo: 'Tipo', multievento: 'Multievento',
+    incluir_historico: 'Incluye histórico', incluir_catalogos: 'Incluye catálogos',
     incluir_alertas: 'Incluye alertas', solo_con_datos: 'Solo con datos'
   }
   return map[k] || k
@@ -132,11 +137,9 @@ const queryReporte = () => ondQueries.reporteAfectacion(ond, {
 })
 
 const endpointAgrupacion = computed(() => agrupacion.value === 'categoria' ? '/afectacion/por-categoria' : '/afectacion/por-evento')
-const queryAgrupacion = () => ondQueries.afectacionPorCategoria(ond, {
-  todos: true,
-  id_tipo_evento: ond.reporteTiposEventoSel.length ? [...ond.reporteTiposEventoSel] : (ond.idTipoEvento ?? undefined),
-  categoria: ond.reporteCategoriasSel.length ? [...ond.reporteCategoriasSel] : undefined
-})
+/* La URL copiada refleja el mismo criterio de la barra (evento o
+   categoría), más territorio/fechas/procedencia/modo. */
+const queryAgrupacion = () => ondQueries.afectacionPorCategoria(ond)
 
 // Cargar catálogo si entran directo a la pestaña
 if (!ond.catalogoModulos.length && !estCatalogo.value.cargando) {

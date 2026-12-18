@@ -31,11 +31,6 @@
       <button type="button" class="btn btn-primary btn-sm" style="margin-top:10px" @click="cargar">Reintentar</button>
     </div>
 
-    <!-- KPIs -->
-    <div class="sinb-kpi-grid">
-      </div>
-    </div>
-
     <!-- Gráfica interactiva (§1.8) + fichas recientes -->
     <div class="panel-grid" style="margin-top:18px">
       <div class="sinb-chart-card">

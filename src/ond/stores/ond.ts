@@ -71,13 +71,19 @@ export const useOndStore = defineStore('ond', () => {
   const catalogoModulos = ref<OndModuloReporte[]>([])
   const reporteAfectacion = ref<OndReporteAfectacionData | null>(null)
   const reporteAgrupacion = ref<'tipo_evento' | 'categoria'>('tipo_evento')
-  const reporteModulosSel = ref<string[]>(['general', 'resumen_nacional'])
+  /* Sin selección = todas las secciones del orquestador (los módulos se
+     usarán en el Paso 2/PDF; en la web no hay filtro oculto de módulos). */
+  const reporteModulosSel = ref<string[]>([])
   const reportePeriodos = ref<Record<string, { desde: string; hasta: string }>>({})
   const reporteSoloConDatos = ref(false)
   const reporteTiposEventoSel = ref<number[]>([])
   const reporteCategoriasSel = ref<string[]>([])
   const categoriaSeleccionada = ref<string | null>(null)
   const categoriasFiltro = ref<string[]>([])
+  /* Catálogo público `catalogos.tipo_evento` del orquestador: permite
+     expandir una categoría a sus tipos de evento para filtrar TODAS las
+     secciones (los endpoints clásicos sólo entienden `id_tipo_evento`). */
+  const catalogoTiposEvento = ref<Array<{ id: number; nombre: string; categoria: string; grupo?: string }>>([])
 
   const estados = ref<Record<string, { cargando: boolean; error: string }>>({
     indicadores: VACIO(), porDepto: VACIO(), porEvento: VACIO(), porMunicipio: VACIO(),
@@ -106,10 +112,34 @@ export const useOndStore = defineStore('ond', () => {
     estados.value[clave] = { ...estados.value[clave], ...patch }
   }
 
+  /* ── Criterio de evento estandar de la barra ───────────────────────
+     "Agrupar por" elige el criterio, no sólo la agrupación del reporte:
+     - Tipo de evento -> el ID elegido en "Evento adverso".
+     - Categoría de evento -> todos los tipos de evento de esa categoría.
+     Así el mismo filtro se aplica a TODAS las pestañas, porque los
+     endpoints clásicos filtran por `id_tipo_evento`. */
+  function idsEventosDeCategoria(categoria: string | null): number[] {
+    if (!categoria) return []
+    const nombre = String(categoria).trim()
+    const ids = (catalogoTiposEvento.value || [])
+      .filter((x: any) => String(x?.categoria ?? x?.nombre_categoria ?? '').trim() === nombre)
+      .map((x: any) => Number(x?.id ?? x?.id_tipo_evento))
+      .filter((v: number) => Number.isFinite(v) && v > 0)
+    return [...new Set(ids)]
+  }
+
+  function idEventoActivo(): number | number[] | null {
+    if (reporteAgrupacion.value === 'categoria') {
+      if (!categoriaSeleccionada.value) return null
+      const ids = idsEventosDeCategoria(categoriaSeleccionada.value)
+      return ids.length ? ids : null
+    }
+    return idTipoEvento.value
+  }
+
   /* ── Query común desde los filtros ──────────────────────────────── */
   function qafectacion(): Qafectacion {
-    return {
-      id_tipo_evento: idTipoEvento.value,
+    const q: Qafectacion = {
       desde: desde.value || null,
       hasta: hasta.value || null,
       id_departamento: idDepartamento.value,
@@ -117,6 +147,15 @@ export const useOndStore = defineStore('ond', () => {
       procedencia: procedencia.value,
       incluir_historico: incluirHistorico.value || undefined
     }
+    const idEvento = idEventoActivo()
+    if (idEvento != null) q.id_tipo_evento = idEvento
+    /* La categoría también se envía a los endpoints que la entienden
+       (orquestador y por-categoria); en el resto se ignoró y ya se
+       tradujo a `id_tipo_evento`. */
+    if (reporteAgrupacion.value === 'categoria' && categoriaSeleccionada.value) {
+      q.categoria = categoriaSeleccionada.value
+    }
+    return q
   }
 
   /** ¿Hay provincia elegida sin municipio? → aplicar recorte client-side. */
@@ -221,7 +260,7 @@ export const useOndStore = defineStore('ond', () => {
 
   async function cargarAtenciones() {
     for (const k of ['atencionesResumen', 'entregas', 'solicitudes', 'trazabilidad']) setEst(k, { cargando: true, error: '' })
-    const p = { desde: desde.value || null, hasta: hasta.value || null, id_departamento: idDepartamento.value, id_municipio: idMunicipio.value, id_tipo_evento: idTipoEvento.value, incluir_historico: incluirHistorico.value || undefined }
+    const p = { desde: desde.value || null, hasta: hasta.value || null, id_departamento: idDepartamento.value, id_municipio: idMunicipio.value, id_tipo_evento: idEventoActivo(), incluir_historico: incluirHistorico.value || undefined }
     try { atencionesResumen.value = filtrarGeoClient((await ondApi.atencionesResumen(p)).data || []) }
     catch (e: any) { setEst('atencionesResumen', { error: e?.message || 'Error' }) }
     finally { setEst('atencionesResumen', { cargando: false }) }
@@ -249,7 +288,7 @@ export const useOndStore = defineStore('ond', () => {
     finally { setEst('solicitudes', { cargando: false }) }
     try {
       trazabilidad.value = filtrarGeoClient(
-        (await ondApi.trazabilidad({ id_tipo_evento: idTipoEvento.value, desde: desde.value || null, hasta: hasta.value || null, incluir_historico: incluirHistorico.value || undefined })).data || [],
+        (await ondApi.trazabilidad({ id_tipo_evento: idEventoActivo(), desde: desde.value || null, hasta: hasta.value || null, incluir_historico: incluirHistorico.value || undefined })).data || [],
         true
       )
     } catch (e: any) { setEst('trazabilidad', { error: e?.message || 'Error' }) }
@@ -260,7 +299,7 @@ export const useOndStore = defineStore('ond', () => {
     setEst('proyeccion', { cargando: true, error: '' })
     try {
       proyeccion.value = filtrarGeoClient(
-        (await ondApi.proyeccionRiesgo({ id_tipo_evento: idTipoEvento.value, incluir_historico: incluirHistorico.value || undefined })).data || [],
+        (await ondApi.proyeccionRiesgo({ id_tipo_evento: idEventoActivo(), incluir_historico: incluirHistorico.value || undefined })).data || [],
         true
       )
     } catch (e: any) { setEst('proyeccion', { error: e?.message || 'Error' }) }
@@ -292,22 +331,11 @@ export const useOndStore = defineStore('ond', () => {
 
   /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
   function qReporteAfectacion(extra: Record<string, any> = {}) {
+    /* Hereda el criterio estandar de la barra (tipo de evento o categoría
+       expandida a sus tipos) más territorio/fechas/procedencia/modo. */
     const q: Record<string, any> = { ...qafectacion() }
-    // Según agrupación/filtro seleccionado en barra
-    if (reporteAgrupacion.value === 'categoria') {
-      // En modo categoría no forzamos id_tipo_evento único; usamos categoría seleccionada.
-      delete q.id_tipo_evento
-      if (categoriaSeleccionada.value) q.categoria = [categoriaSeleccionada.value]
-      else if (reporteCategoriasSel.value.length) q.categoria = [...reporteCategoriasSel.value]
-    } else {
-      // En modo tipo de evento, prioriza selección única de barra
-      if (idTipoEvento.value != null) q.id_tipo_evento = idTipoEvento.value
-      if (reporteTiposEventoSel.value.length) q.id_tipo_evento = [...reporteTiposEventoSel.value]
-    }
     // módulos/períodos: se configuran en Paso 2 (PDF). Sin módulo = todos.
-    if (reporteModulosSel.value.length && reporteModulosSel.value.length !== catalogoModulos.value.length) {
-      q.modulo = [...reporteModulosSel.value]
-    }
+    if (reporteModulosSel.value.length) q.modulo = [...reporteModulosSel.value]
     const periodos = Object.entries(reportePeriodos.value)
       .filter(([, p]) => p && (p.desde || p.hasta))
       .map(([codigo, p]) => `${codigo}:${p.desde || ''}:${p.hasta || ''}`)
@@ -324,9 +352,6 @@ export const useOndStore = defineStore('ond', () => {
     try {
       const r = await ondApi.catalogoModulosReporte()
       catalogoModulos.value = (r.data || []).slice().sort((a: any, b: any) => Number(a.orden || 0) - Number(b.orden || 0))
-      if (!reporteModulosSel.value.length) {
-        reporteModulosSel.value = catalogoModulos.value.filter(m => m.tipo === 'datos' || m.tipo === 'metadatos').map(m => m.codigo)
-      }
     } catch (e: any) {
       setEst('catalogoModulos', { error: e?.message || 'Error al cargar catálogo de módulos' })
     } finally {
@@ -334,8 +359,34 @@ export const useOndStore = defineStore('ond', () => {
     }
   }
 
+  /** Catálogo `tipo_evento` del orquestador: una sola carga, reutilizable
+      para listar categorías y expandirlas a IDs en cualquier pestaña. */
+  async function cargarCatalogoTiposEvento(forzar = false) {
+    if (catalogoTiposEvento.value.length && !forzar) return
+    try {
+      const r = await ondApi.reporteAfectacion({ incluir_catalogos: true, incluir_alertas: false })
+      const tipos = ((r.data as any)?.catalogos?.tipo_evento || []) as Array<{ id: number; nombre: string; categoria: string; grupo?: string }>
+      catalogoTiposEvento.value = tipos
+        .filter((x: any) => x?.categoria && (x?.id != null || x?.id_tipo_evento != null))
+        .map((x: any) => ({
+          id: Number(x.id ?? x.id_tipo_evento),
+          nombre: String(x.nombre ?? ''),
+          categoria: String(x.categoria),
+          grupo: x.grupo ? String(x.grupo) : undefined
+        }))
+    } catch {
+      // sin catálogo, se intenta el listado público de por-categoria
+    }
+  }
+
   async function cargarCategoriasFiltro(forzar = false) {
     if (categoriasFiltro.value.length && !forzar) return
+    await cargarCatalogoTiposEvento(forzar)
+    if (catalogoTiposEvento.value.length) {
+      const names = [...new Set(catalogoTiposEvento.value.map(x => String(x.categoria).trim()).filter(Boolean))]
+      categoriasFiltro.value = names.sort((a, b) => a.localeCompare(b, 'es'))
+      return
+    }
     try {
       const r = await ondApi.afectacionPorCategoria({ todos: true, incluir_historico: incluirHistorico.value || undefined })
       const names = [...new Set((r.data || []).map((x: any) => String(x?.categoria || x?.nombre || '').trim()).filter(Boolean))]
@@ -350,6 +401,23 @@ export const useOndStore = defineStore('ond', () => {
     try {
       const r = await ondApi.reporteAfectacion(qReporteAfectacion())
       reporteAfectacion.value = (r.data || null) as any
+      const tipos = (reporteAfectacion.value as any)?.catalogos?.tipo_evento
+      /* Nunca sobrescribir el catálogo completo con uno filtrado: sólo se
+         aprovecha la respuesta cuando aún no tenemos el mapeo. */
+      if (!catalogoTiposEvento.value.length && Array.isArray(tipos) && tipos.length) {
+        catalogoTiposEvento.value = tipos
+          .filter((x: any) => x?.categoria && (x?.id != null || x?.id_tipo_evento != null))
+          .map((x: any) => ({
+            id: Number(x.id ?? x.id_tipo_evento),
+            nombre: String(x.nombre ?? ''),
+            categoria: String(x.categoria),
+            grupo: x.grupo ? String(x.grupo) : undefined
+          }))
+        if (!categoriasFiltro.value.length) {
+          categoriasFiltro.value = [...new Set(catalogoTiposEvento.value.map(x => x.categoria))]
+            .sort((a, b) => a.localeCompare(b, 'es'))
+        }
+      }
     } catch (e: any) {
       setEst('reporteAfectacion', { error: e?.message || 'Error al generar reporte de afectación' })
       reporteAfectacion.value = null
@@ -434,6 +502,7 @@ export const useOndStore = defineStore('ond', () => {
     incluirHistorico.value = true
     reportePeriodos.value = {}
     reporteSoloConDatos.value = false
+    reporteModulosSel.value = []
     reporteAgrupacion.value = 'tipo_evento'
     reporteTiposEventoSel.value = []
     reporteCategoriasSel.value = []
@@ -464,9 +533,11 @@ export const useOndStore = defineStore('ond', () => {
     entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes, edanes,
     catalogoModulos, reporteAfectacion, reporteAgrupacion, reporteModulosSel, reportePeriodos, reporteSoloConDatos,
     reporteTiposEventoSel, reporteCategoriasSel, categoriaSeleccionada, categoriasFiltro,
+    catalogoTiposEvento, idEventoActivo, idsEventosDeCategoria,
     /* acciones */
     cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,
     cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad,
-    cargarEdanes, cargarCatalogoModulos, cargarReporteAfectacion, cargarCategoriasFiltro
+    cargarEdanes, cargarCatalogoModulos, cargarReporteAfectacion, cargarCatalogoTiposEvento,
+    cargarCategoriasFiltro
   }
 })
