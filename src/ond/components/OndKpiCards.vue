@@ -3,33 +3,41 @@ import { computed } from 'vue'
 import { useOndStore } from '../stores/ond'
 import OndKpiNum from './OndKpiNum.vue'
 
-/* Tarjetas KPI nacionales — reglas del requerimiento:
-   afectadas ≠ damnificadas, afectadas ≠ perdidas, viviendas ≠ destruidas. */
+/* Tarjetas KPI nacionales: afectadas != damnificadas, afectadas != perdidas. */
 const ond = useOndStore()
 const k = computed(() => ond.indicadores || {})
 const cargando = computed(() => ond.estados.indicadores.cargando)
 
+const emit = defineEmits<{
+  (e: 'ir', payload: { tab: any; nivelDeclaratoria?: string | null; tipoDeclaratoria?: string | null }): void
+}>()
+
 const primario = computed(() => [
-  { label: 'Municipios afectados', valor: k.value.municipios, color: '#1A365D', bg: '#EFF6FF', icon: 'muni' },
-  { label: 'Comunidades', valor: k.value.comunidades, color: '#0F766E', bg: '#F0FDFA', icon: 'pueblo' },
-  { label: 'Familias afectadas', valor: k.value.familias_afectadas, color: '#B45309', bg: '#FFFBEB', icon: 'familia' },
-  { label: 'Familias damnificadas', valor: k.value.familias_damnificadas, color: '#DC2626', bg: '#FEF2F2', icon: 'alerta' },
-  { label: 'Fallecidos', valor: k.value.fallecidos, color: '#7C3AED', bg: '#F5F3FF', icon: 'cruz' },
-  { label: 'Evacuados', valor: k.value.evacuados, color: '#0369A1', bg: '#F0F9FF', icon: 'gente' }
+  { label: 'Municipios afectados', valor: k.value.municipios, color: '#1A365D', bg: '#EFF6FF', icon: 'muni', tab: 'municipio' as const },
+  { label: 'Comunidades', valor: k.value.comunidades, color: '#0F766E', bg: '#F0FDFA', icon: 'pueblo', tab: 'municipio' as const },
+  { label: 'Familias afectadas', valor: k.value.familias_afectadas, color: '#B45309', bg: '#FFFBEB', icon: 'familia', tab: 'municipio' as const },
+  { label: 'Familias damnificadas', valor: k.value.familias_damnificadas, color: '#DC2626', bg: '#FEF2F2', icon: 'alerta', tab: 'municipio' as const },
+  { label: 'Fallecidos', valor: k.value.fallecidos, color: '#7C3AED', bg: '#F5F3FF', icon: 'cruz', tab: 'municipio' as const },
+  { label: 'Evacuados', valor: k.value.evacuados, color: '#0369A1', bg: '#F0F9FF', icon: 'gente', tab: 'municipio' as const }
 ])
 
 const secundario = computed(() => [
-  { label: 'Viviendas afectadas', valor: k.value.viviendas_afectadas },
-  { label: 'Viviendas destruidas', valor: k.value.viviendas_destruidas },
-  { label: 'Ha. agrícolas afectadas', valor: k.value.has_afectadas },
-  { label: 'Ha. agrícolas perdidas', valor: k.value.has_perdidas },
-  { label: 'Ganado afectado', valor: k.value.ganado_afectadas },
-  { label: 'Ganado perdido', valor: k.value.ganado_perdido },
-  { label: 'Desaparecidos', valor: k.value.desaparecidos },
-  { label: 'Declaratorias dptales', valor: (k.value.desastre_departamental || 0) + (k.value.emergencia_departamental || 0) },
-  { label: 'Declaratorias municipales', valor: (k.value.desastre_municipal || 0) + (k.value.emergencia_municipal || 0) },
-  { label: 'Deptos. con afectación', valor: k.value.departamentos_con_afectacion }
+  { label: 'Viviendas afectadas', valor: k.value.viviendas_afectadas, tab: 'municipio' as const },
+  { label: 'Viviendas destruidas', valor: k.value.viviendas_destruidas, tab: 'municipio' as const },
+  { label: 'Ha. agrícolas afectadas', valor: k.value.has_afectadas, tab: 'municipio' as const },
+  { label: 'Ha. agrícolas perdidas', valor: k.value.has_perdidas, tab: 'municipio' as const },
+  { label: 'Ganado afectado', valor: k.value.ganado_afectadas, tab: 'municipio' as const },
+  { label: 'Ganado perdido', valor: k.value.ganado_perdido, tab: 'municipio' as const },
+  { label: 'Desaparecidos', valor: k.value.desaparecidos, tab: 'municipio' as const },
+  { label: 'Declaratorias dptales', valor: (k.value.desastre_departamental || 0) + (k.value.emergencia_departamental || 0), tab: 'declaratorias' as const, nivelDeclaratoria: 'departamental' },
+  { label: 'Declaratorias municipales', valor: (k.value.desastre_municipal || 0) + (k.value.emergencia_municipal || 0), tab: 'declaratorias' as const, nivelDeclaratoria: 'municipal' },
+  { label: 'Deptos. con afectación', valor: k.value.departamentos_con_afectacion, tab: 'deptamento' as const }
 ])
+
+function ir(c: any) {
+  if (!c?.tab) return
+  emit('ir', { tab: c.tab, nivelDeclaratoria: c.nivelDeclaratoria ?? null, tipoDeclaratoria: c.tipoDeclaratoria ?? null })
+}
 
 const ICONOS: Record<string, string> = {
   muni: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',
@@ -45,7 +53,16 @@ const ICONOS: Record<string, string> = {
   <div class="kpi-zona">
     <div v-if="cargando && !ond.indicadores" class="kpi-loading">Cargando indicadores nacionales…</div>
     <div class="kpi-grid">
-      <div v-for="c in primario" :key="c.label" class="kpi-card">
+      <div
+        v-for="c in primario"
+        :key="c.label"
+        class="kpi-card"
+        :class="{ clickable: !!c.tab }"
+        @click="ir(c)"
+        @keydown.enter="ir(c)"
+        :tabindex="c.tab ? 0 : undefined"
+        :role="c.tab ? 'button' : undefined"
+      >
         <div class="kpi-icon" :style="{ background: c.bg, color: c.color }">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" v-html="ICONOS[c.icon]"></svg>
         </div>
@@ -56,7 +73,16 @@ const ICONOS: Record<string, string> = {
       </div>
     </div>
     <div class="kpi-mini-grid">
-      <div v-for="c in secundario" :key="c.label" class="kpi-mini">
+      <div
+        v-for="c in secundario"
+        :key="c.label"
+        class="kpi-mini"
+        :class="{ clickable: !!c.tab }"
+        @click="ir(c)"
+        @keydown.enter="ir(c)"
+        :tabindex="c.tab ? 0 : undefined"
+        :role="c.tab ? 'button' : undefined"
+      >
         <span class="mini-valor"><OndKpiNum :valor="c.valor" /></span>
         <span class="mini-label">{{ c.label }}</span>
       </div>
@@ -69,6 +95,9 @@ const ICONOS: Record<string, string> = {
 .kpi-loading { font-size: 12px; color: var(--gray-500, #64748b); margin-bottom: 8px; font-style: italic; }
 .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 12px; }
 .kpi-card { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.kpi-card.clickable, .kpi-mini.clickable { cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.kpi-card.clickable:hover, .kpi-mini.clickable:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,23,42,.08); border-color: #cbd5e1; }
+.kpi-card.clickable:focus-visible, .kpi-mini.clickable:focus-visible { outline: 2px solid #D97706; outline-offset: 2px; }
 .kpi-icon { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .kpi-txt { display: flex; flex-direction: column; min-width: 0; }
 .kpi-valor { font-size: 20px; font-weight: 800; color: var(--gray-900, #0f172a); line-height: 1.15; }

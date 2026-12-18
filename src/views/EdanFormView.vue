@@ -838,7 +838,7 @@ onMounted(async () => {
   if (auth.userId) sincronizar()
 })
 
-const puedeGuardarEdan = computed(() => [1, 6, 7].includes(auth.idRol ?? -1))
+const puedeGuardarEdan = computed(() => [1, 6, 7].includes(Number(auth.idRol)))
 
 async function goToPreview() {
   if (!puedeGuardarEdan.value) return alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 pueden registrar.')

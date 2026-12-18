@@ -6,6 +6,10 @@
         <p class="sinb-page-sub">Ficha técnica, distribución geográfica y galería de fotos del indicador.</p>
       </div>
       <div class="sinb-page-actions">
+        <button type="button" class="manual-btn" style="--manual-accent:#15803D" @click="mostrarManual = true" title="Ver manual de la ficha del indicador">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
         <span v-if="grupoNombre !== '—'" class="ficha-grupo-badge">{{ grupoNombre }}</span>
         <span
@@ -408,6 +412,19 @@
       @cancelar="modalBorrar = false"
       @confirmar="borrarFoto"
     />
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT / SIN-B"
+      :perfil="manualPerfil"
+      badge="Ficha indicador"
+      portada-sub="Guía de la ficha técnica del indicador natural"
+      accent="#15803D"
+      anchor-id="manual-sinb-ficha-indicador"
+      titulo="Manual de ficha del indicador"
+      titulo-line1="Manual de"
+      titulo-line2="Ficha del indicador"
+    />
   </div>
 </template>
 
@@ -429,6 +446,8 @@ import { puedeEscribir } from '../../utils/roles'
 import { palParaNombre } from '../../utils/paletaGrupo'
 import SinbConfirmModal from '../../components/modales/SinbConfirmModal.vue'
 import SinbDetalleModal from '../../components/modales/SinbDetalleModal.vue'
+import ManualModal from '../../../components/rida/ManualModal.vue'
+import { manualSinbFichaIndicadorPages } from '../../../utils/manualSinb'
 
 /* ═══ Ficha completa del indicador natural (`props: true`
    → /sinb/bioindicadores/indicador/:id).
@@ -442,6 +461,9 @@ import SinbDetalleModal from '../../components/modales/SinbDetalleModal.vue'
 const props = defineProps<{ id?: string }>()
 const route = useRoute()
 const auth = useSinbAuthStore()
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.nombre || auth.rol || 'Usuario SIN-B')
+const manualPaginas = manualSinbFichaIndicadorPages
 
 const id = computed(() => String(props.id ?? route.params.id ?? ''))
 const escritura = computed(() => puedeEscribir(auth.idRol))
@@ -1700,4 +1722,8 @@ onBeforeUnmount(() => {
   .sub-acciones { flex-direction: column-reverse; }
   .sub-acciones .btn { width: 100%; }
 }
+.manual-btn{--manual-accent:#15803D;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center;white-space:nowrap}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>

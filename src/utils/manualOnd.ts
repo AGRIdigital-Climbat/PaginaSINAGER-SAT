@@ -1,0 +1,220 @@
+import type { ManualPagina } from '../types/manual'
+
+/**
+ * Manual tipo libro para el Dashboard OND (/ond).
+ * Objetivo: explicar de forma sencilla qué muestra el OND y cómo usarlo.
+ */
+export const manualOndPages: ManualPagina[] = [
+  {
+    kicker: 'Manual OND',
+    title: '¿Qué es el OND?',
+    lead: 'El OND (Observatorio Nacional de Desastres) es un tablero público de consulta del SINAGER-SAT. Reúne información de afectaciones y atenciones para ver, en un solo lugar, la situación de los eventos adversos.',
+    blocks: [
+      {
+        title: '¿Para qué sirve?',
+        items: [
+          'Consultar indicadores nacionales de afectación (personas, viviendas, agricultura, ganado y declaratorias).',
+          'Ver la información por departamento, por evento y por municipio.',
+          'Revisar declaratorias y abrir los documentos PDF cuando estén disponibles.',
+          'Consultar atenciones, trazabilidad, proyección de riesgo y calidad de datos.'
+        ]
+      },
+      {
+        title: 'Importante',
+        kind: 'rule',
+        items: [
+          'Es un módulo público: no requiere iniciar sesión.',
+          'Los datos provienen del sistema (EDAN y Repositorio/OND) y se muestran según los filtros seleccionados.',
+          'La «fecha de corte» indica hasta cuándo está actualizada la información mostrada.'
+        ]
+      }
+    ],
+    hint: 'Usa este manual como guía rápida: cada sección explica qué ves y para qué sirve.',
+    accent: '#0F766E',
+    stepKey: 'intro',
+    isStepStart: true
+  },
+  {
+    kicker: 'Manual OND',
+    title: 'Cómo usar el dashboard',
+    lead: 'El tablero se controla con filtros. Al cambiar un filtro, las tarjetas, gráficos y tablas se actualizan.',
+    blocks: [
+      {
+        title: 'Filtros principales',
+        items: [
+          'Departamento / Provincia / Municipio: limita la consulta a un territorio.',
+          'Evento: filtra por tipo de evento adverso.',
+          'Fechas (desde/hasta): define el período a consultar.',
+          'Procedencia y otros filtros: afinan el resultado según la pestaña.',
+          'Aprobados / Histórico: cambia si se ven solo registros aprobados o también el histórico.'
+        ]
+      },
+      {
+        title: 'Acciones útiles',
+        items: [
+          '«Excel completo»: descarga un Excel con las secciones del reporte.',
+          'Botones/enlaces «API»: muestran la consulta usada (datos abiertos).',
+          'Las tarjetas y métricas se pueden usar para navegar rápidamente a una sección relacionada.'
+        ]
+      }
+    ],
+    hint: 'Si no ves datos, revisa el rango de fechas o quita filtros para ampliar la búsqueda.',
+    accent: '#1A365D',
+    stepKey: 'uso',
+    isStepStart: true
+  },
+  {
+    kicker: 'Indicadores',
+    title: 'Tarjetas KPI (indicadores)',
+    lead: 'Las tarjetas superiores resumen la afectación. Ayudan a entender la magnitud del evento de un vistazo.',
+    blocks: [
+      {
+        title: 'Qué significan',
+        items: [
+          'Municipios afectados / Comunidades: cuántos lugares reportan afectación.',
+          'Familias afectadas y familias damnificadas: son categorías distintas (damnificada es más grave).',
+          'Viviendas afectadas y viviendas destruidas: «destruida» es un daño mayor.',
+          'Hectáreas agrícolas afectadas/perdidas y ganado afectado/perdido: pérdidas productivas.',
+          'Fallecidos, evacuados y desaparecidos: impacto humano.',
+          'Declaratorias dptales/municipales: cantidad de declaratorias registradas.'
+        ]
+      },
+      {
+        title: 'Tip',
+        kind: 'rule',
+        text: 'Puedes hacer clic en varias tarjetas para ir a la pestaña relacionada (por ejemplo, declaratorias o detalle por municipio).'
+      }
+    ],
+    accent: '#B45309',
+    stepKey: 'kpis',
+    isStepStart: true
+  },
+  {
+    kicker: 'Pestañas',
+    title: 'Registro EDAN y Situación nacional',
+    lead: 'Estas pestañas dan la vista general y el consolidado oficial.',
+    blocks: [
+      {
+        title: 'Registro EDAN',
+        items: [
+          'Muestra el consolidado de EDAN (registros y detalle) según filtros.',
+          'Sirve para revisar la base de información que alimenta el observatorio.'
+        ]
+      },
+      {
+        title: 'Situación nacional',
+        items: [
+          'Presenta un resumen nacional consolidado (afectación y contexto general).',
+          'Es útil para reportes rápidos y visión de conjunto.'
+        ]
+      }
+    ],
+    accent: '#2563EB',
+    stepKey: 'tabs1',
+    isStepStart: true
+  },
+  {
+    kicker: 'Pestañas',
+    title: 'Por departamento, por evento y por municipio',
+    lead: 'Estas vistas permiten bajar del total nacional al detalle territorial y por tipo de evento.',
+    blocks: [
+      {
+        title: 'Por departamento',
+        text: 'Compara la afectación entre departamentos. Útil para identificar dónde se concentra el impacto.'
+      },
+      {
+        title: 'Por evento',
+        text: 'Agrupa la afectación por tipo de evento (lluvias, sequía, granizada, etc.) para ver qué amenaza está causando más daño.'
+      },
+      {
+        title: 'Detalle municipio',
+        text: 'Muestra el detalle más fino por municipio (códigos, evento, fechas e indicadores). Ideal para seguimiento operativo y verificación.'
+      }
+    ],
+    hint: 'Combina filtro territorial + evento + fechas para obtener un reporte específico.',
+    accent: '#0F766E',
+    stepKey: 'tabs2',
+    isStepStart: true
+  },
+  {
+    kicker: 'Declaratorias',
+    title: 'Declaratorias (4 tipos)',
+    lead: 'Aquí se consultan las declaratorias de emergencia y desastre, tanto municipales como departamentales.',
+    blocks: [
+      {
+        title: 'Los 4 tipos',
+        items: [
+          'Declaratoria de emergencia departamental.',
+          'Declaratoria de emergencia municipal.',
+          'Declaratoria de desastre departamental.',
+          'Declaratoria de desastre municipal.'
+        ]
+      },
+      {
+        title: 'Cómo usar esta sección',
+        items: [
+          'Las 4 tarjetas superiores muestran el conteo por tipo y sirven como filtro rápido.',
+          'Puedes filtrar por nivel (departamental/municipal) y por tipo (emergencia/desastre).',
+          'Cada registro muestra datos del documento (municipio/departamento, evento, fecha, N.º ley/decreto, código EDAN, origen).',
+          'En «Ver documento» se abre el PDF en un visor. «Descargar» baja el archivo.'
+        ]
+      },
+      {
+        title: 'Nota',
+        kind: 'rule',
+        text: 'Solo los documentos de declaratoria (los 4 tipos) se visualizan por enlace público. Si un documento no corresponde a esos tipos, no se mostrará para descarga pública en este módulo.'
+      }
+    ],
+    accent: '#D97706',
+    stepKey: 'declaratorias',
+    isStepStart: true
+  },
+  {
+    kicker: 'Pestañas',
+    title: 'Atenciones, proyección y calidad de datos',
+    lead: 'Estas secciones muestran la respuesta y el control de calidad de la información.',
+    blocks: [
+      {
+        title: 'Atenciones',
+        items: [
+          'Resumen de atenciones, entregas, solicitudes pendientes y trazabilidad.',
+          'Permite ver qué se atendió y qué sigue pendiente.'
+        ]
+      },
+      {
+        title: 'Proyección de riesgo',
+        text: 'Muestra una proyección de riesgo (a 3 meses) para apoyar la planificación y prevención.'
+      },
+      {
+        title: 'Calidad de datos',
+        text: 'Lista registros inconsistentes u observaciones de calidad, para corregir información y mejorar la confiabilidad del reporte.'
+      }
+    ],
+    accent: '#7C3AED',
+    stepKey: 'tabs3',
+    isStepStart: true
+  },
+  {
+    kicker: 'Glosario',
+    title: 'Términos clave',
+    lead: 'Definiciones rápidas para leer correctamente los indicadores.',
+    blocks: [
+      {
+        title: 'Definiciones',
+        items: [
+          'Afectado: sufrió impacto, pero puede recuperarse con apoyo parcial.',
+          'Damnificado: sufrió daño grave; requiere ayuda mayor para recuperarse.',
+          'Vivienda afectada: con daño, pero no necesariamente destruida.',
+          'Vivienda destruida: quedó inhabitable o perdida.',
+          'Hectáreas afectadas/perdidas: daño parcial vs. pérdida total de producción.',
+          'Declaratoria de emergencia/desastre: acto formal según la gravedad y el nivel (municipal o departamental).'
+        ]
+      }
+    ],
+    hint: 'Si un dato no aparece, prueba quitando filtros o revisando el período seleccionado.',
+    accent: '#334155',
+    stepKey: 'glosario',
+    isStepStart: true,
+    end: true
+  }
+]

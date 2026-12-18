@@ -13,6 +13,11 @@
         </p>
       </div>
       <div class="sinb-page-actions">
+        <button type="button" class="manual-btn" style="--manual-accent:#15803D" @click="mostrarManual = true" title="Ver manual de indicadores naturales">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
+        <router-link v-if="puedeCrear" class="btn btn-primary btn-sm" :to="{ path: '/sinb/catalogos', query: { recurso: 'indicador' } }">+ Nuevo indicador</router-link>
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
       </div>
     </div>
@@ -193,6 +198,20 @@
       :b2="palSel.b2"
       @close="detalle = null"
     />
+
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT / SIN-B"
+      :perfil="manualPerfil"
+      badge="Indicadores"
+      portada-sub="Guía de fichas técnicas de indicadores naturales"
+      accent="#15803D"
+      anchor-id="manual-sinb-indicadores"
+      titulo="Manual de indicadores naturales"
+      titulo-line1="Manual de"
+      titulo-line2="Indicadores naturales"
+    />
   </div>
 </template>
 
@@ -207,6 +226,9 @@ import { mensajeError } from '../../api/env'
 import { useSinbAuthStore } from '../../stores/auth'
 import SinbDetalleModal from '../../components/modales/SinbDetalleModal.vue'
 import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
+import ManualModal from '../../../components/rida/ManualModal.vue'
+import { manualSinbIndicadoresPages } from '../../../utils/manualSinb'
+import { puedeEscribir } from '../../utils/roles'
 
 /* ═══ Fichas técnicas de INDICADORES NATURALES (catálogo /sinb/indicador-natural).
 
@@ -224,6 +246,10 @@ import SinbFotosIndicador from '../../components/fotos/SinbFotosIndicador.vue'
 
 const router = useRouter()
 const auth = useSinbAuthStore()
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.nombre || auth.rol || 'Usuario SIN-B')
+const manualPaginas = manualSinbIndicadoresPages
+const puedeCrear = computed(() => puedeEscribir(auth.idRol))
 
 const cargando = ref(true)
 const error = ref('')
@@ -730,4 +756,8 @@ onMounted(() => {
 @keyframes indShimmer { from { background-position: 180% 0; } to { background-position: -40% 0; } }
 
 .ind-pag { margin-top: 4px; border: 0; padding: 0; background: transparent; }
+.manual-btn{--manual-accent:#15803D;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center;white-space:nowrap}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>

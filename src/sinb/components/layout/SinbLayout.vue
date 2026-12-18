@@ -178,7 +178,6 @@ const ROOT_ROUTES = new Set([
   '/sinb/pronostico/estacionales',
   '/sinb/pronostico/temporales',
   '/sinb/pronostico/avisos',
-  '/sinb/pronostico/digitales',
   '/sinb/validacion/observadores',
   '/sinb/catalogos',
   '/sinb/catalogos/otros',
@@ -248,8 +247,7 @@ const menuSections = computed(() => {
         { to: '/sinb/registrar', label: 'Registrar', visible: escribir, icon: ico('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>') },
         { to: '/sinb/pronostico/avisos', match: ['/sinb/pronostico/avisos'], label: 'Avisos (hasta 3 días)', icon: ico('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>') },
         { to: '/sinb/pronostico/temporales', match: ['/sinb/pronostico/temporales'], label: 'Pron. Corto plazo', icon: ico('<path d="M13 2L3 14h9l-1 8 10-12h-9l-1-8z"/>') },
-        { to: '/sinb/pronostico/estacionales', match: ['/sinb/pronostico/estacionales'], label: 'Pron. Largo plazo', icon: ico('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>') },
-        { to: '/sinb/pronostico/digitales', label: 'Pron. Digital', icon: ico('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>') }
+        { to: '/sinb/pronostico/estacionales', match: ['/sinb/pronostico/estacionales'], label: 'Pron. Largo plazo', icon: ico('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>') }
       ]
     },
     {

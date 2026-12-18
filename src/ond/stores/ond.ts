@@ -7,7 +7,7 @@ import { toCamelCase } from '../../utils/camelCase'
 import type {
   OndFilaDepto, OndFilaEvento, OndFilaMunicipio, OndFilaDinamica,
   OndIndicadores, OndInconsistente, OndProyeccion, OndSituacion,
-  OndSolicitudPendiente, OndTrazabilidad
+  OndSolicitudPendiente, OndTrazabilidad, OndDeclaratoriaTipoCatalogo
 } from '../types'
 
 export type OndTabId =
@@ -53,6 +53,7 @@ export const useOndStore = defineStore('ond', () => {
   const porEvento = ref<OndFilaEvento[]>([])
   const porMunicipio = ref<OndFilaMunicipio[]>([])
   const declaratorias = ref<OndFilaDinamica[]>([])
+  const declaratoriasCatalogo = ref<OndDeclaratoriaTipoCatalogo[]>([])
   const atencionesResumen = ref<OndFilaDinamica[]>([])
   const entregas = ref<OndFilaDinamica[]>([])
   const solicitudes = ref<{ summary: any; items: OndSolicitudPendiente[]; total: number }>({ summary: {}, items: [], total: 0 })
@@ -197,9 +198,9 @@ export const useOndStore = defineStore('ond', () => {
   async function cargarDeclaratorias() {
     setEst('declaratorias', { cargando: true, error: '' })
     try {
-      declaratorias.value = filtrarGeoClient(
-        (await ondApi.declaratorias({ ...qafectacion(), nivel: nivelDeclaratoria.value, tipo: tipoDeclaratoria.value })).data || []
-      )
+      const resp = await ondApi.declaratorias({ ...qafectacion(), nivel: nivelDeclaratoria.value, tipo: tipoDeclaratoria.value })
+      declaratorias.value = filtrarGeoClient(resp.data || [])
+      declaratoriasCatalogo.value = (resp.catalogo_tipos || []) as OndDeclaratoriaTipoCatalogo[]
     } catch (e: any) { setEst('declaratorias', { error: e?.message || 'Error' }) }
     finally { setEst('declaratorias', { cargando: false }) }
   }
@@ -322,6 +323,7 @@ export const useOndStore = defineStore('ond', () => {
     porEvento.value = []
     porMunicipio.value = []
     declaratorias.value = []
+    declaratoriasCatalogo.value = []
     atencionesResumen.value = []
     entregas.value = []
     solicitudes.value = { summary: {}, items: [], total: 0 }
@@ -369,7 +371,7 @@ export const useOndStore = defineStore('ond', () => {
     /* estado */
     tab, estados, cargando, geoScope, fechaCorte, fuente, eventosFiltro, cargarEventosFiltro,
     /* datos */
-    indicadores, porDepto, porEvento, porMunicipio, declaratorias, atencionesResumen,
+    indicadores, porDepto, porEvento, porMunicipio, declaratorias, declaratoriasCatalogo, atencionesResumen,
     entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes, edanes,
     /* acciones */
     cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,

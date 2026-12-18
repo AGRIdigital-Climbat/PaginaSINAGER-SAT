@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useOndStore, type OndTabId } from '../stores/ond'
+import ManualModal from '../../components/rida/ManualModal.vue'
+import { manualOndPages } from '../../utils/manualOnd'
 import { exportarOndExcelCompleto } from '../utils/exportar'
 import {
   colsPorDepartamento, colsPorEvento, colsPorMunicipio, colsProyeccion,
@@ -27,6 +29,9 @@ import TabEdan from '../components/tabs/TabEdan.vue'
    ═══════════════════════════════════════════════════════════════════ */
 const ond = useOndStore()
 const activo = computed(() => ond.tab)
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => 'Público / Visitante')
+const manualPaginas = manualOndPages
 
 const tabs: Array<{ id: OndTabId; label: string; icon: string }> = [
   { id: 'edan', label: 'Registro EDAN', icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>' },
@@ -52,7 +57,30 @@ function avisar(m: string) { feedback.value = m; if (fbT) clearTimeout(fbT); fbT
 onMounted(() => {
   ond.cargarEventosFiltro()
   ond.cargarTab()
+  // Cargar catálogo de declaratorias para mostrar las 4 métricas en el dashboard.
+  if (!ond.declaratoriasCatalogo.length) ond.cargarDeclaratorias()
 })
+
+const declaratoriasMetricas = computed(() => {
+  const base = [
+    { codigo: 'declaratoria_emergencia_departamental', nombre: 'Emergencia departamental', nivel: 'Departamental', tipo: 'Emergencia' },
+    { codigo: 'declaratoria_emergencia', nombre: 'Emergencia municipal', nivel: 'Municipal', tipo: 'Emergencia' },
+    { codigo: 'declaratoria_desastre_departamental', nombre: 'Desastre departamental', nivel: 'Departamental', tipo: 'Desastre' },
+    { codigo: 'declaratoria_desastre', nombre: 'Desastre municipal', nivel: 'Municipal', tipo: 'Desastre' }
+  ]
+  const byCode = new Map((ond.declaratoriasCatalogo || []).map((x: any) => [x.codigo, x]))
+  return base.map(b => {
+    const found: any = byCode.get(b.codigo)
+    return { ...b, cantidad: Number(found?.cantidad ?? 0), id_tipo_documento: found?.id_tipo_documento ?? null }
+  })
+})
+
+function irDeclaratorias(tipo?: string | null, nivel?: string | null) {
+  if (tipo !== undefined) ond.tipoDeclaratoria = tipo
+  if (nivel !== undefined) ond.nivelDeclaratoria = nivel
+  ond.tab = 'declaratorias'
+  ond.cargarTab('declaratorias')
+}
 
 const fechaCorteTxt = computed(() => fmtFechaHora(ond.fechaCorte))
 
@@ -102,6 +130,10 @@ async function excelCompleto() {
         <p>Observatorio Nacional de Desastres · reportes oficiales SINAGER-SAT · datos abiertos sin autenticación</p>
       </div>
       <div class="head-actions">
+        <button type="button" class="manual-btn" style="--manual-accent:#0F766E" @click="mostrarManual = true" title="Ver manual del dashboard OND">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
         <button class="hbtn hbtn-xls" :disabled="cargandoTodo" @click="excelCompleto" title="Descargar UN Excel (.xlsx) con todas las secciones del reporte, una hoja por tabla">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           {{ cargandoTodo ? 'Generando…' : 'Excel completo' }}
@@ -114,7 +146,32 @@ async function excelCompleto() {
     </transition>
 
     <OndFiltrosBar />
-    <OndKpiCards />
+    <OndKpiCards @ir="(p: any) => { if (p.tab === 'declaratorias') { ond.nivelDeclaratoria = p.nivelDeclaratoria ?? null; ond.tipoDeclaratoria = p.tipoDeclaratoria ?? null } setTab(p.tab) }" />
+
+    <div v-if="activo !== 'declaratorias'" class="decl-resumen" role="button" tabindex="0" @click="irDeclaratorias()" @keydown.enter="irDeclaratorias()">
+      <div class="decl-resumen-head">
+        <div>
+          <h3>Declaratorias</h3>
+          <p>4 tipos (municipal/departamental × emergencia/desastre). Haz clic para ver detalle y documentos.</p>
+        </div>
+        <span class="decl-resumen-link">Ver detalle →</span>
+      </div>
+      <div class="decl-resumen-grid">
+        <button
+          v-for="m in declaratoriasMetricas"
+          :key="m.codigo"
+          type="button"
+          class="decl-metric"
+          :class="[m.tipo === 'Desastre' ? 'is-desastre' : 'is-emergencia', m.nivel === 'Departamental' ? 'is-dep' : 'is-mun']"
+          @click.stop="irDeclaratorias(m.tipo.toLowerCase(), m.nivel.toLowerCase())"
+          :title="`Ver ${m.nombre}`"
+        >
+          <span class="decl-metric-label">{{ m.nombre }}</span>
+          <span class="decl-metric-value">{{ m.cantidad }}</span>
+          <span class="decl-metric-meta">{{ m.nivel }} · {{ m.tipo }}</span>
+        </button>
+      </div>
+    </div>
 
     <div class="tabs-nav">
       <button
@@ -138,6 +195,19 @@ async function excelCompleto() {
       <TabCalidad v-else-if="activo === 'calidad'" />
       <TabEdan v-else-if="activo === 'edan'" />
     </div>
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT"
+      :perfil="manualPerfil"
+      badge="OND"
+      portada-sub="Guía de uso del dashboard OND"
+      accent="#0F766E"
+      anchor-id="manual-ond-dashboard"
+      titulo="Manual del Dashboard OND"
+      titulo-line1="Manual del"
+      titulo-line2="Dashboard OND"
+    />
   </div>
 </template>
 
@@ -165,5 +235,30 @@ async function excelCompleto() {
 .tab-btn.active { color: #D97706; border-bottom-color: #D97706; }
 .tab-icon { display: inline-flex; }
 .tab-content { min-height: 480px; }
-@media (max-width: 768px) { .tab-btn { flex: 1; justify-content: center; } .dash-head h1 { font-size: 18px; } }
+/* Resumen declaratorias (4 métricas) */
+.decl-resumen { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+.decl-resumen:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+.decl-resumen-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.decl-resumen-head h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--gray-900, #0f172a); }
+.decl-resumen-head p { margin: 3px 0 0; font-size: 12px; color: var(--gray-500, #64748b); }
+.decl-resumen-link { font-size: 12px; font-weight: 700; color: #D97706; white-space: nowrap; }
+.decl-resumen-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.decl-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--gray-200, #e2e8f0); background: #f8fafc; cursor: pointer; text-align: left; transition: transform .12s, box-shadow .12s; }
+.decl-metric:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15,23,42,.06); }
+.decl-metric-label { font-size: 12px; font-weight: 700; color: var(--gray-700, #334155); line-height: 1.25; }
+.decl-metric-value { font-size: 24px; font-weight: 800; color: var(--gray-900, #0f172a); line-height: 1; }
+.decl-metric-meta { font-size: 10.5px; color: var(--gray-500, #64748b); font-weight: 600; }
+.decl-metric.is-emergencia { border-color: #fde68a; background: #fffbeb; }
+.decl-metric.is-emergencia .decl-metric-value { color: #b45309; }
+.decl-metric.is-desastre { border-color: #fecaca; background: #fef2f2; }
+.decl-metric.is-desastre .decl-metric-value { color: #b91c1c; }
+.decl-metric.is-dep .decl-metric-meta { color: #475569; }
+
+@media (max-width: 1100px) { .decl-resumen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .tab-btn { flex: 1; justify-content: center; } .dash-head h1 { font-size: 18px; } .decl-resumen-grid { grid-template-columns: 1fr; } }
+
+.manual-btn{--manual-accent:#0F766E;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>

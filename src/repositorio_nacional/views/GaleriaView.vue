@@ -5,10 +5,16 @@
         <h1 class="page-title">Repositorio Nacional de Documentos</h1>
         <p class="page-subtitle">{{ subtitle }}</p>
       </div>
-      <button type="button" class="btn btn-primary btn-head" @click="abrirSubir">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        Subir documento (EDAN PRECEDENTE)
-      </button>
+      <div class="head-actions">
+        <button type="button" class="btn btn-primary btn-head" @click="abrirSubir('DOC_PRECEDENTE')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Subir documento (EDAN PRECEDENTE)
+        </button>
+        <button type="button" class="btn btn-otros btn-head" @click="abrirSubir('OTROS')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Otros
+        </button>
+      </div>
     </div>
 
     <!-- Contador general de documentos (todo el historial, según el alcance del rol) -->
@@ -81,6 +87,23 @@
         </div>
         <svg v-if="filtroOrigen === 'DOC_PRECEDENTE'" class="stat-filtro" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
       </button>
+      <button
+        type="button"
+        class="stat-card sc-otros"
+        :class="{ 'is-on': filtroOrigen === 'OTROS' }"
+        :aria-pressed="filtroOrigen === 'OTROS'"
+        :title="filtroOrigen === 'OTROS' ? 'Quitar el filtro OTROS' : 'Filtrar solo OTROS'"
+        @click="filtrarPorOrigen('OTROS')"
+      >
+        <span class="stat-ico st-otros">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        </span>
+        <div class="stat-txt">
+          <span class="stat-value">{{ textoConteo(conteo.otros) }}</span>
+          <span class="stat-label">OTROS</span>
+        </div>
+        <svg v-if="filtroOrigen === 'OTROS'" class="stat-filtro" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+      </button>
     </div>
 
     <!-- Barra de filtros (misma estructura que EDAN Local / Historial) -->
@@ -150,6 +173,7 @@
             <option value="EDAN">EDAN</option>
             <option value="RIDA">RIDA</option>
             <option value="DOC_PRECEDENTE">EDAN PRECEDENTE</option>
+            <option value="OTROS">OTROS</option>
           </select>
         </div>
         <div class="filtro-group filtro-fechas">
@@ -415,7 +439,7 @@
                 <button type="button" class="icon-btn" title="Editar observaciones (solo creador, ≤ 3 días)" @click="abrirEditar(doc)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/></svg>
                 </button>
-                <button type="button" class="icon-btn danger" title="Eliminar (solo creador, ≤ 3 días, EDAN PRECEDENTE)" @click="confirmarEliminar(doc)">
+                <button type="button" class="icon-btn danger" title="Eliminar (solo creador, ≤ 3 días, EDAN PRECEDENTE u OTROS)" @click="confirmarEliminar(doc)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
                 </button>
               </template>
@@ -511,10 +535,15 @@
     <div v-if="modalSubir" class="modal-overlay" @click.self="cerrarSubir">
       <div class="modal">
         <div class="modal-header">
-          <h3>Subir documento (EDAN PRECEDENTE)</h3>
+          <h3>{{ modoSubida === 'OTROS' ? 'Subir documento (OTROS)' : 'Subir documento (EDAN PRECEDENTE)' }}</h3>
           <button class="modal-close" @click="cerrarSubir">&times;</button>
         </div>
         <div class="modal-body">
+          <p class="modal-subhint">
+            {{ modoSubida === 'OTROS'
+              ? 'Registro de documento OTROS. El código de expediente es opcional: si lo dejas vacío, la API genera uno automáticamente (OTROS-...).'
+              : 'Registro de documento EDAN PRECEDENTE asociado a un expediente/código.' }}
+          </p>
           <div class="form-group">
             <label class="required">Archivo (PDF)</label>
             <input type="file" class="form-input" accept=".pdf,application/pdf" @change="onFileChange" />
@@ -552,7 +581,7 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label class="required">Fecha del documento</label>
+              <label class="required">Fecha de publicación</label>
               <input type="date" v-model="uploadForm.fechaDocumento" class="form-input" />
             </div>
             <div class="form-group" style="flex:2">
@@ -561,8 +590,15 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="required">Código de expediente</label>
-            <input type="text" v-model="uploadForm.codigoDocumento" class="form-input" maxlength="64" placeholder="Código EDAN o código del documento" />
+            <label :class="{ required: modoSubida !== 'OTROS' }">Código de expediente</label>
+            <input
+              type="text"
+              v-model="uploadForm.codigoDocumento"
+              class="form-input"
+              maxlength="64"
+              :placeholder="modoSubida === 'OTROS' ? 'Opcional: déjalo vacío para autogenerar (OTROS-...)' : 'Código EDAN o código del documento'"
+            />
+            <span v-if="modoSubida === 'OTROS'" class="file-hint">Si lo dejas vacío, la API genera el código (ej. OTROS-010101-2026-00006). Si indicas uno, se anexará a ese expediente.</span>
           </div>
           <div class="form-group">
             <label>Observaciones (opcional)</label>
@@ -581,7 +617,7 @@
       </div>
     </div>
 
-    <!-- Modal editar (solo EDAN PRECEDENTE propio, ≤ 3 días) -->
+    <!-- Modal editar (solo EDAN PRECEDENTE/OTROS propio, ≤ 3 días) -->
     <div v-if="modalEditar" class="modal-overlay" @click.self="cerrarEditar">
       <div class="modal modal--edit">
         <div class="modal-header">
@@ -664,7 +700,7 @@
           <span>{{ delNombre }}</span>
         </p>
         <p class="modal-confirm-text">
-          Solo es posible si es <b>EDAN PRECEDENTE</b>, usted lo creó y no pasaron más de <b>3 días</b> desde la subida.
+          Solo es posible si es <b>EDAN PRECEDENTE</b> u <b>OTROS</b>, usted lo creó y no pasaron más de <b>3 días</b> desde la subida.
         </p>
         <div class="modal-confirm-note">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -718,7 +754,7 @@ const filtroMun = ref<number | null>(null)
 const filtroProvincias = ref<any[]>([])
 const filtroMunicipios = ref<any[]>([])
 const filtroTipoDoc = ref<number | null>(null)
-const filtroOrigen = ref<'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | null>(null)
+const filtroOrigen = ref<'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | 'OTROS' | null>(null)
 const searchInput = ref('')
 let searchTimer: any = null
 
@@ -769,6 +805,7 @@ const firmaCargando = ref(false)
 
 // Subida
 const modalSubir = ref(false)
+const modoSubida = ref<'DOC_PRECEDENTE' | 'OTROS'>('DOC_PRECEDENTE')
 const subiendo = ref(false)
 const uploadFile = ref<File | null>(null)
 const uploadError = ref('')
@@ -815,8 +852,8 @@ const editFirmaTexto = computed(() => {
 })
 
 /* Contador general (todo el historial, según el alcance del rol) */
-const conteo = ref<{ total: number | null; edan: number | null; rida: number | null; doc_precedente: number | null }>({
-  total: null, edan: null, rida: null, doc_precedente: null
+const conteo = ref<{ total: number | null; edan: number | null; rida: number | null; doc_precedente: number | null; otros: number | null }>({
+  total: null, edan: null, rida: null, doc_precedente: null, otros: null
 })
 const conteoCargando = ref(false)
 const textoConteo = (n: number | null) => (n == null ? '—' : n.toLocaleString('es-BO'))
@@ -837,15 +874,16 @@ function alcanceGlobalParams(): { id_departamento?: number; id_provincia?: numbe
 async function cargarConteo() {
   conteoCargando.value = true
   const base = alcanceGlobalParams()
-  const [t, e, r, d] = await Promise.allSettled([
+  const [t, e, r, d, o] = await Promise.allSettled([
     listarNacional({ ...base, modo: 'plano', limit: 1, skip: 0 }),
     listarNacional({ ...base, modo: 'plano', origen: 'EDAN', limit: 1, skip: 0 }),
     listarNacional({ ...base, modo: 'plano', origen: 'RIDA', limit: 1, skip: 0 }),
-    listarNacional({ ...base, modo: 'plano', origen: 'DOC_PRECEDENTE', limit: 1, skip: 0 })
+    listarNacional({ ...base, modo: 'plano', origen: 'DOC_PRECEDENTE', limit: 1, skip: 0 }),
+    listarNacional({ ...base, modo: 'plano', origen: 'OTROS', limit: 1, skip: 0 })
   ])
   const val = (s: PromiseSettledResult<{ items: RepoDocumento[]; total: number }>) =>
     s.status === 'fulfilled' ? s.value.total : null
-  conteo.value = { total: val(t), edan: val(e), rida: val(r), doc_precedente: val(d) }
+  conteo.value = { total: val(t), edan: val(e), rida: val(r), doc_precedente: val(d), otros: val(o) }
   conteoCargando.value = false
 }
 
@@ -962,23 +1000,26 @@ function docObservaciones(d: any): string { return String(d.observaciones ?? '')
 function tipoId(t: any): number { return Number(t.id_tipo_documento ?? t.idTipoDocumento ?? t.id ?? 0) }
 function tipoNombre(t: any): string { return String(t.nombre ?? t.descripcion ?? t.tipo ?? `Tipo ${tipoId(t)}`) }
 
-function origenNorm(d: any): 'edan' | 'rida' | 'doc_precedente' {
+function origenNorm(d: any): 'edan' | 'rida' | 'doc_precedente' | 'otros' {
   /* Los grupos del listado nacional usan `tipo`; los documentos usan `origen`. */
   const o = String(d.origen ?? d.tipo ?? '').toUpperCase()
   if (o === 'RIDA') return 'rida'
   if (o === 'DOC_PRECEDENTE') return 'doc_precedente'
+  if (o === 'OTROS') return 'otros'
   return 'edan'
 }
 function origenLabelDoc(d: any): string {
   const o = origenNorm(d)
   if (o === 'rida') return 'RIDA'
   if (o === 'doc_precedente') return 'EDAN PRECEDENTE'
+  if (o === 'otros') return 'OTROS'
   return 'EDAN'
 }
 function origenClase(d: any): string {
   const o = origenNorm(d)
   if (o === 'rida') return 'es-rida'
   if (o === 'doc_precedente') return 'es-doc'
+  if (o === 'otros') return 'es-otros'
   return 'es-edan'
 }
 
@@ -1161,7 +1202,8 @@ function cerrarFirmas() {
 }
 
 function puedeGestionarDoc(d: any): boolean {
-  if (origenNorm(d) !== 'doc_precedente') return false
+  const o = origenNorm(d)
+  if (o !== 'doc_precedente' && o !== 'otros') return false
   const owner = d.id_usuario_subio ?? d.idUsuarioSubio
   if (owner == null || auth.userId == null) return false
   if (Number(owner) !== Number(auth.userId)) return false
@@ -1207,11 +1249,16 @@ async function cargarDocumentos() {
     if (modoAgrupado.value) {
       /* Una sola llamada trae las 3 secciones con los documentos anidados. */
       const res = await listarTodo({ ...base, limite_documentos: 2000 })
-      grupos.value = ordenarGruposRecientes([...res.edan.grupos, ...res.rida.grupos, ...res.doc_precedente.grupos])
+      grupos.value = ordenarGruposRecientes([
+          ...res.edan.grupos,
+          ...res.rida.grupos,
+          ...res.doc_precedente.grupos,
+          ...(res.otros?.grupos || [])
+        ])
       documentos.value = []
       /* `res.total` del /todo suma DOCUMENTOS; aquí lo que se lista son EXPEDIENTES. */
-      total.value = res.edan.total_grupos + res.rida.total_grupos + res.doc_precedente.total_grupos || grupos.value.length
-      docsTruncados.value = res.edan.truncateda || res.rida.truncateda || res.doc_precedente.truncateda
+      total.value = (res.edan.total_grupos + res.rida.total_grupos + res.doc_precedente.total_grupos + (res.otros?.total_grupos || 0)) || grupos.value.length
+      docsTruncados.value = res.edan.truncateda || res.rida.truncateda || res.doc_precedente.truncateda || !!res.otros?.truncateda
       const docs = grupos.value.flatMap((g) => g.documentos)
       /* Autor y ubicación se muestran por documento dentro del carrusel. */
       await Promise.allSettled([resolverUsuarios(docs), resolverUbicaciones(docs)])
@@ -1318,7 +1365,7 @@ function aplicarFiltros() { pagina.value = 1; cargarDocumentos() }
  * se envía tanto a `/repositorio/documentos/todo` (expedientes) como al listado
  * plano (tabla). Segundo clic sobre el mismo origen quita el filtro.
  */
-function filtrarPorOrigen(o: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | null) {
+function filtrarPorOrigen(o: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | 'OTROS' | null) {
   filtroOrigen.value = filtroOrigen.value === o ? null : o
   aplicarFiltros()
 }
@@ -1521,9 +1568,14 @@ async function ejecutarEliminar() {
 }
 
 // Subida
-const formValido = computed(() => !!uploadFile.value && !!uploadForm.value.idTipoDocumento && !!uploadForm.value.idDepartamento && !!uploadForm.value.idProvincia && !!uploadForm.value.idMunicipio && !!uploadForm.value.fechaDocumento && !!uploadForm.value.nombreDocumento.trim() && !!uploadForm.value.codigoDocumento.trim())
+const formValido = computed(() => {
+  const base = !!uploadFile.value && !!uploadForm.value.idTipoDocumento && !!uploadForm.value.idDepartamento && !!uploadForm.value.idProvincia && !!uploadForm.value.idMunicipio && !!uploadForm.value.fechaDocumento && !!uploadForm.value.nombreDocumento.trim()
+  if (modoSubida.value === 'OTROS') return base
+  return base && !!uploadForm.value.codigoDocumento.trim()
+})
 
-async function abrirSubir() {
+async function abrirSubir(modo: 'DOC_PRECEDENTE' | 'OTROS' = 'DOC_PRECEDENTE') {
+  modoSubida.value = modo
   uploadError.value = ''; uploadOk.value = ''; uploadFile.value = null
   uploadForm.value.fechaDocumento = aFechaISO(new Date())
   uploadForm.value.nombreDocumento = ''; uploadForm.value.observaciones = ''
@@ -1569,7 +1621,7 @@ async function subirDocumento() {
   if (!formValido.value || !uploadFile.value) return
   subiendo.value = true; uploadError.value = ''; uploadOk.value = ''
   try {
-    await subirDocPrecedente({
+    const creado: any = await subirDocPrecedente({
       file: uploadFile.value,
       idTipoDocumento: uploadForm.value.idTipoDocumento!,
       nombreDocumento: uploadForm.value.nombreDocumento.trim(),
@@ -1577,11 +1629,13 @@ async function subirDocumento() {
       idDepartamento: uploadForm.value.idDepartamento!,
       idProvincia: uploadForm.value.idProvincia!,
       idMunicipio: uploadForm.value.idMunicipio!,
-      codigoDocumento: uploadForm.value.codigoDocumento.trim(),
-      observaciones: uploadForm.value.observaciones
+      codigoDocumento: uploadForm.value.codigoDocumento.trim() || undefined,
+      observaciones: uploadForm.value.observaciones,
+      origen: modoSubida.value
     })
-    uploadOk.value = 'Documento subido correctamente.'
-    toastShow('Documento subido correctamente')
+    const codigo = creado?.codigo_documento || creado?.codigoDocumento
+    uploadOk.value = codigo ? `Documento subido correctamente. Código: ${codigo}` : 'Documento subido correctamente.'
+    toastShow(uploadOk.value)
     /* La subida puede crear/engrosar un expediente: recargar la galería y contadores. */
     await cargarDocumentos()
     cargarConteo()
@@ -1628,6 +1682,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .repo-page { max-width: 1400px; margin: 0 auto; }
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .page-title { font-size: 20px; font-weight: 800; color: var(--gray-800, #1f2937); margin: 0 0 1px; line-height: 1.2; }
 .page-subtitle { font-size: 12px; color: var(--gray-500, #6b7280); margin: 0; }
@@ -1894,6 +1949,7 @@ onBeforeUnmount(() => {
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--gray-200, #e5e7eb); }
 .modal-header h3 { margin: 0; font-size: 16px; font-weight: 800; color: var(--gray-800); }
 .modal-close { border: none; background: transparent; font-size: 22px; color: var(--gray-500); cursor: pointer; line-height: 1; }
+.modal-subhint { margin: 0 0 12px; font-size: 12px; color: var(--gray-600, #475569); line-height: 1.45; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }
 .modal-body { padding: 16px 18px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--gray-200, #e5e7eb); }
 .form-group { display: flex; flex-direction: column; gap: 4px; flex: 1; }
@@ -1941,4 +1997,9 @@ onBeforeUnmount(() => {
   .paginacion { flex-direction: column; align-items: flex-start; }
   .firma-grid { grid-template-columns: 1fr; }
 }
+.st-otros { background: #f3e8ff; color: #7c3aed; }
+.sc-otros.is-on { border-color: #c4b5fd; background: #faf5ff; }
+.repo-badge-origen.es-otros { background: #f3e8ff; color: #7c3aed; }
+.btn-otros { background: #7c3aed; color: #fff; border: 1px solid #7c3aed; }
+.btn-otros:hover { background: #6d28d9; border-color: #6d28d9; }
 </style>

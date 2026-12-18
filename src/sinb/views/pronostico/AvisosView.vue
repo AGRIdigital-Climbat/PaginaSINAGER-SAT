@@ -6,6 +6,10 @@
         <p class="sinb-page-sub">Alertas inmediatas por comunidad: se emiten y vencen en horas, <strong>máximo 3 días (72 h)</strong> · ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> o en <strong>Gráficos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
+        <button type="button" class="manual-btn" style="--manual-accent:#EA580C" @click="mostrarManual = true" title="Ver manual de avisos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
       </div>
     </div>
@@ -214,6 +218,20 @@
         Sin avisos para el estado/periodo/ubicación elegidos — cambia los filtros de arriba.
       </div>
     </section>
+
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT / SIN-B"
+      :perfil="manualPerfil"
+      badge="Avisos"
+      portada-sub="Guía de avisos por comunidad (máx. 72 h)"
+      accent="#EA580C"
+      anchor-id="manual-sinb-avisos"
+      titulo="Manual de avisos SIN-B"
+      titulo-line1="Manual de"
+      titulo-line2="Avisos"
+    />
   </div>
 </template>
 
@@ -233,6 +251,8 @@ import { getAlcanceGeo } from '../../utils/roles'
 import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
 import { PALETA, barOption, donutOption, lineaOption, cuentaPor, topN, serieTemporal } from '../../utils/opcionesGraficos'
 import { useCatalogosStore } from '../../stores/catalogos'
+import ManualModal from '../../../components/rida/ManualModal.vue'
+import { manualSinbAvisosPages } from '../../../utils/manualSinb'
 
 /* ═══ Avisos (horas, máx. 3 días) con pestañas Mapa | Tabla de datos.
    · Estado (Activos · Vencidos · Todas) → GET /sinb/avisos?vigente=… — COMÚN
@@ -263,6 +283,9 @@ const TAM = 15
 const route = useRoute()
 const router = useRouter()
 const auth = useSinbAuthStore()
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.nombre || auth.rol || 'Usuario SIN-B')
+const manualPaginas = manualSinbAvisosPages
 const catalogos = useCatalogosStore()
 
 const cargando = ref(false)
@@ -794,4 +817,8 @@ onMounted(async () => {
   .avisos-estado-total { margin-left: 0; }
   .mapa-avi-top .mapa-sel { max-width: 140px; }
 }
+.manual-btn{--manual-accent:#EA580C;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center;white-space:nowrap}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>

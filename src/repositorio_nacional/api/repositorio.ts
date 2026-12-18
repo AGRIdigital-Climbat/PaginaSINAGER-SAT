@@ -15,6 +15,7 @@ export interface RepoDocumento {
   nombre_documento?: string
   nombre_original?: string
   fecha_documento?: string
+  fecha_publicacion?: string | null
   fecha_subida?: string
   observaciones?: string | null
   tiene_firma_digital?: boolean
@@ -49,7 +50,7 @@ export interface GrupoCoincidencia {
   documentos: GrupoCoincidenciaDoc[]
 }
 export interface RepoGrupo {
-  tipo: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | string
+  tipo: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | 'OTROS' | string
   clave: string
   id_edan?: number | null
   id_evento_rida?: number | null
@@ -67,7 +68,7 @@ export interface RepoGrupo {
 }
 
 interface ListarParams {
-  origen?: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | null
+  origen?: 'EDAN' | 'RIDA' | 'DOC_PRECEDENTE' | 'OTROS' | null
   id_tipo_documento?: number | string | null
   q?: string
   codigo_documento?: string | null
@@ -142,6 +143,7 @@ export interface RepoTodo {
   edan: RepoSeccionTodo
   rida: RepoSeccionTodo
   doc_precedente: RepoSeccionTodo
+  otros: RepoSeccionTodo
 }
 
 type ListarTodoParams = Omit<ListarParams, 'limit' | 'skip' | 'todos' | 'codigo_documento'> & {
@@ -176,10 +178,11 @@ export async function listarTodo(params?: ListarTodoParams): Promise<RepoTodo> {
   const edan = seccion(d.EDAN)
   const rida = seccion(d.RIDA)
   const docPrecedente = seccion(d.DOC_PRECEDENTE)
+  const otros = seccion(d.OTROS ?? d.otros)
   const total = typeof data?.total === 'number'
     ? data.total
-    : edan.total_documentos + rida.total_documentos + docPrecedente.total_documentos
-  return { total, edan, rida, doc_precedente: docPrecedente }
+    : edan.total_documentos + rida.total_documentos + docPrecedente.total_documentos + otros.total_documentos
+  return { total, edan, rida, doc_precedente: docPrecedente, otros }
 }
 
 /**
@@ -310,18 +313,23 @@ export async function subirDocPrecedente(params: {
   idDepartamento: number
   idProvincia: number
   idMunicipio: number
-  codigoDocumento: string
+  codigoDocumento?: string
   observaciones?: string
+  origen?: 'DOC_PRECEDENTE' | 'OTROS'
 }): Promise<any> {
   const fd = new FormData()
   fd.append('file', params.file)
   fd.append('id_tipo_documento', String(params.idTipoDocumento))
   fd.append('nombre_documento', params.nombreDocumento)
+  // Contrato actual: fecha_publicacion (preferido) + fecha_documento (legacy)
+  fd.append('fecha_publicacion', params.fechaDocumento)
   fd.append('fecha_documento', params.fechaDocumento)
   fd.append('id_departamento', String(params.idDepartamento))
   fd.append('id_provincia', String(params.idProvincia))
   fd.append('id_municipio', String(params.idMunicipio))
-  fd.append('codigo_documento', params.codigoDocumento.trim())
+  const codigo = (params.codigoDocumento || '').trim()
+  if (codigo) fd.append('codigo_documento', codigo)
+  if (params.origen) fd.append('origen', params.origen)
   if (params.observaciones && params.observaciones.trim()) fd.append('observaciones', params.observaciones.trim())
   const { data } = await client.post('/repositorio/documentos', fd, {
     headers: { 'Content-Type': 'multipart/form-data' },

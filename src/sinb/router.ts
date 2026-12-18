@@ -63,7 +63,6 @@ export const sinbAppRoutes: RouteRecordRaw = {
     { path: 'pronostico/temporales/:id', name: 'sinb-temporal-detalle', component: () => import('./views/pronostico/TemporalesFormView.vue'), props: true },
     { path: 'pronostico/avisos', name: 'sinb-avisos', component: () => import('./views/pronostico/AvisosView.vue') },
     { path: 'pronostico/avisos/:id', name: 'sinb-aviso-detalle', component: () => import('./views/pronostico/AvisoFormView.vue'), props: true },
-    { path: 'pronostico/digitales', name: 'sinb-digitales', component: () => import('./views/pronostico/DigitalesView.vue') },
 
     /* ── 4. Red de observadores ── */
     { path: 'validacion/observadores', name: 'sinb-validacion-observadores', component: () => import('./views/validacion/ObservadoresView.vue') },

@@ -6,6 +6,10 @@
         <p class="sinb-page-sub">Pronósticos de <strong>meses o temporadas</strong>, con escenarios y observadores (§1.2) — ver en el <strong>Mapa</strong> (coropleta por municipio + marcadores por comunidad) o en la <strong>Tabla de datos</strong> o en <strong>Gráficos</strong> · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
+        <button type="button" class="manual-btn" style="--manual-accent:#7C3AED" @click="mostrarManual = true" title="Ver manual de pronóstico de largo plazo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Manual
+        </button>
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Cargando…</span>
       </div>
     </div>
@@ -296,6 +300,20 @@
         Sin pronósticos para los filtros actuales — cambia estado, categoría, periodo o ubicación.
       </div>
     </section>
+
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT / SIN-B"
+      :perfil="manualPerfil"
+      badge="Largo plazo"
+      portada-sub="Guía de pronósticos estacionales (meses o temporadas)"
+      accent="#7C3AED"
+      anchor-id="manual-sinb-estacionales"
+      titulo="Manual de pronóstico de largo plazo"
+      titulo-line1="Manual de"
+      titulo-line2="Largo plazo"
+    />
   </div>
 </template>
 
@@ -316,6 +334,8 @@ import { useSinbAuthStore } from '../../stores/auth'
 import { getAlcanceGeo } from '../../utils/roles'
 import { OPCIONES_TIEMPO, corteISO, enVentana } from '../../utils/filtroTiempo'
 import { PALETA, barOption, donutOption, lineaOption, cuentaPor, topN, serieTemporal } from '../../utils/opcionesGraficos'
+import ManualModal from '../../../components/rida/ManualModal.vue'
+import { manualSinbEstacionalesPages } from '../../../utils/manualSinb'
 
 /* ═══ Pronóstico de largo plazo (estacionales) con pestañas Mapa | Tabla de
     datos — mismo diseño que Temporales.
@@ -352,6 +372,9 @@ const TAM = 10
 const route = useRoute()
 const router = useRouter()
 const auth = useSinbAuthStore()
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.nombre || auth.rol || 'Usuario SIN-B')
+const manualPaginas = manualSinbEstacionalesPages
 const catalogos = useCatalogosStore()
 
 const cargando = ref(false)
@@ -938,4 +961,8 @@ onMounted(async () => {
 @media (max-width: 720px) {
   .mapa-avi-top .mapa-sel { max-width: 140px; }
 }
+.manual-btn{--manual-accent:#7C3AED;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center;white-space:nowrap}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
 </style>

@@ -129,10 +129,21 @@ export interface OndSituacion {
  */
 export type OndFilaDinamica = Record<string, any>
 
+export interface OndDeclaratoriaTipoCatalogo {
+  id_tipo_documento?: number | null
+  codigo?: string | null
+  nombre?: string | null
+  descripcion?: string | null
+  orden?: number | null
+  activo?: boolean | null
+  cantidad?: number | null
+}
+
 export interface OndRespuesta<T> {
   success?: boolean
   message?: string
   data: T
   total?: number | null
+  catalogo_tipos?: OndDeclaratoriaTipoCatalogo[] | null
 }
 

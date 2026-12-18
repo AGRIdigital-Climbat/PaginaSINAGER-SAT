@@ -4,7 +4,7 @@ export interface CampoCatalogo {
   tipo: 'text' | 'textarea' | 'number' | 'select' | 'bool' | 'json'
   requerido?: boolean
   opciones?: Array<{ value: any; label: string }>
-  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda' | 'articulosAyuda'
+  fuente?: 'departamentos' | 'provincias' | 'categoriasAyuda' | 'articulosAyuda' | 'tiposRehabilitacion'
   dependeDe?: string
   defecto?: any
   hint?: string
@@ -480,5 +480,337 @@ export const CATALOGOS: CatalogoDef[] = [
       { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true, hint: 'Sí: el kit participa del cálculo' }
     ],
     nombreParaRegistro: (i) => i.nombre_regla || `#${i.id_regla}`
+  },
+
+  /* ─────────── RIDA · EMPADRONAMIENTO (solo lectura) ─────────── */
+  {
+    key: 'parentescos',
+    label: 'Parentescos',
+    labelSingular: 'Parentesco',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_parentesco',
+    endpoint: '/rida/empadronamiento/cat-parentesco',
+    columnas: [
+      { key: 'id_parentesco', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_parentesco}`
+  },
+  {
+    key: 'tiposAlbergue',
+    label: 'Tipos de albergue',
+    labelSingular: 'Tipo de albergue',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_cat_tipo_albergue',
+    endpoint: '/rida/empadronamiento/cat-tipo-albergue',
+    columnas: [
+      { key: 'id_cat_tipo_albergue', label: 'ID' },
+      { key: 'nombre', label: 'Nombre' }
+    ],
+    campos: [
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || `#${i.id_cat_tipo_albergue}`
+  },
+  {
+    key: 'tiposDiscapacidad',
+    label: 'Tipos de discapacidad',
+    labelSingular: 'Tipo de discapacidad',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_discapacidad',
+    endpoint: '/rida/empadronamiento/cat-tipo-discapacidad',
+    columnas: [
+      { key: 'id_discapacidad', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'requiere_movilidad', label: 'Requiere movilidad', formato: 'bool' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'requiere_movilidad', label: 'Requiere movilidad', tipo: 'bool', defecto: false },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_discapacidad}`
+  },
+  {
+    key: 'tiposDocumentoIdentidad',
+    label: 'Tipos de documento de identidad',
+    labelSingular: 'Tipo de documento de identidad',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_tipo_documento_identidad',
+    endpoint: '/rida/empadronamiento/cat-tipo-documento-identidad',
+    columnas: [
+      { key: 'id_tipo_documento_identidad', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'orden', label: 'Orden' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0 },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_tipo_documento_identidad}`
+  },
+
+  /* ─────────── RIDA · EVENTO (solo lectura) ─────────── */
+  {
+    key: 'estadosEventoRida',
+    label: 'Estados de evento RIDA',
+    labelSingular: 'Estado de evento RIDA',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_estado_evento',
+    endpoint: '/rida/evento/cat-estado-evento',
+    columnas: [
+      { key: 'id_estado_evento', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_estado_evento}`
+  },
+
+  /* ─────────── RIDA · SOLICITUDES (solo lectura) ─────────── */
+  {
+    key: 'etapasSolicitud',
+    label: 'Etapas de solicitud',
+    labelSingular: 'Etapa de solicitud',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_etapa',
+    endpoint: '/rida/solicitudes/cat-etapas',
+    columnas: [
+      { key: 'id_etapa', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'orden', label: 'Orden' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0 },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_etapa}`
+  },
+  {
+    key: 'requisitosSolicitud',
+    label: 'Requisitos de solicitud',
+    labelSingular: 'Requisito de solicitud',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_requisito',
+    endpoint: '/rida/solicitudes/cat-requisitos',
+    columnas: [
+      { key: 'id_requisito', label: 'ID' },
+      { key: 'id_modalidad', label: 'ID modalidad' },
+      { key: 'orden', label: 'Orden' },
+      { key: 'nombre_paso', label: 'Paso / requisito' },
+      { key: 'instancia', label: 'Instancia' },
+      { key: 'es_documento', label: 'Documento', formato: 'bool' },
+      { key: 'es_hito_aprobacion', label: 'Hito aprobación', formato: 'bool' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'id_modalidad', label: 'ID modalidad', tipo: 'number', requerido: true },
+      { key: 'orden', label: 'Orden', tipo: 'number', requerido: true },
+      { key: 'nombre_paso', label: 'Paso / requisito', tipo: 'text', requerido: true },
+      { key: 'instancia', label: 'Instancia', tipo: 'text', requerido: true },
+      { key: 'es_documento', label: 'Es documento', tipo: 'bool', defecto: false },
+      { key: 'es_hito_aprobacion', label: 'Es hito de aprobación', tipo: 'bool', defecto: false },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre_paso || `#${i.id_requisito}`
+  },
+
+  /* ─────────── RIDA · UMEE (solo lectura) ─────────── */
+  {
+    key: 'unidadesMilitares',
+    label: 'Unidades militares',
+    labelSingular: 'Unidad militar',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_unidad_militar',
+    endpoint: '/rida/umee/cat-unidades-militares',
+    columnas: [
+      { key: 'id_unidad_militar', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'comando', label: 'Comando' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'comando', label: 'Comando', tipo: 'text' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_unidad_militar}`
+  },
+
+  /* ─────────── RIDA · REHABILITACIÓN Y RECONSTRUCCIÓN (CRUD) ─────────── */
+  {
+    key: 'unidadesMedida',
+    label: 'Unidades de medida',
+    labelSingular: 'Unidad de medida',
+    grupo: 'RIDA',
+    idField: 'id_unidad_medida',
+    endpoint: '/rida/necesidades/cat-unidades-medida',
+    columnas: [
+      { key: 'id_unidad_medida', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'n_articulos', label: 'Artículos' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', hint: 'Código corto, ej. KG, LT, UND' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Kilogramo, Litro, Unidad' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_unidad_medida}`
+  },
+  {
+    key: 'tiposRehabilitacion',
+    label: 'Tipos de rehabilitación',
+    labelSingular: 'Tipo de rehabilitación',
+    grupo: 'RIDA',
+    idField: 'id_tipo_rehabilitacion',
+    endpoint: '/rida/necesidades/cat-tipos-rehabilitacion',
+    columnas: [
+      { key: 'id_tipo_rehabilitacion', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'modalidad_nombre', label: 'Modalidad' },
+      { key: 'n_insumos', label: 'Insumos' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', hint: 'Código corto único' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true, hint: 'Ej. Rehabilitación de viviendas' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+      { key: 'id_modalidad', label: 'ID modalidad (opcional)', tipo: 'number', hint: 'ID de modalidad asociada, si corresponde' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_tipo_rehabilitacion}`
+  },
+  {
+    key: 'insumosRehabilitacion',
+    label: 'Insumos de rehabilitación',
+    labelSingular: 'Insumo de rehabilitación',
+    grupo: 'RIDA',
+    idField: 'id_insumo',
+    endpoint: '/rida/necesidades/cat-insumos-rehabilitacion',
+    columnas: [
+      { key: 'id_insumo', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'id_tipo_rehabilitacion', label: 'Tipo', resolver: (i) => i.tipo_nombre || String(i.id_tipo_rehabilitacion ?? '-') },
+      { key: 'unidad_de_medida', label: 'Unidad' },
+      { key: 'costo_referencia_bs', label: 'Costo ref. (Bs)' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'id_tipo_rehabilitacion', label: 'Tipo de rehabilitación', tipo: 'select', fuente: 'tiposRehabilitacion', requerido: true },
+      { key: 'codigo', label: 'Código', tipo: 'text', hint: 'Código corto único' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'unidad_de_medida', label: 'Unidad de medida', tipo: 'text', hint: 'Ej. unidad, m2, kg' },
+      { key: 'costo_referencia_bs', label: 'Costo de referencia (Bs)', tipo: 'number' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_insumo}`
+  },
+
+  /* ─────────── RIDA · AYUDA HUMANITARIA ─────────── */
+  {
+    key: 'estadosAyudaHumanitaria',
+    label: 'Estados de ayuda humanitaria',
+    labelSingular: 'Estado de ayuda humanitaria',
+    grupo: 'RIDA',
+    soloLectura: true,
+    idField: 'id_estado_rida',
+    endpoint: '/ayuda-humanitaria/estados',
+    columnas: [
+      { key: 'id_estado_rida', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'tono', label: 'Tono' },
+      { key: 'orden', label: 'Orden' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'tono', label: 'Tono', tipo: 'text' },
+      { key: 'orden', label: 'Orden', tipo: 'number', defecto: 0 },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id_estado_rida}`
+  },
+  {
+    key: 'parametrosPrioridad',
+    label: 'Parámetros de prioridad (vulnerabilidad)',
+    labelSingular: 'Parámetro de prioridad',
+    grupo: 'RIDA',
+    idField: 'id_parametro',
+    endpoint: '/ayuda-humanitaria/parametros-prioridad',
+    columnas: [
+      { key: 'id_parametro', label: 'ID' },
+      { key: 'clave', label: 'Clave' },
+      { key: 'peso', label: 'Peso' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'activo', label: 'Activo', formato: 'bool' }
+    ],
+    campos: [
+      { key: 'clave', label: 'Clave', tipo: 'text', requerido: true, hint: 'Identificador único del parámetro (ej. GESTANTE, ADULTO_MAYOR)' },
+      { key: 'peso', label: 'Peso', tipo: 'number', requerido: true, hint: 'Peso numérico para el cálculo de prioridad' },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.clave || `#${i.id_parametro}`
+  },
+  {
+    key: 'zonasGeograficas',
+    label: 'Zonas geográficas',
+    labelSingular: 'Zona geográfica',
+    grupo: 'RIDA',
+    idField: 'id',
+    endpoint: '/ayuda-humanitaria/zonas-geograficas',
+    columnas: [
+      { key: 'id', label: 'ID' },
+      { key: 'codigo', label: 'Código' },
+      { key: 'nombre', label: 'Nombre' },
+      { key: 'descripcion', label: 'Descripción' },
+      { key: 'estado', label: 'Estado' }
+    ],
+    campos: [
+      { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, hint: 'Código único de la zona' },
+      { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
+      { key: 'descripcion', label: 'Descripción', tipo: 'textarea' },
+      { key: 'altitud_media_m', label: 'Altitud media (m)', tipo: 'number' },
+      { key: 'activo', label: 'Activo', tipo: 'bool', defecto: true }
+    ],
+    nombreParaRegistro: (i) => i.nombre || i.codigo || `#${i.id}`
   }
 ]

@@ -1,13 +1,21 @@
 <template>
   <div class="sinb-registro">
     <div class="reg-hero">
-      <div class="reg-hero-texto">
+      <div class="reg-hero-row">
+        <div class="reg-hero-texto">
         <p class="reg-hero-kicker">Levantamiento de información · SIN-B</p>
         <h1 class="reg-hero-titulo">¿Qué desea reportar?</h1>
         <p class="reg-hero-sub">
           Elija el tipo de registro antes de llenar el formulario. Cada opción abre su propio
           formulario con los campos que necesita.
         </p>
+        </div>
+        <div class="reg-hero-actions">
+          <button type="button" class="manual-btn" style="--manual-accent:#0F766E" @click="mostrarManual = true" title="Ver manual de registro SIN-B">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Manual
+          </button>
+        </div>
       </div>
     </div>
 
@@ -61,17 +69,33 @@
     <SinbAvisoModal :visible="modal === 'aviso'" @close="cerrarModal" />
     <SinbTemporalModal :visible="modal === 'temporal'" @close="cerrarModal" />
     <SinbEstacionalModal :visible="modal === 'estacional'" @close="cerrarModal" />
+
+    <ManualModal
+      v-model="mostrarManual"
+      :pages="manualPaginas"
+      sistema="SINAGER - SAT / SIN-B"
+      :perfil="manualPerfil"
+      badge="Registro"
+      portada-sub="Guía para elegir y registrar un pronóstico SIN-B"
+      accent="#0F766E"
+      anchor-id="manual-sinb-registro"
+      titulo="Manual de registro SIN-B"
+      titulo-line1="Manual de"
+      titulo-line2="Registro"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSinbAuthStore } from '../stores/auth'
 import { puedeEscribir } from '../utils/roles'
 import SinbAvisoModal from '../components/modales/SinbAvisoModal.vue'
 import SinbTemporalModal from '../components/modales/SinbTemporalModal.vue'
 import SinbEstacionalModal from '../components/modales/SinbEstacionalModal.vue'
+import ManualModal from '../../components/rida/ManualModal.vue'
+import { manualSinbRegistroPages } from '../../utils/manualSinb'
 
 /* ═══ Selector de tipo de registro (spec v2 1.4.0, 03/10/2026): las 3 salidas
    de pronóstico. El registro de campo se hace con la EVIDENCIA FOTOGRÁFICA de los
@@ -124,6 +148,9 @@ const OPCIONES = [
 
 const router = useRouter()
 const auth = useSinbAuthStore()
+const mostrarManual = ref(false)
+const manualPerfil = computed(() => auth.nombre || auth.rol || 'Usuario SIN-B')
+const manualPaginas = manualSinbRegistroPages
 
 /** Modal abierto: 'aviso' | 'temporal' | 'estacional' | '' (las rutas /nuevo ya no existen). */
 const modal = ref('')
@@ -138,7 +165,7 @@ function cerrarModal() { modal.value = '' }
 
 onMounted(() => {
   auth.asegurarCargado()
-  if (!puedeEscribir(auth.idRol)) router.replace('/sinb/pronostico/digitales')
+  if (!puedeEscribir(auth.idRol)) router.replace('/sinb/pronostico')
 })
 </script>
 
@@ -147,12 +174,11 @@ onMounted(() => {
 
 /* ── Cabecera: fondo blanco con acento verde ── */
 .reg-hero {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 22px;
   padding: 22px 24px; border-radius: 14px;
   background: var(--white, #fff); border: 1px solid var(--gray-200, #E5E7EB);
   box-shadow: 0 1px 6px rgba(15, 23, 42, .04);
 }
-.reg-hero-texto { max-width: 720px; }
+.reg-hero-texto { max-width: 720px; flex: 1 1 320px; }
 .reg-hero-kicker {
   margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .09em;
   text-transform: uppercase; color: var(--sinb-accent, #15803D);
@@ -244,8 +270,17 @@ onMounted(() => {
 .em-corto { color: #075985; }
 .em-largo { color: #365314; }
 
+.reg-hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; width: 100%; }
+.reg-hero-actions { flex: 0 0 auto; display: flex; align-items: flex-start; padding-top: 2px; margin-left: auto; }
+
+.manual-btn{--manual-accent:#0F766E;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center}
+.manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
+@keyframes manual-pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--manual-accent) 35%, transparent)}50%{transform:scale(1.06);box-shadow:0 0 0 8px color-mix(in srgb,var(--manual-accent) 0%, transparent)}}
+@media (prefers-reduced-motion: reduce){.manual-btn{animation:none}}
+
 @media (max-width: 720px) {
   .reg-hero { flex-direction: column; padding: 18px; }
+  .reg-hero-row { flex-direction: column; }
   .reg-hero-titulo { font-size: 21px; }
 }
 </style>

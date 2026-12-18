@@ -15,7 +15,7 @@
           :key="g.label"
           class="catalog-tab"
           :class="{ active: grupoActivo === g.label }"
-          @click="grupoActivo = g.label"
+          @click="seleccionarGrupo(g.label)"
         >
           {{ g.label }}
         </button>
@@ -370,6 +370,16 @@ const catalogsGrupoActivo = computed(() => {
   return g?.items || []
 })
 
+function seleccionarGrupo(label: string) {
+  if (grupoActivo.value === label) return
+  const g = grupos.value.find(x => x.label === label)
+  if (!g || !g.items.length) return
+  grupoActivo.value = label
+  const primero = g.items[0]
+  if (activoKey.value === primero.key) return
+  activoKey.value = primero.key
+}
+
 const cargando = ref(false)
 const items = ref<any[]>([])
 const busqueda = ref('')
@@ -379,6 +389,7 @@ const departamentos = ref<any[]>([])
 const provincias = ref<any[]>([])
 const categoriasAyuda = ref<any[]>([])
 const articulosAyuda = ref<any[]>([])
+const tiposRehabilitacion = ref<any[]>([])
 
 const itemsFiltrados = computed(() => {
   const q = busqueda.value.trim().toLowerCase()
@@ -470,6 +481,9 @@ async function cargarDependencias() {
   try {
     articulosAyuda.value = await catalogosAdminService.articulosAyuda.listar()
   } catch { articulosAyuda.value = [] }
+  try {
+    tiposRehabilitacion.value = await catalogosAdminService.tiposRehabilitacion.listar()
+  } catch { tiposRehabilitacion.value = [] }
 
   LOOKUPS.categoriasAyuda.clear()
   for (const c of categoriasAyuda.value) {
@@ -573,6 +587,10 @@ function openEditar(item: any) {
     }
     v[c.key] = c.tipo !== 'bool' && (raw === undefined || raw === null) ? v[c.key] : raw
   }
+  // Normalización: algunos catálogos devuelven `estado` (ACTIVO/INACTIVO) en vez de `activo` bool.
+  if (Object.prototype.hasOwnProperty.call(v, 'activo') && item?.activo == null && typeof item?.estado === 'string') {
+    v.activo = item.estado.toUpperCase() === 'ACTIVO'
+  }
   Object.assign(formValues, v)
   modal.editando = true
   modal.id = item[cfg.value.idField]
@@ -601,6 +619,9 @@ function campoOpciones(c: CampoCatalogo): Array<{ value: any; label: string }> {
   }
   if (c.fuente === 'articulosAyuda') {
     return articulosAyuda.value.map(a => ({ value: a.id_articulo, label: a.nombre || a.codigo || `#${a.id_articulo}` }))
+  }
+  if (c.fuente === 'tiposRehabilitacion') {
+    return tiposRehabilitacion.value.map(t => ({ value: t.id_tipo_rehabilitacion, label: t.nombre || t.codigo || `#${t.id_tipo_rehabilitacion}` }))
   }
   return c.opciones || []
 }
@@ -777,25 +798,29 @@ function extraerError(e: any): string {
 .catalog-tab {
   padding: 12px 18px;
   border: none;
-  background: none;
+  background: transparent;
   font-size: 13px;
   font-weight: 600;
   color: var(--gray-500);
   cursor: pointer;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   margin-bottom: -2px;
   white-space: nowrap;
   transition: var(--transition);
+  border-radius: 8px 8px 0 0;
 }
 
-.catalog-tab:hover {
-  color: var(--gray-700);
-  background: var(--gray-50);
+.catalog-tab:hover:not(.active) {
+  color: var(--gray-800);
+  background: var(--gray-100);
 }
 
 .catalog-tab.active {
-  color: var(--primary);
+  color: #fff;
+  background: var(--primary);
   border-bottom-color: var(--primary);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 .catalog-tab-content {

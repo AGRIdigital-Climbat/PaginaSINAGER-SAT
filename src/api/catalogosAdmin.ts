@@ -55,5 +55,25 @@ export const catalogosAdminService: Record<string, CrudApi<any>> = {
   categoriasAyuda: makeCrud<any>('/rida/necesidades/cat-categorias'),
   articulosAyuda: makeCrud<any>('/rida/necesidades/cat-articulos'),
   tiposSolicitud: makeCrud<any>('/rida/solicitudes/cat-modalidades'),
-  reglasCalculo: makeCrud<any>('/ayuda-humanitaria/reglas-calculo')
+  reglasCalculo: makeCrud<any>('/ayuda-humanitaria/reglas-calculo'),
+  /* RIDA - Empadronamiento */
+  parentescos: makeCrud<any>('/rida/empadronamiento/cat-parentesco'),
+  tiposAlbergue: makeCrud<any>('/rida/empadronamiento/cat-tipo-albergue'),
+  tiposDiscapacidad: makeCrud<any>('/rida/empadronamiento/cat-tipo-discapacidad'),
+  tiposDocumentoIdentidad: makeCrud<any>('/rida/empadronamiento/cat-tipo-documento-identidad'),
+  /* RIDA - Evento */
+  estadosEventoRida: makeCrud<any>('/rida/evento/cat-estado-evento'),
+  /* RIDA - Solicitudes */
+  etapasSolicitud: makeCrud<any>('/rida/solicitudes/cat-etapas'),
+  requisitosSolicitud: makeCrud<any>('/rida/solicitudes/cat-requisitos'),
+  /* RIDA - UMEE */
+  unidadesMilitares: makeCrud<any>('/rida/umee/cat-unidades-militares'),
+  /* RIDA - Rehabilitación y reconstrucción */
+  unidadesMedida: makeCrud<any>('/rida/necesidades/cat-unidades-medida'),
+  tiposRehabilitacion: makeCrud<any>('/rida/necesidades/cat-tipos-rehabilitacion'),
+  insumosRehabilitacion: makeCrud<any>('/rida/necesidades/cat-insumos-rehabilitacion'),
+  /* RIDA - Ayuda humanitaria */
+  estadosAyudaHumanitaria: makeCrud<any>('/ayuda-humanitaria/estados'),
+  parametrosPrioridad: makeCrud<any>('/ayuda-humanitaria/parametros-prioridad'),
+  zonasGeograficas: makeCrud<any>('/ayuda-humanitaria/zonas-geograficas')
 }

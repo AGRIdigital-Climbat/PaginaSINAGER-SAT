@@ -3,7 +3,7 @@
     <div class="sinb-page-header">
       <div>
         <h1 class="sinb-page-title">Pronóstico</h1>
-        <p class="sinb-page-sub">Resumen de las 4 salidas de pronóstico — avisos (horas, máx. 3 días), corto plazo (días a semanas), largo plazo (meses o temporadas) y digitales (§1.3) — alcance {{ textoAlcance }}</p>
+        <p class="sinb-page-sub">Resumen de los pronósticos registrados (avisos, corto plazo y largo plazo) · alcance {{ textoAlcance }}</p>
       </div>
       <div class="sinb-page-actions">
         <span v-if="cargando" class="sinb-badge sinb-badge-outline">Actualizando…</span>
@@ -33,21 +33,6 @@
 
     <!-- KPIs -->
     <div class="sinb-kpi-grid">
-      <div class="sinb-kpi">
-        <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-        <div><div class="sinb-kpi-value">{{ n(avisos.length) }}</div><div class="sinb-kpi-label">Avisos (hasta 3 días)</div></div>
-      </div>
-      <div class="sinb-kpi">
-        <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l-1-8z"/></svg></div>
-        <div><div class="sinb-kpi-value">{{ n(temporales.length) }}</div><div class="sinb-kpi-label">Corto plazo (días–semanas)</div></div>
-      </div>
-      <div class="sinb-kpi">
-        <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-        <div><div class="sinb-kpi-value">{{ n(estacionales.length) }}</div><div class="sinb-kpi-label">Largo plazo (meses–temporada)</div></div>
-      </div>
-      <div class="sinb-kpi">
-        <div class="sinb-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
-        <div><div class="sinb-kpi-value">{{ n(digitales.length) }}</div><div class="sinb-kpi-label">Pronósticos digitales</div></div>
       </div>
     </div>
 
@@ -88,7 +73,7 @@ import { useRouter } from 'vue-router'
 import SinbFiltrosGeo from '../../components/filtros/SinbFiltrosGeo.vue'
 import SinbChartTools from '../../components/common/SinbChartTools.vue'
 import { useChartEcharts } from '../../../composables/useChartEcharts'
-import { listarEstacionales, listarTemporales, listarDigitales } from '../../api/pronosticos'
+import { listarEstacionales, listarTemporales } from '../../api/pronosticos'
 import { listarAvisos } from '../../api/avisos'
 import { mensajeError } from '../../api/env'
 import { useSinbAuthStore } from '../../stores/auth'
@@ -109,14 +94,12 @@ const geoParams = ref<Record<string, any>>({})
 const avisos = ref<any[]>([])
 const temporales = ref<any[]>([])
 const estacionales = ref<any[]>([])
-const digitales = ref<any[]>([])
 
 const textoAlcance = computed(() => {
   const a = getAlcanceGeo(auth.idRol)
   return a === 'nacional' ? 'nacional (Bolivia)' : a
 })
 
-function n(v: number) { return new Intl.NumberFormat('es-BO').format(v ?? 0) }
 function fechaCorta(v: any) {
   if (!v) return '—'
   try { return new Date(String(v)).toLocaleDateString('es-BO', { day: '2-digit', month: 'short' }) } catch { return String(v) }
@@ -154,22 +137,12 @@ const fichas = computed(() => {
       to: `/sinb/pronostico/estacionales/${e.id_pe ?? e.id}`
     })
   }
-  for (const d of digitales.value.slice(0, 2)) {
-    out.push({
-      tipo: 'Digital', clase: 'sinb-badge-outline',
-      id: d.id ?? Math.random(),
-      titulo: `${d.nombre_municipio ?? d.municipio ?? 'Municipio'} · ${fechaCorta(d.fecha ?? d.fecha_dia)}`,
-      sub: 'Digital · sin confianza',
-      fecha: fechaCorta(d.fecha ?? d.fecha_dia),
-      to: '/sinb/pronostico/digitales'
-    })
-  }
   return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 8)
 })
 
 /* ─── Gráfica de cobertura ─── */
 const chartEl = ref<HTMLElement | null>(null)
-const serieCobertura = ref({ digitales: 0, avisos: 0, temporales: 0, estacionales: 0 })
+const serieCobertura = ref({ avisos: 0, temporales: 0, estacionales: 0 })
 
 function opcionCobertura() {
   const s = serieCobertura.value
@@ -178,9 +151,9 @@ function opcionCobertura() {
     tooltip: { trigger: 'axis' },
     legend: { bottom: 0, textStyle: { fontSize: 11 } },
     grid: { left: 50, right: 16, top: 24, bottom: 56 },
-    xAxis: { type: 'category', data: ['Avisos', 'Corto plazo', 'Largo plazo', 'Digitales'], axisLabel: { fontSize: 11 } },
+    xAxis: { type: 'category', data: ['Avisos', 'Corto plazo', 'Largo plazo'], axisLabel: { fontSize: 11 } },
     yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#EEF2F0' } } },
-    series: [{ type: 'bar', barMaxWidth: 46, data: [s.avisos, s.temporales, s.estacionales, s.digitales], itemStyle: { borderRadius: [6, 6, 0, 0] } }]
+    series: [{ type: 'bar', barMaxWidth: 46, data: [s.avisos, s.temporales, s.estacionales], itemStyle: { borderRadius: [6, 6, 0, 0] } }]
   }
 }
 const chartCobertura = useChartEcharts(chartEl, opcionCobertura)
@@ -189,7 +162,6 @@ const filasCobertura = computed(() => [
   ['Avisos (hasta 3 días)', serieCobertura.value.avisos],
   ['Corto plazo (días–semanas)', serieCobertura.value.temporales],
   ['Largo plazo (meses–temporada)', serieCobertura.value.estacionales],
-  ['Digitales', serieCobertura.value.digitales]
 ])
 
 /* ─── Carga ─── */
@@ -204,21 +176,18 @@ async function cargar() {
     listarAvisos({ ...g, limit: 3 }),
     listarTemporales({ ...fechas, limit: 3 }),
     listarEstacionales({ ...fechas, limit: 3 }),
-    listarDigitales({ ...g, limit: 3 })
   ])
   const fallos: string[] = []
   rs.forEach((r) => { if (r.status === 'rejected') fallos.push(mensajeError(r.reason)) })
   avisos.value = rs[0].status === 'fulfilled' ? rs[0].value.items : []
   temporales.value = rs[1].status === 'fulfilled' ? rs[1].value.items : []
   estacionales.value = rs[2].status === 'fulfilled' ? rs[2].value.items : []
-  digitales.value = rs[3].status === 'fulfilled' ? rs[3].value.items : []
 
   // Totales (limit 3 → usamos total de la envolvente cuando existe)
   serieCobertura.value = {
     avisos: rs[0].status === 'fulfilled' ? rs[0].value.total : 0,
     temporales: rs[1].status === 'fulfilled' ? rs[1].value.total : 0,
-    estacionales: rs[2].status === 'fulfilled' ? rs[2].value.total : 0,
-    digitales: rs[3].status === 'fulfilled' ? rs[3].value.total : 0
+    estacionales: rs[2].status === 'fulfilled' ? rs[2].value.total : 0
   }
   if (fallos.length === rs.length && fallos.length) error.value = fallos[0]
   chartCobertura.updateOption()

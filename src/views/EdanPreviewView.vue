@@ -163,6 +163,7 @@ const edan = useEdanStore()
 const auth = useAuthStore()
 const catalogos = useCatalogosStore()
 const submitting = ref(false)
+const puedeGuardarEdan = computed(() => [1, 6, 7].includes(Number(auth.idRol)))
 
 const data = ref<any>(null)
 
@@ -192,7 +193,7 @@ onMounted(() => {
 
 async function submitEdan() {
   if (!data.value) return
-  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6 y 7 pueden registrar.'); return }
+  if (!puedeGuardarEdan.value) { alert('No tiene permiso para guardar borrador ni enviar. Solo los roles 1, 6, 7 y 16 pueden registrar.'); return }
   submitting.value = true
   try {
     await edan.crearEvaluacion({
