@@ -4,7 +4,8 @@ import { deepFixMojibake } from '../../utils/camelCase'
 import type {
   OndFilaDepto, OndFilaEvento, OndFilaMunicipio, OndFilaDinamica,
   OndIndicadores, OndInconsistente, OndProyeccion, OndRespuesta,
-  OndSituacion, OndSolicitudPendiente, OndTrazabilidad
+  OndSituacion, OndSolicitudPendiente, OndTrazabilidad,
+  OndModuloReporte, OndFilaAgrupada, OndReporteAfectacionData
 } from '../types'
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -16,10 +17,27 @@ import type {
    "Tormenta elǸctrica").
    Host/entorno activo: ver src/api/config.ts (API_ENV).
    ═══════════════════════════════════════════════════════════════════ */
+function serializarParams(params: Record<string, any>): string {
+  const search = new URLSearchParams()
+  for (const [k, v] of Object.entries(params || {})) {
+    if (v === null || v === undefined || v === '') continue
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item === null || item === undefined || item === '') continue
+        search.append(k, String(item))
+      }
+    } else {
+      search.append(k, String(v))
+    }
+  }
+  return search.toString()
+}
+
 const ondHttp = axios.create({
   baseURL: `${API_V2_BASE_URL}/ond`,
   timeout: 30000,
-  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+  headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+  paramsSerializer: { serialize: serializarParams }
 })
 
 ondHttp.interceptors.response.use((response) => {
@@ -34,6 +52,11 @@ function limpia(q: Record<string, any>): Record<string, any> {
   const out: Record<string, any> = {}
   for (const [k, v] of Object.entries(q)) {
     if (v === null || v === undefined || v === '') continue
+    if (Array.isArray(v)) {
+      const arr = v.filter(x => x !== null && x !== undefined && x !== '')
+      if (arr.length) out[k] = arr
+      continue
+    }
     out[k] = v
   }
   return out
@@ -142,15 +165,27 @@ export const ondApi = {
      fuerza modo=detallado. */
   edanesDetallado(q: Qafectacion & { incluir_historico?: boolean; todos?: boolean } = {}) {
     return get<any[]>('/edanes/detallado', { todos: true, ...q })
+  },
+
+  /* 15 · Catálogo de módulos de reporte (para checks de reporte/PDF). */
+  catalogoModulosReporte() {
+    return get<OndModuloReporte[]>('/catalogo/modulos-reporte', {})
+  },
+
+  /* 16 · Afectación agrupada por categoría (paginado). */
+  afectacionPorCategoria(q: Qafectacion & { modulo?: string[] | string | null; periodo?: string[] | string | null; categoria?: string[] | string | null; id_tipo_evento?: number[] | number | null; solo_con_datos?: boolean; todos?: boolean; limit?: number; skip?: number } = {}) {
+    return get<OndFilaAgrupada[]>('/afectacion/por-categoria', { todos: true, ...q })
+  },
+
+  /* 17 · Orquestador de reporte de afectación (dataset completo para PDF/reporte). */
+  reporteAfectacion(q: Qafectacion & { modulo?: string[] | string | null; periodo?: string[] | string | null; categoria?: string[] | string | null; id_tipo_evento?: number[] | number | null; id_edan?: number[] | number | null; id_evento_rida?: number[] | number | null; nivel?: string | null; tipo?: string | null; multievento?: boolean | null; incluir_catalogos?: boolean; incluir_alertas?: boolean; solo_con_datos?: boolean } = {}) {
+    return get<OndReporteAfectacionData>('/reportes/afectacion', q)
   }
 }
 
-/* ── URL pública lista para copiar (Excel "Obtener datos > Desde web",
-      Power BI, R `jsonlite`, Python `requests`, curl…) ───────────────
+/* URL pública lista para copiar (Excel "Obtener datos > Desde web", Power BI, R, Python, curl).
    Siempre devuelve el host real del entorno activo (no el proxy de dev). */
 export function ondApiUrl(path: string, q: Record<string, any> = {}): string {
-  const params = new URLSearchParams()
-  for (const [k, v] of Object.entries(limpia(q))) params.set(k, String(v))
-  const qs = params.toString()
-  return `${API_HOST}/api/v2/ond${path}${qs ? `?${qs}` : ''}`
+  const params = serializarParams(limpia(q))
+  return `${API_HOST}/api/v2/ond${path}${params ? `?${params}` : ''}`
 }

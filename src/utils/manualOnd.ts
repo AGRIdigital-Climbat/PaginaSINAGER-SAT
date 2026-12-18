@@ -195,6 +195,35 @@ export const manualOndPages: ManualPagina[] = [
     isStepStart: true
   },
   {
+    kicker: 'Reporte',
+    title: 'Reporte por tipo de evento (agrupado)',
+    lead: 'Esta pestaña permite generar un reporte de afectación usando los endpoints oficiales de OND (catálogo de módulos y orquestador de reporte).',
+    blocks: [
+      {
+        title: 'Cómo se usa',
+        items: [
+          'Selecciona los módulos del reporte (catálogo OND) y, si corresponde, define período por módulo (desde/hasta).',
+          'Elige la agrupación: Tipo de evento (predeterminada) o Categoría.',
+          'Pulsa “Generar reporte” para consultar el dataset del orquestador.',
+          'Revisa el resumen nacional, el gráfico y la tabla agrupada.'
+        ]
+      },
+      {
+        title: 'Cómo leer los valores',
+        kind: 'rule',
+        items: [
+          '0 = cero reportado (dato existe y vale 0).',
+          '— = sin registros o no disponible (según disponibilidad de la API).',
+          'Las alertas de calidad explican observaciones y campos no disponibles.'
+        ]
+      }
+    ],
+    hint: 'Esta vista usa los filtros globales de la barra superior (territorio, fechas, evento, procedencia e histórico).',
+    accent: '#0F766E',
+    stepKey: 'reporte',
+    isStepStart: true
+  },
+  {
     kicker: 'Glosario',
     title: 'Términos clave',
     lead: 'Definiciones rápidas para leer correctamente los indicadores.',

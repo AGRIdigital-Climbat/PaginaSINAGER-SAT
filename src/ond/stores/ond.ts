@@ -7,12 +7,13 @@ import { toCamelCase } from '../../utils/camelCase'
 import type {
   OndFilaDepto, OndFilaEvento, OndFilaMunicipio, OndFilaDinamica,
   OndIndicadores, OndInconsistente, OndProyeccion, OndSituacion,
-  OndSolicitudPendiente, OndTrazabilidad, OndDeclaratoriaTipoCatalogo
+  OndSolicitudPendiente, OndTrazabilidad, OndDeclaratoriaTipoCatalogo,
+  OndModuloReporte, OndReporteAfectacionData
 } from '../types'
 
 export type OndTabId =
   | 'situacion' | 'deptamento' | 'evento' | 'municipio'
-  | 'declaratorias' | 'atenciones' | 'proyeccion' | 'calidad' | 'edan'
+  | 'declaratorias' | 'atenciones' | 'proyeccion' | 'calidad' | 'edan' | 'reporte'
 
 const VACIO = () => ({ cargando: false, error: '' as string })
 
@@ -66,11 +67,22 @@ export const useOndStore = defineStore('ond', () => {
      pestaña "EDAN consolidado" — la tabla compartida los consume crudos. */
   const edanes = ref<any[]>([])
 
+  /* Reporte de afectación (MD OND) */
+  const catalogoModulos = ref<OndModuloReporte[]>([])
+  const reporteAfectacion = ref<OndReporteAfectacionData | null>(null)
+  const reporteAgrupacion = ref<'tipo_evento' | 'categoria'>('tipo_evento')
+  const reporteModulosSel = ref<string[]>(['general', 'resumen_nacional'])
+  const reportePeriodos = ref<Record<string, { desde: string; hasta: string }>>({})
+  const reporteSoloConDatos = ref(false)
+  const reporteTiposEventoSel = ref<number[]>([])
+  const reporteCategoriasSel = ref<string[]>([])
+
   const estados = ref<Record<string, { cargando: boolean; error: string }>>({
     indicadores: VACIO(), porDepto: VACIO(), porEvento: VACIO(), porMunicipio: VACIO(),
     declaratorias: VACIO(), atencionesResumen: VACIO(), entregas: VACIO(),
     solicitudes: VACIO(), trazabilidad: VACIO(), situacion: VACIO(),
-    proyeccion: VACIO(), inconsistentes: VACIO(), cortes: VACIO(), edanes: VACIO()
+    proyeccion: VACIO(), inconsistentes: VACIO(), cortes: VACIO(), edanes: VACIO(),
+    catalogoModulos: VACIO(), reporteAfectacion: VACIO()
   })
 
   /* Opciones del select Evento: se extraen de por-evento (catálogo
@@ -277,6 +289,51 @@ export const useOndStore = defineStore('ond', () => {
   }
 
   /** Carga (o recarga) TODAS las secciones de la pestaña activa. */
+  function qReporteAfectacion(extra: Record<string, any> = {}) {
+    const q: Record<string, any> = { ...qafectacion() }
+    // Filtros específicos del reporte (multiselección)
+    if (reporteTiposEventoSel.value.length) q.id_tipo_evento = [...reporteTiposEventoSel.value]
+    if (reporteCategoriasSel.value.length) q.categoria = [...reporteCategoriasSel.value]
+    if (reporteModulosSel.value.length) q.modulo = [...reporteModulosSel.value]
+    const periodos = Object.entries(reportePeriodos.value)
+      .filter(([, p]) => p && (p.desde || p.hasta))
+      .map(([codigo, p]) => `${codigo}:${p.desde || ''}:${p.hasta || ''}`)
+    if (periodos.length) q.periodo = periodos
+    if (reporteSoloConDatos.value) q.solo_con_datos = true
+    q.incluir_catalogos = true
+    q.incluir_alertas = true
+    return { ...q, ...extra }
+  }
+
+  async function cargarCatalogoModulos(forzar = false) {
+    if (catalogoModulos.value.length && !forzar) return
+    setEst('catalogoModulos', { cargando: true, error: '' })
+    try {
+      const r = await ondApi.catalogoModulosReporte()
+      catalogoModulos.value = (r.data || []).slice().sort((a: any, b: any) => Number(a.orden || 0) - Number(b.orden || 0))
+      if (!reporteModulosSel.value.length) {
+        reporteModulosSel.value = catalogoModulos.value.filter(m => m.tipo === 'datos' || m.tipo === 'metadatos').map(m => m.codigo)
+      }
+    } catch (e: any) {
+      setEst('catalogoModulos', { error: e?.message || 'Error al cargar catálogo de módulos' })
+    } finally {
+      setEst('catalogoModulos', { cargando: false })
+    }
+  }
+
+  async function cargarReporteAfectacion() {
+    setEst('reporteAfectacion', { cargando: true, error: '' })
+    try {
+      const r = await ondApi.reporteAfectacion(qReporteAfectacion())
+      reporteAfectacion.value = (r.data || null) as any
+    } catch (e: any) {
+      setEst('reporteAfectacion', { error: e?.message || 'Error al generar reporte de afectación' })
+      reporteAfectacion.value = null
+    } finally {
+      setEst('reporteAfectacion', { cargando: false })
+    }
+  }
+
   async function cargarTab(t: OndTabId = tab.value) {
     switch (t) {
       case 'situacion': return Promise.all([cargarIndicadores(), cargarSituacion(), cargarPorEvento(), cargarPorMunicipio()])
@@ -288,6 +345,7 @@ export const useOndStore = defineStore('ond', () => {
       case 'proyeccion': return Promise.all([cargarIndicadores(), cargarProyeccion()])
       case 'calidad': return Promise.all([cargarIndicadores(), cargarCalidad()])
       case 'edan': return Promise.all([cargarIndicadores(), cargarEdanes()])
+      case 'reporte': return Promise.all([cargarIndicadores(), cargarCatalogoModulos()])
     }
   }
 
@@ -333,6 +391,7 @@ export const useOndStore = defineStore('ond', () => {
     inconsistentes.value = []
     cortes.value = []
     edanes.value = []
+    reporteAfectacion.value = null
   }
 
   function limpiarFiltros() {
@@ -349,6 +408,11 @@ export const useOndStore = defineStore('ond', () => {
     provMunicipioIds.value = null
     /* Default del módulo: histórico completo (Todos). */
     incluirHistorico.value = true
+    reportePeriodos.value = {}
+    reporteSoloConDatos.value = false
+    reporteAgrupacion.value = 'tipo_evento'
+    reporteTiposEventoSel.value = []
+    reporteCategoriasSel.value = []
     limpiarDatos()
   }
 
@@ -367,15 +431,17 @@ export const useOndStore = defineStore('ond', () => {
     /* filtros */
     idDepartamento, idProvincia, idMunicipio, idTipoEvento, procedencia, desde, hasta,
     nivelDeclaratoria, tipoDeclaratoria, incluirHistorico, setIncluirHistorico,
-    provMunicipioIds, cargarProvMunicipios, limpiarFiltros, qafectacion,
+    provMunicipioIds, cargarProvMunicipios, limpiarFiltros, qafectacion, qReporteAfectacion,
     /* estado */
     tab, estados, cargando, geoScope, fechaCorte, fuente, eventosFiltro, cargarEventosFiltro,
     /* datos */
     indicadores, porDepto, porEvento, porMunicipio, declaratorias, declaratoriasCatalogo, atencionesResumen,
     entregas, solicitudes, trazabilidad, situacion, proyeccion, inconsistentes, cortes, edanes,
+    catalogoModulos, reporteAfectacion, reporteAgrupacion, reporteModulosSel, reportePeriodos, reporteSoloConDatos,
+    reporteTiposEventoSel, reporteCategoriasSel,
     /* acciones */
     cargarTab, cargarIndicadores, cargarSituacion, cargarPorDepto, cargarPorEvento,
     cargarPorMunicipio, cargarDeclaratorias, cargarAtenciones, cargarProyeccion, cargarCalidad,
-    cargarEdanes
+    cargarEdanes, cargarCatalogoModulos, cargarReporteAfectacion
   }
 })

@@ -57,5 +57,22 @@ export const ondQueries = {
     return q
   },
   inconsistentes: (o: Ond) => comunes(o),
-  cortes: (o: Ond) => comunes(o)
+  cortes: (o: Ond) => comunes(o),
+
+  afectacionPorCategoria: (o: Ond, extra: Record<string, any> = {}) => ({
+    ...comunes(o),
+    ...extra
+  }),
+
+  reporteAfectacion: (o: Ond, extra: Record<string, any> = {}) => {
+    const q: Record<string, any> = {}
+    if (o.incluirHistorico) q.incluir_historico = true
+    if (o.idTipoEvento != null) q.id_tipo_evento = o.idTipoEvento
+    if (o.desde) q.desde = o.desde
+    if (o.hasta) q.hasta = o.hasta
+    if (o.idDepartamento != null) q.id_departamento = o.idDepartamento
+    if (o.idMunicipio != null) q.id_municipio = o.idMunicipio
+    if (o.procedencia) q.procedencia = o.procedencia
+    return { ...q, ...extra }
+  }
 }

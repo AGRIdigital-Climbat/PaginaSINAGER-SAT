@@ -100,6 +100,42 @@ export const colsPorEvento: ColDef[] = [
   ...kpiCols
 ]
 
+/* Columnas para reporte agrupado (por tipo de evento / por categoría) */
+export const colsReportePorEvento: ColDef[] = [
+  { key: 'nombre_evento', label: 'Tipo de evento', get: (r: any) => r.nombre || geoNombre(r.evento) || r.categoria || 'Sin clasificar', wch: 30 },
+  ...kpiCols
+]
+
+export const colsReportePorCategoria: ColDef[] = [
+  { key: 'nombre_categoria', label: 'Categoría', get: (r: any) => r.categoria || r.nombre || 'Sin categoría', wch: 30 },
+  ...kpiCols
+]
+
+/** Normaliza una fila de reporte según `disponibilidad` (MD OND):
+ *  - sin_registros / no_disponible => '-' (se muestra guion)
+ *  - cero_reportado => 0
+ *  - reportado/parcial/ausente => valor original
+ */
+export function normalizarFilaPorDisponibilidad<T extends Record<string, any>>(row: T): T {
+  const disp = (row as any).disponibilidad as Record<string, { estado?: string; razon?: string }> | undefined
+  if (!disp || typeof disp !== 'object') return row
+  const out: any = { ...row }
+  for (const [campo, info] of Object.entries(disp)) {
+    const estado = info?.estado
+    if (estado === 'sin_registros' || estado === 'no_disponible') {
+      out[campo] = '-'
+    } else if (estado === 'cero_reportado') {
+      out[campo] = 0
+    }
+    // reportado/parcial: conservar valor
+  }
+  return out
+}
+
+export function normalizarFilasPorDisponibilidad<T extends Record<string, any>>(rows: T[]): T[] {
+  return (rows || []).map(normalizarFilaPorDisponibilidad)
+}
+
 export const colsPorMunicipio: ColDef[] = [
   { key: 'codigo_ine', label: 'Cód. INE', wch: 10 },
   { key: 'municipio', label: 'Municipio', get: r => geoNombre(r.municipio), wch: 24 },

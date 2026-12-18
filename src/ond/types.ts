@@ -147,3 +147,79 @@ export interface OndRespuesta<T> {
   catalogo_tipos?: OndDeclaratoriaTipoCatalogo[] | null
 }
 
+/* -- Reportes de afectacion (MD ACTUALIZACION_WEB_REPORTES_AFECTACION_OND) -- */
+
+export interface OndDisponibilidadCampo {
+  estado?: 'reportado' | 'cero_reportado' | 'sin_registros' | 'no_disponible' | 'parcial' | string
+  razon?: string | null
+}
+
+export interface OndModuloReporte {
+  codigo: string
+  nombre: string
+  orden: number
+  tipo: 'metadatos' | 'datos' | 'presentacion' | string
+  eventos?: number[]
+  descripcion?: string | null
+}
+
+export interface OndFilaAgrupada extends OndIndicadores {
+  grupo?: string | null
+  id?: number | null
+  nombre?: string | null
+  categoria?: string | null
+  disponibilidad?: Record<string, OndDisponibilidadCampo>
+}
+
+export interface OndAlertaCalidad {
+  codigo?: string
+  modulo?: string
+  campo?: string
+  mensaje?: string
+  detalle?: any
+}
+
+export interface OndModuloEstado {
+  codigo: string
+  nombre?: string
+  orden?: number
+  seleccionado?: boolean
+  tiene_datos?: boolean
+  periodo?: { desde?: string | null; hasta?: string | null } | null
+}
+
+export interface OndReporteMeta {
+  titulo?: string | null
+  fecha_corte?: string | null
+  fuente?: string | null
+  filtros_aplicados?: Record<string, any>
+  periodos?: Record<string, { desde?: string | null; hasta?: string | null }>
+  modulos?: OndModuloEstado[]
+}
+
+export interface OndModuloReporteDatos {
+  codigo: string
+  nombre?: string
+  descripcion?: string | null
+  eventos?: number[]
+  periodo?: { desde?: string | null; hasta?: string | null } | null
+  resumen?: Record<string, any>
+  por_departamento?: OndFilaDinamica[]
+  por_municipio?: OndFilaDinamica[]
+  por_evento?: OndFilaDinamica[]
+  declaratorias?: OndFilaDinamica[]
+  alertas_calidad?: OndAlertaCalidad[]
+}
+
+export interface OndReporteAfectacionData {
+  meta?: OndReporteMeta
+  catalogos?: Record<string, any>
+  general?: Record<string, any>
+  resumen_nacional?: (OndIndicadores & { disponibilidad?: Record<string, OndDisponibilidadCampo> }) | null
+  por_evento?: OndFilaAgrupada[]
+  por_categoria?: OndFilaAgrupada[]
+  modulos?: Record<string, OndModuloReporteDatos>
+  alertas_calidad?: OndAlertaCalidad[]
+}
+
+
