@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { colsPorEvento, fmtFechaHora } from '../../utils/columnas'
+import { colsPorEvento, numberOrNull, fmtFechaHora } from '../../utils/columnas'
 import { barrasAfectacion, donut, serieLinea, PALETA_OND } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
@@ -17,14 +17,25 @@ const ond = useOndStore()
 const est = computed(() => ond.estados.porEvento)
 const sub = computed(() => `Corte ${fmtFechaHora(ond.fechaCorte) || '—'} · ${ond.fuente}`)
 
+/* «Agrupar por» manda el mismo criterio a esta pestaña: con `categoria`
+   la API devuelve filas con `categoria`/`nombre`, no con `evento`. */
+const esCategoria = computed(() => ond.reporteAgrupacion === 'categoria')
+const nombreFila = (r: any) => r?.evento?.nombre || r?.categoria || r?.nombre || r?.grupo || 'Sin clasificar'
+/* Regla MD §7: null/sin registro NO se convierte en 0. */
+const num = (v: any): number | null => {
+  if (v === null || v === undefined || v === '' || v === '-' || v === '—') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 const filas = computed(() => [...ond.porEvento].sort((a, b) =>
-  (Number(b.familias_afectadas) || 0) - (Number(a.familias_afectadas) || 0) ||
-  (Number(b.familias_damnificadas) || 0) - (Number(a.familias_damnificadas) || 0)))
+  (num(b.familias_afectadas) ?? -1) - (num(a.familias_afectadas) ?? -1) ||
+  (num(b.familias_damnificadas) ?? -1) - (num(a.familias_damnificadas) ?? -1)))
 
 const barras = computed(() => barrasAfectacion(
-  filas.value.map(r => r.evento?.nombre || 'Sin clasificar'),
-  filas.value.map(r => Number(r.familias_afectadas || 0)),
-  filas.value.map(r => Number(r.familias_damnificadas || 0)),
+  filas.value.map(nombreFila),
+  filas.value.map(r => num(r.familias_afectadas)),
+  filas.value.map(r => num(r.familias_damnificadas)),
   Math.max(340, filas.value.length * 30)
 ))
 
@@ -32,13 +43,10 @@ const barras = computed(() => barrasAfectacion(
 const metricaDonut = ref<'afectadas' | 'damnificadas'>('afectadas')
 const donutEventos = computed(() => {
   const campo = metricaDonut.value === 'afectadas' ? 'familias_afectadas' : 'familias_damnificadas'
-  return donut(
-    filas.value
-      .map(r => ({ nombre: r.evento?.nombre || 'Sin clasificar', valor: Number((r as any)[campo] || 0) }))
-      .filter(d => d.valor > 0),
-    undefined,
-    { topN: 10 }
-  )
+  const reportados = filas.value
+    .map(r => ({ nombre: nombreFila(r), valor: num((r as any)[campo]) }))
+    .filter((d): d is { nombre: string; valor: number } => d.valor != null && d.valor > 0)
+  return donut(reportados, undefined, { topN: 10 })
 })
 
 /* ── Mapa de calor evento × año + serie por evento (top 6) ──────────── */
@@ -54,27 +62,30 @@ const calorEventoAnio = computed(() => matrizCalor(
 
 const serieEventos = computed(() => {
   const campo = campoCalorEv.value
-  const totEv = new Map<string, number>()
+  const totEv = new Map<string, number | null>()
   const aniosSet = new Set<string>()
   for (const r of ond.porMunicipio) {
     const ev = r.tipo_evento?.nombre || 'Sin clasificar'
     const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
     if (!anio) continue
     aniosSet.add(anio)
-    totEv.set(ev, (totEv.get(ev) || 0) + Number((r as any)[campo] || 0))
+    const v = numberOrNull((r as any)[campo])
+    if (v !== null) totEv.set(ev, (totEv.get(ev) ?? 0) + v)
+    else if (!totEv.has(ev)) totEv.set(ev, null)
   }
-  const top = [...totEv].sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x[0])
+  const top = [...totEv].sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1)).slice(0, 6).map(x => x[0])
   const anios = [...aniosSet].sort()
-  const serie: Record<string, Record<string, number>> = {}
+  const serie: Record<string, Record<string, number | null>> = {}
   for (const r of ond.porMunicipio) {
     const ev = r.tipo_evento?.nombre || 'Sin clasificar'
     if (!top.includes(ev)) continue
     const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
     if (!anio) continue
     serie[ev] = serie[ev] || {}
-    serie[ev][anio] = (serie[ev][anio] || 0) + Number((r as any)[campo] || 0)
+    const v = numberOrNull((r as any)[campo])
+    serie[ev][anio] = v === null ? serie[ev]?.[anio] ?? null : (serie[ev]?.[anio] ?? 0) + v
   }
-  return serieLinea(anios, top.map((ev, i) => ({ nombre: ev, datos: anios.map(a => serie[ev]?.[a] || 0), color: PALETA_OND[i % PALETA_OND.length] })), {
+  return serieLinea(anios, top.map((ev, i) => ({ nombre: ev, datos: anios.map(a => serie[ev]?.[a] ?? null), color: PALETA_OND[i % PALETA_OND.length] })), {
     unidad: metricaCalorEv.value === 'afectadas' ? 'Familias afectadas' : 'Familias damnificadas'
   })
 })
@@ -83,14 +94,17 @@ const serieEventos = computed(() => {
 const mapaAfectadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_afectadas']))
 const mapaDamnificadas = computed(() => sumarPorMunicipio(ond.porMunicipio, ['familias_damnificadas']))
 const mapaDetalles = computed(() => topEventosPorMunicipio(ond.porMunicipio))
-const eventoSel = computed(() => ond.idTipoEvento != null ? ond.eventosFiltro.find(e => e.id === ond.idTipoEvento)?.nombre : null)
+const filtroEtiqueta = computed(() => esCategoria.value
+  ? ond.categoriaSeleccionada
+  : (ond.idTipoEvento != null ? ond.eventosFiltro.find(e => e.id === ond.idTipoEvento)?.nombre : null))
+const criterioEtiqueta = computed(() => esCategoria.value ? 'categoría' : 'evento adverso')
 </script>
 
 <template>
   <div>
     <OndMapa
-      :titulo="eventoSel ? `Mapa de afectación — ${eventoSel}` : 'Mapa de afectación por municipio'"
-      sub="Dos métricas independientes, nunca sumadas. Cambia el filtro «Evento adverso» para aislar un evento."
+      :titulo="filtroEtiqueta ? `Mapa de afectación — ${filtroEtiqueta}` : 'Mapa de afectación por municipio'"
+      :sub="`Dos métricas independientes, nunca sumadas. Cambia el filtro «${esCategoria ? 'Categoría de evento' : 'Evento adverso'}» para aislar un ${criterioEtiqueta}.`"
       modo="num"
       unidad="Familias afectadas"
       :valores="mapaAfectadas"
@@ -106,7 +120,7 @@ const eventoSel = computed(() => ond.idTipoEvento != null ? ond.eventosFiltro.fi
     <div class="charts-grid">
       <div class="chart-card">
         <div class="chart-head">
-          <h3>Familias afectadas y damnificadas por evento adverso</h3>
+          <h3>Familias afectadas y damnificadas por {{ criterioEtiqueta }}</h3>
           <OndApiLink endpoint="/afectacion/por-evento" :query="() => ondQueries.porEvento(ond)" />
         </div>
         <OndGrafico :option="barras" :alto="Math.max(340, filas.length * 30)" />
@@ -114,7 +128,7 @@ const eventoSel = computed(() => ond.idTipoEvento != null ? ond.eventosFiltro.fi
       <div class="chart-card">
         <div class="chart-head">
           <h3>
-            Peso relativo por evento — familias {{ metricaDonut }}
+            Peso relativo por {{ criterioEtiqueta }} — familias {{ metricaDonut }}
             <span class="unit-switch donut-switch" role="tablist" aria-label="Métrica del donut">
               <button type="button" role="tab" :class="{ active: metricaDonut === 'afectadas' }" @click="metricaDonut = 'afectadas'">Afectadas</button>
               <button type="button" role="tab" :class="{ active: metricaDonut === 'damnificadas' }" @click="metricaDonut = 'damnificadas'">Damnificadas</button>
@@ -161,7 +175,7 @@ const eventoSel = computed(() => ond.idTipoEvento != null ? ond.eventosFiltro.fi
     </div>
 
     <OndTabla
-      titulo="Afectación por evento adverso"
+      :titulo="`Afectación por ${criterioEtiqueta}`"
       :subtitulo="sub"
       endpoint="/afectacion/por-evento"
       :query="() => ondQueries.porEvento(ond)"

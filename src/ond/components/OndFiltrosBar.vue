@@ -16,7 +16,7 @@ const catalogos = useCatalogosStore()
 
 onMounted(async () => {
   if (!catalogos.departamentos.length) await catalogos.fetchDepartamentos()
-  ond.cargarEventosFiltro()
+  ond.cargarCatalogosFiltros()
   cargarGeo()
 })
 
@@ -59,7 +59,7 @@ async function cambiarAgrupacion() {
 }
 
 /* Modo Aprobados/Todos: se combina en AND con el resto de filtros.
-   El store limpia datasets, recarga el catálogo de eventos y la pestaña. */
+   El store limpia datasets y recarga la pestaña; los catálogos son fijos. */
 function cambiarModo(historico: boolean) {
   if (ond.incluirHistorico === historico) return
   ond.setIncluirHistorico(historico)
@@ -71,9 +71,8 @@ async function limpiar() {
   catalogos.municipios = []
   q.value = ''
   abierto.value = false
-  /* El modo por defecto es Todos: el catálogo de eventos debe recuperar
-     los eventos que se ocultaron en modo Aprobados. */
-  await ond.cargarEventosFiltro(true)
+  /* Los catálogos canónicos no dependen de los filtros ni del modo. */
+  await ond.cargarCatalogosFiltros(true)
   recargar()
 }
 
@@ -132,12 +131,15 @@ const sugerencias = computed<Sugg[]>(() => {
     if (norm(p.nombre).includes(n)) out.push({ cat: 'Provincia', val: String(p.nombre), sub: p.departamento?.nombre ?? '', aplicar: () => aplicarProvincia(p.id, p.id_departamento) })
   }
   for (const e of ond.eventosFiltro) {
-    if (norm(e.nombre).includes(n)) out.push({ cat: 'Evento', val: String(e.nombre), sub: '', aplicar: () => aplicarEvento(e.id, e.nombre) })
+    if (norm(e.nombre).includes(n)) out.push({ cat: 'Evento', val: String(e.nombre), sub: e.categoria || '', aplicar: () => aplicarEvento(e.id, e.nombre) })
+  }
+  for (const c of ond.categoriasFiltro) {
+    if (norm(c).includes(n)) out.push({ cat: 'Categoría', val: String(c), sub: 'Categoría de evento', aplicar: () => aplicarCategoria(c) })
   }
   for (const [val, label] of [['sistema', 'Sistema'], ['excel_legacy', 'Excel histórico'], ['api_import', 'Importación API']] as const) {
     if (norm(label).includes(n) || val.includes(n)) out.push({ cat: 'Procedencia', val: label, sub: '', aplicar: () => aplicarProcedencia(val, label) })
   }
-  const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2, Evento: 3, Procedencia: 4 } as Record<string, number>)[c] ?? 5
+  const peso = (c: string) => ({ Departamento: 0, Municipio: 1, Provincia: 2, Evento: 3, Categoria: 4, Procedencia: 5 } as Record<string, number>)[c] ?? 6
   out.sort((a, b) => {
     const sa = norm(a.val).startsWith(n) ? 0 : 1
     const sb = norm(b.val).startsWith(n) ? 0 : 1
@@ -176,8 +178,19 @@ async function aplicarMunicipio(id: number, idProv: number, idDepto: number) {
   ])
   recargar()
 }
-function aplicarEvento(id: number, nombre: string) {
+async function aplicarEvento(id: number, nombre: string) {
+  await ond.cargarCatalogosFiltros()
+  ond.reporteAgrupacion = 'tipo_evento'
+  ond.categoriaSeleccionada = null
   ond.idTipoEvento = id
+  q.value = nombre
+  recargar()
+}
+async function aplicarCategoria(nombre: string) {
+  await ond.cargarCatalogosFiltros()
+  ond.reporteAgrupacion = 'categoria'
+  ond.idTipoEvento = null
+  ond.categoriaSeleccionada = nombre
   q.value = nombre
   recargar()
 }
@@ -192,7 +205,7 @@ function elegir(s: Sugg) {
   actIdx.value = -1
   /* Evento/Procedencia se etiquetan solos dentro de su aplicar(); los
      demás muestran el nombre elegido en la caja. */
-  if (s.cat !== 'Evento' && s.cat !== 'Procedencia') q.value = s.val
+  if (s.cat !== 'Evento' && s.cat !== 'Categoría' && s.cat !== 'Procedencia') q.value = s.val
   s.aplicar()
 }
 
@@ -223,7 +236,7 @@ function partes(val: string): [string, string, string] {
             v-model="q"
             type="text"
             class="input"
-            placeholder="Dpto, provincia, municipio, evento…"
+            placeholder="Dpto, provincia, municipio, evento o categoría…"
             autocomplete="off"
             role="combobox"
             :aria-expanded="abierto && sugerencias.length > 0"
@@ -273,24 +286,44 @@ function partes(val: string): [string, string, string] {
       </div>
       <div class="filtro-group filtro-agrupar">
         <label>Agrupar por</label>
-        <select v-model="ond.reporteAgrupacion" @change="cambiarAgrupacion" class="input">
+        <select
+          v-model="ond.reporteAgrupacion"
+          @change="cambiarAgrupacion"
+          class="input"
+          :disabled="ond.estados.catalogoTiposEvento?.cargando || ond.estados.catalogoCategoriasEvento?.cargando"
+          :title="ond.estados.catalogoTiposEvento?.error || ond.estados.catalogoCategoriasEvento?.error || 'Criterio aplicado a todas las pestañas'"
+        >
           <option value="tipo_evento">Tipo de evento</option>
           <option value="categoria">Categoría de evento</option>
         </select>
       </div>
       <div class="filtro-group" v-if="ond.reporteAgrupacion === 'tipo_evento'">
         <label>Evento adverso</label>
-        <select v-model="ond.idTipoEvento" @change="recargar" class="input">
+        <select
+          v-model="ond.idTipoEvento"
+          @change="recargar"
+          class="input"
+          :disabled="ond.estados.catalogoTiposEvento?.cargando"
+          :title="ond.estados.catalogoTiposEvento?.error || 'Evento adverso (catálogo OND)'"
+        >
           <option :value="null">Todos</option>
           <option v-for="e in ond.eventosFiltro" :key="e.id" :value="e.id">{{ e.nombre }}</option>
         </select>
+        <span v-if="ond.estados.catalogoTiposEvento?.error" class="filtro-error">Sin catálogo de eventos</span>
       </div>
       <div class="filtro-group" v-else>
         <label>Categoría de evento</label>
-        <select v-model="ond.categoriaSeleccionada" @change="recargar" class="input">
+        <select
+          v-model="ond.categoriaSeleccionada"
+          @change="recargar"
+          class="input"
+          :disabled="ond.estados.catalogoCategoriasEvento?.cargando"
+          :title="ond.estados.catalogoCategoriasEvento?.error || 'Categoría de evento (catálogo OND)'"
+        >
           <option :value="null">Todas</option>
           <option v-for="c in ond.categoriasFiltro" :key="c" :value="c">{{ c }}</option>
         </select>
+        <span v-if="ond.estados.catalogoCategoriasEvento?.error" class="filtro-error">Sin catálogo de categorías</span>
       </div>
       <div class="filtro-group">
         <label>Procedencia</label>
@@ -344,6 +377,7 @@ function partes(val: string): [string, string, string] {
 .filtro-group .input { padding: 6px 9px; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 7px; font-size: 12.5px; background: #fff; color: var(--gray-800, #1e293b); min-height: 32px; }
 .filtro-group .input:focus { outline: none; border-color: var(--primary, #1A365D); box-shadow: 0 0 0 3px rgba(26, 54, 93, .12); }
 .filtro-group .input:disabled { background: var(--gray-100, #f1f5f9); color: var(--gray-400, #94a3b8); cursor: not-allowed; }
+.filtro-error { font-size: 10.5px; color: var(--danger, #DC2626); }
 .filtro-fechas { min-width: 230px; }
 .filtro-estado { min-width: 176px; }
 /* Control segmentado: riel gris claro + píldora activa en color primario,

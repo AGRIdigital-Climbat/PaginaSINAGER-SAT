@@ -68,26 +68,37 @@ async function get<T>(path: string, q: Record<string, any>): Promise<OndRespuest
 }
 
 /* ── Filtros comunes de las secciones de afectación ─────────────── */
+/* Contrato vigente (ACTUALIZACION_WEB_REPORTES_AFECTACION_OND.md, §4):
+   los filtros múltiples se repiten con el mismo nombre; `categoria` es la
+   categoría de `edan.tipo_evento` (NO se expande a IDs de evento) y
+   `registros` manda el modo Aprobados/Todos. `incluir_historico` queda
+   sólo como compatibilidad con el contrato legacy. */
+export type OndRegistros = 'aprobados' | 'todos'
+export type OndAgrupacion = 'tipo_evento' | 'categoria' | 'departamento' | 'provincia' | 'municipio'
+
 export interface Qafectacion {
-  /** Un tipo de evento o varios (categoría expandida a sus tipos de evento). */
   id_tipo_evento?: number | number[] | null
   categoria?: string | string[] | null
   desde?: string | null
   hasta?: string | null
-  id_departamento?: number | null
-  id_municipio?: number | null
-  procedencia?: string | null
-  /** false = sólo aprobados (3,5); true = histórico completo. */
+  id_departamento?: number | number[] | null
+  id_provincia?: number | number[] | null
+  id_municipio?: number | number[] | null
+  procedencia?: string | string[] | null
+  registros?: OndRegistros
   incluir_historico?: boolean
+  agrupar_por?: OndAgrupacion
 }
 
 export interface Qperiodo {
   desde?: string | null
   hasta?: string | null
-  id_departamento?: number | null
-  id_municipio?: number | null
+  id_departamento?: number | number[] | null
+  id_provincia?: number | number[] | null
+  id_municipio?: number | number[] | null
   id_tipo_evento?: number | number[] | null
-  /** false = sólo aprobados (3,5); true = histórico completo. */
+  categoria?: string | string[] | null
+  registros?: OndRegistros
   incluir_historico?: boolean
 }
 
@@ -102,12 +113,17 @@ export const ondApi = {
     return get<OndFilaDepto[]>('/afectacion/por-departamento', { todos: true, ...q })
   },
 
-  /* 3 · Detalle de afectación por municipio (código INE, evento, fecha) */
+  /* 3 · Afectación agrupada por provincia (endpoint nuevo del MD). */
+  porProvincia(q: Qafectacion & { todos?: boolean; limit?: number; skip?: number } = {}) {
+    return get<OndFilaAgrupada[]>('/afectacion/por-provincia', { todos: true, ...q })
+  },
+
+  /* 4 · Detalle de afectación por municipio (código INE, evento, fecha) */
   porMunicipio(q: Qafectacion & { todos?: boolean } = {}) {
     return get<OndFilaMunicipio[]>('/afectacion/por-municipio', { todos: true, ...q })
   },
 
-  /* 4 · Afectación desagregada por evento */
+  /* 5 · Afectación desagregada por evento (acepta `agrupar_por`). */
   porEvento(q: Qafectacion & { todos?: boolean } = {}) {
     return get<OndFilaEvento[]>('/afectacion/por-evento', { todos: true, ...q })
   },
@@ -128,7 +144,7 @@ export const ondApi = {
   },
 
   /* 8 · Solicitudes de asistencia pendientes */
-  solicitudesPendientes(q: { hasta?: string | null; id_departamento?: number | null; todos?: boolean; incluir_historico?: boolean } = {}) {
+  solicitudesPendientes(q: { hasta?: string | null; id_departamento?: number | null; id_provincia?: number | number[] | null; registros?: OndRegistros; todos?: boolean; incluir_historico?: boolean } = {}) {
     return get<{
       summary: { municipios?: number; familias_damnificadas?: number; comunidades?: number }
       items: OndSolicitudPendiente[]
@@ -137,17 +153,17 @@ export const ondApi = {
   },
 
   /* 9 · Trazabilidad registradas vs atendidas */
-  trazabilidad(q: { id_tipo_evento?: number | number[] | null; desde?: string | null; hasta?: string | null; incluir_historico?: boolean } = {}) {
+  trazabilidad(q: { id_tipo_evento?: number | number[] | null; categoria?: string | string[] | null; desde?: string | null; hasta?: string | null; id_departamento?: number | number[] | null; id_provincia?: number | number[] | null; registros?: OndRegistros; incluir_historico?: boolean } = {}) {
     return get<OndTrazabilidad[]>('/atenciones/trazabilidad', q)
   },
 
   /* 10 · Situación nacional consolidada */
-  situacionNacional(q: { fecha_corte?: string | null; incluir_historico?: boolean } = {}) {
+  situacionNacional(q: { fecha_corte?: string | null; registros?: OndRegistros; incluir_historico?: boolean } = {}) {
     return get<OndSituacion>('/situacion-nacional', q)
   },
 
   /* 11 · Proyección de riesgo a 3 meses */
-  proyeccionRiesgo(q: { id_tipo_evento?: number | number[] | null; trimestre?: string | null; todos?: boolean; incluir_historico?: boolean } = {}) {
+  proyeccionRiesgo(q: { id_tipo_evento?: number | number[] | null; categoria?: string | string[] | null; trimestre?: string | null; id_departamento?: number | number[] | null; id_provincia?: number | number[] | null; registros?: OndRegistros; todos?: boolean; incluir_historico?: boolean } = {}) {
     return get<OndProyeccion[]>('/proyeccion-riesgo', { todos: true, ...q })
   },
 
@@ -169,9 +185,15 @@ export const ondApi = {
     return get<any[]>('/edanes/detallado', { todos: true, ...q })
   },
 
-  /* 15 · Catálogo de módulos de reporte (para checks de reporte/PDF). */
+  /* 15 · Catálogos canónicos usados por los selects de la barra (MD §5.2). */
   catalogoModulosReporte() {
     return get<OndModuloReporte[]>('/catalogo/modulos-reporte', {})
+  },
+  catalogoTiposEvento() {
+    return get<Array<{ id?: number | null; id_tipo_evento?: number | null; nombre?: string | null; categoria?: string | null }>>('/catalogo/tipos-evento', {})
+  },
+  catalogoCategoriasEvento() {
+    return get<Array<{ nombre?: string | null; tipos?: number | null; localidades?: number | null }>>('/catalogo/categorias-evento', {})
   },
 
   /* 16 · Afectación agrupada por categoría (paginado). */

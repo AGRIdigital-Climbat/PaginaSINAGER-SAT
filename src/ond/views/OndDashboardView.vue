@@ -5,7 +5,7 @@ import ManualModal from '../../components/rida/ManualModal.vue'
 import { manualOndPages } from '../../utils/manualOnd'
 import { exportarOndExcelCompleto } from '../utils/exportar'
 import {
-  colsPorDepartamento, colsPorEvento, colsPorMunicipio, colsProyeccion,
+  colsPorDepartamento, colsPorProvincia, colsPorEvento, colsPorMunicipio, colsProyeccion,
   colsSolicitudes, colsTrazabilidad, colsInconsistentes, columnasDinamicas,
   fmtFechaHora
 } from '../utils/columnas'
@@ -39,7 +39,7 @@ const tabs: Array<{ id: OndTabId; label: string; icon: string }> = [
   { id: 'situacion', label: 'Situación nacional', icon: '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>' },
   { id: 'deptamento', label: 'Por departamento', icon: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>' },
   { id: 'evento', label: 'Por evento', icon: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>' },
-  { id: 'reporte', label: 'Reporte por tipo de evento', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>' },
+  { id: 'reporte', label: 'Reporte de afectación', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>' },
   { id: 'municipio', label: 'Detalle municipio', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/>' },
   { id: 'declaratorias', label: 'Declaratorias', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' },
   { id: 'atenciones', label: 'Atenciones', icon: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/>' },
@@ -57,7 +57,9 @@ let fbT: ReturnType<typeof setTimeout> | null = null
 function avisar(m: string) { feedback.value = m; if (fbT) clearTimeout(fbT); fbT = setTimeout(() => { feedback.value = '' }, 3000) }
 
 onMounted(() => {
-  ond.cargarEventosFiltro()
+  /* MD §10: catálogos canónicos; `cargarTab` también los asegura antes de
+     expandir categorías cuando hace falta. */
+  ond.cargarCatalogosFiltros()
   ond.cargarTab()
   // Cargar catálogo de declaratorias para mostrar las 4 métricas en el dashboard.
   if (!ond.declaratoriasCatalogo.length) ond.cargarDeclaratorias()
@@ -70,10 +72,21 @@ const declaratoriasMetricas = computed(() => {
     { codigo: 'declaratoria_desastre_departamental', nombre: 'Desastre departamental', nivel: 'Departamental', tipo: 'Desastre' },
     { codigo: 'declaratoria_desastre', nombre: 'Desastre municipal', nivel: 'Municipal', tipo: 'Desastre' }
   ]
+  const codigoDeFila = (r: any) => {
+    const nivel = String(r?.nivel || '').toLowerCase()
+    const tipo = String(r?.tipo || '').toLowerCase()
+    return `declaratoria_${tipo.includes('desastre') ? 'desastre' : 'emergencia'}${nivel.includes('dep') ? '_departamental' : ''}`
+  }
+  const cuenta = new Map<string, number>()
+  for (const r of ond.declaratorias) {
+    const c = codigoDeFila(r)
+    cuenta.set(c, (cuenta.get(c) || 0) + 1)
+  }
   const byCode = new Map((ond.declaratoriasCatalogo || []).map((x: any) => [x.codigo, x]))
   return base.map(b => {
     const found: any = byCode.get(b.codigo)
-    return { ...b, cantidad: Number(found?.cantidad ?? 0), id_tipo_documento: found?.id_tipo_documento ?? null }
+    const n = (ond.declaratoriasCatalogo.length || ond.declaratorias.length) ? (cuenta.get(b.codigo) || 0) : (found?.cantidad == null ? null : Number(found.cantidad))
+    return { ...b, cantidad: Number.isFinite(n as any) ? n : null, id_tipo_documento: found?.id_tipo_documento ?? null }
   })
 })
 
@@ -92,9 +105,11 @@ const cargandoTodo = ref(false)
 async function excelCompleto() {
   cargandoTodo.value = true
   try {
+    await ond.cargarCatalogosFiltros()
     await Promise.all([
       ond.indicadores ? Promise.resolve() : ond.cargarIndicadores(),
       ond.porDepto.length ? Promise.resolve() : ond.cargarPorDepto(),
+      ond.porProvincia.length ? Promise.resolve() : ond.cargarPorProvincia(),
       ond.porEvento.length ? Promise.resolve() : ond.cargarPorEvento(),
       ond.porMunicipio.length ? Promise.resolve() : ond.cargarPorMunicipio(),
       ond.declaratorias.length ? Promise.resolve() : ond.cargarDeclaratorias(),
@@ -105,6 +120,7 @@ async function excelCompleto() {
     const subtitulo = `OND — Reportes oficiales · Corte ${fechaCorteTxt.value} · Fuente: ${ond.fuente}`
     const ok = exportarOndExcelCompleto([
       { hoja: 'Por departamento', titulo: 'Afectación por departamento', cols: colsPorDepartamento, rows: ond.porDepto },
+      { hoja: 'Por provincia', titulo: 'Afectación por provincia', cols: colsPorProvincia, rows: ond.porProvincia },
       { hoja: 'Por evento', titulo: 'Afectación por evento adverso', cols: colsPorEvento, rows: ond.porEvento },
       { hoja: 'Detalle municipio', titulo: 'Detalle de afectación por municipio', cols: colsPorMunicipio, rows: ond.porMunicipio },
       { hoja: 'Declaratorias', titulo: 'Declaratorias', cols: ond.declaratorias.length ? columnasDinamicas(ond.declaratorias) : [], rows: ond.declaratorias },
@@ -169,7 +185,7 @@ async function excelCompleto() {
           :title="`Ver ${m.nombre}`"
         >
           <span class="decl-metric-label">{{ m.nombre }}</span>
-          <span class="decl-metric-value">{{ m.cantidad }}</span>
+          <span class="decl-metric-value">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</span>
           <span class="decl-metric-meta">{{ m.nivel }} · {{ m.tipo }}</span>
         </button>
       </div>

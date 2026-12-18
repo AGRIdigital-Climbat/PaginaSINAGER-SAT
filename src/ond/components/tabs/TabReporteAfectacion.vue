@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
 import {
-  colsReportePorEvento, colsReportePorCategoria,
+  colsReportePorEvento, colsReportePorCategoria, colsPorProvincia,
   normalizarFilasPorDisponibilidad, fmtFechaHora
 } from '../../utils/columnas'
 import { barrasAfectacion, donut } from '../../utils/graficos'
@@ -21,10 +21,7 @@ const ond = useOndStore()
 const estCatalogo = computed(() => ond.estados.catalogoModulos)
 const estReporte = computed(() => ond.estados.reporteAfectacion)
 
-const agrupacion = computed({
-  get: () => ond.reporteAgrupacion,
-  set: (v: 'tipo_evento' | 'categoria') => { ond.reporteAgrupacion = v }
-})
+const agrupacion = computed(() => ond.reporteAgrupacion)
 
 
 
@@ -36,36 +33,61 @@ const general = computed(() => reporte.value?.general || null)
 const resumen = computed(() => reporte.value?.resumen_nacional || null)
 const alertas = computed(() => reporte.value?.alertas_calidad || [])
 
-const filasOrigen = computed(() => {
-  if (agrupacion.value === 'categoria') return reporte.value?.por_categoria || []
+/* El orquestador expone su agrupación principal (MD §9). Se prefiere
+   cuando viene con datos; si no, se usa la selección de la barra. */
+const criterioReporte = computed(() => String(meta.value?.agrupar_por || meta.value?.agrupacion_principal || agrupacion.value))
+
+/* El orquestador expone su agrupación principal (MD §9). Se prefiere cuando
+   viene con datos; si no, se usa la selección vigente de la barra. */
+const filasOrigen = computed<any[]>(() => {
+  const principal = reporte.value?.agrupacion_principal
+  if (criterioReporte.value === 'categoria') return (Array.isArray(principal) && principal.length ? principal : reporte.value?.por_categoria) || []
+  if (criterioReporte.value === 'tipo_evento') return (Array.isArray(principal) && principal.length ? principal : reporte.value?.por_evento) || []
+  if (Array.isArray(principal) && principal.length) return principal
   return reporte.value?.por_evento || []
 })
 
 const filas = computed(() => normalizarFilasPorDisponibilidad(filasOrigen.value as any[]))
-const cols = computed(() => agrupacion.value === 'categoria' ? colsReportePorCategoria : colsReportePorEvento)
+/* §9: el orquestador también entrega `por_provincia`; se muestra como
+   agrupación complementaria cuando la API la devuelve. */
+const filasPorProvincia = computed(() => normalizarFilasPorDisponibilidad((reporte.value?.por_provincia || []) as any[]))
+const cols = computed(() => criterioReporte.value === 'categoria' ? colsReportePorCategoria : colsReportePorEvento)
 
-const tituloAgrupacion = computed(() => agrupacion.value === 'categoria' ? 'Afectación por categoría' : 'Afectación por tipo de evento')
+const tituloAgrupacion = computed(() => ({
+  categoria: 'Afectación por categoría', departamento: 'Afectación por departamento',
+  provincia: 'Afectación por provincia', municipio: 'Afectación por municipio'
+}[criterioReporte.value] || 'Afectación por tipo de evento'))
 const sub = computed(() => {
   const corte = fmtFechaHora(meta.value?.fecha_corte || general.value?.fecha_corte || ond.fechaCorte) || '—'
   const fuente = meta.value?.fuente || general.value?.fuente || ond.fuente || 'EDAN + Repositorio (OND)'
-  return `Corte ${corte} · ${fuente}`
+  const g = meta.value?.agrupar_por || meta.value?.agrupacion_principal || ''
+  const etiqueta: Record<string, string> = {
+    tipo_evento: 'tipo de evento', categoria: 'categoría', departamento: 'departamento',
+    provincia: 'provincia', municipio: 'municipio'
+  }
+  const criterio = g ? ` · Agrupado por ${etiqueta[g] || g}` : ''
+  return `Corte ${corte} · ${fuente}${criterio}`
 })
 
 const etiquetaFila = (r: any) => r?.nombre || r?.categoria || r?.evento?.nombre || 'Sin clasificar'
-const n = (v: any) => {
+/* Regla crítica del MD §7: `null`/sin registro NO se convierte en cero.
+   El dato ausente viaja como `null` y ECharts lo deja en blanco; `0` sólo
+   aparece cuando la API lo reportó como cero. */
+const n = (v: any): number | null => {
+  if (v === null || v === undefined || v === '' || v === '—' || v === '-') return null
   const num = Number(v)
-  return Number.isFinite(num) ? num : 0
+  return Number.isFinite(num) ? num : null
 }
 
 const filasGrafico = computed(() =>
-  [...(filasOrigen.value || [])]
+  [...filas.value]
     .map((r: any) => ({
       nombre: etiquetaFila(r),
       afectadas: n(r.familias_afectadas),
       damnificadas: n(r.familias_damnificadas),
       total: n(r.total_familias)
     }))
-    .sort((a, b) => (b.total - a.total) || (b.afectadas - a.afectadas))
+    .sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.afectadas ?? -1) - (a.afectadas ?? -1))
 )
 
 const barras = computed(() => barrasAfectacion(
@@ -78,11 +100,12 @@ const barras = computed(() => barrasAfectacion(
 const metricaDonut = ref<'afectadas' | 'damnificadas'>('afectadas')
 const donutDatos = computed(() => {
   const campo = metricaDonut.value === 'afectadas' ? 'afectadas' : 'damnificadas'
-  return donut(
-    filasGrafico.value.map(r => ({ nombre: r.nombre, valor: r[campo] })).filter(d => d.valor > 0),
-    undefined,
-    { topN: 10 }
-  )
+  /* La dona no admite huecos: los datos ausentes se omiten (nunca se
+     inventa un cero para dibujar). Sólo se grafican valores reportados. */
+  const reportados = filasGrafico.value
+    .map(r => ({ nombre: r.nombre, valor: r[campo] }))
+    .filter((d): d is { nombre: string; valor: number } => d.valor != null && d.valor > 0)
+  return donut(reportados, undefined, { topN: 10 })
 })
 
 
@@ -109,10 +132,12 @@ function etiquetaFiltro(k: string): string {
     id_tipo_evento: 'Tipo de evento', id_tipo_eventos: 'Tipos de evento',
     categoria: 'Categoría', categorias: 'Categorías',
     id_departamento: 'Departamento', id_departamentos: 'Departamentos',
+    id_provincia: 'Provincia', id_provincias: 'Provincias',
     id_municipio: 'Municipio', id_municipios: 'Municipios',
     id_edan: 'EDAN', id_edanes: 'EDAN', id_evento_rida: 'Evento RIDA', id_eventos_rida: 'Eventos RIDA',
     procedencia: 'Procedencia', procedencias: 'Procedencias', desde: 'Desde', hasta: 'Hasta',
     nivel: 'Nivel', tipo: 'Tipo', multievento: 'Multievento',
+    registros: 'Registros', agrupar_por: 'Agrupar por',
     incluir_historico: 'Incluye histórico', incluir_catalogos: 'Incluye catálogos',
     incluir_alertas: 'Incluye alertas', solo_con_datos: 'Solo con datos'
   }
@@ -126,20 +151,14 @@ function valorFiltro(v: any): string {
 }
 
 
-const queryReporte = () => ondQueries.reporteAfectacion(ond, {
-  modulo: ond.reporteModulosSel,
-  periodo: Object.entries(ond.reportePeriodos)
-    .filter(([, p]) => p && (p.desde || p.hasta))
-    .map(([codigo, p]) => `${codigo}:${p.desde || ''}:${p.hasta || ''}`),
-  solo_con_datos: ond.reporteSoloConDatos || undefined,
-  incluir_catalogos: true,
-  incluir_alertas: true
-})
+/* La URL copiada es la MISMA query que consumió la store: sin módulos ni
+   períodos a medias inventados, y con `registros`/`agrupar_por` vigentes. */
+const queryReporte = () => ondQueries.reporteAfectacion(ond)
 
-const endpointAgrupacion = computed(() => agrupacion.value === 'categoria' ? '/afectacion/por-categoria' : '/afectacion/por-evento')
-/* La URL copiada refleja el mismo criterio de la barra (evento o
-   categoría), más territorio/fechas/procedencia/modo. */
-const queryAgrupacion = () => ondQueries.afectacionPorCategoria(ond)
+const endpointAgrupacion = computed(() => criterioReporte.value === 'categoria' ? '/afectacion/por-categoria' : '/afectacion/por-evento')
+/* El endpoint de agrupación respeta el criterio de la barra y envía
+   `agrupar_por`, igual que la carga de la pestaña Evento. */
+const queryAgrupacion = () => ondQueries.porEvento(ond)
 
 // Cargar catálogo si entran directo a la pestaña
 if (!ond.catalogoModulos.length && !estCatalogo.value.cargando) {
@@ -167,12 +186,19 @@ const resumenItems = computed(() => {
   return items.map(it => {
     const estado = disp?.[it.key]?.estado
     let valor: any = r[it.key]
-    if (estado === 'sin_registros' || estado === 'no_disponible') valor = '—'
+    if (estado === 'sin_registros' || estado === 'no_disponible') valor = '-'
     return { ...it, valor, estado: estado || 'reportado', razon: disp?.[it.key]?.razon || '' }
   })
 })
 
 const hayReporte = computed(() => !!reporte.value)
+
+/* Las alertas del reporte se auditan en la pestaña de Calidad de datos. */
+function irCalidad() {
+  ond.tab = 'calidad'
+  ond.cargarTab('calidad')
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -202,7 +228,7 @@ const hayReporte = computed(() => !!reporte.value)
         </div>
       </div>
       <div class="resumen-grid">
-        <div v-for="it in resumenItems" :key="it.key" class="resumen-card" :class="{ 'is-missing': it.valor === '—' }" :title="it.razon || it.estado">
+        <div v-for="it in resumenItems" :key="it.key" class="resumen-card" :class="{ 'is-missing': it.valor === '-' }" :title="it.razon || it.estado">
           <span class="resumen-label">{{ it.label }}</span>
           <span class="resumen-value">{{ typeof it.valor === 'number' ? it.valor.toLocaleString('es-BO') : it.valor }}</span>
           <span class="resumen-estado">{{ it.estado === 'no_disponible' ? 'No disponible' : it.estado === 'sin_registros' ? 'Sin registros' : it.estado === 'cero_reportado' ? 'Cero reportado' : 'Reportado' }}</span>
@@ -221,7 +247,7 @@ const hayReporte = computed(() => !!reporte.value)
       <div class="chart-card">
         <div class="chart-head">
           <h3>
-            Peso relativo por {{ agrupacion === 'categoria' ? 'categoría' : 'tipo de evento' }} — familias {{ metricaDonut }}
+            Peso relativo por {{ criterioReporte === 'categoria' ? 'categoría' : criterioReporte === 'provincia' ? 'provincia' : criterioReporte === 'departamento' ? 'departamento' : criterioReporte === 'municipio' ? 'municipio' : 'tipo de evento' }} — familias {{ metricaDonut }}
             <span class="unit-switch donut-switch" role="tablist" aria-label="Métrica del donut">
               <button type="button" role="tab" :class="{ active: metricaDonut === 'afectadas' }" @click="metricaDonut = 'afectadas'">Afectadas</button>
               <button type="button" role="tab" :class="{ active: metricaDonut === 'damnificadas' }" @click="metricaDonut = 'damnificadas'">Damnificadas</button>
@@ -245,19 +271,39 @@ const hayReporte = computed(() => !!reporte.value)
       :tam-pagina="15"
     />
 
+    <OndTabla
+      v-if="filasPorProvincia.length"
+      titulo="Afectación por provincia"
+      :subtitulo="sub"
+      endpoint="/afectacion/por-provincia"
+      :query="() => ondQueries.porProvincia(ond)"
+      :cols="colsPorProvincia"
+      :rows="filasPorProvincia"
+      :cargando="estReporte.cargando"
+      :error="estReporte.error"
+      :tam-pagina="15"
+    />
+
     <div v-if="hayReporte && alertas.length" class="panel">
       <div class="panel-top">
         <div>
-          <h3>Alertas de calidad</h3>
-          <p class="muted">Observaciones de la API (los “—” indican sin registros/no disponible).</p>
+          <h3><button type="button" class="alertas-enlace" title="Abrir la pestaña Calidad de datos" @click="irCalidad">Alertas de calidad</button></h3>
+          <p class="muted">Observaciones de la API (los “-” indican sin registros/no disponible). <button type="button" class="alertas-enlace" @click="irCalidad">Ir a Calidad de datos →</button></p>
         </div>
       </div>
       <div class="alertas">
-        <div v-for="(a, i) in alertas" :key="i" class="alerta-item">
+        <button
+          v-for="(a, i) in alertas"
+          :key="i"
+          type="button"
+          class="alerta-item alerta-item-boton"
+          title="Abrir la pestaña Calidad de datos"
+          @click="irCalidad"
+        >
           <span class="alerta-code">{{ a.codigo || 'ALERTA' }}</span>
           <span class="alerta-mod" v-if="a.modulo">{{ a.modulo }}</span>
-          <span class="alerta-msg">{{ a.mensaje || a.campo || '—' }}</span>
-        </div>
+          <span class="alerta-msg">{{ a.mensaje || a.campo || '-' }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -324,6 +370,9 @@ const hayReporte = computed(() => !!reporte.value)
 .alerta-code { font-weight: 800; white-space: nowrap; }
 .alerta-mod { background: #fff; border: 1px solid #fcd34d; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
 .alerta-msg { color: #92400e; }
+.alertas-enlace { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
+.alerta-item-boton { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.alerta-item-boton:hover { background: #fef3c7; border-color: #f59e0b; }
 .empty { color: var(--gray-700, #334155); }
 .filtros-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
 .filtros-col { border: 1px solid var(--gray-200, #e2e8f0); border-radius: 10px; padding: 10px; background: #fcfcfd; }

@@ -91,9 +91,18 @@ function txt(v: number | null): string {
   return props.decimales ? v.toLocaleString('es-BO', { maximumFractionDigits: props.decimales }) : fmtNum(v)
 }
 
-const totalesFila = computed(() => props.matriz.map(f => f.reduce<number>((s, v) => s + (v || 0), 0)))
-const totalesCol = computed(() => props.columnas.map((_, j) => props.matriz.reduce<number>((s, f) => s + (f[j] || 0), 0)))
-const granTotal = computed(() => totalesFila.value.reduce((s, v) => s + v, 0))
+function totalNumericos(vals: Array<number | null>): number | null {
+  let total: number | null = null
+  for (const v of vals) {
+    if (v === null || v === undefined) continue
+    total = (total ?? 0) + v
+  }
+  return total
+}
+
+const totalesFila = computed(() => props.matriz.map(f => totalNumericos(f)))
+const totalesCol = computed(() => props.columnas.map((_, j) => totalNumericos(props.matriz.map(f => f[j] ?? null))))
+const granTotal = computed(() => totalNumericos(totalesFila.value as Array<number | null>))
 
 /* ── Salida tabular (Excel/TSV): la matriz tal cual ────────────────── */
 const colsExport = computed<ColDef[]>(() => {

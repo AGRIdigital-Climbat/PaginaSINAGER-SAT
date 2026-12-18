@@ -25,6 +25,13 @@ export function fmtNum(v: any): string {
   return isNaN(n) ? String(v) : n.toLocaleString('es-BO')
 }
 
+/** Número conservando el vacío: MD §7, `null` no puede convertirse en `0`. */
+export function numberOrNull(v: any): number | null {
+  if (v === null || v === undefined || v === '' || v === '-' || v === '—') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 export function fmtPct(v: any): string {
   if (v === null || v === undefined || v === '') return ''
   const n = Number(v)
@@ -65,6 +72,7 @@ export function geoNombre(v: any): string {
 
 /* ── Bloque KPI común (afectadas ≠ damnificadas; afectadas ≠ perdidas) ── */
 const kpiCols: ColDef[] = [
+  { key: 'provincias_afectadas', label: 'Provincias afectadas', tipo: 'num' },
   { key: 'municipios', label: 'Municipios', tipo: 'num' },
   { key: 'comunidades', label: 'Comunidades', tipo: 'num' },
   { key: 'familias_afectadas', label: 'Familias afectadas', tipo: 'num' },
@@ -95,8 +103,24 @@ export const colsPorDepartamento: ColDef[] = [
   ...kpiCols
 ]
 
+/* Con `agrupar_por=categoria` la API devuelve `categoria`/`nombre` en vez
+   de `evento`; la misma columna sirve para ambos criterios. */
 export const colsPorEvento: ColDef[] = [
-  { key: 'evento', label: 'Evento adverso', get: r => geoNombre(r.evento) || 'Sin clasificar', wch: 28 },
+  {
+    key: 'evento',
+    label: 'Evento / categoría',
+    get: r => geoNombre(r.evento) || r.categoria || r.nombre || 'Sin clasificar',
+    wch: 28
+  },
+  ...kpiCols
+]
+
+/* MD §8.3: filas del endpoint nuevo `/afectacion/por-provincia`.
+   La provincia se pinta desde el objeto anidado; `grupo` = «provincia». */
+export const colsPorProvincia: ColDef[] = [
+  { key: 'codigo_ine_prov', label: 'Cód. INE', get: r => r.provincia?.codigo_ine ?? '', wch: 10 },
+  { key: 'provincia', label: 'Provincia', get: r => r.provincia?.nombre || r.nombre || '-', wch: 24 },
+  { key: 'departamento', label: 'Departamento', get: r => geoNombre(r.departamento), wch: 18 },
   ...kpiCols
 ]
 
@@ -112,7 +136,7 @@ export const colsReportePorCategoria: ColDef[] = [
 ]
 
 /** Normaliza una fila de reporte según `disponibilidad` (MD OND):
- *  - sin_registros / no_disponible => '-' (se muestra guion)
+ *  - sin_registros / no_disponible => '-' (se muestra guion, MD §7)
  *  - cero_reportado => 0
  *  - reportado/parcial/ausente => valor original
  */
@@ -270,11 +294,14 @@ export function encabezados(cols: ColDef[]): string[] {
  */
 export function celdaExportable(col: ColDef, row: any): string | number {
   const v = valorDe(col, row)
-  if (v === null || v === undefined || v === '') return ''
   if (col.tipo === 'num' || col.tipo === 'pct') {
-    const n = Number(v)
-    if (!isNaN(n)) return n
+    const n = numberOrNull(v)
+    /* `0` se exporta como número; null/sin registro como guion (MD §7). */
+    if (n !== null) return n
+    if (v === '-' || v === '—') return String(v)
+    return v === null || v === undefined || v === '' ? '-' : String(v)
   }
+  if (v === null || v === undefined || v === '') return ''
   if (col.tipo === 'fecha') return fmtFecha(v)
   return String(v)
 }

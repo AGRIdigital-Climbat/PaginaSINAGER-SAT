@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ondApiUrl } from '../api/ond'
-import { fmtNum, fmtPct, fmtFecha, valorDe } from '../utils/columnas'
+import { fmtNum, fmtPct, fmtFecha, numberOrNull, valorDe } from '../utils/columnas'
 import type { ColDef } from '../utils/columnas'
 import { exportarTablaExcel } from '../utils/exportar'
 import { copiarTsv, copiarTexto } from '../utils/copiar'
@@ -53,7 +53,10 @@ const filasOrdenadas = computed(() => {
   if (!col) return rows
   rows.sort((a, b) => {
     const va = valorDe(col, a); const vb = valorDe(col, b)
-    if (col.tipo === 'num' || col.tipo === 'pct') return (Number(va) || 0) - (Number(vb) || 0)
+    if (col.tipo === 'num' || col.tipo === 'pct') {
+      const na = numberOrNull(va); const nb = numberOrNull(vb)
+      return (na ?? -Infinity) - (nb ?? -Infinity)
+    }
     if (col.tipo === 'fecha') return String(va || '').localeCompare(String(vb || ''))
     return String(va ?? '').localeCompare(String(vb ?? ''), 'es')
   })
@@ -86,9 +89,13 @@ const rango = computed(() => {
 /* ── Celdas ────────────────────────────────────────────────────────── */
 function celda(col: ColDef, row: any): string {
   const v = valorDe(col, row)
+  if (col.tipo === 'num' || col.tipo === 'pct') {
+    /* `0` reportado se pinta; null/sin datos se pinta con guion (MD §7). */
+    const n = numberOrNull(v)
+    if (n === null) return v === '-' || v === '—' || v === null || v === undefined || v === '' ? '-' : String(v)
+    return col.tipo === 'num' ? fmtNum(n) : fmtPct(n)
+  }
   if (v === null || v === undefined || v === '') return ''
-  if (col.tipo === 'num') return fmtNum(v)
-  if (col.tipo === 'pct') return fmtPct(v)
   if (col.tipo === 'fecha') return fmtFecha(v)
   return String(v)
 }

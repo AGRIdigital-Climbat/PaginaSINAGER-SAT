@@ -15,6 +15,8 @@ export interface OndGeo {
 /** Bloque de indicadores que devuelven indicadores / por-departamento / por-evento / por-municipio. */
 export interface OndIndicadores {
   departamentos_con_afectacion?: number | null
+  /** MD §8.1: indicador nuevo en KPIs nacionales y filas agrupadas. */
+  provincias_afectadas?: number | null
   desastre_departamental?: number | null
   emergencia_departamental?: number | null
   desastre_municipal?: number | null
@@ -46,6 +48,14 @@ export interface OndFilaDepto extends OndIndicadores {
 export interface OndFilaEvento extends OndIndicadores {
   id_tipo_evento?: number | null
   evento?: OndGeo | null
+  /** Con `agrupar_por` distinto de tipo_evento, la fila trae `grupo`. */
+  grupo?: string | null
+  id?: number | null
+  nombre?: string | null
+  categoria?: string | null
+  provincia?: OndGeo | null
+  departamento?: OndGeo | null
+  disponibilidad?: Record<string, OndDisponibilidadCampo>
 }
 
 export interface OndFilaMunicipio extends OndIndicadores {
@@ -53,6 +63,8 @@ export interface OndFilaMunicipio extends OndIndicadores {
   codigo_ine?: string | null
   municipio?: OndGeo | null
   departamento?: OndGeo | null
+  /** MD §8.4: /por-municipio incorpora la provincia en cada fila. */
+  provincia?: OndGeo | null
   id_tipo_evento?: number | null
   tipo_evento?: OndGeo | null
   fecha_evento?: string | null
@@ -195,6 +207,9 @@ export interface OndReporteMeta {
   filtros_aplicados?: Record<string, any>
   periodos?: Record<string, { desde?: string | null; hasta?: string | null }>
   modulos?: OndModuloEstado[]
+  /** MD §9: el orquestador devuelve el criterio de agrupación aplicado. */
+  agrupar_por?: string | null
+  agrupacion_principal?: string | null
 }
 
 export interface OndModuloReporteDatos {
@@ -205,6 +220,7 @@ export interface OndModuloReporteDatos {
   periodo?: { desde?: string | null; hasta?: string | null } | null
   resumen?: Record<string, any>
   por_departamento?: OndFilaDinamica[]
+  por_provincia?: OndFilaDinamica[]
   por_municipio?: OndFilaDinamica[]
   por_evento?: OndFilaDinamica[]
   declaratorias?: OndFilaDinamica[]
@@ -218,6 +234,9 @@ export interface OndReporteAfectacionData {
   resumen_nacional?: (OndIndicadores & { disponibilidad?: Record<string, OndDisponibilidadCampo> }) | null
   por_evento?: OndFilaAgrupada[]
   por_categoria?: OndFilaAgrupada[]
+  por_provincia?: OndFilaAgrupada[]
+  /** MD §9/§11: agrupación elegida por `meta.agrupar_por`. */
+  agrupacion_principal?: OndFilaAgrupada[]
   modulos?: Record<string, OndModuloReporteDatos>
   alertas_calidad?: OndAlertaCalidad[]
 }

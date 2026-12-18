@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { colsPorMunicipio, fmtFechaHora } from '../../utils/columnas'
+import { colsPorMunicipio, numberOrNull, fmtFechaHora } from '../../utils/columnas'
 import { columnas } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
@@ -20,13 +20,15 @@ const filas = computed(() => ond.porMunicipio)
 
 /* Serie anual: familias afectadas/damnificadas por año del evento. */
 const porAnio = computed(() => {
-  const mapa = new Map<string, { af: number; da: number }>()
+  const mapa = new Map<string, { af: number | null; da: number | null }>()
   for (const r of filas.value) {
     const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
     if (!anio || anio.length !== 4) continue
-    const m = mapa.get(anio) || { af: 0, da: 0 }
-    m.af += Number(r.familias_afectadas || 0)
-    m.da += Number(r.familias_damnificadas || 0)
+    const m = mapa.get(anio) || { af: null, da: null }
+    const af = numberOrNull(r.familias_afectadas)
+    const da = numberOrNull(r.familias_damnificadas)
+    if (af !== null) m.af = (m.af ?? 0) + af
+    if (da !== null) m.da = (m.da ?? 0) + da
     mapa.set(anio, m)
   }
   const anios = [...mapa.keys()].sort()

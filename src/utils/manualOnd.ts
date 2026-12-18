@@ -42,11 +42,11 @@ export const manualOndPages: ManualPagina[] = [
       {
         title: 'Filtros principales',
         items: [
-          'Agrupar por: elige el criterio de filtrado de todo el tablero. Si selecciona «Tipo de evento», aparece «Evento adverso»; si selecciona «Categoría de evento», aparece el selector de categorías.',
-          'Departamento / Provincia / Municipio: limita la consulta a un territorio.',
-          'Fechas (desde/hasta): define el período a consultar.',
-          'Procedencia: afina el resultado por origen del registro.',
-          'Aprobados / Todos: cambia si se ven solo registros aprobados o también el histórico.'
+          'Agrupar por: elige el criterio de la consulta (`agrupar_por`) y lo aplica a todas las pestañas. Con «Tipo de evento» se envía `id_tipo_evento`; con «Categoría de evento» se envía `categoria`, sin convertirla en IDs en los endpoints EDAN.',
+          'Departamento / Provincia / Municipio: limita la consulta a un territorio (`id_departamento`, `id_provincia`, `id_municipio`).',
+          'Fechas (desde/hasta): define el período a consultar sobre `fecha_evento`.',
+          'Procedencia: afina el resultado por origen del registro (`sistema`, `excel_legacy`, `api_import`).',
+          'Aprobados / Todos: siempre envía `registros=aprobados` o `registros=todos` y conserva `incluir_historico=false/true` como compatibilidad.'
         ]
       },
       {
@@ -196,7 +196,7 @@ export const manualOndPages: ManualPagina[] = [
   },
   {
     kicker: 'Reporte',
-    title: 'Reporte por tipo de evento (agrupado)',
+    title: 'Reporte de afectación (tipo de evento o categoría)',
     lead: 'Esta pestaña permite generar un reporte de afectación usando los endpoints oficiales de OND (catálogo de módulos y orquestador de reporte).',
     blocks: [
       {
@@ -205,7 +205,8 @@ export const manualOndPages: ManualPagina[] = [
           'En la barra de filtros elige «Agrupar por»: Tipo de evento (predeterminado) o Categoría de evento.',
           'Según esa elección, filtra con «Evento adverso» o con «Categoría de evento». El criterio se aplica a todo el contenido, no solo a esta pestaña.',
           'El reporte se actualiza automáticamente con los filtros de la barra; no requiere un botón adicional.',
-          'Revisa el resumen nacional, las gráficas y la tabla agrupada según el criterio elegido.'
+          'El orquestador usa `agrupar_por`, `registros` e `incluir_historico` de la barra; la URL copiada repite exactamente esa consulta.',
+          'Revisa el resumen nacional, la agrupación principal y la tabla complementaria por provincia cuando la API la devuelve.'
         ]
       },
       {
@@ -213,7 +214,7 @@ export const manualOndPages: ManualPagina[] = [
         kind: 'rule',
         items: [
           '0 = cero reportado (dato existe y vale 0).',
-          '— = sin registros o no disponible (según disponibilidad de la API).',
+          '- = sin registros o no disponible (según `disponibilidad` de la API).',
           'Las alertas de calidad explican observaciones y campos no disponibles.'
         ]
       }

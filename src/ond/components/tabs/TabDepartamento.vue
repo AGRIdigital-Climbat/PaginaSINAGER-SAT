@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { colsPorDepartamento, fmtFechaHora } from '../../utils/columnas'
+import { colsPorDepartamento, colsPorProvincia, normalizarFilasPorDisponibilidad, numberOrNull, fmtFechaHora } from '../../utils/columnas'
 import { barrasAfectacion, donut } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
@@ -15,20 +15,28 @@ import { sumarPorDepartamento } from '../../utils/geo'
 const ond = useOndStore()
 const sub = computed(() => `Corte ${fmtFechaHora(ond.fechaCorte) || '—'} · ${ond.fuente}`)
 const est = computed(() => ond.estados.porDepto)
-const filas = computed(() => [...ond.porDepto].sort((a, b) =>
-  (Number(b.familias_afectadas) || 0) - (Number(a.familias_afectadas) || 0) ||
-  (Number(b.familias_damnificadas) || 0) - (Number(a.familias_damnificadas) || 0)))
+const estProvincia = computed(() => ond.estados.porProvincia)
+/* MD §8.3: el endpoint nuevo devuelve `disponibilidad` por indicador. */
+const filasProvincia = computed(() => normalizarFilasPorDisponibilidad(ond.porProvincia as any[]))
+const filas = computed(() => normalizarFilasPorDisponibilidad(ond.porDepto as any[])
+  .slice()
+  .sort((a: any, b: any) =>
+    (numberOrNull(b.familias_afectadas) ?? -1) - (numberOrNull(a.familias_afectadas) ?? -1) ||
+    (numberOrNull(b.familias_damnificadas) ?? -1) - (numberOrNull(a.familias_damnificadas) ?? -1)))
 
 const barras = computed(() => barrasAfectacion(
-  filas.value.map(r => r.departamento?.nombre || '—'),
-  filas.value.map(r => Number(r.familias_afectadas || 0)),
-  filas.value.map(r => Number(r.familias_damnificadas || 0)),
+  filas.value.map((r: any) => r.departamento?.nombre || '—'),
+  filas.value.map((r: any) => numberOrNull(r.familias_afectadas)),
+  filas.value.map((r: any) => numberOrNull(r.familias_damnificadas)),
   Math.max(300, filas.value.length * 34)
 ))
 
-const municipiosDonut = computed(() => donut(
-  filas.value.map(r => ({ nombre: r.departamento?.nombre || '—', valor: Number(r.municipios || 0) }))
-))
+const municipiosDonut = computed(() => {
+  const reportados = filas.value
+    .map((r: any) => ({ nombre: r.departamento?.nombre || '—', valor: numberOrNull(r.municipios) }))
+    .filter((d): d is { nombre: string; valor: number } => d.valor != null && d.valor > 0)
+  return donut(reportados)
+})
 
 /* ── Mapa coroplético por departamento (afectadas y damnificadas separadas) ── */
 const mapaAfectadas = computed(() => sumarPorDepartamento(filas.value, ['familias_afectadas']))
@@ -51,19 +59,20 @@ const IND_COLS: Array<[string, string]> = [
   ['Evacuados', 'evacuados']
 ]
 const calorIndicadores = computed(() => ({
-  filas: filas.value.map(r => r.departamento?.nombre || '—'),
+  filas: filas.value.map((r: any) => r.departamento?.nombre || '—'),
   columnas: IND_COLS.map(c => c[0]),
-  matriz: filas.value.map(r => IND_COLS.map(([, k]) => Number((r as any)[k] || 0)))
+  matriz: filas.value.map((r: any) => IND_COLS.map(([, k]) => numberOrNull((r as any)[k])))
 }))
 const mapaDetalles = computed(() => {
   const m = new Map<number, string[]>()
+  const val = (v: any) => v === null ? '-' : Number(v).toLocaleString('es-BO')
   for (const r of filas.value) {
-    const id = Number(r.id_departamento ?? r.departamento?.id)
+    const id = Number((r as any).id_departamento ?? (r as any).departamento?.id)
     if (!id) continue
     m.set(id, [
-      `${Number(r.municipios || 0).toLocaleString('es-BO')} municipios afectados`,
-      `${Number(r.comunidades || 0).toLocaleString('es-BO')} comunidades`,
-      `${Number(r.viviendas_afectadas || 0).toLocaleString('es-BO')} viviendas afectadas · ${Number(r.viviendas_destruidas || 0).toLocaleString('es-BO')} destruidas`
+      `${val(numberOrNull((r as any).municipios))} municipios afectados`,
+      `${val(numberOrNull((r as any).comunidades))} comunidades`,
+      `${val(numberOrNull((r as any).viviendas_afectadas))} viviendas afectadas · ${val(numberOrNull((r as any).viviendas_destruidas))} destruidas`
     ])
   }
   return m
@@ -127,6 +136,18 @@ const mapaDetalles = computed(() => {
       :cargando="est.cargando"
       :error="est.error"
       :tam-pagina="10"
+    />
+
+    <OndTabla
+      titulo="Afectación por provincia"
+      :subtitulo="sub"
+      endpoint="/afectacion/por-provincia"
+      :query="() => ondQueries.porProvincia(ond)"
+      :cols="colsPorProvincia"
+      :rows="filasProvincia"
+      :cargando="estProvincia.cargando"
+      :error="estProvincia.error"
+      :tam-pagina="15"
     />
   </div>
 </template>

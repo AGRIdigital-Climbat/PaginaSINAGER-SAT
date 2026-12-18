@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { colsProyeccion } from '../../utils/columnas'
+import { colsProyeccion, numberOrNull } from '../../utils/columnas'
 import { columnas, donut, colorRiesgo, RIESGO } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
@@ -13,8 +13,10 @@ import { categoriaPorMunicipio, sumarPorMunicipio, detallesPorMunicipio } from '
 /* Pestaña · Proyección de riesgo a 3 meses (escenarios por municipio). */
 const ond = useOndStore()
 const est = computed(() => ond.estados.proyeccion)
+const criterioFiltro = computed(() => ond.reporteAgrupacion === 'categoria' ? 'Categoría de evento' : 'Evento adverso')
 
-const filas = computed(() => [...ond.proyeccion].sort((a, b) => (Number(b.recurrencia_eventos) || 0) - (Number(a.recurrencia_eventos) || 0)))
+const filas = computed(() => [...ond.proyeccion].sort((a, b) =>
+  (numberOrNull(b.recurrencia_eventos) ?? -1) - (numberOrNull(a.recurrencia_eventos) ?? -1)))
 
 const niveles = computed(() => {
   const m = new Map<string, number>()
@@ -31,10 +33,10 @@ const topRecurrencia = computed(() => {
     [{
       nombre: 'Recurrencia de eventos históricos',
       /* Color por nivel de riesgo del municipio (misma paleta que mapa y dona). */
-      datos: top.map(r => ({
-        value: Number(r.recurrencia_eventos || 0),
-        color: colorRiesgo(r.nivel_riesgo)
-      })),
+      datos: top.map(r => {
+        const v = numberOrNull(r.recurrencia_eventos)
+        return v === null ? null : { value: v, color: colorRiesgo(r.nivel_riesgo) }
+      }),
       color: '#1A365D'
     }]
   )
@@ -44,8 +46,10 @@ const topRecurrencia = computed(() => {
 const mapaCategorias = computed(() => categoriaPorMunicipio(filas.value, 'nivel_riesgo'))
 const mapaRecurrencia = computed(() => sumarPorMunicipio(filas.value, ['recurrencia_eventos']))
 const mapaDetalles = computed(() =>
-  detallesPorMunicipio(filas.value, r =>
-    `Riesgo ${r.nivel_riesgo || 's/d'} · recurrencia ${Number(r.recurrencia_eventos || 0).toLocaleString('es-BO')} eventos`, 3)
+  detallesPorMunicipio(filas.value, r => {
+    const n = numberOrNull(r.recurrencia_eventos)
+    return `Riesgo ${r.nivel_riesgo || 's/d'} · recurrencia ${n === null ? '-' : n.toLocaleString('es-BO')} eventos`
+  }, 3)
 )
 </script>
 
@@ -53,7 +57,7 @@ const mapaDetalles = computed(() =>
   <div>
     <OndMapa
       titulo="Mapa de proyección de riesgo a 3 meses"
-      sub="Rojo = alto · Ámbar = medio · Verde = bajo. Escenario por municipio según recurrencia de eventos. El filtro global «Evento adverso» sí recalcula la proyección."
+      :sub="`Rojo = alto · Ámbar = medio · Verde = bajo. Escenario por municipio según recurrencia de eventos. El filtro global «${criterioFiltro}» sí recalcula la proyección.`"
       modo="riesgo"
       unidad="Nivel de riesgo proyectado"
       :categorias="mapaCategorias"

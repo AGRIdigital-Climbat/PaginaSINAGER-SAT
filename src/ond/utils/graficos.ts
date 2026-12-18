@@ -24,13 +24,15 @@ function tooltipBase(): any {
   return {
     trigger: 'axis',
     axisPointer: { type: 'shadow' },
-    valueFormatter: (v: any) => (v == null ? '—' : fmt(Number(v))),
+    valueFormatter: (v: any) => (v == null ? '-' : fmt(Number(v))),
     textStyle: { fontSize: 12 }
   }
 }
 
-/** Barras horizontales: afectadas vs damnificadas por categoría (dptal/evento). */
-export function barrasAfectacion(categorias: string[], afectadas: number[], damnificadas: number[], alto = 380): any {
+/** Barras horizontales: afectadas vs damnificadas por categoría (dptal/evento).
+ *  Los valores `null` se pasan tal cual a ECharts (barra ausente): nunca se
+ *  convierten en cero, porque «sin registro» no es «cero reportado». */
+export function barrasAfectacion(categorias: string[], afectadas: Array<number | null>, damnificadas: Array<number | null>, alto = 380): any {
   return {
     tooltip: tooltipBase(),
     legend: { top: 0, textStyle: { fontSize: 11 } },
@@ -59,13 +61,13 @@ export function barrasUnaSerie(categorias: string[], valores: number[], nombre: 
 /** Serie temporal (líneas) — ej. familias por año, totales o por evento top N. */
 export function serieLinea(
   categorias: string[],
-  series: Array<{ nombre: string; datos: number[]; color: string }>,
+  series: Array<{ nombre: string; datos: Array<number | null>; color: string }>,
   opts: { alto?: number; unidad?: string } = {}
 ): any {
   return {
     tooltip: {
       trigger: 'axis',
-      valueFormatter: (v: any) => (v == null ? '—' : fmt(Number(v))),
+      valueFormatter: (v: any) => (v == null ? '-' : fmt(Number(v))),
       textStyle: { fontSize: 12 }
     },
     legend: { top: 0, type: 'scroll', textStyle: { fontSize: 11 } },
@@ -85,7 +87,7 @@ export function serieLinea(
 
 /** Columnas verticales (series múltiples, ej. viviendas/hectáreas por evento).
  *  Cada dato puede ser número o { value, color } para colorear barra a barra. */
-export function columnas(categorias: string[], series: Array<{ nombre: string; datos: Array<number | { value: number; color: string }>; color: string }>): any {
+export function columnas(categorias: string[], series: Array<{ nombre: string; datos: Array<number | null | { value: number; color: string }>; color: string }>): any {
   return {
     tooltip: tooltipBase(),
     legend: { top: 0, textStyle: { fontSize: 11 } },

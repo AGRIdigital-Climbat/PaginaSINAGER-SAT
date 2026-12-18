@@ -28,12 +28,27 @@ const metricas = computed(() => {
     { codigo: 'declaratoria_desastre_departamental', nombre: 'Declaratoria de desastre departamental', nivel: 'departamental', tipo: 'desastre', nivelLabel: 'Departamental', tipoLabel: 'Desastre' },
     { codigo: 'declaratoria_desastre', nombre: 'Declaratoria de desastre municipal', nivel: 'municipal', tipo: 'desastre', nivelLabel: 'Municipal', tipoLabel: 'Desastre' }
   ]
+  /* Las tarjetas deben coincidir con el detalle ya filtrado por la barra.
+     `catalogo_tipos` puede venir con un alcance más amplio, así que no se
+     usa como cifra oficial cuando el listado está cargado. */
+  const codigoDeFila = (r: any) => {
+    const nivel = String(r?.nivel || '').toLowerCase()
+    const tipo = String(r?.tipo || '').toLowerCase()
+    const esDesastre = tipo.includes('desastre')
+    const esDptal = nivel.includes('dep')
+    return `declaratoria_${esDesastre ? 'desastre' : 'emergencia'}${esDptal ? '_departamental' : ''}`
+  }
+  const cuenta = new Map<string, number>()
+  for (const r of filas.value) {
+    const c = codigoDeFila(r)
+    cuenta.set(c, (cuenta.get(c) || 0) + 1)
+  }
   const byCode = new Map((ond.declaratoriasCatalogo || []).map((x: any) => [x.codigo, x]))
   return base.map(b => {
     const found: any = byCode.get(b.codigo)
     return {
       ...b,
-      cantidad: Number(found?.cantidad ?? 0),
+      cantidad: (ond.declaratoriasCatalogo.length || filas.value.length) ? (cuenta.get(b.codigo) || 0) : null,
       id_tipo_documento: found?.id_tipo_documento ?? null,
       descripcion: found?.descripcion ?? '',
       activa: ond.nivelDeclaratoria === b.nivel && ond.tipoDeclaratoria === b.tipo
@@ -136,7 +151,7 @@ function cerrarPdf() {
           <span class="metrica-badge tipo">{{ m.tipoLabel }}</span>
         </div>
         <div class="metrica-nombre">{{ m.nombre }}</div>
-        <div class="metrica-valor">{{ m.cantidad }}</div>
+        <div class="metrica-valor">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</div>
         <div class="metrica-foot">{{ m.activa ? 'Filtro activo (clic para quitar)' : 'Clic para filtrar' }}</div>
       </button>
     </div>

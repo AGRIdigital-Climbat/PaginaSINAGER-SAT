@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { fmtFechaHora, colsPorEvento } from '../../utils/columnas'
+import { fmtFechaHora, numberOrNull, colsPorEvento } from '../../utils/columnas'
 import { barrasAfectacion, serieLinea } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import { sumarPorMunicipio, topEventosPorMunicipio, matrizCalor } from '../../utils/geo'
@@ -18,23 +18,35 @@ import OndHeatTable from '../OndHeatTable.vue'
 const ond = useOndStore()
 const est = computed(() => ond.estados.porEvento)
 
+/* Con `agrupar_por=categoria` las filas NO traen `id_tipo_evento`: traen
+   `categoria`/`nombre`. No se descartan; se pinta el criterio vigente. */
+const esCategoria = computed(() => ond.reporteAgrupacion === 'categoria')
+const nombreFila = (r: any) => r?.evento?.nombre || r?.categoria || r?.nombre || r?.grupo || 'Sin clasificar'
+/* MD §7: null/sin registro sigue siendo null (guion), nunca 0. */
+const num = (v: any): number | null => {
+  if (v === null || v === undefined || v === '' || v === '-' || v === '—') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 const afectacion = computed(() =>
-  ond.porEvento
-    .filter(r => r.id_tipo_evento != null)
-    .map(r => ({
-      evento_nombre: r.evento?.nombre || 'Sin clasificar',
-      municipios: r.municipios ?? 0,
-      familias_afectadas: r.familias_afectadas ?? 0,
-      familias_damnificadas: r.familias_damnificadas ?? 0
-    }))
+  ond.porEvento.map(r => ({
+    evento_nombre: nombreFila(r),
+    municipios: r.municipios ?? null,
+    familias_afectadas: r.familias_afectadas ?? null,
+    familias_damnificadas: r.familias_damnificadas ?? null
+  }))
 )
 
 const chartOpt = computed(() => {
-  const rows = [...afectacion.value].sort((a, b) => (b.familias_afectadas || 0) - (a.familias_afectadas || 0) || (b.familias_damnificadas || 0) - (a.familias_damnificadas || 0)).slice(0, 18)
+  const rows = [...afectacion.value]
+    .sort((a, b) => (num(b.familias_afectadas) ?? -1) - (num(a.familias_afectadas) ?? -1) ||
+                    (num(b.familias_damnificadas) ?? -1) - (num(a.familias_damnificadas) ?? -1))
+    .slice(0, 18)
   return barrasAfectacion(
-    rows.map(r => r.evento_nombre || '—'),
-    rows.map(r => Number(r.familias_afectadas || 0)),
-    rows.map(r => Number(r.familias_damnificadas || 0))
+    rows.map(r => r.evento_nombre),
+    rows.map(r => num(r.familias_afectadas)),
+    rows.map(r => num(r.familias_damnificadas))
   )
 })
 
@@ -43,7 +55,7 @@ const filasEvento = computed(() => ond.porEvento)
 const colEvento = colsPorEvento
 
 const colsSituacion = [
-  { key: 'evento_nombre', label: 'Evento adverso', get: (r: any) => r.evento_nombre || 'Sin clasificar', wch: 30 },
+  { key: 'evento_nombre', label: 'Evento / categoría', get: (r: any) => r.evento_nombre || 'Sin clasificar', wch: 30 },
   { key: 'municipios', label: 'Municipios', tipo: 'num' as const },
   { key: 'familias_afectadas', label: 'Familias afectadas', tipo: 'num' as const },
   { key: 'familias_damnificadas', label: 'Familias damnificadas', tipo: 'num' as const }
@@ -69,13 +81,15 @@ const calorEventoDepto = computed(() => matrizCalor(
 
 /* ── Serie anual nacional (líneas separadas por métrica) ─────────────── */
 const serieAnual = computed(() => {
-  const m = new Map<string, { af: number; da: number }>()
+  const m = new Map<string, { af: number | null; da: number | null }>()
   for (const r of ond.porMunicipio) {
     const anio = String(r.fecha_evento || r.fecha_registro || '').slice(0, 4)
     if (!anio || anio.length !== 4) continue
-    const cur = m.get(anio) || { af: 0, da: 0 }
-    cur.af += Number(r.familias_afectadas || 0)
-    cur.da += Number(r.familias_damnificadas || 0)
+    const cur = m.get(anio) || { af: null, da: null }
+    const af = numberOrNull(r.familias_afectadas)
+    const da = numberOrNull(r.familias_damnificadas)
+    if (af !== null) cur.af = (cur.af ?? 0) + af
+    if (da !== null) cur.da = (cur.da ?? 0) + da
     m.set(anio, cur)
   }
   const anios = [...m.keys()].sort()
@@ -108,7 +122,7 @@ const serieAnual = computed(() => {
 
     <div class="chart-card">
       <div class="chart-head">
-        <h3>Familias afectadas y damnificadas por evento · top 18</h3>
+        <h3>Familias afectadas y damnificadas por {{ esCategoria ? 'categoría' : 'evento' }} · top 18</h3>
         <OndApiLink endpoint="/afectacion/por-evento" :query="() => ondQueries.porEvento(ond)" />
       </div>
       <OndGrafico :option="chartOpt" :alto="430" />
@@ -143,7 +157,7 @@ const serieAnual = computed(() => {
     </OndHeatTable>
 
     <OndTabla
-      titulo="Afectación consolidada por evento adverso"
+      :titulo="`Afectación consolidada por ${esCategoria ? 'categoría de evento' : 'evento adverso'}`"
       :subtitulo="subtitulo"
       endpoint="/afectacion/por-evento"
       :query="() => ondQueries.porEvento(ond)"
@@ -155,7 +169,7 @@ const serieAnual = computed(() => {
     />
 
     <OndTabla
-      titulo="Indicadores completos por evento adverso"
+      :titulo="`Indicadores completos por ${esCategoria ? 'categoría de evento' : 'evento adverso'}`"
       :subtitulo="subtitulo"
       endpoint="/afectacion/por-evento"
       :query="() => ondQueries.porEvento(ond)"

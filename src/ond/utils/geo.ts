@@ -5,6 +5,8 @@
    (id_municipio / municipio_nombre) — esto unifica ambas formas.
    ═══════════════════════════════════════════════════════════════════ */
 
+import { numberOrNull } from './columnas'
+
 const num = (v: any): number | null => {
   const n = Number(v)
   return Number.isFinite(n) && n > 0 ? n : null
@@ -17,6 +19,18 @@ export interface ValorGeo {
   extra?: Record<string, any>
 }
 
+/** Suma sólo valores reportados de UNA fila. Si ninguno lo está, devuelve
+ *  null; `0` sí se conserva porque significa cero reportado (MD §7). */
+function sumaFilaConocida(fila: any, campos: string[]): number | null {
+  let total: number | null = null
+  for (const campo of campos) {
+    const v = numberOrNull((fila as any)?.[campo])
+    if (v === null) continue
+    total = (total ?? 0) + v
+  }
+  return total
+}
+
 /** Suma los campos dados de cada fila agrupando por municipio. */export function sumarPorMunicipio(
   rows: any[],
   campos: string[],
@@ -26,8 +40,8 @@ export interface ValorGeo {
   for (const r of rows || []) {
     const id = num(r[opt.idKey || 'id_municipio'] ?? r.municipio?.id)
     if (!id) continue
-    let v = 0
-    for (const c of campos) v += Number(r[c] || 0)
+    const v = sumaFilaConocida(r, campos)
+    if (v === null) continue
     const nombre = String(r[opt.nombreKey || 'municipio_nombre'] ?? r.municipio?.nombre ?? `Municipio ${id}`)
     const cur = mapa.get(id) || { id, nombre, valor: 0 }
     cur.valor += v
@@ -56,8 +70,8 @@ export function sumarPorDepartamento(rows: any[], campos: string[]): Map<number,
   for (const r of rows || []) {
     const id = num(r.id_departamento ?? r.departamento?.id)
     if (!id) continue
-    let v = 0
-    for (const c of campos) v += Number(r[c] || 0)
+    const v = sumaFilaConocida(r, campos)
+    if (v === null) continue
     const nombre = String(r.departamento?.nombre ?? r.departamento_nombre ?? `Departamento ${id}`)
     const cur = mapa.get(id) || { id, nombre, valor: 0 }
     cur.valor += v
@@ -104,32 +118,34 @@ export function detallesPorMunicipio(
  */
 export function topEventosPorMunicipio(rows: any[], max = 4): Map<number, string[]> {
   const fmt = (n: number) => n.toLocaleString('es-BO')
-  const grupo = new Map<number, Map<string, { af: number; da: number }>>()
+  const grupo = new Map<number, Map<string, { af: number | null; da: number | null }>>()
   for (const r of rows || []) {
     const id = num(r.id_municipio ?? r.municipio?.id)
     if (!id) continue
     const ev = String(r.tipo_evento?.nombre ?? r.evento?.nombre ?? 'Sin clasificar')
-    const af = Number(r.familias_afectadas || 0)
-    const da = Number(r.familias_damnificadas || 0)
-    if (af <= 0 && da <= 0) continue
-    const sub = grupo.get(id) || new Map<string, { af: number; da: number }>()
-    const cur = sub.get(ev) || { af: 0, da: 0 }
-    cur.af += af
-    cur.da += da
+    const af = numberOrNull(r.familias_afectadas)
+    const da = numberOrNull(r.familias_damnificadas)
+    if (af === null && da === null) continue
+    const sub = grupo.get(id) || new Map<string, { af: number | null; da: number | null }>()
+    const cur = sub.get(ev) || { af: null, da: null }
+    if (af !== null) cur.af = (cur.af ?? 0) + af
+    if (da !== null) cur.da = (cur.da ?? 0) + da
     sub.set(ev, cur)
     grupo.set(id, sub)
   }
   const out = new Map<number, string[]>()
   for (const [id, sub] of grupo) {
     const lineas = [...sub]
-      .sort((a, b) => b[1].af - a[1].af || b[1].da - a[1].da)
+      .sort((a, b) => (b[1].af ?? -1) - (a[1].af ?? -1) || (b[1].da ?? -1) - (a[1].da ?? -1))
       .slice(0, max)
       .map(([ev, v]) => {
         const partes: string[] = []
-        if (v.af > 0) partes.push(`${fmt(v.af)} afectadas`)
-        if (v.da > 0) partes.push(`${fmt(v.da)} damnificadas`)
+        if (v.af !== null) partes.push(`${fmt(v.af)} afectadas`)
+        if (v.da !== null) partes.push(`${fmt(v.da)} damnificadas`)
+        if (!partes.length) return null
         return `${ev} · ${partes.join(' · ')}`
       })
+      .filter((x): x is string => !!x)
     out.set(id, lineas)
   }
   return out
@@ -147,17 +163,18 @@ export function matrizCalor(
   campos: string[],
   opts: { filas?: 'total' | 'alpha'; cols?: 'alpha' | 'natural' } = {}
 ): { filas: string[]; columnas: string[]; matriz: (number | null)[][] } {
-  const celdas = new Map<string, Map<string, number>>()
+  const celdas = new Map<string, Map<string, number | null>>()
   const totFila = new Map<string, number>()
   const cols = new Set<string>()
   for (const r of rows || []) {
     const f = filaFn(r)
     const c = colFn(r)
     if (!f || !c) continue
-    let v = 0
-    for (const k of campos) v += Number((r as any)[k] || 0)
-    const sub = celdas.get(f) || new Map<string, number>()
-    sub.set(c, (sub.get(c) || 0) + v)
+    const v = sumaFilaConocida(r, campos)
+    if (v === null) continue
+    const sub = celdas.get(f) || new Map<string, number | null>()
+    const previo = sub.get(c)
+    sub.set(c, previo === null || previo === undefined ? v : previo + v)
     celdas.set(f, sub)
     totFila.set(f, (totFila.get(f) || 0) + v)
     cols.add(c)

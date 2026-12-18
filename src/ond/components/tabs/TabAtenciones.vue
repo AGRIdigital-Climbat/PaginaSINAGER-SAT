@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useOndStore } from '../../stores/ond'
-import { colsSolicitudes, colsTrazabilidad, columnasDinamicas, fmtFechaHora } from '../../utils/columnas'
+import { colsSolicitudes, colsTrazabilidad, columnasDinamicas, numberOrNull, fmtFechaHora } from '../../utils/columnas'
 import { barrasUnaSerie } from '../../utils/graficos'
 import { ondQueries } from '../../utils/queries'
 import OndGrafico from '../OndGrafico.vue'
@@ -22,23 +22,27 @@ const entregasCols = computed(() => ond.entregas.length ? columnasDinamicas(ond.
 const solicitos = computed(() => ond.solicitudes?.items || [])
 const resumenSol = computed(() => ond.solicitudes?.summary || {})
 
+const num = numberOrNull
+
 const graficoPendientes = computed(() => {
-  const m = new Map<string, number>()
+  const m = new Map<string, number | null>()
   for (const s of solicitos.value) {
     const k = s.departamento_nombre || 'Sin departamento'
-    m.set(k, (m.get(k) || 0) + Number(s.familias_damnificadas || 0))
+    const v = num(s.familias_damnificadas)
+    if (v === null) { if (!m.has(k)) m.set(k, null); continue }
+    m.set(k, (m.get(k) ?? 0) + v)
   }
-  const orden = [...m].sort((a, b) => b[1] - a[1])
-  return barrasUnaSerie(orden.map(x => x[0]), orden.map(x => x[1]), 'Familias damnificadas en solicitudes pendientes', '#B45309')
+  const orden = [...m].sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+  return barrasUnaSerie(orden.map(x => x[0]), orden.map(x => x[1] ?? 0), 'Familias damnificadas en solicitudes pendientes', '#B45309')
 })
 
-const trazas = computed(() => [...ond.trazabilidad].sort((a, b) => (Number(b.familias_registradas) || 0) - (Number(a.familias_registradas) || 0)))
+const trazas = computed(() => [...ond.trazabilidad].sort((a, b) => (num(b.familias_registradas) ?? -1) - (num(a.familias_registradas) ?? -1)))
 
 const graficoCobertura = computed(() => {
   const top = trazas.value.slice(0, 15)
   return barrasUnaSerie(
     top.map(t => `${t.municipio_nombre || '—'} (${t.amenaza_nombre || 's/a'})`),
-    top.map(t => Number(t.porcentaje_cobertura || 0)),
+    top.map(t => num(t.porcentaje_cobertura) ?? 0),
     'Cobertura %',
     '#059669'
   )
@@ -46,19 +50,21 @@ const graficoCobertura = computed(() => {
 
 /* ── Mapa de cobertura (agrega amenazas por municipio) + marcadores de pendientes ── */
 const mapaCobertura = computed(() => {
-  const m = new Map<number, { reg: number; aten: number; nombre: string; lineas: string[] }>()
+  const m = new Map<number, { reg: number | null; aten: number | null; nombre: string; lineas: string[] }>()
   for (const t of trazas.value) {
     const id = Number(t.id_municipio)
     if (!id) continue
-    const cur = m.get(id) || { reg: 0, aten: 0, nombre: t.municipio_nombre || `Municipio ${id}`, lineas: [] as string[] }
-    cur.reg += Number(t.familias_registradas || 0)
-    cur.aten += Number(t.familias_atendidas || 0)
-    if (cur.lineas.length < 5) cur.lineas.push(`${t.amenaza_nombre || 'Sin amenaza'}: ${Number(t.familias_atendidas || 0)}/${Number(t.familias_registradas || 0)} atendidas`)
+    const cur = m.get(id) || { reg: null, aten: null, nombre: t.municipio_nombre || `Municipio ${id}`, lineas: [] as string[] }
+    const reg = num(t.familias_registradas); const aten = num(t.familias_atendidas)
+    if (reg !== null) cur.reg = (cur.reg ?? 0) + reg
+    if (aten !== null) cur.aten = (cur.aten ?? 0) + aten
+    if (cur.lineas.length < 5) cur.lineas.push(`${t.amenaza_nombre || 'Sin amenaza'}: ${aten === null ? '-' : aten.toLocaleString('es-BO')}/${reg === null ? '-' : reg.toLocaleString('es-BO')} atendidas`)
     m.set(id, cur)
   }
   const valores = new Map<number, ValorGeo>()
   const detalles = new Map<number, string[]>()
   for (const [id, v] of m) {
+    if (v.reg === null || v.aten === null) continue
     const pct = v.reg > 0 ? Math.round((v.aten / v.reg) * 1000) / 10 : 0
     valores.set(id, { id, nombre: v.nombre, valor: pct })
     detalles.set(id, [`${v.aten.toLocaleString('es-BO')} de ${v.reg.toLocaleString('es-BO')} familias damnificadas atendidas`, ...v.lineas])
@@ -72,8 +78,8 @@ const mapaMarcadores = computed(() =>
     titulo: s.municipio_nombre || 'Municipio',
     lineas: [
       `Etapa: ${s.etapa || '—'}`,
-      `${Number(s.familias_damnificadas || 0).toLocaleString('es-BO')} familias damnificadas`,
-      `${Number(s.comunidades || 0).toLocaleString('es-BO')} comunidades`
+      `${num(s.familias_damnificadas) === null ? '-' : num(s.familias_damnificadas)!.toLocaleString('es-BO')} familias damnificadas`,
+      `${num(s.comunidades) === null ? '-' : num(s.comunidades)!.toLocaleString('es-BO')} comunidades`
     ]
   })).filter(x => x.id)
 )
@@ -143,9 +149,9 @@ const calorCobertura = computed(() => {
         :tam-pagina="10"
       >
         <template #resumen>
-          <span class="mini-chip"><b>{{ (resumenSol.municipios || 0).toLocaleString('es-BO') }}</b> municipios</span>
-          <span class="mini-chip"><b>{{ (resumenSol.familias_damnificadas || 0).toLocaleString('es-BO') }}</b> familias damnificadas</span>
-          <span class="mini-chip"><b>{{ (resumenSol.comunidades || 0).toLocaleString('es-BO') }}</b> comunidades</span>
+          <span class="mini-chip"><b>{{ (resumenSol.municipios ?? 0).toLocaleString('es-BO') }}</b> municipios</span>
+          <span class="mini-chip"><b>{{ resumenSol.familias_damnificadas === null || resumenSol.familias_damnificadas === undefined ? '-' : Number(resumenSol.familias_damnificadas).toLocaleString('es-BO') }}</b> familias damnificadas</span>
+          <span class="mini-chip"><b>{{ resumenSol.comunidades === null || resumenSol.comunidades === undefined ? '-' : Number(resumenSol.comunidades).toLocaleString('es-BO') }}</b> comunidades</span>
         </template>
       </OndTabla>
 

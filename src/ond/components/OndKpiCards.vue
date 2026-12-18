@@ -14,12 +14,16 @@ const emit = defineEmits<{
 
 const primario = computed(() => [
   { label: 'Municipios afectados', valor: k.value.municipios, color: '#1A365D', bg: '#EFF6FF', icon: 'muni', tab: 'municipio' as const },
+  { label: 'Provincias afectadas', valor: k.value.provincias_afectadas, color: '#0369A1', bg: '#F0F9FF', icon: 'muni', tab: 'deptamento' as const },
   { label: 'Comunidades', valor: k.value.comunidades, color: '#0F766E', bg: '#F0FDFA', icon: 'pueblo', tab: 'municipio' as const },
   { label: 'Familias afectadas', valor: k.value.familias_afectadas, color: '#B45309', bg: '#FFFBEB', icon: 'familia', tab: 'municipio' as const },
   { label: 'Familias damnificadas', valor: k.value.familias_damnificadas, color: '#DC2626', bg: '#FEF2F2', icon: 'alerta', tab: 'municipio' as const },
   { label: 'Fallecidos', valor: k.value.fallecidos, color: '#7C3AED', bg: '#F5F3FF', icon: 'cruz', tab: 'municipio' as const },
   { label: 'Evacuados', valor: k.value.evacuados, color: '#0369A1', bg: '#F0F9FF', icon: 'gente', tab: 'municipio' as const }
 ])
+
+/* Si ambos componentes son nulos, no se inventa un cero (MD §7). */
+const sumaParcial = (a: any, b: any) => (a == null && b == null) ? null : Number(a || 0) + Number(b || 0)
 
 const secundario = computed(() => [
   { label: 'Viviendas afectadas', valor: k.value.viviendas_afectadas, tab: 'municipio' as const },
@@ -29,8 +33,8 @@ const secundario = computed(() => [
   { label: 'Ganado afectado', valor: k.value.ganado_afectadas, tab: 'municipio' as const },
   { label: 'Ganado perdido', valor: k.value.ganado_perdido, tab: 'municipio' as const },
   { label: 'Desaparecidos', valor: k.value.desaparecidos, tab: 'municipio' as const },
-  { label: 'Declaratorias dptales', valor: (k.value.desastre_departamental || 0) + (k.value.emergencia_departamental || 0), tab: 'declaratorias' as const, nivelDeclaratoria: 'departamental' },
-  { label: 'Declaratorias municipales', valor: (k.value.desastre_municipal || 0) + (k.value.emergencia_municipal || 0), tab: 'declaratorias' as const, nivelDeclaratoria: 'municipal' },
+  { label: 'Declaratorias dptales', valor: sumaParcial(k.value.desastre_departamental, k.value.emergencia_departamental), tab: 'declaratorias' as const, nivelDeclaratoria: 'departamental' },
+  { label: 'Declaratorias municipales', valor: sumaParcial(k.value.desastre_municipal, k.value.emergencia_municipal), tab: 'declaratorias' as const, nivelDeclaratoria: 'municipal' },
   { label: 'Deptos. con afectación', valor: k.value.departamentos_con_afectacion, tab: 'deptamento' as const }
 ])
 
@@ -93,7 +97,7 @@ const ICONOS: Record<string, string> = {
 <style scoped>
 .kpi-zona { margin-bottom: 18px; }
 .kpi-loading { font-size: 12px; color: var(--gray-500, #64748b); margin-bottom: 8px; font-style: italic; }
-.kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 12px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 12px; }
 .kpi-card { background: #fff; border: 1px solid var(--gray-200, #e2e8f0); border-radius: 12px; padding: 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 .kpi-card.clickable, .kpi-mini.clickable { cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
 .kpi-card.clickable:hover, .kpi-mini.clickable:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15,23,42,.08); border-color: #cbd5e1; }
