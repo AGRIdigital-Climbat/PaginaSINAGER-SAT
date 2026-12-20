@@ -24,8 +24,8 @@ const vista = ref<'tarjetas' | 'tabla'>('tarjetas')
 const metricas = computed(() => {
   const base = [
     { codigo: 'declaratoria_emergencia_departamental', nombre: 'Declaratoria de emergencia departamental', nivel: 'departamental', tipo: 'emergencia', nivelLabel: 'Departamental', tipoLabel: 'Emergencia' },
-    { codigo: 'declaratoria_emergencia', nombre: 'Declaratoria de emergencia municipal', nivel: 'municipal', tipo: 'emergencia', nivelLabel: 'Municipal', tipoLabel: 'Emergencia' },
     { codigo: 'declaratoria_desastre_departamental', nombre: 'Declaratoria de desastre departamental', nivel: 'departamental', tipo: 'desastre', nivelLabel: 'Departamental', tipoLabel: 'Desastre' },
+    { codigo: 'declaratoria_emergencia', nombre: 'Declaratoria de emergencia municipal', nivel: 'municipal', tipo: 'emergencia', nivelLabel: 'Municipal', tipoLabel: 'Emergencia' },
     { codigo: 'declaratoria_desastre', nombre: 'Declaratoria de desastre municipal', nivel: 'municipal', tipo: 'desastre', nivelLabel: 'Municipal', tipoLabel: 'Desastre' }
   ]
   /* Las tarjetas deben coincidir con el detalle ya filtrado por la barra.
@@ -55,6 +55,11 @@ const metricas = computed(() => {
     }
   })
 })
+
+const metricasGrupos = computed(() => [
+  { nivel: 'Departamental', nivelKey: 'departamental', items: metricas.value.filter(m => m.nivel === 'departamental') },
+  { nivel: 'Municipal', nivelKey: 'municipal', items: metricas.value.filter(m => m.nivel === 'municipal') }
+])
 
 /* Distribución por nivel/tipo cuando existan esas claves. */
 const chartNiveles = computed(() => {
@@ -132,28 +137,33 @@ function cerrarPdf() {
 
 <template>
   <div>
-    <div class="metricas-grid">
-      <button
-        v-for="m in metricas"
-        :key="m.codigo"
-        type="button"
-        class="metrica-card"
-        :class="[
-          m.tipo === 'desastre' ? 'is-desastre' : 'is-emergencia',
-          m.nivel === 'departamental' ? 'is-dep' : 'is-mun',
-          { active: m.activa }
-        ]"
-        @click="aplicarMetrica(m)"
-        :title="m.activa ? 'Quitar filtro' : `Filtrar por ${m.nombre}`"
-      >
-        <div class="metrica-top">
-          <span class="metrica-badge">{{ m.nivelLabel }}</span>
-          <span class="metrica-badge tipo">{{ m.tipoLabel }}</span>
+    <div class="metricas-grupos">
+      <section v-for="g in metricasGrupos" :key="g.nivelKey" class="metricas-grupo">
+        <div class="metrica-grupo-titulo">{{ g.nivel }}</div>
+        <div class="metricas-grid">
+          <button
+            v-for="m in g.items"
+            :key="m.codigo"
+            type="button"
+            class="metrica-card"
+            :class="[
+              m.tipo === 'desastre' ? 'is-desastre' : 'is-emergencia',
+              m.nivel === 'departamental' ? 'is-dep' : 'is-mun',
+              { active: m.activa }
+            ]"
+            @click="aplicarMetrica(m)"
+            :title="m.activa ? 'Quitar filtro' : `Filtrar por ${m.nombre}`"
+          >
+            <div class="metrica-top">
+              <span class="metrica-badge">{{ m.nivelLabel }}</span>
+              <span class="metrica-badge tipo">{{ m.tipoLabel }}</span>
+            </div>
+            <div class="metrica-nombre">{{ m.nombre }}</div>
+            <div class="metrica-valor">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</div>
+            <div class="metrica-foot">{{ m.activa ? 'Filtro activo (clic para quitar)' : 'Clic para filtrar' }}</div>
+          </button>
         </div>
-        <div class="metrica-nombre">{{ m.nombre }}</div>
-        <div class="metrica-valor">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</div>
-        <div class="metrica-foot">{{ m.activa ? 'Filtro activo (clic para quitar)' : 'Clic para filtrar' }}</div>
-      </button>
+      </section>
     </div>
 
     <div class="filtros-propio">
@@ -256,8 +266,11 @@ function cerrarPdf() {
 </template>
 
 <style scoped>
-.metricas-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.metrica-card { text-align: left; border: 1px solid var(--gray-200, #e2e8f0); background: #fff; border-radius: 12px; padding: 14px; cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+.metricas-grupos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.metricas-grupo { min-width: 0; }
+.metrica-grupo-titulo { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--gray-500, #64748b); margin: 0 0 8px; }
+.metricas-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.metrica-card { text-align: left; border: 1px solid var(--gray-200, #e2e8f0); background: #fff; border-radius: 12px; padding: 14px; cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; min-width: 0; }
 .metrica-card:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15,23,42,.07); }
 .metrica-card.active { outline: 2px solid #D97706; outline-offset: 1px; }
 .metrica-card.is-emergencia { background: #fffbeb; border-color: #fde68a; }
@@ -315,7 +328,7 @@ function cerrarPdf() {
 .btn-link:hover { text-decoration: underline; }
 .btn-link.muted { color: var(--gray-500, #64748b); font-weight: 600; }
 
-@media (max-width: 1200px) { .metricas-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .metricas-grupos { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .docs-grid { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .metricas-grid { grid-template-columns: 1fr; } .doc-meta { grid-template-columns: 1fr; } }
 </style>

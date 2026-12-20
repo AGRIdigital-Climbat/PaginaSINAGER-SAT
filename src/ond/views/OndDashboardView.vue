@@ -68,8 +68,8 @@ onMounted(() => {
 const declaratoriasMetricas = computed(() => {
   const base = [
     { codigo: 'declaratoria_emergencia_departamental', nombre: 'Emergencia departamental', nivel: 'Departamental', tipo: 'Emergencia' },
-    { codigo: 'declaratoria_emergencia', nombre: 'Emergencia municipal', nivel: 'Municipal', tipo: 'Emergencia' },
     { codigo: 'declaratoria_desastre_departamental', nombre: 'Desastre departamental', nivel: 'Departamental', tipo: 'Desastre' },
+    { codigo: 'declaratoria_emergencia', nombre: 'Emergencia municipal', nivel: 'Municipal', tipo: 'Emergencia' },
     { codigo: 'declaratoria_desastre', nombre: 'Desastre municipal', nivel: 'Municipal', tipo: 'Desastre' }
   ]
   const codigoDeFila = (r: any) => {
@@ -89,6 +89,11 @@ const declaratoriasMetricas = computed(() => {
     return { ...b, cantidad: Number.isFinite(n as any) ? n : null, id_tipo_documento: found?.id_tipo_documento ?? null }
   })
 })
+
+const declaratoriasGrupos = computed(() => [
+  { nivel: 'Departamental', items: declaratoriasMetricas.value.filter(m => m.nivel === 'Departamental') },
+  { nivel: 'Municipal', items: declaratoriasMetricas.value.filter(m => m.nivel === 'Municipal') }
+])
 
 function irDeclaratorias(tipo?: string | null, nivel?: string | null) {
   if (tipo !== undefined) ond.tipoDeclaratoria = tipo
@@ -174,20 +179,25 @@ async function excelCompleto() {
         </div>
         <span class="decl-resumen-link">Ver detalle →</span>
       </div>
-      <div class="decl-resumen-grid">
-        <button
-          v-for="m in declaratoriasMetricas"
-          :key="m.codigo"
-          type="button"
-          class="decl-metric"
-          :class="[m.tipo === 'Desastre' ? 'is-desastre' : 'is-emergencia', m.nivel === 'Departamental' ? 'is-dep' : 'is-mun']"
-          @click.stop="irDeclaratorias(m.tipo.toLowerCase(), m.nivel.toLowerCase())"
-          :title="`Ver ${m.nombre}`"
-        >
-          <span class="decl-metric-label">{{ m.nombre }}</span>
-          <span class="decl-metric-value">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</span>
-          <span class="decl-metric-meta">{{ m.nivel }} · {{ m.tipo }}</span>
-        </button>
+      <div class="decl-resumen-groups">
+        <section v-for="g in declaratoriasGrupos" :key="g.nivel" class="decl-group">
+          <div class="decl-group-title">{{ g.nivel }}</div>
+          <div class="decl-group-grid">
+            <button
+              v-for="m in g.items"
+              :key="m.codigo"
+              type="button"
+              class="decl-metric"
+              :class="[m.tipo === 'Desastre' ? 'is-desastre' : 'is-emergencia', m.nivel === 'Departamental' ? 'is-dep' : 'is-mun']"
+              @click.stop="irDeclaratorias(m.tipo.toLowerCase(), m.nivel.toLowerCase())"
+              :title="`Ver ${m.nombre}`"
+            >
+              <span class="decl-metric-label">{{ m.nombre }}</span>
+              <span class="decl-metric-value">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</span>
+              <span class="decl-metric-meta">{{ m.nivel }} · {{ m.tipo }}</span>
+            </button>
+          </div>
+        </section>
       </div>
     </div>
 
@@ -261,8 +271,11 @@ async function excelCompleto() {
 .decl-resumen-head h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--gray-900, #0f172a); }
 .decl-resumen-head p { margin: 3px 0 0; font-size: 12px; color: var(--gray-500, #64748b); }
 .decl-resumen-link { font-size: 12px; font-weight: 700; color: #D97706; white-space: nowrap; }
-.decl-resumen-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.decl-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--gray-200, #e2e8f0); background: #f8fafc; cursor: pointer; text-align: left; transition: transform .12s, box-shadow .12s; }
+.decl-resumen-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.decl-group { min-width: 0; }
+.decl-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--gray-500, #64748b); margin: 0 0 8px; }
+.decl-group-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.decl-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--gray-200, #e2e8f0); background: #f8fafc; cursor: pointer; text-align: left; transition: transform .12s, box-shadow .12s; min-width: 0; }
 .decl-metric:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15,23,42,.06); }
 .decl-metric-label { font-size: 12px; font-weight: 700; color: var(--gray-700, #334155); line-height: 1.25; }
 .decl-metric-value { font-size: 24px; font-weight: 800; color: var(--gray-900, #0f172a); line-height: 1; }
@@ -273,8 +286,8 @@ async function excelCompleto() {
 .decl-metric.is-desastre .decl-metric-value { color: #b91c1c; }
 .decl-metric.is-dep .decl-metric-meta { color: #475569; }
 
-@media (max-width: 1100px) { .decl-resumen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 768px) { .tab-btn { flex: 1; justify-content: center; } .dash-head h1 { font-size: 18px; } .decl-resumen-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .decl-resumen-groups { grid-template-columns: 1fr; } }
+@media (max-width: 768px) { .tab-btn { flex: 1; justify-content: center; } .dash-head h1 { font-size: 18px; } .decl-group-grid { grid-template-columns: 1fr; } }
 
 .manual-btn{--manual-accent:#0F766E;--manual-accent-contrast:#fff;display:inline-flex;align-items:center;gap:8px;background:var(--manual-accent);color:var(--manual-accent-contrast);border:1px solid var(--manual-accent);font-weight:700;padding:8px 14px;border-radius:9px;font-size:12.5px;cursor:pointer;animation:manual-pulse 1.8s ease-in-out infinite;transform-origin:center}
 .manual-btn:hover,.manual-btn:focus-visible{background:color-mix(in srgb,var(--manual-accent) 85%, #000);border-color:color-mix(in srgb,var(--manual-accent) 85%, #000);color:var(--manual-accent-contrast);animation:none;transform:translateY(-1px)}
