@@ -21,6 +21,7 @@ import TabProyeccion from '../components/tabs/TabProyeccion.vue'
 import TabCalidad from '../components/tabs/TabCalidad.vue'
 import TabEdan from '../components/tabs/TabEdan.vue'
 import TabReporteAfectacion from '../components/tabs/TabReporteAfectacion.vue'
+import OndReportePdfModal from '../components/OndReportePdfModal.vue'
 
 /* ═══════════════════════════════════════════════════════════════════
    Dashboard OND — Reportes del Observatorio Nacional de Desastres.
@@ -31,6 +32,7 @@ import TabReporteAfectacion from '../components/tabs/TabReporteAfectacion.vue'
 const ond = useOndStore()
 const activo = computed(() => ond.tab)
 const mostrarManual = ref(false)
+const reportePdfAbierto = ref(false)
 const manualPerfil = computed(() => 'Público / Visitante')
 const manualPaginas = manualOndPages
 
@@ -157,6 +159,10 @@ async function excelCompleto() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Manual
         </button>
+        <button class="hbtn hbtn-pdf" @click="reportePdfAbierto = true" title="Generar reporte PDF de afectación (con filtros y selección de láminas)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 18h6"/></svg>
+          Generar reporte PDF
+        </button>
         <button class="hbtn hbtn-xls" :disabled="cargandoTodo" @click="excelCompleto" title="Descargar UN Excel (.xlsx) con todas las secciones del reporte, una hoja por tabla">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
           {{ cargandoTodo ? 'Generando…' : 'Excel completo' }}
@@ -237,6 +243,7 @@ async function excelCompleto() {
       titulo-line1="Manual del"
       titulo-line2="Dashboard OND"
     />
+    <OndReportePdfModal :visible="reportePdfAbierto" @close="reportePdfAbierto = false" />
   </div>
 </template>
 
@@ -253,6 +260,8 @@ async function excelCompleto() {
 .hbtn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; border-radius: 9px; border: 1px solid var(--gray-200, #e2e8f0); background: #fff; color: var(--gray-600, #475569); cursor: pointer; text-decoration: none; transition: all .15s; }
 .hbtn:hover:not(:disabled) { border-color: var(--primary, #1A365D); color: var(--primary, #1A365D); background: var(--primary-50, #EFF6FF); }
 .hbtn:disabled { opacity: .5; cursor: wait; }
+.hbtn-pdf { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.hbtn-pdf:hover:not(:disabled) { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
 .hbtn-xls { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
 .hbtn-xls:hover:not(:disabled) { background: #dcfce7; border-color: #15803d; color: #15803d; }
 .dash-fb { margin-bottom: 12px; padding: 9px 14px; border-radius: 9px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; font-size: 12.5px; font-weight: 600; }
