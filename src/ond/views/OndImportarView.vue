@@ -82,9 +82,9 @@
           <label class="field"><span>Hora evento</span><input v-model="gen.hora_evento" class="input" type="time" /></label>
           <label class="field"><span>Nombre alcalde</span><input v-model="gen.nombre_alcalde" class="input" /></label>
           <label class="field"><span>Celular alcalde</span><input v-model="gen.celular_alcalde" class="input" /></label>
-          <label class="field"><span>Población afectada</span><input v-model.number="gen.poblacion_afectada" class="input" type="number" min="0" /></label>
-          <label class="field"><span>Familias afectadas</span><input v-model.number="gen.familias_afectadas" class="input" type="number" min="0" /></label>
-          <label class="field"><span>Familias damnificadas</span><input v-model.number="gen.familias_damnificadas" class="input" type="number" min="0" /></label>
+          <label class="field"><span>Población afectada <small class="calc-note">(suma de comunidades)</small></span><input :value="totales.poblacion_afectada" class="input input-calc" type="number" readonly tabindex="-1" /></label>
+          <label class="field"><span>Familias afectadas <small class="calc-note">(suma de comunidades)</small></span><input :value="totales.familias_afectadas" class="input input-calc" type="number" readonly tabindex="-1" /></label>
+          <label class="field"><span>Familias damnificadas <small class="calc-note">(suma de comunidades)</small></span><input :value="totales.familias_damnificadas" class="input input-calc" type="number" readonly tabindex="-1" /></label>
         </div>
         <div class="wz-actions">
           <span v-if="!pasoAOk" class="wz-hint">Completa los campos marcados con * para continuar</span>
@@ -564,6 +564,11 @@ const pasoGen = ref<'A' | 'B' | 'C'>('A')
 const pasoAOk = computed(() => { const g = gen.value; return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) })
 const secsConDatos = computed(() => Object.keys(SHEETS_DEF).filter(s => enlacesPorSeccion(s) > 0).length)
 const totalDetalle = computed(() => Object.keys(SHEETS_DEF).reduce((a, s) => a + enlacesPorSeccion(s), 0))
+const totales = computed(() => ({
+  poblacion_afectada: comunidades.value.reduce((a, c) => a + n(c.poblacion_afectada), 0),
+  familias_afectadas: comunidades.value.reduce((a, c) => a + n(c.familias_afectadas), 0),
+  familias_damnificadas: comunidades.value.reduce((a, c) => a + n(c.familias_damnificadas), 0),
+}))
 function irPaso(p: 'A' | 'B' | 'C') {
   errorGen.value = ''
   if ((p === 'B' || p === 'C') && !pasoAOk.value) { errorGen.value = 'Completa el cabezal: Código EDAN, departamento, provincia, municipio, tipo de evento y fecha'; pasoGen.value = 'A'; return }
@@ -594,7 +599,7 @@ function construirWorkbook(): File {
   const isoAfecha = (iso: string) => { if (!iso) return ''; const [y, m, dd] = iso.split('-'); return dd + '/' + m + '/' + y }
   const sec1 = ['Sección 1. Datos Generales','','','','','','','','','','','','Sección 2. Población Afectada/Damnificada','','','Sección 3.2 Impacto en la Población', ...Array(19).fill(''), 'Sección 3.3 Primera Respuesta','','','']
   const head1 = ['Código EDAN','Estado','Departamento','Provincia','Municipio','N° Localidades','Nombre Alcalde','Celular Alcalde','Fecha Llenado','Fecha Evento','Hora Evento','Tipo Evento','Población Afectada','Familias Afectadas','Familias Damnificadas','Fallec. 0-5','Heridos 0-5','Desap. 0-5','Obs. 0-5','Fallec. 6-18','Heridos 6-18','Desap. 6-18','Obs. 6-18','Fallec. 19-60','Heridos 19-60','Desap. 19-60','Obs. 19-60','Fallec. 60+','Heridos 60+','Desap. 60+','Obs. 60+','TOTAL Fallec.','TOTAL Heridos','TOTAL Desap.','Búsqueda','Salvamento/Rescate','Evacuación','Obs. Primera Respuesta']
-  const row1 = [g.codigo_edan,'Aprobado',g.departamento,g.provincia,g.municipio,locs.length,g.nombre_alcalde,g.celular_alcalde,isoAfecha(g.fecha_llenado),isoAfecha(g.fecha_evento),g.hora_evento,g.tipo_evento,n(g.poblacion_afectada),n(g.familias_afectadas),n(g.familias_damnificadas),0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'No','No','No','']
+  const row1 = [g.codigo_edan,'Aprobado',g.departamento,g.provincia,g.municipio,locs.length,g.nombre_alcalde,g.celular_alcalde,isoAfecha(g.fecha_llenado),isoAfecha(g.fecha_evento),g.hora_evento,g.tipo_evento,totales.value.poblacion_afectada,totales.value.familias_afectadas,totales.value.familias_damnificadas,0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'No','No','No','']
   XLSX.utils.book_append_sheet(wb, aoa([sec1, head1, row1]), 'EDAN principal')
   const comHeaders = ['Código EDAN','ID','Municipio','Localidad','Estado Localidad','Fecha Llenado','Fecha Evento','Población Afectada','Familias Afectadas','Familias Damnificadas']
   const comRows = locs.map((c: any, i: number) => [g.codigo_edan, i + 1, g.municipio, String(c.localidad).trim(), 'Aprobado UGR', isoAfecha(g.fecha_llenado), isoAfecha(c.fecha_evento || g.fecha_evento), n(c.poblacion_afectada), n(c.familias_afectadas), n(c.familias_damnificadas)])
@@ -757,6 +762,8 @@ function guardarLocal() {
 .form-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
 .field { display:flex; flex-direction:column; gap:5px; }
 .field span { font-size:11.5px; font-weight:700; color:#475569; }
+.calc-note { font-weight:600; color:#0f766e; font-size:10.5px; }
+.input-calc { background:#f0fdfa; color:#115e59; font-weight:700; border-color:#99f6e4; cursor:default; }
 .input { padding:9px 11px; border:1px solid #d6dee9; border-radius:9px; font-size:13px; min-height:38px; background:#fff; width:100%; box-sizing:border-box; }
 .input:focus { outline:none; border-color:#1e3a5f; box-shadow:0 0 0 3px rgba(30,58,95,.09); }
 .input-sm { min-height:34px; padding:7px 9px; }
