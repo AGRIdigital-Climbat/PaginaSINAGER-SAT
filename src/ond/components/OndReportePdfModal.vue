@@ -414,9 +414,22 @@ async function previsualizar() {
   detenerPollingListo()
   try {
     const query = buildQuery()
-    const [reporteResp, denominadores] = await Promise.all([
+    const edanesQuery: Record<string, any> = {
+      desde: query.desde || null,
+      hasta: query.hasta || null,
+      id_departamento: query.id_departamento ?? null,
+      id_provincia: query.id_provincia ?? null,
+      id_municipio: query.id_municipio ?? null,
+      procedencia: query.procedencia ?? null,
+      id_tipo_evento: query.id_tipo_evento ?? null,
+      registros: query.registros,
+      incluir_historico: query.incluir_historico,
+      todos: true
+    }
+    const [reporteResp, denominadores, edanesResp] = await Promise.all([
       ondApi.reporteAfectacion(query),
-      obtenerDenominadores()
+      obtenerDenominadores(),
+      ondApi.edanesDetallado(edanesQuery).catch(() => null)
     ])
     const data = (reporteResp as any)?.data
     if (!data) throw new Error('La API no devolvió datos del reporte.')
@@ -439,7 +452,8 @@ async function previsualizar() {
       variante: variante.value,
       modulosSeleccionados: [...modulosSel.value],
       municipiosPorDepto: denominadores,
-      alcanceLabel
+      alcanceLabel,
+      edanes: (edanesResp as any)?.data || []
     })
     html.value = res.html
     nombreArchivo.value = res.nombreArchivo

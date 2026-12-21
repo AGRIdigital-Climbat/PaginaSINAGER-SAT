@@ -236,7 +236,8 @@ function slideResumenNacional(data: OndReporteAfectacionData): string {
     const haA = fmtVal(r, 'has_afectadas')
     const haP = fmtVal(r, 'has_perdidas')
     const ganado = fmtVal(r, 'ganado_perdido')
-    const periodo = mod.periodo ? rango(mod.periodo) : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo]) : '')
+    const _f = (meta as any)?.filtros_aplicados || {}
+    const periodo = mod.periodo ? rango(mod.periodo) : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo]) : ((_f.desde || _f.hasta) ? `${fmtFechaCorta(_f.desde || '')} al ${fmtFechaCorta(_f.hasta || '')}` : ''))
     const metricRows = [
       { label: 'Municipios afectados', value: fmtVal(r,'municipios') },
       { label: 'Departamentos', value: fmtVal(r,'departamentos_con_afectacion') },
@@ -739,6 +740,7 @@ function listaDeclaratoriasDepartamental(items: any[]): string {
   }).join('')
 }
 
+const nombreCortoEvento = (ev: string) => String(ev || '').replace(', HELADAS Y GRANIZADAS', ', HEL. Y GRAN.').replace(' E INUNDACIONES', ' E INUND.').replace(' FORESTALES', '')
 function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfectacionData): string {
   const meta = data?.meta || data?.general || {}
   const m = EVENTO_META[codigo]
@@ -746,9 +748,21 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
   const af = numVal(r, 'familias_afectadas')
   const da = numVal(r, 'familias_damnificadas')
   const tot = numVal(r, 'total_familias')
-  const periodo = mod?.periodo ? rango(mod.periodo) : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo]) : '-')
+  const _f = (meta as any)?.filtros_aplicados || {}
+  const periodo = mod?.periodo ? rango(mod.periodo)
+    : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo])
+    : ((_f.desde || _f.hasta) ? `${fmtFechaCorta(_f.desde || '')} al ${fmtFechaCorta(_f.hasta || '')}` : '-'))
 
-  const depRows = [...(mod?.por_departamento || [])].sort((a: any,b: any) => (n0(b.familias_damnificadas) - n0(a.familias_damnificadas)) || (n0(b.familias_afectadas) - n0(a.familias_afectadas)))
+  const depRowsRaw = [...(mod?.por_departamento || [])]
+  // nacional: mostrar siempre los 9 departamentos (vacíos en 0/-); con filtro geográfico: solo los del alcance
+  const filtrosMeta = (meta as any)?.filtros_aplicados || {}
+  const hayFiltroGeo = ((filtrosMeta.id_departamentos || []).length + (filtrosMeta.id_provincias || []).length + (filtrosMeta.id_municipios || []).length) > 0
+  let depRows = depRowsRaw
+  if (!hayFiltroGeo && _depsCanon.length) {
+    const byName = new Map(depRowsRaw.map((r: any) => [normName(r?.departamento?.nombre || r?.nombre || ''), r]))
+    depRows = _depsCanon.map(dc => byName.get(normName(dc.nombre)) || { departamento: { nombre: dc.nombre }, familias_damnificadas: null, familias_afectadas: null })
+  }
+  depRows.sort((a: any,b: any) => (n0(b.familias_damnificadas) - n0(a.familias_damnificadas)) || (n0(b.familias_afectadas) - n0(a.familias_afectadas)) || String(a?.departamento?.nombre || a?.nombre || '').localeCompare(String(b?.departamento?.nombre || b?.nombre || ''), 'es'))
   const maxD = Math.max(1, ...depRows.map((x: any) => n0(x.familias_damnificadas)))
   const barras = depRows.map((row: any) => {
     const nombre = row?.departamento?.nombre || row?.nombre || '-'
@@ -762,8 +776,49 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
   const decMunEme = declPorNivel(mod, 'municipal', 'emergencia')
   const mayor = mayorAfectacion(mod)
 
-  const alertas = (mod?.alertas_calidad || []).slice(0, 3)
-  const alertasHtml = alertas.length ? `<div class="panel"><div class="panel-title" style="color:${m.colorOscuro}">Alertas de calidad</div>${alertas.map((a:any)=>`<div class="dec-line small muted">• ${esc(a?.mensaje || a?.codigo || '')}</div>`).join('')}</div>` : ''
+  // registros recientes (datos reales): por municipio con afectación
+  const recientes = [...(mod?.por_municipio || [])]
+    .map((row: any) => {
+      const obs = (row?.observaciones_impacto || []).flatMap((o: any) => Array.isArray(o?.observaciones) ? o.observaciones : []).filter(Boolean)
+      const ids = (row?.observaciones_impacto || []).map((o:any)=>Number(o?.id_edan||0)).filter(Boolean)
+      const fecha = ids.map((id: number) => _edanesPorId.get(id)?.fecha_evento || _edanesPorId.get(id)?.fecha_reporte).find(Boolean) || ''
+      return {
+        fecha,
+        municipio: row?.municipio?.nombre || row?.nombre || '-',
+        departamento: row?.departamento?.nombre || '',
+        evento: nombreCortoEvento(m.titulo),
+        familias_afectadas: numVal(row,'familias_afectadas'),
+        familias_damnificadas: numVal(row,'familias_damnificadas'),
+        obs: obs[0] || ''
+      }
+    })
+    .filter(x => (x.familias_afectadas ?? 0) > 0 || (x.familias_damnificadas ?? 0) > 0 || x.fecha || x.obs)
+    .sort((a,b)=> String(b.fecha||'').localeCompare(String(a.fecha||'')) || (n0(b.familias_damnificadas)-n0(a.familias_damnificadas)))
+    .slice(0, 4)
+
+  const recientesHtml = recientes.length ? recientes.map(x => `<tr>
+      <td>${esc(x.fecha ? fmtFechaCorta(String(x.fecha).slice(0,10)) : '-')}</td>
+      <td>${esc(x.municipio)}${x.departamento ? `<div class="muted small">${esc(x.departamento)}</div>` : ''}</td>
+      <td>${esc(x.evento)}</td>
+      <td class="num">${esc(x.familias_afectadas == null ? '-' : fmtNum(x.familias_afectadas))}</td>
+      <td class="num">${esc(x.familias_damnificadas == null ? '-' : fmtNum(x.familias_damnificadas))}</td>
+    </tr>`).join('') : `<tr><td colspan="5" class="muted" style="text-align:center;padding:8pt">Sin registros recientes en el alcance seleccionado.</td></tr>`
+
+  // tarjetas víctimas (solo datos reales disponibles)
+  const victimas = [...(mod?.por_municipio || [])].flatMap((row:any) => {
+    const fal = numVal(row,'fallecidos'); const des = numVal(row,'desaparecidos')
+    if (!((fal ?? 0) > 0 || (des ?? 0) > 0)) return []
+    const obsItems = (row?.observaciones_impacto || [])
+    const obs = obsItems.flatMap((o:any)=>Array.isArray(o?.observaciones)?o.observaciones:[]).filter(Boolean)
+    const id = Number(obsItems.find((o:any)=>Number(o?.id_edan)>0)?.id_edan || 0)
+    const ed = id ? _edanesPorId.get(id) : null
+    const fecha = ed?.fecha_evento || ed?.fecha_reporte || ''
+    return [{ municipio: row?.municipio?.nombre || '-', departamento: row?.departamento?.nombre || '', fal: fal ?? 0, des: des ?? 0, causa: obs[0] || '', fecha }]
+  }).slice(0,2)
+  const victimasHtml = victimas.map(v => `<div class="er-vic-card"><div class="er-vic-num">${v.fal ? `${fmtNum(v.fal)} persona(s) fallecida(s)` : `${fmtNum(v.des)} persona(s) desaparecida(s)`}</div>${v.causa ? `<div class="er-vic-causa">Causa/observación: ${esc(v.causa)}</div>` : ''}<div class="er-vic-meta">Lugar: Municipio de ${esc(v.municipio)}${v.departamento ? ` (${esc(v.departamento)})` : ''}${v.fecha ? ` · Fecha: ${esc(fmtFechaLarga(String(v.fecha).slice(0,10)))}` : ''}</div></div>`).join('')
+
+  const decMunNombres = decMunDes.slice(0,8).map((d:any)=>`${d?.municipio?.nombre || d?.departamento?.nombre || '-'}${d?.multievento ? '*' : ''}`)
+  const decMunMas = decMunDes.length > decMunNombres.length ? ` (+${decMunDes.length - decMunNombres.length})` : ''
 
   return `<section class="slide">
     ${headSlide(m.color, m.titulo, `<p>Periodo: ${esc(periodo)}. ${esc(m.incluye)}</p>`, meta, iconoSvg(iconoPorCodigo(codigo)))}
@@ -783,10 +838,9 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
             ${kpi('hectáreas afectadas', fmtVal(r,'has_afectadas'))}
             ${kpi('hectáreas perdidas', fmtVal(r,'has_perdidas'))}
             ${kpi('cabezas de ganado perdidas', fmtVal(r,'ganado_perdido'))}
-            ${kpi('personas fallecidas', fmtVal(r,'fallecidos'))}
-            ${kpi('personas desaparecidas', fmtVal(r,'desaparecidos'))}
           </div>
         </div>
+        ${victimasHtml}
         ${mayor ? `<div class="ev-mayor" style="border-left:4px solid ${m.color}"><strong>${esc(mayor.depto)}</strong> concentra la mayor afectación<br><span>${mayor.pct} % de las familias damnificadas</span></div>` : ''}
       </div>
       <div class="er-mid">
@@ -794,7 +848,6 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
           <div class="panel-title" style="color:${m.color}">Familias damnificadas por departamento</div>
           <div class="bars">${barras}</div>
         </div>
-        ${alertasHtml}
       </div>
       <div class="er-right">
         <div class="panel">
@@ -803,9 +856,16 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
         </div>
         <div class="panel">
           <div class="panel-title" style="color:${m.color}">Declaratorias municipales</div>
-          <div class="dec-line"><span class="dec-tipo t-des">Desastre</span> ${decMunDes.length} municipio(s)</div>
+          <div class="dec-line"><span class="dec-tipo t-des">Desastre</span> ${decMunDes.length} municipio(s)${decMunNombres.length ? `: ${esc(decMunNombres.join(', '))}${esc(decMunMas)}` : ''}</div>
           <div class="dec-line"><span class="dec-tipo t-eme">Emergencia</span> ${decMunEme.length} municipio(s)</div>
-          ${ (decMunDes.some((d:any)=>d.multievento) || decMunEme.some((d:any)=>d.multievento) || decDep.some((d:any)=>d.multievento)) ? `<div class="muted small" style="margin-top:6px">Hay declaratorias multievento (*). Detalle en la lámina siguiente.</div>` : ''}
+          ${ (decMunDes.some((d:any)=>d.multievento) || decMunEme.some((d:any)=>d.multievento) || decDep.some((d:any)=>d.multievento)) ? `<div class="muted small" style="margin-top:6px">Multievento: declaratorias municipales abarcan también otros eventos adversos. Detalle en la lámina siguiente.</div>` : ''}
+        </div>
+        <div class="panel">
+          <div class="panel-title" style="color:${m.color}">Últimos eventos reportados</div>
+          <table class="tabla tabla-compacta er-recientes">
+            <thead><tr><th>Fecha</th><th>Municipio</th><th>Evento</th><th class="num">Afect.</th><th class="num">Damn.</th></tr></thead>
+            <tbody>${recientesHtml}</tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -816,27 +876,34 @@ function slideEventoResumen(codigo: EventoCodigo, mod: any, data: OndReporteAfec
 function slideEventoDetalle(codigo: EventoCodigo, mod: any, data: OndReporteAfectacionData, municipiosPorDepto: Array<{ id: number; nombre: string; total: number }>): string {
   const meta = data?.meta || data?.general || {}
   const m = EVENTO_META[codigo]
-  const periodo = mod?.periodo ? rango(mod.periodo) : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo]) : '-')
-  const depRows = [...(mod?.por_departamento || [])].sort((a: any,b: any) => (n0(b.familias_damnificadas) - n0(a.familias_damnificadas)) || (n0(b.total_familias) - n0(a.total_familias)))
+  const _f = (meta as any)?.filtros_aplicados || {}
+  const periodo = mod?.periodo ? rango(mod.periodo)
+    : (meta?.periodos?.[codigo] ? rango(meta.periodos[codigo])
+    : ((_f.desde || _f.hasta) ? `${fmtFechaCorta(_f.desde || '')} al ${fmtFechaCorta(_f.hasta || '')}` : '-'))
+  const depRowsRaw = [...(mod?.por_departamento || [])]
+  const filtrosMeta = (meta as any)?.filtros_aplicados || {}
+  const hayFiltroGeo = ((filtrosMeta.id_departamentos || []).length + (filtrosMeta.id_provincias || []).length + (filtrosMeta.id_municipios || []).length) > 0
+  let depRows = depRowsRaw
+  if (!hayFiltroGeo && _depsCanon.length) {
+    const byName = new Map(depRowsRaw.map((r: any) => [normName(r?.departamento?.nombre || r?.nombre || ''), r]))
+    depRows = _depsCanon.map(dc => byName.get(normName(dc.nombre)) || { departamento: { nombre: dc.nombre }, familias_damnificadas: null, familias_afectadas: null, municipios: null, has_afectadas: null })
+  }
+  depRows.sort((a: any,b: any) => (n0(b.familias_damnificadas) - n0(a.familias_damnificadas)) || (n0(b.total_familias) - n0(a.total_familias)) || String(a?.departamento?.nombre||a?.nombre||'').localeCompare(String(b?.departamento?.nombre||b?.nombre||''), 'es'))
 
   const totalMunPais = municipiosPorDepto.reduce((s,d)=>s + (d.total||0), 0) || 343
   const totalDes = (mod?.declaratorias || []).filter((d:any)=>d?.nivel==='municipal' && d?.tipo==='desastre').length
   const totalEme = (mod?.declaratorias || []).filter((d:any)=>d?.nivel==='municipal' && d?.tipo==='emergencia').length
 
-  let sumA=0,sumD=0,sumHa=0
   const rowsHtml = depRows.map((row: any) => {
     const nombre = row?.departamento?.nombre || row?.nombre || '-'
-    const munAfect = fmtVal(row,'municipios')
     const des = (mod?.declaratorias || []).filter((d:any)=>d?.nivel==='municipal' && d?.tipo==='desastre' && normName(d?.departamento?.nombre)===normName(nombre)).length
     const eme = (mod?.declaratorias || []).filter((d:any)=>d?.nivel==='municipal' && d?.tipo==='emergencia' && normName(d?.departamento?.nombre)===normName(nombre)).length
     const den = getDeptTotal(nombre, municipiosPorDepto)
     const desTxt = den ? `${des} de ${den} (${Math.round(des/den*100)} %)` : (des ? String(des) : '-')
     const emeTxt = eme ? String(eme) : '-'
-    const af = numVal(row,'familias_afectadas'); const da = numVal(row,'familias_damnificadas'); const ha = numVal(row,'has_afectadas')
-    if (af!=null) sumA += af; if (da!=null) sumD += da; if (ha!=null) { sumHa += ha }
     return `<tr>
-      <td>${esc(nombre)}</td>
-      <td class="num">${esc(munAfect)}</td>
+      <td><strong>${esc(nombre)}</strong></td>
+      <td class="num">${esc(fmtVal(row,'municipios'))}</td>
       <td class="num">${esc(desTxt)}</td>
       <td class="num">${esc(emeTxt)}</td>
       <td class="num">${esc(fmtVal(row,'familias_afectadas'))}</td>
@@ -849,7 +916,7 @@ function slideEventoDetalle(codigo: EventoCodigo, mod: any, data: OndReporteAfec
     <td><strong>Total</strong></td>
     <td class="num"><strong>${esc(fmtVal(mod?.resumen||{},'municipios'))}</strong></td>
     <td class="num"><strong>${totalDes} de ${fmtNum(totalMunPais)} (${totalMunPais?Math.round(totalDes/totalMunPais*100):0} %)</strong></td>
-    <td class="num"><strong>${totalEme}</strong></td>
+    <td class="num"><strong>${totalEme || 0}</strong></td>
     <td class="num"><strong>${esc(fmtVal(mod?.resumen||{},'familias_afectadas'))}</strong></td>
     <td class="num"><strong>${esc(fmtVal(mod?.resumen||{},'familias_damnificadas'))}</strong></td>
     <td class="num"><strong>${esc(fmtVal(mod?.resumen||{},'has_afectadas'))}</strong></td>
@@ -863,9 +930,12 @@ function slideEventoDetalle(codigo: EventoCodigo, mod: any, data: OndReporteAfec
     ${headSlide(m.color, `${m.titulo}: DETALLE`, `<p>Periodo: ${esc(periodo)}. Afectación por departamento y municipios con declaratoria.</p>`, meta, iconoSvg(iconoPorCodigo(codigo)))}
     <div class="slide-body ed-layout">
       <div class="ed-left">
-        <div class="panel">
+        <div class="panel ed-table-panel">
           <div class="panel-title" style="color:${m.color}">Afectación por departamento</div>
-          <table class="tabla tabla-compacta">
+          <table class="tabla tabla-compacta ed-tabla">
+            <colgroup>
+              <col class="c-depto"/><col class="c-mun"/><col class="c-des"/><col class="c-eme"/><col class="c-afa"/><col class="c-ada"/><col class="c-ha"/>
+            </colgroup>
             <thead>
               <tr>
                 <th>Departamento</th>
@@ -879,22 +949,24 @@ function slideEventoDetalle(codigo: EventoCodigo, mod: any, data: OndReporteAfec
             </thead>
             <tbody>${rowsHtml || '<tr><td colspan="7" class="muted" style="text-align:center">Sin datos</td></tr>'}${rowsHtml ? totalRow : ''}</tbody>
           </table>
+          <div class="ed-note">${notaMultievento()}</div>
         </div>
-        <div class="nota-multi">${notaMultievento()}</div>
+        <div class="ed-spacer"></div>
       </div>
       <div class="ed-right">
-        <div class="panel">
+        <div class="panel ed-dec-panel">
           <div class="panel-title" style="color:${m.color}">Declaratorias departamentales</div>
           ${listaDeclaratoriasDepartamental(decDep)}
         </div>
-        <div class="panel">
+        <div class="panel ed-dec-panel">
           <div class="panel-title" style="color:${m.color}">Municipios con declaratoria de desastre (${decMunDes.length})</div>
           <div class="dec-list">${listaDeclaratorias(decMunDes, 'municipal')}</div>
         </div>
-        <div class="panel">
+        <div class="panel ed-dec-panel">
           <div class="panel-title" style="color:${m.color}">Municipios con declaratoria de emergencia (${decMunEme.length})</div>
           <div class="dec-list">${listaDeclaratorias(decMunEme, 'municipal')}</div>
         </div>
+        <div class="ed-spacer"></div>
       </div>
     </div>
     ${pieSlide(meta)}
@@ -1015,6 +1087,18 @@ function buildDocument(slidesHtml: string, nombre: string, base: string, _meta: 
       return max;
     }
     slides.forEach(function(slide){
+      // cifras grandes que no caben en su columna: reducir su cuerpo hasta ajustar
+      slide.querySelectorAll('.ev-total, .er-total, .fd3-hero-n, .md-resumen-v, .ev-num, .fd3-tf, .fd3-td').forEach(function(el){
+        var fs = parseFloat(getComputedStyle(el).fontSize);
+        if (isNaN(fs)) return;
+        el.style.fontSize = fs + 'px';
+        for (var n=0; n<10; n++){
+          var wOver = el.scrollWidth - el.clientWidth;
+          if (wOver <= 0) break;
+          fs = Math.max(parseFloat(fs) * 0.95, 10);
+          el.style.fontSize = fs + 'px';
+        }
+      });
       // compactar KPIs vacíos
       slide.querySelectorAll('.kpi').forEach(function(k){
         var v = k.querySelector('.kpi-v');
@@ -1202,12 +1286,12 @@ function getCss(): string {
     .ev-head { padding: 8pt 9pt; display: flex; gap: 8pt; align-items: center; height: 46pt; min-height: 46pt; max-height: 46pt; overflow: hidden; }
     .ev-head-icon { width: 24pt; height: 24pt; flex: none; display: flex; align-items: center; justify-content: center; }
     .ev-head-icon svg { width: 22pt; height: 22pt; }
-    .ev-head-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+    .ev-head-txt { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
     .ev-name { font-size: 10.5pt; font-weight: 800; line-height: 1.1; margin-bottom: 2pt; color: #fff; overflow: hidden; }
     .ev-periodo { font-size: 6.6pt; color: rgba(255,255,255,.92); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ev-body { padding: 8pt 9pt 9pt; display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .ev-total-label { font-size: 6.8pt; color: #6b7280; line-height: 1.25; }
-    .ev-total { font-size: 30pt; font-weight: 800; line-height: 1; margin: 3pt 0 8pt; }
+    .ev-total { font-size: 28pt; font-weight: 800; line-height: 1; margin: 3pt 0 8pt; white-space: nowrap; }
     .bar-split { height: 8pt; background: #f3d7c8; border-radius: 4pt; overflow: hidden; display: flex; width: 100%; }
     .bar-seg { height: 100%; }
     .bar-af { background: #d7a98a; }
@@ -1227,6 +1311,10 @@ function getCss(): string {
     .decl-eme { background: #fff3d6; color: #92400e; }
     .ev-mayor { margin-top: 8pt; padding: 6pt 7pt; background: rgba(255,255,255,.72); font-size: 7pt; color: #44403c; line-height: 1.3; border-radius: 2pt; }
     .ev-mayor span { color: #78716c; display: block; margin-top: 2pt; }
+    .er-vic-card { border: 1px solid #f0e4e2; background: #fff8f7; border-radius: 8pt; padding: 7pt 9pt; margin-top: 6pt; }
+    .er-vic-num { font-size: 8pt; font-weight: 800; color: #B91C1C; margin-bottom: 2pt; }
+    .er-vic-causa, .er-vic-meta { font-size: 6.5pt; color: #57534e; line-height: 1.3; }
+    .er-recientes th, .er-recientes td { font-size: 6.4pt; padding: 3.5pt 4pt; }
     .ev-two-box { min-width: 0; }
     .ev-rows { margin-top: 8pt; display: flex; flex-direction: column; gap: 5pt; flex: 1; }
     .ev-row { display: flex; justify-content: space-between; gap: 8pt; align-items: baseline; padding-bottom: 3pt; border-bottom: 1px dotted rgba(0,0,0,.08); }
@@ -1239,6 +1327,8 @@ function getCss(): string {
     .md-layout { display: grid; grid-template-columns: 1.8fr 1fr; gap: 16pt; flex: 1; min-height: 0; align-items: stretch; }
     .md-left { display: flex; flex-direction: column; min-height: 0; }
     .md-right { display: flex; flex-direction: column; min-height: 0; gap: 8pt; }
+    .md-right > .panel { flex: 1 1 auto; min-height: 0; }
+    .md-right > .panel:last-child { flex: 0 0 auto; }
     .md-legend { display: flex; flex-wrap: wrap; gap: 8pt 14pt; font-size: 7.2pt; color: #57534e; margin-bottom: 10pt; }
     .lg { display: inline-block; width: 10pt; height: 10pt; border-radius: 2pt; margin-right: 4pt; vertical-align: middle; }
     .lg-des { background: #C63B36; } .lg-eme { background: #E7B464; } .lg-afe { background: #F2CDAA; } .lg-no { background: #EEE6E1; }
@@ -1256,7 +1346,7 @@ function getCss(): string {
     .md-nac-kpis b { color: #1f2937; }
     .md-resumen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; }
     .md-resumen-item { padding: 6pt 0; }
-    .md-resumen-v { display: block; font-size: 20pt; font-weight: 800; color: #B91C1C; line-height: 1; }
+    .md-resumen-v { display: block; font-size: 18pt; font-weight: 800; color: #B91C1C; line-height: 1; }
     .md-resumen-l { display: block; font-size: 7pt; color: #57534e; margin-top: 3pt; line-height: 1.2; }
     .panel { border: 1px solid #ece7e2; background: #fff; border-radius: 6pt; padding: 8pt; margin-bottom: 8pt; }
     .panel-title { font-size: 9pt; font-weight: 800; margin-bottom: 6pt; }
@@ -1326,7 +1416,7 @@ function getCss(): string {
     .fd3-ctx { margin: 0 12pt 0; padding: 4pt 10pt 3pt; border: 1px solid #f3e2df; border-radius: 8pt; background: #fffdfc; }
     .fd3-ctx-title { font-size: 6pt; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: #a8a29e; margin-bottom: 3pt; }
     .fd3-ctx-row { display: flex; justify-content: space-between; align-items: center; gap: 6pt; font-size: 7.2pt; color: #57534e; padding: 3pt 0; }
-    .fd3-ctx-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fd3-ctx-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .fd3-ctx-side { display: inline-flex; align-items: center; gap: 4pt; flex: none; }
     .fd3-ctx-row b { font-size: 9.5pt; color: #291F17; line-height: 1; min-width: 16pt; text-align: right; }
     .fd3-ctx-resto span { font-size: 6.2pt; color: #a8a29e; font-style: italic; }
@@ -1337,7 +1427,7 @@ function getCss(): string {
     .fd3-mini { margin-top: auto; border-top: 1px solid #f3e2df; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6pt; padding: 7pt 12pt 8pt; background: #fffafa; }
     .fd3-mini > div { background: #fff; border: 1px solid #f0dedb; border-radius: 6pt; padding: 7pt 4pt; text-align: center; }
     .fd3-mini b { display: block; font-size: 13pt; color: #291F17; line-height: 1; }
-    .fd3-mini span { display: block; font-size: 5.8pt; color: #8a7f78; text-transform: uppercase; letter-spacing: .06em; margin-top: 3pt; }
+    .fd3-mini span { display: block; font-size: 5.8pt; color: #8a7f78; text-transform: uppercase; letter-spacing: .06em; margin-top: 3pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .fd3-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8pt; min-height: 0; }
     .fd3-card { border: 1px solid #eadfd9; border-radius: 8pt; padding: 8pt 9pt; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: #fff; }
     .fd3-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6pt; border-bottom: 2px solid #C63B36; padding-bottom: 4pt; margin-bottom: 5pt; }
@@ -1346,9 +1436,9 @@ function getCss(): string {
     .fd3-f { color: #B91C1C; } .fd3-d { color: #B45309; }
     .fd3-chip-n b { font-weight: 800; } .fd3-chip-n { color: #94a3b8; }
     .fd3-muni-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3pt; }
-    .fd3-muni-list li { display: block; font-size: 7.3pt; color: #44403c; line-height: 1.25; }
-    .fd3-m-name { color: #291F17; }
-    .fd3-m-nums { float: right; font-weight: 700; }
+    .fd3-muni-list li { display: flex; align-items: baseline; gap: 6pt; font-size: 7.3pt; color: #44403c; line-height: 1.25; }
+    .fd3-m-name { color: #291F17; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fd3-m-nums { font-weight: 700; flex: none; }
     .fd3-m-nums b { margin-left: 5pt; font-size: 7.8pt; }
     .fd3-m-obs { font-size: 6.2pt; color: #78716c; font-style: italic; clear: none; }
     .fd3-resto .fd3-m-name { color: #78716c; font-style: italic; }
@@ -1359,26 +1449,57 @@ function getCss(): string {
     .fd3-sub { display: block; font-size: 6pt; font-weight: 600; color: #78716c; text-transform: none; letter-spacing: 0; }
 
     /* Event summary */
-    .er-layout { display: grid; grid-template-columns: 1.05fr 1fr 0.95fr; gap: 10pt; height: 100%; flex: 1; min-height: 0; }
-    .er-total-label { font-size: 7pt; color: #6b7280; }
-    .er-total { font-size: 34pt; font-weight: 800; line-height: 1; margin: 2pt 0 6pt; }
-    .er-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt; margin-top: 8pt; }
-    .kpi-v { font-size: 14pt; font-weight: 800; color: #291F17; line-height: 1; }
-    .kpi-l { font-size: 5.8pt; color: #6b7280; margin-top: 2pt; line-height: 1.2; }
-    .bars { display: flex; flex-direction: column; gap: 5pt; }
-    .bar-row { display: grid; grid-template-columns: 72pt 1fr 42pt; gap: 6pt; align-items: center; }
-    .bar-name { font-size: 7pt; color: #44403c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .bar-track { height: 10pt; background: #f3efec; border-radius: 2pt; overflow: hidden; }
+    .er-layout { display: grid; grid-template-columns: 1fr 1.05fr 1fr; gap: 10pt; height: 100%; flex: 1; min-height: 0; align-items: stretch; }
+    .er-left, .er-mid, .er-right { display: flex; flex-direction: column; gap: 8pt; min-height: 0; height: 100%; }
+    .er-left > .panel, .er-mid > .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .er-right > .panel { flex: 0 0 auto; display: flex; flex-direction: column; }
+    .er-right > .panel:last-child { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+    .er-right .er-recientes { margin-top: 0; flex: 1; }
+    .er-vic-card { flex: 0 0 auto; }
+    .er-layout .panel-title { font-size: 9.5pt; margin-bottom: 5pt; line-height: 1.2; }
+    .er-total-label { font-size: 7.2pt; color: #6b7280; }
+    .er-total { font-size: 34pt; font-weight: 800; line-height: 1; margin: 2pt 0 5pt; white-space: nowrap; }
+    .er-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt 10pt; margin-top: 10pt; padding-top: 10pt; border-top: 1px solid #eee7e2; flex: 1; align-content: stretch; }
+    .er-kpis .kpi { display: flex; flex-direction: column; justify-content: center; padding: 4pt 2pt; background: #fbf9f8; border-radius: 6pt; border: 1px solid #f1ebe7; }
+    .kpi-v { font-size: 15pt; font-weight: 800; color: #291F17; line-height: 1; }
+    .kpi-l { font-size: 6.8pt; color: #6b7280; margin-top: 2.5pt; line-height: 1.2; }
+    .bars { display: flex; flex-direction: column; gap: 6pt; flex: 1; justify-content: space-evenly; min-height: 0; padding: 4pt 0; }
+    .bar-row { display: grid; grid-template-columns: 78pt 1fr 44pt; gap: 8pt; align-items: center; }
+    .bar-name { font-size: 8.2pt; color: #44403c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-track { height: 12pt; background: #f3efec; border-radius: 2pt; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 2pt; }
-    .bar-val { font-size: 7pt; font-weight: 700; color: #44403c; text-align: right; }
-    .dec-line { font-size: 6.8pt; color: #44403c; margin-bottom: 4pt; line-height: 1.3; }
+    .bar-val { font-size: 8pt; font-weight: 700; color: #44403c; text-align: right; }
+    .dec-line { font-size: 7pt; color: #44403c; margin-bottom: 4pt; line-height: 1.35; }
+    .er-recientes { width: 100%; border-collapse: collapse; }
+    .er-recientes th, .er-recientes td { font-size: 7pt !important; padding: 5pt 5pt !important; line-height: 1.3; vertical-align: top; }
+    .er-recientes th { font-weight: 700; color: #57534e; }
 
     /* Event detail */
-    .ed-layout { display: grid; grid-template-columns: 1.55fr 1fr; gap: 10pt; height: 100%; flex: 1; min-height: 0; }
-    .ed-left { display: flex; flex-direction: column; min-width: 0; }
-    .ed-right { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    .ed-layout { display: grid; grid-template-columns: 1.7fr 1fr; gap: 10pt; height: 100%; flex: 1; min-height: 0; align-items: stretch; }
+    .ed-left { display: flex; flex-direction: column; min-width: 0; gap: 8pt; height: 100%; }
+    .ed-table-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-right: 8pt; }
+    .ed-tabla { flex: 1; height: 100%; }
+    .ed-tabla { width: 100%; table-layout: fixed; }
+    .ed-tabla th { font-size: 6.4pt; line-height: 1.15; padding: 5pt 3pt; vertical-align: bottom; white-space: normal; word-wrap: break-word; }
+    .ed-tabla td { font-size: 7.2pt; padding: 5pt 3pt; white-space: normal; }
+    .ed-tabla td.num, .ed-tabla th.num { text-align: right; }
+    .ed-tabla th.num { white-space: normal !important; }
+    .ed-tabla td.num { white-space: nowrap; }
+    .ed-tabla { font-variant-numeric: tabular-nums; }
+    .ed-tabla col.c-depto { width: 14%; }
+    .ed-tabla col.c-mun { width: 10%; }
+    .ed-tabla col.c-des { width: 16%; }
+    .ed-tabla col.c-eme { width: 11%; }
+    .ed-tabla col.c-afa { width: 14%; }
+    .ed-tabla col.c-ada { width: 15%; }
+    .ed-tabla col.c-ha { width: 15%; }
+    .ed-right { display: flex; flex-direction: column; min-width: 0; gap: 8pt; height: 100%; overflow: visible; }
+    .ed-dec-panel { flex: 1 1 0; min-height: 90pt; display: flex; flex-direction: column; }
+    .ed-dec-panel .dec-list { flex: 1; align-content: start; }
+    .ed-spacer { display: none; }
     .dec-list { max-height: none; overflow: visible; column-count: 2; column-gap: 10pt; }
-    .nota-multi { font-size: 6.3pt; color: #78716c; line-height: 1.35; margin-top: auto; padding-top: 6pt; }
+    .ed-note { margin-top: auto; padding-top: 8pt; }
+    .nota-multi { font-size: 6.3pt; color: #78716c; line-height: 1.35; }
 
     @page { size: letter landscape; margin: 0; }
     @media print {
