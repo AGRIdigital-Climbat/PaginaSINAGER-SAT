@@ -62,6 +62,28 @@
           <router-link to="/ond" class="btn btn-ond">Dashboard OND</router-link>
           <a href="#componentes" class="btn btn-ghost">Ver componentes</a>
         </div>
+
+        <div class="app-cta" aria-label="Descargar aplicación móvil EDAN">
+          <div class="app-cta-left">
+            <span class="app-cta-kicker">Disponible en móvil</span>
+            <div class="app-cta-title">Lleva el EDAN en campo</div>
+            <p class="app-cta-sub">Registra EDAN, gestiona RIDA y consulta el OND desde tu teléfono, incluso en territorio.</p>
+          </div>
+          <div class="app-cta-actions">
+            <a class="app-btn app-btn-play" href="https://play.google.com/store/apps/details?id=net.climbat.rea" target="_blank" rel="noopener noreferrer">
+              <svg class="app-btn-ico" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M3.5 2.7c-.2.2-.3.6-.3 1v16.6c0 .4.1.8.3 1l.1.1L13 12v-.2L3.6 2.6l-.1.1z"/><path d="m16.1 15.1-3.1-3.1v-.2l3.1-3.1.1.1 3.7 2.1c1.1.6 1.1 1.6 0 2.2l-3.8 2z" opacity=".9"/><path d="m16.2 15-3.2-3.1L3.5 21.3c.4.4 1 .4 1.7.1L16.2 15" opacity=".75"/><path d="M16.2 8.8 5.2 2.6c-.7-.4-1.3-.3-1.7.1L13 12.1l3.2-3.3z" opacity=".85"/></svg>
+              <span class="app-btn-txt"><small>Disponible en</small><strong>Google Play</strong></span>
+            </a>
+            <a class="app-btn app-btn-apk" href="/android/app/edan.apk" download>
+              <svg class="app-btn-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="app-btn-txt"><small>Android</small><strong>Descargar APK</strong></span>
+            </a>
+            <a class="app-btn app-btn-ios" href="/ios/app/edan.ipa" download>
+              <svg class="app-btn-ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.37 12.05c-.01-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.63-1.71-3.19-1.73-1.34-.14-2.64.8-3.32.8-.7 0-1.74-.79-2.87-.77-1.45.02-2.81.87-3.56 2.17-1.54 2.67-.39 6.59 1.08 8.74.74 1.05 1.6 2.22 2.73 2.18 1.1-.05 1.51-.7 2.84-.7 1.31 0 1.7.7 2.85.67 1.18-.02 1.92-1.05 2.61-2.11.84-1.2 1.18-2.38 1.19-2.44-.03-.01-2.27-.86-2.29-3.5zM14.2 5.58c.6-.75 1.01-1.76.89-2.8-.86.04-1.94.6-2.56 1.33-.55.65-1.04 1.71-.91 2.71.97.06 1.96-.49 2.58-1.24z"/></svg>
+              <span class="app-btn-txt"><small>iPhone / iPad</small><strong>Descargar IPA</strong></span>
+            </a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -296,6 +318,85 @@ const cards = [
 .lead { font-size: 15px; color: var(--gray-300); line-height: 1.65; max-width: 700px; margin: 0; }
 .lead strong { color: white; }
 .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+
+/* App m?vil CTA */
+.app-cta {
+  margin-top: 28px;
+  width: min(980px, 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.06));
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: 0 10px 30px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.25);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  text-align: left;
+}
+.app-cta-left { min-width: 0; }
+.app-cta-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+.app-cta-kicker::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.18); }
+.app-cta-title { font-size: 24px; font-weight: 800; color: #fff; line-height: 1.15; letter-spacing: -.01em; }
+.app-cta-sub { margin: 6px 0 0; font-size: 13px; color: rgba(255,255,255,.82); max-width: 420px; line-height: 1.5; }
+.app-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.app-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: transform .14s, box-shadow .14s, background .14s;
+  min-width: 160px;
+}
+.app-btn:hover { transform: translateY(-2px); }
+.app-btn-ico { flex: none; }
+.app-btn-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.app-btn-txt small { font-size: 10px; font-weight: 600; opacity: .9; }
+.app-btn-txt strong { font-size: 14px; font-weight: 800; letter-spacing: .01em; }
+.app-btn-play {
+  background: #1a8f4a;
+  color: #fff;
+  border-color: #157a3f;
+  box-shadow: 0 6px 18px rgba(26,143,74,.35);
+}
+.app-btn-play:hover { background: #157a3f; box-shadow: 0 8px 22px rgba(26,143,74,.42); }
+.app-btn-apk {
+  background: rgba(255,255,255,.14);
+  color: #fff;
+  border-color: rgba(255,255,255,.35);
+}
+.app-btn-apk:hover { background: rgba(255,255,255,.22); }
+.app-btn-ios {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12);
+}
+.app-btn-ios:hover { background: #fff; }
+@media (max-width: 900px) {
+  .app-cta { flex-direction: column; align-items: flex-start; text-align: left; }
+  .app-cta-actions { justify-content: flex-start; width: 100%; }
+  .app-btn { flex: 1 1 180px; }
+}
+@media (max-width: 520px) {
+  .app-cta-title { font-size: 20px; }
+  .app-btn { min-width: 100%; }
+}
 .hero .btn-primary { background: var(--white); color: var(--primary); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
 .hero .btn-primary:hover { background: var(--primary-200); transform: translateY(-1px); }
 .hero .btn-ghost { background: rgba(255,255,255,0.1); color: var(--white); border: 1px solid rgba(255,255,255,0.55); }

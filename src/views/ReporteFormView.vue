@@ -407,7 +407,17 @@
                   </div>
                   <div class="fl-field">
                     <span class="p03-label" style="color:#334155"><span>Observaciones</span></span>
-                    <textarea v-model="g.observaciones" class="input" rows="2" placeholder="Ej: Menores trasladados"></textarea>
+                    <p v-if="(Number(g.heridos) > 0 || Number(g.fallecidos) > 0 || Number(g.desaparecidos) > 0)" class="p03-causa-nota">
+                      Indique la causa o motivo de los heridos, fallecidos o desaparecidos.
+                    </p>
+                    <textarea
+                      v-model="g.observaciones"
+                      class="input"
+                      rows="2"
+                      :placeholder="(Number(g.heridos) > 0 || Number(g.fallecidos) > 0 || Number(g.desaparecidos) > 0)
+                        ? 'Ej: Causa/motivo: deslizamiento por lluvias'
+                        : 'Ej: Menores trasladados'"
+                    ></textarea>
                   </div>
                 </div>
               </div>
@@ -4643,6 +4653,16 @@ onMounted(async () => {
   background: #FFF8E1; border: 1px solid #FFB300; border-radius: 8px;
 }
 .aviso-amber svg { flex: none; color: #B26A00; margin-top: 1px; }
+.p03-causa-nota {
+  margin: 4px 0 6px;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+}
 
 /* Error de campo (solo visual, no bloquea: como errorText en la app) */
 .input.is-error { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(220,38,38,.12); }
