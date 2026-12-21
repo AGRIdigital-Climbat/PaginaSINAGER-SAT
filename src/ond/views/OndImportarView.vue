@@ -53,9 +53,24 @@
 
     <!-- Camino 2: generar en la web -->
     <div v-if="modo==='generar'" class="stage">
-      <section class="card pad">
-        <h2 class="title">Generar, completar y subir</h2>
-        <p class="sub">Completa la ficha EDAN y sus comunidades. Se arma el Excel con las 13 hojas y se importa directamente.</p>
+      <div class="wizard-rail">
+        <button type="button" class="wstep" :class="{ active: pasoGen==='A', done: pasoAOk }" @click="irPaso('A')">
+          <span class="w-n">{{ pasoAOk ? '✓' : 'A' }}</span><span class="w-t"><strong>Cabezal EDAN</strong><small>Hoja principal</small></span>
+        </button>
+        <span class="w-arrow">→</span>
+        <button type="button" class="wstep" :class="{ active: pasoGen==='B', done: comOk }" @click="irPaso('B')">
+          <span class="w-n">{{ comOk ? '✓' : 'B' }}</span><span class="w-t"><strong>Comunidades</strong><small>Hoja 12 · base del detalle</small></span>
+        </button>
+        <span class="w-arrow">→</span>
+        <button type="button" class="wstep" :class="{ active: pasoGen==='C', done: totalDetalle > 0 }" @click="irPaso('C')">
+          <span class="w-n">{{ totalDetalle ? '✓' : 'C' }}</span><span class="w-t"><strong>Detalle y subir</strong><small>Hojas 4–11 · opcionales</small></span>
+        </button>
+      </div>
+      <div v-if="errorGen" class="alert alert-error"><strong>Falta completar:</strong><span>{{ errorGen }}</span></div>
+
+      <section v-if="pasoGen==='A'" class="card pad">
+        <div class="title-row"><span class="paso-badge">Paso A · hoja EDAN principal</span><h2 class="title">Cabezal EDAN</h2></div>
+        <p class="sub">Datos generales del evento. Con esto se genera la hoja “EDAN principal” (encabezados en fila 2, como el FormatoBD).</p>
         <div class="form-grid">
           <label class="field"><span>Código EDAN *</span><input v-model="gen.codigo_edan" class="input" placeholder="070101/2026/001" /></label>
           <label class="field"><span>Departamento *</span><input v-model="gen.departamento" class="input" /></label>
@@ -71,32 +86,103 @@
           <label class="field"><span>Familias afectadas</span><input v-model.number="gen.familias_afectadas" class="input" type="number" min="0" /></label>
           <label class="field"><span>Familias damnificadas</span><input v-model.number="gen.familias_damnificadas" class="input" type="number" min="0" /></label>
         </div>
+        <div class="wz-actions">
+          <span v-if="!pasoAOk" class="wz-hint">Completa los campos marcados con * para continuar</span>
+          <button type="button" class="btn btn-next" :disabled="!pasoAOk" @click="irPaso('B')">Continuar · Comunidades <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></button>
+        </div>
       </section>
-      <section class="card pad">
-        <div class="block-head"><h3 class="h4" style="margin:0">Comunidades del EDAN</h3><button type="button" class="btn btn-ghost btn-sm" @click="agregarComunidad">+ Agregar comunidad</button></div>
+      <section v-if="pasoGen==='B'" class="card pad">
+        <div class="block-head"><div><span class="paso-badge">Paso B · hoja 12. Comunidades</span><span class="link-chip">{{ cabecalChip }}</span><h3 class="h4" style="margin:0">Comunidades del EDAN</h3></div><button type="button" class="btn btn-ghost btn-sm" @click="agregarComunidad">+ Agregar comunidad</button></div>
         <div class="table-wrap">
           <table class="tabla">
-            <thead><tr><th>Localidad/Comunidad</th><th>Fecha evento</th><th>Población afectada</th><th>Familias afectadas</th><th>Familias damnificadas</th><th></th></tr></thead>
+            <thead><tr><th class="num">ID</th><th>Localidad/Comunidad</th><th>Fecha evento</th><th>Población afectada</th><th>Familias afectadas</th><th>Familias damnificadas</th><th class="num">Reg. detalle</th><th></th></tr></thead>
             <tbody>
               <tr v-for="(c, i) in comunidades" :key="i">
+                <td class="num"><span class="id-badge">#{{ i + 1 }}</span></td>
                 <td><input v-model="c.localidad" class="input input-sm" placeholder="Nombre de la localidad" /></td>
                 <td><input v-model="c.fecha_evento" class="input input-sm" type="date" /></td>
                 <td><input v-model.number="c.poblacion_afectada" class="input input-sm" type="number" min="0" /></td>
                 <td><input v-model.number="c.familias_afectadas" class="input input-sm" type="number" min="0" /></td>
                 <td><input v-model.number="c.familias_damnificadas" class="input input-sm" type="number" min="0" /></td>
+                <td class="num"><span v-if="totalEnlaces(i)" class="link-badge">{{ totalEnlaces(i) }}</span><span v-else class="muted">0</span></td>
                 <td><button type="button" class="link-danger" @click="comunidades.splice(i,1)">Quitar</button></td>
               </tr>
-              <tr v-if="!comunidades.length"><td colspan="6" class="muted" style="padding:14px">Agrega al menos una comunidad.</td></tr>
+              <tr v-if="!comunidades.length"><td colspan="8" class="muted" style="padding:14px">Agrega al menos una comunidad.</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="actions" style="margin-top:14px">
+        <div class="wz-actions">
+          <button type="button" class="btn btn-ghost" @click="irPaso('A')">← Atrás</button>
+          <span v-if="!comOk" class="wz-hint">Agrega al menos una comunidad con nombre</span>
+          <button type="button" class="btn btn-next" :disabled="!comOk" @click="irPaso('C')">Continuar · Detalle y subir <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></button>
+        </div>
+      </section>
+
+      <section v-if="pasoGen==='C'" class="card pad">
+        <div class="block-head"><div><span class="paso-badge">Rastreo</span><h3 class="h4" style="margin:0">Mapa de vínculos · {{ gen.codigo_edan || 'EDAN sin código' }}</h3></div></div>
+        <p class="sub" style="margin:2px 0 10px;font-size:12.5px">Así queda el archivo: cada hoja de detalle apunta a una comunidad por <b>Código EDAN + ID</b>.</p>
+        <div class="table-wrap">
+          <table class="tabla mapa">
+            <thead><tr><th>Comunidad (ID)</th><th v-for="s in Object.keys(SHEETS_DEF)" :key="s">{{ s }}</th></tr></thead>
+            <tbody>
+              <tr v-for="c in locRows" :key="c.idx">
+                <td><b>{{ c.localidad }}</b> <span class="id-badge">#{{ c.idx + 1 }}</span></td>
+                <td v-for="s in Object.keys(SHEETS_DEF)" :key="s" class="num"><span v-if="enlacesDe(c.idx)[s]" class="mapa-dot">{{ enlacesDe(c.idx)[s] }}</span><span v-else class="muted">·</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="filasSinComunidad" class="alert alert-warnx">Las filas de detalle sin comunidad asignada no se incluirán en el Excel.</div>
+      </section>
+
+      <section v-if="pasoGen==='C'" class="card pad">
+        <div class="block-head">
+          <div>
+            <span class="paso-badge">Paso C · incisos 4 a 11</span><span class="link-chip">{{ cabecalChip }} + ID de comunidad</span>
+            <h3 class="h4" style="font-size:15px">Secciones del EDAN <span class="muted" style="font-weight:600">— cada una es opcional</span></h3>
+            <p class="sub" style="margin:4px 0 0;font-size:12.5px">Llena solo las secciones afectadas por el evento; las que queden vacías se generan en el Excel sin filas.</p>
+          </div>
+        </div>
+        <div class="secs">
+          <div v-for="sec in Object.keys(SHEETS_DEF)" :key="sec" class="sec-item" :class="{ abierta: secAbierta === sec, llena: secCount(sec) > 0 }">
+            <button type="button" class="sec-head" @click="secAbierta = secAbierta === sec ? null : sec">
+              <span class="sec-n">{{ secNum(sec) }}</span>
+              <span class="sec-name">{{ secTit(sec) }}</span>
+              <span class="sec-count" v-if="enlacesPorSeccion(sec)">{{ enlacesPorSeccion(sec) }} registro(s)</span>
+              <span class="sec-sin" v-else>sin datos · opcional</span>
+              <span class="sec-agg" @click.stop="aggSec(sec)">+ Agregar</span>
+              <svg class="sec-chev" :class="{ open: secAbierta === sec }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div v-if="secAbierta === sec" class="sec-body">
+              <div v-for="(row, ri) in detalle[sec]" :key="sec + ri" class="sec-row">
+                <div class="sec-fields">
+                  <label v-for="f in uiFields(sec)" :key="f.h" class="field">
+                    <span>{{ f.h }}<em v-if="f.ui === 'localidad'"> *</em></span>
+                    <select v-if="f.ui === 'localidad'" v-model="row.__locIdx" class="input input-sm">
+                      <option value="">— comunidad —</option>
+                      <option v-for="c in comunidades.filter(x => String(x.localidad).trim())" :value="String(comunidades.indexOf(c))">{{ c.localidad }} · ID {{ comunidades.indexOf(c) + 1 }}</option>
+                    </select>
+                    <select v-else-if="f.ui === 'yn'" v-model="row[f.h]" class="input input-sm">
+                      <option value="">—</option><option>Sí</option><option>No</option>
+                    </select>
+                    <input v-else-if="f.ui === 'num'" v-model="row[f.h]" class="input input-sm" type="number" min="0" />
+                    <input v-else v-model="row[f.h]" class="input input-sm" />
+                  </label>
+                </div>
+                <button type="button" class="link-danger" @click="delSec(sec, ri)">Quitar</button>
+              </div>
+              <div v-if="!detalle[sec].length" class="sec-empty">Sin registros en esta hoja.</div>
+            </div>
+          </div>
+        </div>
+        <div class="wz-actions final-actions">
+          <button type="button" class="btn btn-ghost" @click="irPaso('B')">← Atrás</button>
           <button type="button" class="btn btn-import" :disabled="!genListo || cargando" @click="generarYSubir">
             <span v-if="cargando" class="spinner"></span>{{ cargando ? 'Procesando…' : 'Generar, completar y subir' }}
           </button>
           <button type="button" class="btn btn-ghost" :disabled="cargando" @click="guardarLocal">Solo descargar Excel</button>
         </div>
-        <div v-if="errorGen" class="alert alert-error" style="margin-top:12px"><strong>Falta completar:</strong><span>{{ errorGen }}</span></div>
+        <p class="wz-summary">El Excel tendrá las 13 hojas: cabezal + {{ locRows.length }} comunidad(es){{ totalDetalle ? ' y ' + totalDetalle + ' registro(s) en ' + secsConDatos + ' secciones' : '' }}. Las secciones sin datos se generan solo con encabezados.</p>
       </section>
     </div>
 
@@ -384,9 +470,106 @@ async function verificarYSubir() {
 }
 
 /* ───────── generar en la web ───────── */
+/* esquema de las hojas de detalle (orden exacto de columnas del FormatoBD) */
+type FieldDef = { h: string; ui?: 'localidad' | 'yn' | 'num' | 'text' }
+const SHEETS_DEF: Record<string, FieldDef[]> = {
+  '4. Salud': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' },
+    { h: 'Nombre Centro de Salud', ui: 'text' }, { h: 'Localidad/Comunidad', ui: 'localidad' },
+    { h: 'Nivel de Atención', ui: 'text' }, { h: 'Daño Parcial', ui: 'yn' }, { h: 'Daño Total', ui: 'yn' },
+    { h: 'N° Médicos', ui: 'num' }, { h: 'N° Enfermeras', ui: 'num' }, { h: 'N° Otros', ui: 'num' },
+    { h: 'Personas con atención inmediata (4.2)', ui: 'num' }, { h: 'Otras necesidades (4.2)', ui: 'text' }, { h: 'Observaciones (4.2)', ui: 'text' },
+  ],
+  '5.1 Viales': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Tipo', ui: 'text' }, { h: 'Tramo', ui: 'text' }, { h: 'Daño Parcial (Km)', ui: 'num' }, { h: 'Daño Total (Km)', ui: 'num' },
+    { h: 'Necesidades Inmediatas', ui: 'text' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '5.2 Infra Públ.': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' }, { h: 'Comunidad' },
+    { h: 'Tipo de Estructura', ui: 'text' }, { h: 'Daño Parcial', ui: 'yn' }, { h: 'Daño Total', ui: 'yn' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '6. Servicios': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Servicio', ui: 'text' }, { h: 'Daño Parcial', ui: 'yn' }, { h: 'Daño Total', ui: 'yn' },
+    { h: 'Necesidades Inmediatas', ui: 'text' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '7. Educación': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Establecimiento', ui: 'text' }, { h: 'Comunidad' }, { h: 'Daño Parcial', ui: 'yn' }, { h: 'Daño Total', ui: 'yn' },
+    { h: 'Suspensión de Clases', ui: 'yn' }, { h: 'Pérdida de Material', ui: 'yn' }, { h: 'Funciona como Albergue', ui: 'yn' },
+    { h: 'N° Estudiantes', ui: 'num' }, { h: 'N° Profesores', ui: 'num' }, { h: 'N° Administrativos', ui: 'num' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '8. Vivienda': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' }, { h: 'Comunidad' },
+    { h: 'N° de Viviendas', ui: 'num' }, { h: 'Viviendas Parcial', ui: 'num' }, { h: 'Viviendas Total', ui: 'num' },
+    { h: 'Necesidades', ui: 'text' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '9.1 Agricultura': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Tipo de Cultivo', ui: 'text' }, { h: 'Has. Afectadas', ui: 'num' }, { h: 'Has. Perdidas', ui: 'num' },
+    { h: 'Necesidades', ui: 'text' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '9.2 Pecuario': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Especie', ui: 'text' }, { h: 'Raza', ui: 'text' }, { h: 'Animales Afectados', ui: 'num' }, { h: 'Animales Muertos', ui: 'num' },
+    { h: 'Necesidades', ui: 'text' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '9.3 Infra Prod.': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Tipo', ui: 'text' }, { h: 'Parcial (N°)', ui: 'num' }, { h: 'Total (N°)', ui: 'num' },
+  ],
+  '10. Protección': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Grupo vulnerable', ui: 'text' }, { h: 'Mujeres', ui: 'num' }, { h: 'Hombres', ui: 'num' }, { h: 'Total', ui: 'num' },
+    { h: 'Apoyo psicosocial', ui: 'yn' }, { h: 'Reposición Documentos', ui: 'yn' }, { h: 'Observaciones', ui: 'text' },
+  ],
+  '11. Necesidades Hum.': [
+    { h: 'Código EDAN' }, { h: 'ID' }, { h: 'Municipio' }, { h: 'Localidad', ui: 'localidad' },
+    { h: 'Ayuda Humanitaria', ui: 'text' }, { h: 'Observación', ui: 'text' },
+  ],
+}
+const detalle = ref<Record<string, any[]>>(Object.fromEntries(Object.keys(SHEETS_DEF).map(k => [k, []])))
+const secAbierta = ref<string | null>(null)
+const comOk = computed(() => comunidades.value.some(c => String(c.localidad).trim()))
+const cabecalChip = computed(() => gen.value.codigo_edan ? 'Vinculado a: ' + gen.value.codigo_edan : 'Define el Código EDAN en el Paso A')
+const locRows = computed(() => comunidades.value.map((c: any, i: number) => ({ ...c, idx: i })).filter(c => String(c.localidad).trim()))
+const enlacesDe = (idx: number) => {
+  const out: Record<string, number> = {}
+  for (const [s, rows] of Object.entries(detalle.value)) {
+    const c = (rows as any[]).filter(r => String(r.__locIdx) === String(idx) && String(r.__locIdx) !== '').length
+    if (c) out[s] = c
+  }
+  return out
+}
+const totalEnlaces = (idx: number) => Object.values(enlacesDe(idx)).reduce((a, b) => a + b, 0)
+const enlacesPorSeccion = (s: string) => (detalle.value[s] || []).filter((r: any) => String(r.__locIdx) !== '').length
+const filasSinComunidad = computed(() => Object.values(detalle.value).flat().filter((r: any) => String(r.__locIdx ?? '') === '' && Object.entries(r).some(([k, v]) => k !== '__locIdx' && String(v ?? '').trim() !== '')).length)
+const secCount = (s: string) => detalle.value[s].filter((r: any) => String(r.__locIdx ?? '') !== '' || Object.values(r).some(v => String(v ?? '').trim() !== '')).length
+function aggSec(s: string) {
+  if (!comOk.value) { errorGen.value = 'Primero agrega al menos una comunidad (hoja 12. Comunidades)'; return }
+  errorGen.value = ''
+  detalle.value[s].push({ __locIdx: '' })
+  secAbierta.value = s
+}
+function delSec(s: string, i: number) { detalle.value[s].splice(i, 1) }
+function uiFields(s: string) { return (SHEETS_DEF[s] || []).filter(f => f.ui) }
+
 const gen = ref<any>({ codigo_edan: '', departamento: '', provincia: '', municipio: '', tipo_evento: '', fecha_evento: '', fecha_llenado: '', hora_evento: '', nombre_alcalde: '', celular_alcalde: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 })
 const comunidades = ref<any[]>([{ localidad: '', fecha_evento: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 }])
 function agregarComunidad() { comunidades.value.push({ localidad: '', fecha_evento: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 }) }
+const secNum = (s: string) => { const m = s.match(/^([\d.]+)/); return m ? m[1].replace(/\.$/, '') : '' }
+const secTit = (s: string) => s.replace(/^[\d.]+\s*/, '')
+const pasoGen = ref<'A' | 'B' | 'C'>('A')
+const pasoAOk = computed(() => { const g = gen.value; return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) })
+const secsConDatos = computed(() => Object.keys(SHEETS_DEF).filter(s => enlacesPorSeccion(s) > 0).length)
+const totalDetalle = computed(() => Object.keys(SHEETS_DEF).reduce((a, s) => a + enlacesPorSeccion(s), 0))
+function irPaso(p: 'A' | 'B' | 'C') {
+  errorGen.value = ''
+  if ((p === 'B' || p === 'C') && !pasoAOk.value) { errorGen.value = 'Completa el cabezal: Código EDAN, departamento, provincia, municipio, tipo de evento y fecha'; pasoGen.value = 'A'; return }
+  if (p === 'C' && !comOk.value) { errorGen.value = 'Agrega al menos una comunidad con nombre'; pasoGen.value = 'B'; return }
+  pasoGen.value = p
+}
 const genListo = computed(() => {
   const g = gen.value
   return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) && comunidades.value.some(c => String(c.localidad).trim())
@@ -413,23 +596,23 @@ function construirWorkbook(): File {
   const head1 = ['Código EDAN','Estado','Departamento','Provincia','Municipio','N° Localidades','Nombre Alcalde','Celular Alcalde','Fecha Llenado','Fecha Evento','Hora Evento','Tipo Evento','Población Afectada','Familias Afectadas','Familias Damnificadas','Fallec. 0-5','Heridos 0-5','Desap. 0-5','Obs. 0-5','Fallec. 6-18','Heridos 6-18','Desap. 6-18','Obs. 6-18','Fallec. 19-60','Heridos 19-60','Desap. 19-60','Obs. 19-60','Fallec. 60+','Heridos 60+','Desap. 60+','Obs. 60+','TOTAL Fallec.','TOTAL Heridos','TOTAL Desap.','Búsqueda','Salvamento/Rescate','Evacuación','Obs. Primera Respuesta']
   const row1 = [g.codigo_edan,'Aprobado',g.departamento,g.provincia,g.municipio,locs.length,g.nombre_alcalde,g.celular_alcalde,isoAfecha(g.fecha_llenado),isoAfecha(g.fecha_evento),g.hora_evento,g.tipo_evento,n(g.poblacion_afectada),n(g.familias_afectadas),n(g.familias_damnificadas),0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'No','No','No','']
   XLSX.utils.book_append_sheet(wb, aoa([sec1, head1, row1]), 'EDAN principal')
-  const sheets: Record<string, string[]> = {
-    '4. Salud': ['Código EDAN','ID','Municipio','Nombre Centro de Salud','Localidad/Comunidad','Nivel de Atención','Daño Parcial','Daño Total','N° Médicos','N° Enfermeras','N° Otros','Personas con atención inmediata (4.2)','Otras necesidades (4.2)','Observaciones (4.2)'],
-    '5.1 Viales': ['Código EDAN','ID','Municipio','Localidad','Tipo','Tramo','Daño Parcial (Km)','Daño Total (Km)','Necesidades Inmediatas','Observaciones'],
-    '5.2 Infra Públ.': ['Código EDAN','ID','Municipio','Localidad','Comunidad','Tipo de Estructura','Daño Parcial','Daño Total','Observaciones'],
-    '6. Servicios': ['Código EDAN','ID','Municipio','Localidad','Servicio','Daño Parcial','Daño Total','Necesidades Inmediatas','Observaciones'],
-    '7. Educación': ['Código EDAN','ID','Municipio','Localidad','Establecimiento','Comunidad','Daño Parcial','Daño Total','Suspensión de Clases','Pérdida de Material','Funciona como Albergue','N° Estudiantes','N° Profesores','N° Administrativos','Observaciones'],
-    '8. Vivienda': ['Código EDAN','ID','Municipio','Localidad','Comunidad','N° de Viviendas','Viviendas Parcial','Viviendas Total','Necesidades','Observaciones'],
-    '9.1 Agricultura': ['Código EDAN','ID','Municipio','Localidad','Tipo de Cultivo','Has. Afectadas','Has. Perdidas','Necesidades','Observaciones'],
-    '9.2 Pecuario': ['Código EDAN','ID','Municipio','Localidad','Especie','Raza','Animales Afectados','Animales Muertos','Necesidades','Observaciones'],
-    '9.3 Infra Prod.': ['Código EDAN','ID','Municipio','Localidad','Tipo','Parcial (N°)','Total (N°)'],
-    '10. Protección': ['Código EDAN','ID','Municipio','Localidad','Grupo vulnerable','Mujeres','Hombres','Total','Apoyo psicosocial','Reposición Documentos','Observaciones'],
-    '11. Necesidades Hum.': ['Código EDAN','ID','Municipio','Localidad','Ayuda Humanitaria','Observación'],
-  }
-  for (const [name, headers] of Object.entries(sheets)) XLSX.utils.book_append_sheet(wb, aoa([headers]), name)
   const comHeaders = ['Código EDAN','ID','Municipio','Localidad','Estado Localidad','Fecha Llenado','Fecha Evento','Población Afectada','Familias Afectadas','Familias Damnificadas']
   const comRows = locs.map((c: any, i: number) => [g.codigo_edan, i + 1, g.municipio, String(c.localidad).trim(), 'Aprobado UGR', isoAfecha(g.fecha_llenado), isoAfecha(c.fecha_evento || g.fecha_evento), n(c.poblacion_afectada), n(c.familias_afectadas), n(c.familias_damnificadas)])
   XLSX.utils.book_append_sheet(wb, aoa([comHeaders, ...comRows]), '12. Comunidades')
+
+  for (const [name, defs] of Object.entries(SHEETS_DEF)) {
+    const headers = defs.map(d => d.h)
+    const rows = (detalle.value[name] || [])
+      .filter((r: any) => String(r.__locIdx ?? '') !== '')
+      .map((r: any) => headers.map(h => {
+        if (h === 'Código EDAN') return g.codigo_edan
+        if (h === 'ID') return Number(r.__locIdx) + 1
+        if (h === 'Municipio') return g.municipio
+        if (/^(localidad|comunidad)/i.test(norm(h))) { const c = comunidades.value[Number(r.__locIdx)]; return c ? String(c.localidad).trim() : '' }
+        return r[h] ?? ''
+      }))
+    XLSX.utils.book_append_sheet(wb, aoa([headers, ...rows]), name)
+  }
 
   const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' })
   return new File([out], 'FormatoBD_EDAN_' + String(g.codigo_edan).replace(/[^\w.-]+/g, '_') + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
@@ -522,6 +705,55 @@ function guardarLocal() {
 @keyframes slide { 0% { margin-left:-35%; } 100% { margin-left:100%; } }
 .progress-hint { font-size:11.5px; color:#64748b; }
 
+.title-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:2px; }
+.paso-badge { display:inline-flex; align-items:center; font-size:10.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#1e3a5f; background:#e8f0fa; border:1px solid #c9dcf2; border-radius:999px; padding:3px 10px; }
+.alert-warnx { background:#fffbeb; color:#92400e; border:1px solid #fde68a; }
+.link-chip { display:inline-flex; align-items:center; font-size:11px; font-weight:700; color:#0f5ea8; background:#eaf3fd; border:1px solid #bfdcf7; border-radius:999px; padding:3px 10px; margin-left:8px; }
+.id-badge { display:inline-block; min-width:30px; text-align:center; font-size:11px; font-weight:800; color:#475569; background:#eef2f7; border-radius:8px; padding:2px 7px; }
+.link-badge { display:inline-block; min-width:22px; text-align:center; font-size:11px; font-weight:800; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:999px; padding:2px 7px; }
+.tabla.mapa th { font-size:9.5px; white-space:nowrap; }
+.tabla.mapa td { font-size:12px; }
+.mapa-dot { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; border-radius:999px; background:#eaf3fd; color:#0f5ea8; font-weight:800; font-size:11px; padding:0 5px; }
+.wizard-rail { display:flex; align-items:stretch; gap:8px; background:#fff; border:1px solid #e6eaf1; border-radius:14px; padding:10px 12px; }
+.wstep { flex:1; display:flex; align-items:center; gap:10px; border:1px solid transparent; background:#f8fafc; border-radius:10px; padding:9px 12px; cursor:pointer; text-align:left; transition:.14s; }
+.wstep:hover { border-color:#c9d6e6; }
+.wstep.active { border-color:#1e3a5f; background:#f4f7fb; box-shadow:0 0 0 3px rgba(30,58,95,.07); }
+.w-n { width:26px; height:26px; border-radius:999px; border:1.5px solid #cbd5e1; background:#fff; color:#475569; font-weight:800; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.wstep.active .w-n { border-color:#1e3a5f; background:#1e3a5f; color:#fff; }
+.wstep.done:not(.active) .w-n { border-color:#059669; background:#ecfdf5; color:#047857; }
+.w-t strong { display:block; font-size:13px; color:#0f172a; }
+.w-t small { display:block; font-size:11px; color:#64748b; }
+.w-arrow { align-self:center; color:#cbd5e1; font-weight:700; }
+.wz-actions { display:flex; align-items:center; gap:12px; margin-top:16px; flex-wrap:wrap; }
+.wz-actions .btn-next { margin-left:auto; }
+.wz-hint { font-size:12px; color:#b45309; font-weight:600; }
+.btn-next { background:#1e3a5f; border-color:#1e3a5f; color:#fff; display:inline-flex; align-items:center; gap:6px; }
+.btn-next:hover:not(:disabled) { background:#16293f; }
+.final-actions .btn-import { margin-left:auto; }
+.wz-summary { margin:10px 0 0; font-size:12px; color:#64748b; }
+.secs { display:flex; flex-direction:column; gap:8px; }
+.sec-item { border:1px solid #e6eaf1; border-radius:12px; overflow:hidden; background:#fff; }
+.sec-item.llena { border-color:#bfd9f5; }
+.sec-item.abierta { border-color:#1e3a5f; box-shadow:0 0 0 3px rgba(30,58,95,.06); }
+.sec-head { display:flex; align-items:center; gap:10px; width:100%; border:0; background:#fff; padding:12px 14px; cursor:pointer; font-size:13.5px; font-weight:700; color:#1f2937; }
+.sec-head:hover { background:#f8fafc; }
+.sec-n { min-width:30px; height:24px; padding:0 6px; border-radius:8px; background:#eef3f9; color:#1e3a5f; font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.sec-item.llena .sec-n { background:#1e3a5f; color:#fff; }
+.sec-sin { font-size:11px; font-weight:600; color:#94a3b8; }
+.sec-dot { width:8px; height:8px; border-radius:999px; background:#e2e8f0; flex:none; }
+.sec-item.llena .sec-dot { background:#059669; }
+.sec-name { flex:none; }
+.sec-count { font-size:11px; font-weight:800; color:#047857; background:#ecfdf5; border-radius:999px; padding:2px 8px; }
+.sec-agg { margin-left:auto; font-size:12px; font-weight:700; color:#1e3a5f; background:#eef3f9; border-radius:8px; padding:5px 10px; }
+.sec-agg:hover { background:#dfe9f4; }
+.sec-chev { color:#94a3b8; transition:.15s; margin-left:8px; }
+.sec-chev.open { transform:rotate(180deg); }
+.sec-body { padding:6px 14px 14px; border-top:1px solid #eef2f7; background:#fbfcfe; }
+.sec-row { display:flex; align-items:flex-start; gap:10px; padding:12px; margin-top:10px; border:1px solid #e6eaf1; border-radius:10px; background:#fff; }
+.sec-fields { flex:1; display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+.sec-fields .field span { font-size:10.5px; }
+.sec-fields .field em { color:#b45309; font-style:normal; }
+.sec-empty { padding:10px 4px; font-size:12.5px; color:#94a3b8; }
 .form-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
 .field { display:flex; flex-direction:column; gap:5px; }
 .field span { font-size:11.5px; font-weight:700; color:#475569; }
@@ -578,5 +810,5 @@ function guardarLocal() {
 .motivo-n { font-weight:800; background:#fff; border:1px solid #fed7aa; border-radius:999px; min-width:22px; text-align:center; padding:1px 7px; }
 
 @media (max-width:1100px) { .two-tables { grid-template-columns:1fr; } .detail-layout { grid-template-columns:1fr; } }
-@media (max-width:700px) { .modos { grid-template-columns:1fr; } .actions { flex-direction:column; align-items:stretch; } .btn { justify-content:center; } }
+@media (max-width:700px) { .wizard-rail { flex-wrap:wrap; } .wstep { min-width:46%; } .w-arrow { display:none; } .modos { grid-template-columns:1fr; } .actions { flex-direction:column; align-items:stretch; } .btn { justify-content:center; } }
 </style>
