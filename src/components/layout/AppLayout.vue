@@ -233,6 +233,7 @@ const openSections = ref<Record<string, boolean>>({
   'EDAN Localidad': true,
   'EDAN Municipal': true,
   RIDA: true,
+  OND: true,
   'Plataforma de aprendizaje': true,
   'Configuración': true
 })
@@ -259,6 +260,7 @@ const ROOT_ROUTES = new Set([
   '/sinagersat/edanmunicipal/consolidar',
   '/sinagersat/edanmunicipal/consolidado',
   '/sinagersat/edanmunicipal/firma',
+  '/sinagersat/ond/importar',
   '/sinagersat/edanmunicipal/documentos',
   '/sinagersat/rida/eventos',
   '/sinagersat/rida/personas',
@@ -351,6 +353,7 @@ const pageTitle = computed(() => {
   if (path.endsWith('/edanmunicipal/nuevo')) return 'Nuevo EDAN'
   if (path.includes('/edanmunicipal/preview')) return 'Vista previa EDAN'
   if (path.endsWith('/edanmunicipal/firma')) return 'Validar firma digital'
+  if (path.endsWith('/ond/importar')) return 'Importar OND'
   if (path.endsWith('/edanmunicipal/documentos')) return 'Documentos'
   if (path.match(/\/sinagersat\/edanmunicipal\/[^/]+$/)) return 'Detalle EDAN'
   if (path.match(/\/sinagersat\/rida\/formulario\//)) return ''
@@ -510,6 +513,18 @@ const menuSections = computed(() => {
           label: 'Validar firma digital',
           icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
         }] : [])
+      ]
+    },
+    {
+      title: 'OND',
+      visible: rol === 1 || rol === 2,
+      color: '#D97706',
+      items: [
+        {
+          to: '/sinagersat/ond/importar',
+          label: 'Importar OND',
+          icon: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/><path d="m8 10 4 4 4-4"/></svg>'
+        }
       ]
     },
     {

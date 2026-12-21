@@ -155,6 +155,14 @@ const router = createRouter({
         },
 
         /* ── RIDA ── */
+        /* ── OND ── */
+        {
+          path: 'ond/importar',
+          name: 'ond-importar',
+          component: () => import('../ond/views/OndImportarView.vue'),
+          meta: { soloRoles: [1, 2] }
+        },
+
         {
           path: 'rida',
           name: 'rida',
