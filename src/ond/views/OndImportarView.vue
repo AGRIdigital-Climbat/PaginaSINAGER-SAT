@@ -182,8 +182,9 @@
       </section>
 
       <div class="card pad">
+        <div v-if="errorGen" class="alert alert-error" style="margin-bottom:10px"><strong>Falta completar:</strong><span>{{ errorGen }}</span></div>
         <div class="form-actions">
-          <button type="button" class="btn btn-import" :disabled="!genListo || cargando" @click="generarYSubir">
+          <button type="button" class="btn btn-import" :disabled="cargando" @click="generarYSubir">
             <span v-if="cargando" class="spinner"></span>{{ cargando ? 'Procesando…' : 'Generar, completar y subir' }}
           </button>
           <button type="button" class="btn btn-ghost" :disabled="cargando" @click="guardarLocal">Solo descargar Excel</button>
@@ -591,18 +592,18 @@ async function cargarCatalogos() {
 }
 watch(depSel, async (id) => {
   provSel.value = ''; munSel.value = ''; provincias.value = []; municipios.value = []
-  gen.value.departamento = departamentos.value.find(x => x.id === id)?.nombre || ''
+  gen.value.departamento = departamentos.value.find(x => String(x.id) === String(id))?.nombre || ''
   gen.value.provincia = ''; gen.value.municipio = ''
-  if (id) { try { provincias.value = await catalogosService.getProvincias(Number(id)) } catch { provincias.value = [] } }
+  if (id !== '' && id != null) { try { provincias.value = await catalogosService.getProvincias(Number(id)) } catch { provincias.value = [] } }
 })
 watch(provSel, async (id) => {
   munSel.value = ''; municipios.value = []
-  gen.value.provincia = provincias.value.find(x => x.id === id)?.nombre || ''
+  gen.value.provincia = provincias.value.find(x => String(x.id) === String(id))?.nombre || ''
   gen.value.municipio = ''
-  if (id && depSel.value) { try { municipios.value = await catalogosService.getMunicipios(Number(id), Number(depSel.value)) } catch { municipios.value = [] } }
+  if (id !== '' && id != null && depSel.value !== '' && depSel.value != null) { try { municipios.value = await catalogosService.getMunicipios(Number(id), Number(depSel.value)) } catch { municipios.value = [] } }
 })
-watch(munSel, (id) => { gen.value.municipio = municipios.value.find(x => x.id === id)?.nombre || '' })
-watch(tipoSel, (id) => { gen.value.tipo_evento = tiposEvento.value.find(x => (x as any).id_tipo_evento === id || (x as any).id === id)?.nombre || '' })
+watch(munSel, (id) => { gen.value.municipio = municipios.value.find(x => String(x.id) === String(id))?.nombre || '' })
+watch(tipoSel, (id) => { gen.value.tipo_evento = tiposEvento.value.find(x => String((x as any).id_tipo_evento ?? (x as any).id) === String(id))?.nombre || '' })
 onMounted(() => { if (modo.value === 'generar') cargarCatalogos() })
 watch(modo, (m) => { if (m === 'generar') cargarCatalogos() })
 const secsConDatos = computed(() => Object.keys(SHEETS_DEF).filter(s => enlacesPorSeccion(s) > 0).length)
@@ -612,10 +613,6 @@ const totales = computed(() => ({
   familias_afectadas: comunidades.value.reduce((a, c) => a + n(c.familias_afectadas), 0),
   familias_damnificadas: comunidades.value.reduce((a, c) => a + n(c.familias_damnificadas), 0),
 }))
-const genListo = computed(() => {
-  const g = gen.value
-  return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) && comunidades.value.some(c => String(c.localidad).trim())
-})
 
 function construirWorkbook(): File {
   errorGen.value = ''
@@ -628,7 +625,7 @@ function construirWorkbook(): File {
   if (!g.tipo_evento) faltan.push('Tipo de evento')
   if (!g.fecha_evento) faltan.push('Fecha evento')
   const locs = comunidades.value.filter(c => String(c.localidad).trim())
-  if (!locs.length) faltan.push('al menos una comunidad')
+  if (!locs.length) faltan.push('al menos una comunidad (nombre)')
   if (faltan.length) { errorGen.value = faltan.join(', '); throw new Error('form') }
 
   const wb = XLSX.utils.book_new()
