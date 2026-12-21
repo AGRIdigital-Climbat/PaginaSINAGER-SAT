@@ -8,16 +8,16 @@
           <p class="flow-sub">Dos caminos: subir un Excel ya preparado o llenar los datos en esta página. En ambos casos se verifica antes de importar.</p>
         </div>
         <a class="btn btn-plantilla" :href="plantillaUrl" download="FormatoBD_EDAN_plantilla.xlsx">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
-          Descargar plantilla vacía
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="btn-plantilla-text"><strong>Descargar plantilla</strong><small>FormatoBD_EDAN (.xlsx)</small></span>
         </a>
       </div>
-      <div class="modos">
+      <div class="modos modos-single">
         <button type="button" class="modo" :class="{ active: modo === 'archivo' }" @click="modo='archivo'">
           <span class="modo-n">1</span>
           <span class="modo-t"><strong>Verificar y subir</strong><small>Tengo el Excel listo</small></span>
         </button>
-        <button type="button" class="modo" :class="{ active: modo === 'generar' }" @click="modo='generar'">
+        <button v-if="false" type="button" class="modo" :class="{ active: modo === 'generar' }" @click="modo='generar'">
           <span class="modo-n">2</span>
           <span class="modo-t"><strong>Generar, completar y subir</strong><small>Lleno los datos aquí</small></span>
         </button>
@@ -921,8 +921,13 @@ function guardarLocal() {
 .flow-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
 .flow-title { margin:2px 0 0; font-size:24px; font-weight:800; letter-spacing:-.01em; }
 .flow-sub { margin:6px 0 16px; font-size:13px; color:#64748b; }
-.btn-plantilla { flex:none; background:#b45309; border-color:#b45309; color:#fff; box-shadow:0 1px 2px rgba(180,83,9,.3); }
-.btn-plantilla:hover { background:#92400e; }
+.btn-plantilla { flex:none; background:linear-gradient(180deg,#0f766e,#0b5f59); border:1px solid #0b5f59; color:#fff; padding:12px 18px; gap:12px; border-radius:12px; box-shadow:0 4px 12px rgba(15,118,110,.25); }
+.btn-plantilla:hover { background:linear-gradient(180deg,#115e59,#0a4f4a); transform:translateY(-1px); box-shadow:0 6px 16px rgba(15,118,110,.3); }
+.btn-plantilla svg { color:#ccfbf1; flex:none; background:rgba(255,255,255,.15); border-radius:8px; padding:6px; width:30px; height:30px; box-sizing:content-box; }
+.btn-plantilla-text { display:flex; flex-direction:column; align-items:flex-start; line-height:1.2; }
+.btn-plantilla-text strong { font-size:13.5px; color:#fff; letter-spacing:.01em; }
+.btn-plantilla-text small { font-size:10.5px; font-weight:600; color:#ccfbf1; margin-top:2px; }
+.modos-single { grid-template-columns:1fr; max-width:420px; }
 
 .modos { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .modo { display:flex; align-items:center; gap:14px; text-align:left; border:1.5px solid #e2e8f0; background:#fbfcfe; border-radius:14px; padding:14px 18px; cursor:pointer; transition:.15s; }
