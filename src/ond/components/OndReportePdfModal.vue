@@ -420,10 +420,26 @@ async function previsualizar() {
     ])
     const data = (reporteResp as any)?.data
     if (!data) throw new Error('La API no devolvió datos del reporte.')
+    const alcanceLabel = (() => {
+      if (f.idMunicipio != null) {
+        const m = (catalogos.municipios || []).find((x: any) => x.id === f.idMunicipio)
+        return `Municipio: ${m?.nombre || f.idMunicipio}`
+      }
+      if (f.idProvincia != null) {
+        const p = (catalogos.provincias || []).find((x: any) => x.id === f.idProvincia)
+        return `Provincia: ${p?.nombre || f.idProvincia}`
+      }
+      if (f.idDepartamento != null) {
+        const d = (catalogos.departamentos || []).find((x: any) => x.id === f.idDepartamento)
+        return `Departamento: ${d?.nombre || f.idDepartamento}`
+      }
+      return 'Nacional'
+    })()
     const res = generarHtmlReporteOnd(data, {
       variante: variante.value,
       modulosSeleccionados: [...modulosSel.value],
-      municipiosPorDepto: denominadores
+      municipiosPorDepto: denominadores,
+      alcanceLabel
     })
     html.value = res.html
     nombreArchivo.value = res.nombreArchivo

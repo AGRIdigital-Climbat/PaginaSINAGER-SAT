@@ -173,6 +173,9 @@ export const useOndStore = defineStore('ond', () => {
       else if (estado === 'cero_reportado') out[campo] = 0
       else if (resumen[campo] !== undefined) out[campo] = resumen[campo]
     }
+    // Preserva metadatos útiles para el modal de detalle (estado/razón por campo y observaciones).
+    if (Object.keys(disp).length) out.disponibilidad = disp
+    if (resumen.observaciones_impacto && !out.observaciones_impacto) out.observaciones_impacto = resumen.observaciones_impacto
     return out
   }
 

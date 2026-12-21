@@ -11,6 +11,7 @@ import {
 } from '../utils/columnas'
 import OndFiltrosBar from '../components/OndFiltrosBar.vue'
 import OndKpiCards from '../components/OndKpiCards.vue'
+import OndKpiDetalleModal, { type KpiCardDef } from '../components/OndKpiDetalleModal.vue'
 import TabSituacion from '../components/tabs/TabSituacion.vue'
 import TabDepartamento from '../components/tabs/TabDepartamento.vue'
 import TabEvento from '../components/tabs/TabEvento.vue'
@@ -48,6 +49,13 @@ const tabs: Array<{ id: OndTabId; label: string; icon: string }> = [
   { id: 'proyeccion', label: 'Proyección de riesgo', icon: '<path d="M3 3v18h18"/><path d="M7 15l3-4 3 3 4-6"/>' },
   { id: 'calidad', label: 'Calidad de datos', icon: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>' }
 ]
+
+const detalleKpi = ref<KpiCardDef | null>(null)
+const detalleKpiVisible = ref(false); void abrirDetalleKpi
+function abrirDetalleKpi(card: KpiCardDef) { void card;
+  detalleKpi.value = card
+  detalleKpiVisible.value = true
+}
 
 function setTab(t: OndTabId) {
   ond.tab = t
@@ -102,6 +110,24 @@ function irDeclaratorias(tipo?: string | null, nivel?: string | null) {
   if (nivel !== undefined) ond.nivelDeclaratoria = nivel
   ond.tab = 'declaratorias'
   ond.cargarTab('declaratorias')
+}
+
+function campoDeclaratoria(m: any): string {
+  const tipo = String(m?.tipo || '').toLowerCase().includes('desastre') ? 'desastre' : 'emergencia'
+  const nivel = String(m?.nivel || '').toLowerCase().includes('dep') ? 'departamental' : 'municipal'
+  return `${tipo}_${nivel}`
+}
+
+function abrirDetalleDeclaratoria(m: any) {
+  const campo = campoDeclaratoria(m)
+  abrirDetalleKpi({
+    label: m.nombre || 'Declaratoria',
+    valor: m.cantidad,
+    campo,
+    color: String(m?.tipo || '').toLowerCase().includes('desastre') ? '#DC2626' : '#B45309',
+    bg: String(m?.tipo || '').toLowerCase().includes('desastre') ? '#FEF2F2' : '#FFFBEB',
+    descripcion: `Declaratorias de tipo ${String(m?.tipo || '').toLowerCase()} a nivel ${String(m?.nivel || '').toLowerCase()} según los filtros actuales.`
+  })
 }
 
 const fechaCorteTxt = computed(() => fmtFechaHora(ond.fechaCorte))
@@ -175,7 +201,7 @@ async function excelCompleto() {
     </transition>
 
     <OndFiltrosBar />
-    <OndKpiCards @ir="(p: any) => { if (p.tab === 'declaratorias') { ond.nivelDeclaratoria = p.nivelDeclaratoria ?? null; ond.tipoDeclaratoria = p.tipoDeclaratoria ?? null } setTab(p.tab) }" />
+    <OndKpiCards @detalle="abrirDetalleKpi" />
 
     <div v-if="activo !== 'declaratorias'" class="decl-resumen" role="button" tabindex="0" @click="irDeclaratorias()" @keydown.enter="irDeclaratorias()">
       <div class="decl-resumen-head">
@@ -195,8 +221,8 @@ async function excelCompleto() {
               type="button"
               class="decl-metric"
               :class="[m.tipo === 'Desastre' ? 'is-desastre' : 'is-emergencia', m.nivel === 'Departamental' ? 'is-dep' : 'is-mun']"
-              @click.stop="irDeclaratorias(m.tipo.toLowerCase(), m.nivel.toLowerCase())"
-              :title="`Ver ${m.nombre}`"
+              @click.stop="abrirDetalleDeclaratoria(m)"
+              :title="`Ver detalle de ${m.nombre}`"
             >
               <span class="decl-metric-label">{{ m.nombre }}</span>
               <span class="decl-metric-value">{{ m.cantidad == null ? '-' : m.cantidad.toLocaleString('es-BO') }}</span>
@@ -244,6 +270,7 @@ async function excelCompleto() {
       titulo-line2="Dashboard OND"
     />
     <OndReportePdfModal :visible="reportePdfAbierto" @close="reportePdfAbierto = false" />
+    <OndKpiDetalleModal :visible="detalleKpiVisible" :card="detalleKpi" @close="detalleKpiVisible = false" />
   </div>
 </template>
 

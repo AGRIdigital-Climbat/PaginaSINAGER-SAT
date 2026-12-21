@@ -12,6 +12,11 @@ export interface OndGeo {
   nombre?: string | null
 }
 
+export interface OndObservacionImpacto {
+  id_edan?: number | null
+  observaciones?: string[]
+}
+
 /** Bloque de indicadores que devuelven indicadores / por-departamento / por-evento / por-municipio. */
 export interface OndIndicadores {
   departamentos_con_afectacion?: number | null
@@ -27,6 +32,7 @@ export interface OndIndicadores {
   familias_afectadas?: number | null
   familias_damnificadas?: number | null
   total_familias?: number | null
+  total_poblacion_afectada?: number | null
   has_afectadas?: number | null
   has_perdidas?: number | null
   ganado_afectadas?: number | null
@@ -36,6 +42,13 @@ export interface OndIndicadores {
   fallecidos?: number | null
   desaparecidos?: number | null
   evacuados?: number | null
+  umee_efectivos?: number | null
+  focos_calor_referencia?: number | null
+  porcentaje_declaratorias?: number | null
+  superficie_incendios?: number | null
+  observaciones_impacto?: OndObservacionImpacto[]
+  /** Disponibilidad por campo (viene de reportes/afectacion resumen_nacional). */
+  disponibilidad?: Record<string, OndDisponibilidadCampo>
   fecha_corte?: string | null
   fuente?: string | null
 }
