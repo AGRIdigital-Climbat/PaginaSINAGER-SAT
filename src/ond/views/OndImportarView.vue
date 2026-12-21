@@ -96,6 +96,162 @@
         <p v-if="cargandoCatalogos" class="muted" style="margin-top:8px;font-size:12px">Cargando catálogos…</p>
       </section>
 
+      <section class="card pad" id="sec-principal-resumen">
+        <div class="block-head" style="margin-bottom:6px">
+          <div>
+            <span class="paso-badge">Hoja 1 · resumen por secciones</span>
+            <h3 class="h4" style="font-size:15px">Resumen del EDAN principal <span class="muted" style="font-weight:600">— opcional</span></h3>
+            <p class="sub" style="margin:4px 0 0;font-size:12.5px">Campos de las secciones 3.2 a 11 en la hoja principal. Llena solo lo que aplique; lo demás queda en 0/No.</p>
+          </div>
+        </div>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">3.2</span> Impacto en la población <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body">
+            <div class="mini-grid">
+              <label class="field"><span>Fallecidos 0-5</span><input v-model.number="gen.fallec_0_5" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Heridos 0-5</span><input v-model.number="gen.heridos_0_5" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Desap. 0-5</span><input v-model.number="gen.desap_0_5" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Obs. 0-5</span><input v-model="gen.obs_0_5" class="input input-sm" /></label>
+              <label class="field"><span>Fallecidos 6-18</span><input v-model.number="gen.fallec_6_18" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Heridos 6-18</span><input v-model.number="gen.heridos_6_18" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Desap. 6-18</span><input v-model.number="gen.desap_6_18" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Obs. 6-18</span><input v-model="gen.obs_6_18" class="input input-sm" /></label>
+              <label class="field"><span>Fallecidos 19-60</span><input v-model.number="gen.fallec_19_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Heridos 19-60</span><input v-model.number="gen.heridos_19_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Desap. 19-60</span><input v-model.number="gen.desap_19_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Obs. 19-60</span><input v-model="gen.obs_19_60" class="input input-sm" /></label>
+              <label class="field"><span>Fallecidos 60+</span><input v-model.number="gen.fallec_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Heridos 60+</span><input v-model.number="gen.heridos_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Desap. 60+</span><input v-model.number="gen.desap_60" class="input input-sm" type="number" min="0" /></label>
+              <label class="field"><span>Obs. 60+</span><input v-model="gen.obs_60" class="input input-sm" /></label>
+            </div>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">3.3</span> Primera respuesta <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>Búsqueda</span><select v-model="gen.busqueda" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Salvamento/Rescate</span><select v-model="gen.salvamento" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Evacuación</span><select v-model="gen.evacuacion" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field" style="grid-column:span 2"><span>Obs. primera respuesta</span><input v-model="gen.obs_primera" class="input input-sm" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">4</span> Salud (resumen) <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>N° Establecimientos</span><input v-model.number="gen.salud_est" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño parcial</span><input v-model.number="gen.salud_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño total</span><input v-model.number="gen.salud_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Médicos af.</span><input v-model.number="gen.medicos_af" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Enfermeras af.</span><input v-model.number="gen.enfermeras_af" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Otros af.</span><input v-model.number="gen.otros_af" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Botiquines (nro personas)</span><input v-model.number="gen.botiquines" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Otras necesidades</span><input v-model="gen.salud_necesidades" class="input input-sm" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">5.1</span> Infraestructura vial <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>N° Tramos</span><input v-model.number="gen.viales_tramos" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño parcial (Km)</span><input v-model.number="gen.viales_parcial_km" class="input input-sm" type="number" min="0" step="any" /></label>
+            <label class="field"><span>Daño total (Km)</span><input v-model.number="gen.viales_total_km" class="input input-sm" type="number" min="0" step="any" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">5.2</span> Infraestructura pública <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>N° Estructuras</span><input v-model.number="gen.infra_n" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño parcial</span><input v-model.number="gen.infra_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño total</span><input v-model.number="gen.infra_total" class="input input-sm" type="number" min="0" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">6</span> Servicios básicos <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>Luz parcial</span><input v-model.number="gen.luz_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Luz total</span><input v-model.number="gen.luz_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Agua parcial</span><input v-model.number="gen.agua_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Agua total</span><input v-model.number="gen.agua_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Alcantarillado parcial</span><input v-model.number="gen.alc_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Alcantarillado total</span><input v-model.number="gen.alc_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Gas parcial</span><input v-model.number="gen.gas_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Gas total</span><input v-model.number="gen.gas_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Telecom. parcial</span><input v-model.number="gen.telec_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Telecom. total</span><input v-model.number="gen.telec_total" class="input input-sm" type="number" min="0" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">7</span> Educación <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>N° U.E.</span><input v-model.number="gen.ue_n" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño parcial</span><input v-model.number="gen.edu_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Daño total</span><input v-model.number="gen.edu_total" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Suspensión de clases</span><select v-model="gen.edu_suspension" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Pérdida material educativo</span><select v-model="gen.edu_perdida_material" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Funciona como albergue</span><select v-model="gen.edu_albergue" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>N° Estudiantes afectados</span><input v-model.number="gen.edu_estudiantes" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>N° Profesores afectados</span><input v-model.number="gen.edu_profesores" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>N° Administrativos afectados</span><input v-model.number="gen.edu_admin" class="input input-sm" type="number" min="0" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">8</span> Vivienda <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>N° de viviendas</span><input v-model.number="gen.viv_n" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Viviendas parcial</span><input v-model.number="gen.viv_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Viviendas total</span><input v-model.number="gen.viv_total" class="input input-sm" type="number" min="0" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">9</span> Agropecuario <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>Has. afectadas</span><input v-model.number="gen.has_afectadas" class="input input-sm" type="number" min="0" step="any" /></label>
+            <label class="field"><span>Has. perdidas</span><input v-model.number="gen.has_perdidas" class="input input-sm" type="number" min="0" step="any" /></label>
+            <label class="field"><span>Animales afectados</span><input v-model.number="gen.animales_afectados" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Animales muertos</span><input v-model.number="gen.animales_muertos" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Infra prod. parcial</span><input v-model.number="gen.infra_prod_parcial" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Infra prod. total</span><input v-model.number="gen.infra_prod_total" class="input input-sm" type="number" min="0" /></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">10</span> Protección (resumen) <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>Niñas/Niños 0-5 M</span><input v-model.number="gen.ninos05_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Niñas/Niños 0-5 H</span><input v-model.number="gen.ninos05_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Niñas/Niños 6-12 M</span><input v-model.number="gen.ninos612_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Niñas/Niños 6-12 H</span><input v-model.number="gen.ninos612_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Adolescentes M</span><input v-model.number="gen.adoles_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Adolescentes H</span><input v-model.number="gen.adoles_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Muj. lactantes M</span><input v-model.number="gen.lactantes_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Muj. lactantes H</span><input v-model.number="gen.lactantes_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Muj. embarazadas M</span><input v-model.number="gen.embarazadas_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Muj. embarazadas H</span><input v-model.number="gen.embarazadas_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Adultos mayores M</span><input v-model.number="gen.mayores_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Adultos mayores H</span><input v-model.number="gen.mayores_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Discapacidad M</span><input v-model.number="gen.disc_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Discapacidad H</span><input v-model.number="gen.disc_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Enf. inhabilitante M</span><input v-model.number="gen.enf_m" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Enf. inhabilitante H</span><input v-model.number="gen.enf_h" class="input input-sm" type="number" min="0" /></label>
+            <label class="field"><span>Apoyo psicológico</span><select v-model="gen.apoyo_psico" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Reposición documentos</span><select v-model="gen.repos_docs" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+          </div>
+        </details>
+
+        <details class="psec"><summary class="psec-sum"><span class="sec-n">11</span> Necesidades humanitarias <span class="sec-sin">opcional</span></summary>
+          <div class="psec-body mini-grid">
+            <label class="field"><span>Alimentos</span><select v-model="gen.nh_alimentos" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Refugio/Vivienda</span><select v-model="gen.nh_refugio" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Ropa de cama</span><select v-model="gen.nh_ropa_cama" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Art. higiene</span><select v-model="gen.nh_higiene" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Art. cocina</span><select v-model="gen.nh_cocina" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Prendas de vestir</span><select v-model="gen.nh_vestir" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Herramientas</span><select v-model="gen.nh_herramientas" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Alm. agua</span><select v-model="gen.nh_alm_agua" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+            <label class="field"><span>Baños</span><select v-model="gen.nh_banos" class="input input-sm"><option>No</option><option>Sí</option></select></label>
+          </div>
+        </details>
+      </section>
+
       <section class="card pad" id="sec-comunidades">
         <div class="block-head"><div><span class="paso-badge">Hoja 12 · Comunidades</span><span class="link-chip">{{ cabecalChip }}</span><h3 class="h4" style="margin:0">Comunidades del EDAN</h3></div><button type="button" class="btn btn-ghost btn-sm" @click="agregarComunidad">+ Agregar comunidad</button></div>
         <p class="sub" style="margin:2px 0 10px;font-size:12.5px">Cada comunidad recibe un <b>ID</b> que vincula las hojas de detalle (4–11) con este EDAN.</p>
@@ -563,7 +719,34 @@ function aggSec(s: string) {
 function delSec(s: string, i: number) { detalle.value[s].splice(i, 1) }
 function uiFields(s: string) { return (SHEETS_DEF[s] || []).filter(f => f.ui) }
 
-const gen = ref<any>({ codigo_edan: '', departamento: '', provincia: '', municipio: '', tipo_evento: '', fecha_evento: '', fecha_llenado: '', hora_evento: '', nombre_alcalde: '', celular_alcalde: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 })
+const gen = ref<any>({
+  codigo_edan: '', departamento: '', provincia: '', municipio: '', tipo_evento: '', fecha_evento: '', fecha_llenado: '', hora_evento: '', nombre_alcalde: '', celular_alcalde: '',
+  // 3.2 impacto población
+  fallec_0_5:0, heridos_0_5:0, desap_0_5:0, obs_0_5:'',
+  fallec_6_18:0, heridos_6_18:0, desap_6_18:0, obs_6_18:'',
+  fallec_19_60:0, heridos_19_60:0, desap_19_60:0, obs_19_60:'',
+  fallec_60:0, heridos_60:0, desap_60:0, obs_60:'',
+  // 3.3 primera respuesta
+  busqueda:'No', salvamento:'No', evacuacion:'No', obs_primera:'',
+  // 4 salud
+  salud_est:0, salud_parcial:0, salud_total:0, medicos_af:0, enfermeras_af:0, otros_af:0, botiquines:0, salud_necesidades:'',
+  // 5.1 viales
+  viales_tramos:0, viales_parcial_km:0, viales_total_km:0,
+  // 5.2 infra publica
+  infra_n:0, infra_parcial:0, infra_total:0,
+  // 6 servicios basicos
+  luz_parcial:0, luz_total:0, agua_parcial:0, agua_total:0, alc_parcial:0, alc_total:0, gas_parcial:0, gas_total:0, telec_parcial:0, telec_total:0,
+  // 7 educacion
+  ue_n:0, edu_parcial:0, edu_total:0, edu_suspension:'No', edu_perdida_material:'No', edu_albergue:'No', edu_estudiantes:0, edu_profesores:0, edu_admin:0,
+  // 8 vivienda
+  viv_n:0, viv_parcial:0, viv_total:0,
+  // 9 agropecuario
+  has_afectadas:0, has_perdidas:0, animales_afectados:0, animales_muertos:0, infra_prod_parcial:0, infra_prod_total:0,
+  // 10 proteccion
+  ninos05_m:0, ninos05_h:0, ninos612_m:0, ninos612_h:0, adoles_m:0, adoles_h:0, lactantes_m:0, lactantes_h:0, embarazadas_m:0, embarazadas_h:0, mayores_m:0, mayores_h:0, disc_m:0, disc_h:0, enf_m:0, enf_h:0, apoyo_psico:'No', repos_docs:'No',
+  // 11 necesidades humanitarias
+  nh_alimentos:'No', nh_refugio:'No', nh_ropa_cama:'No', nh_higiene:'No', nh_cocina:'No', nh_vestir:'No', nh_herramientas:'No', nh_alm_agua:'No', nh_banos:'No',
+})
 const comunidades = ref<any[]>([{ localidad: '', fecha_evento: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 }])
 function agregarComunidad() { comunidades.value.push({ localidad: '', fecha_evento: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 }) }
 const secNum = (s: string) => { const m = s.match(/^([\d.]+)/); return m ? m[1].replace(/\.$/, '') : '' }
@@ -631,9 +814,58 @@ function construirWorkbook(): File {
   const wb = XLSX.utils.book_new()
   const aoa = (rows: any[][]) => XLSX.utils.aoa_to_sheet(rows)
   const isoAfecha = (iso: string) => { if (!iso) return ''; const [y, m, dd] = iso.split('-'); return dd + '/' + m + '/' + y }
-  const sec1 = ['Sección 1. Datos Generales','','','','','','','','','','','','Sección 2. Población Afectada/Damnificada','','','Sección 3.2 Impacto en la Población', ...Array(19).fill(''), 'Sección 3.3 Primera Respuesta','','','']
-  const head1 = ['Código EDAN','Estado','Departamento','Provincia','Municipio','N° Localidades','Nombre Alcalde','Celular Alcalde','Fecha Llenado','Fecha Evento','Hora Evento','Tipo Evento','Población Afectada','Familias Afectadas','Familias Damnificadas','Fallec. 0-5','Heridos 0-5','Desap. 0-5','Obs. 0-5','Fallec. 6-18','Heridos 6-18','Desap. 6-18','Obs. 6-18','Fallec. 19-60','Heridos 19-60','Desap. 19-60','Obs. 19-60','Fallec. 60+','Heridos 60+','Desap. 60+','Obs. 60+','TOTAL Fallec.','TOTAL Heridos','TOTAL Desap.','Búsqueda','Salvamento/Rescate','Evacuación','Obs. Primera Respuesta']
-  const row1 = [g.codigo_edan,'Aprobado',g.departamento,g.provincia,g.municipio,locs.length,g.nombre_alcalde,g.celular_alcalde,isoAfecha(g.fecha_llenado),isoAfecha(g.fecha_evento),g.hora_evento,g.tipo_evento,totales.value.poblacion_afectada,totales.value.familias_afectadas,totales.value.familias_damnificadas,0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'',0,0,0,'No','No','No','']
+  const tf = (m:number,h:number) => n(m)+n(h)
+  const totalFallec = n(g.fallec_0_5)+n(g.fallec_6_18)+n(g.fallec_19_60)+n(g.fallec_60)
+  const totalHeridos = n(g.heridos_0_5)+n(g.heridos_6_18)+n(g.heridos_19_60)+n(g.heridos_60)
+  const totalDesap = n(g.desap_0_5)+n(g.desap_6_18)+n(g.desap_19_60)+n(g.desap_60)
+  const sec1 = [
+    'Sección 1. Datos Generales','','','','','','','','','','','',
+    'Sección 2. Población Afectada/Damnificada','','',
+    'Sección 3.2 Impacto en la Población', ...Array(18).fill(''),
+    'Sección 3.3 Primera Respuesta','','','',
+    'Sección 4. Salud', ...Array(7).fill(''),
+    'Sección 5.1 Daños en Infraestructura Vial','','',
+    'Sección 5.2 Daños en Infraestructura Pública','','',
+    'Sección 6. Servicios Básicos', ...Array(9).fill(''),
+    'Sección 7. Impacto en Educación', ...Array(8).fill(''),
+    'Sección 8. Impacto en Vivienda','','',
+    'Sección 9. Impacto Agropecuario', ...Array(5).fill(''),
+    'Sección 10. Impacto en Protección', ...Array(25).fill(''),
+    'Sección 11. Necesidades Humanitarias', ...Array(8).fill(''),
+    'Sección Gestión', ...Array(4).fill(''),
+  ]
+  const head1 = [
+    'Código EDAN','Estado','Departamento','Provincia','Municipio','N° Localidades','Nombre Alcalde','Celular Alcalde','Fecha Llenado','Fecha Evento','Hora Evento','Tipo Evento',
+    'Población Afectada','Familias Afectadas','Familias Damnificadas',
+    'Fallec. 0-5','Heridos 0-5','Desap. 0-5','Obs. 0-5','Fallec. 6-18','Heridos 6-18','Desap. 6-18','Obs. 6-18','Fallec. 19-60','Heridos 19-60','Desap. 19-60','Obs. 19-60','Fallec. 60+','Heridos 60+','Desap. 60+','Obs. 60+','TOTAL Fallec.','TOTAL Heridos','TOTAL Desap.',
+    'Búsqueda','Salvamento/Rescate','Evacuación','Obs. Primera Respuesta',
+    'N° Establecimientos','Daño Parcial','Daño Total','Médicos Af.','Enfermeras Af.','Otros Af.','Botiquines por Nro de personas','Otras Necesidades',
+    'N° Tramos','Daño Parcial (Km.)','Daño Total (Km.)',
+    'N° Estructuras','Daño Parcial','Daño Total',
+    'Luz Parcial','Luz Total','Agua Parcial','Agua Total','Alcantarillado Parcial','Alcantarillado Total','Gas Parcial','Gas Total','Telecom. Parcial','Telecom. Total',
+    'N° U.E.','Daño Parcial','Daño Total','Suspensión de Clases','Pérdida de Material Educativo/Equipo','Funciona como Albergue','N° Estudiantes Afectados','N° Profesores Afectados','N° Administrativos Afectados',
+    'N° de Viviendas','Viviendas Parcial','Viviendas Total',
+    'Has. Afectadas','Has. Perdidas','Animales Afectados','Animales Muertos','Infra Prod. Parcial','Infra Prod. Total',
+    'Niñas/Niños 0-5 M','Niñas/Niños 0-5 H','Niñas/Niños 0-5 Total','Niñas/Niños 6-12 M','Niñas/Niños 6-12 H','Niñas/Niños 6-12 Total','Adolescentes M','Adolescentes H','Adolescentes Total','Muj. Lactantes M','Muj. Lactantes H','Muj. Lactantes Total','Muj. Embarazadas M','Muj. Embarazadas H','Muj. Embarazadas Total','Adultos Mayores M','Adultos Mayores H','Adultos Mayores Total','Discapacidad M','Discapacidad H','Discapacidad Total','Enf. Inhabilitante M','Enf. Inhabilitante H','Enf. Inhabilitante Total','Apoyo Psicológico','Reposición Documentos',
+    'Alimentos','Refugio/Vivienda','Ropa de Cama','Art. Higiene','Art. Cocina','Prendas Vestir','Herramientas','Alm. Agua','Baños',
+    'ID','UUID EDAN','UGR Usuario','UGR Nombre','Documentos (n°)',
+  ]
+  const row1 = [
+    g.codigo_edan,'Aprobado',g.departamento,g.provincia,g.municipio,locs.length,g.nombre_alcalde,g.celular_alcalde,isoAfecha(g.fecha_llenado),isoAfecha(g.fecha_evento),g.hora_evento,g.tipo_evento,
+    totales.value.poblacion_afectada,totales.value.familias_afectadas,totales.value.familias_damnificadas,
+    n(g.fallec_0_5),n(g.heridos_0_5),n(g.desap_0_5),g.obs_0_5||'', n(g.fallec_6_18),n(g.heridos_6_18),n(g.desap_6_18),g.obs_6_18||'', n(g.fallec_19_60),n(g.heridos_19_60),n(g.desap_19_60),g.obs_19_60||'', n(g.fallec_60),n(g.heridos_60),n(g.desap_60),g.obs_60||'', totalFallec,totalHeridos,totalDesap,
+    g.busqueda||'No', g.salvamento||'No', g.evacuacion||'No', g.obs_primera||'',
+    n(g.salud_est),n(g.salud_parcial),n(g.salud_total),n(g.medicos_af),n(g.enfermeras_af),n(g.otros_af),n(g.botiquines),g.salud_necesidades||'',
+    n(g.viales_tramos),n(g.viales_parcial_km),n(g.viales_total_km),
+    n(g.infra_n),n(g.infra_parcial),n(g.infra_total),
+    n(g.luz_parcial),n(g.luz_total),n(g.agua_parcial),n(g.agua_total),n(g.alc_parcial),n(g.alc_total),n(g.gas_parcial),n(g.gas_total),n(g.telec_parcial),n(g.telec_total),
+    n(g.ue_n),n(g.edu_parcial),n(g.edu_total),g.edu_suspension||'No',g.edu_perdida_material||'No',g.edu_albergue||'No',n(g.edu_estudiantes),n(g.edu_profesores),n(g.edu_admin),
+    n(g.viv_n),n(g.viv_parcial),n(g.viv_total),
+    n(g.has_afectadas),n(g.has_perdidas),n(g.animales_afectados),n(g.animales_muertos),n(g.infra_prod_parcial),n(g.infra_prod_total),
+    n(g.ninos05_m),n(g.ninos05_h),tf(g.ninos05_m,g.ninos05_h), n(g.ninos612_m),n(g.ninos612_h),tf(g.ninos612_m,g.ninos612_h), n(g.adoles_m),n(g.adoles_h),tf(g.adoles_m,g.adoles_h), n(g.lactantes_m),n(g.lactantes_h),tf(g.lactantes_m,g.lactantes_h), n(g.embarazadas_m),n(g.embarazadas_h),tf(g.embarazadas_m,g.embarazadas_h), n(g.mayores_m),n(g.mayores_h),tf(g.mayores_m,g.mayores_h), n(g.disc_m),n(g.disc_h),tf(g.disc_m,g.disc_h), n(g.enf_m),n(g.enf_h),tf(g.enf_m,g.enf_h), g.apoyo_psico||'No',g.repos_docs||'No',
+    g.nh_alimentos||'No',g.nh_refugio||'No',g.nh_ropa_cama||'No',g.nh_higiene||'No',g.nh_cocina||'No',g.nh_vestir||'No',g.nh_herramientas||'No',g.nh_alm_agua||'No',g.nh_banos||'No',
+    '','','','',0,
+  ]
   XLSX.utils.book_append_sheet(wb, aoa([sec1, head1, row1]), 'EDAN principal')
   const comHeaders = ['Código EDAN','ID','Municipio','Localidad','Estado Localidad','Fecha Llenado','Fecha Evento','Población Afectada','Familias Afectadas','Familias Damnificadas']
   const comRows = locs.map((c: any, i: number) => [g.codigo_edan, i + 1, g.municipio, String(c.localidad).trim(), 'Aprobado UGR', isoAfecha(g.fecha_llenado), isoAfecha(c.fecha_evento || g.fecha_evento), n(c.poblacion_afectada), n(c.familias_afectadas), n(c.familias_damnificadas)])
@@ -800,6 +1032,12 @@ function guardarLocal() {
 .sec-fields .field em { color:#b45309; font-style:normal; }
 .sec-empty { padding:10px 4px; font-size:12.5px; color:#94a3b8; }
 .form-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; }
+.mini-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+.psec { border:1px solid #e6eaf1; border-radius:10px; margin-top:8px; background:#fff; }
+.psec[open] { border-color:#bfd0e6; }
+.psec-sum { display:flex; align-items:center; gap:10px; padding:10px 12px; cursor:pointer; font-size:13px; font-weight:700; color:#1f2937; list-style:none; }
+.psec-sum::-webkit-details-marker { display:none; }
+.psec-body { padding:0 12px 12px; border-top:1px solid #eef2f7; }
 .field { display:flex; flex-direction:column; gap:5px; }
 .field span { font-size:11.5px; font-weight:700; color:#475569; }
 .calc-note { font-weight:600; color:#0f766e; font-size:10.5px; }
