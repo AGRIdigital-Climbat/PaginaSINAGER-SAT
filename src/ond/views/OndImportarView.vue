@@ -52,31 +52,38 @@
     </div>
 
     <!-- Camino 2: generar en la web -->
-    <div v-if="modo==='generar'" class="stage">
-      <div class="wizard-rail">
-        <button type="button" class="wstep" :class="{ active: pasoGen==='A', done: pasoAOk }" @click="irPaso('A')">
-          <span class="w-n">{{ pasoAOk ? '✓' : 'A' }}</span><span class="w-t"><strong>Cabezal EDAN</strong><small>Hoja principal</small></span>
-        </button>
-        <span class="w-arrow">→</span>
-        <button type="button" class="wstep" :class="{ active: pasoGen==='B', done: comOk }" @click="irPaso('B')">
-          <span class="w-n">{{ comOk ? '✓' : 'B' }}</span><span class="w-t"><strong>Comunidades</strong><small>Hoja 12 · base del detalle</small></span>
-        </button>
-        <span class="w-arrow">→</span>
-        <button type="button" class="wstep" :class="{ active: pasoGen==='C', done: totalDetalle > 0 }" @click="irPaso('C')">
-          <span class="w-n">{{ totalDetalle ? '✓' : 'C' }}</span><span class="w-t"><strong>Detalle y subir</strong><small>Hojas 4–11 · opcionales</small></span>
-        </button>
-      </div>
+    <div v-if="modo==='generar'" class="stage gen-form">
       <div v-if="errorGen" class="alert alert-error"><strong>Falta completar:</strong><span>{{ errorGen }}</span></div>
 
-      <section v-if="pasoGen==='A'" class="card pad">
-        <div class="title-row"><span class="paso-badge">Paso A · hoja EDAN principal</span><h2 class="title">Cabezal EDAN</h2></div>
-        <p class="sub">Datos generales del evento. Con esto se genera la hoja “EDAN principal” (encabezados en fila 2, como el FormatoBD).</p>
+      <section class="card pad" id="sec-cabezal">
+        <div class="title-row"><span class="paso-badge">Hoja 1 · EDAN principal</span><h2 class="title">Cabezal EDAN</h2></div>
+        <p class="sub">Datos generales del evento. Genera la hoja “EDAN principal” (encabezados en fila 2, igual al FormatoBD).</p>
         <div class="form-grid">
           <label class="field"><span>Código EDAN *</span><input v-model="gen.codigo_edan" class="input" placeholder="070101/2026/001" /></label>
-          <label class="field"><span>Departamento *</span><input v-model="gen.departamento" class="input" /></label>
-          <label class="field"><span>Provincia *</span><input v-model="gen.provincia" class="input" /></label>
-          <label class="field"><span>Municipio *</span><input v-model="gen.municipio" class="input" /></label>
-          <label class="field"><span>Tipo de evento *</span><input v-model="gen.tipo_evento" class="input" /></label>
+          <label class="field"><span>Departamento *</span>
+            <select v-model="depSel" class="input">
+              <option value="">Seleccionar…</option>
+              <option v-for="d in departamentos" :key="d.id" :value="d.id">{{ d.nombre }}</option>
+            </select>
+          </label>
+          <label class="field"><span>Provincia *</span>
+            <select v-model="provSel" class="input" :disabled="!depSel">
+              <option value="">{{ depSel ? 'Seleccionar…' : 'Elige departamento' }}</option>
+              <option v-for="p in provincias" :key="p.id" :value="p.id">{{ p.nombre }}</option>
+            </select>
+          </label>
+          <label class="field"><span>Municipio *</span>
+            <select v-model="munSel" class="input" :disabled="!provSel">
+              <option value="">{{ provSel ? 'Seleccionar…' : 'Elige provincia' }}</option>
+              <option v-for="m in municipios" :key="m.id" :value="m.id">{{ m.nombre }}</option>
+            </select>
+          </label>
+          <label class="field"><span>Tipo de evento *</span>
+            <select v-model="tipoSel" class="input">
+              <option value="">Seleccionar…</option>
+              <option v-for="te in tiposEvento" :key="(te as any).id_tipo_evento ?? (te as any).id" :value="(te as any).id_tipo_evento ?? (te as any).id">{{ te.nombre }}</option>
+            </select>
+          </label>
           <label class="field"><span>Fecha evento *</span><input v-model="gen.fecha_evento" class="input" type="date" /></label>
           <label class="field"><span>Fecha llenado</span><input v-model="gen.fecha_llenado" class="input" type="date" /></label>
           <label class="field"><span>Hora evento</span><input v-model="gen.hora_evento" class="input" type="time" /></label>
@@ -86,13 +93,12 @@
           <label class="field"><span>Familias afectadas <small class="calc-note">(suma de comunidades)</small></span><input :value="totales.familias_afectadas" class="input input-calc" type="number" readonly tabindex="-1" /></label>
           <label class="field"><span>Familias damnificadas <small class="calc-note">(suma de comunidades)</small></span><input :value="totales.familias_damnificadas" class="input input-calc" type="number" readonly tabindex="-1" /></label>
         </div>
-        <div class="wz-actions">
-          <span v-if="!pasoAOk" class="wz-hint">Completa los campos marcados con * para continuar</span>
-          <button type="button" class="btn btn-next" :disabled="!pasoAOk" @click="irPaso('B')">Continuar · Comunidades <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></button>
-        </div>
+        <p v-if="cargandoCatalogos" class="muted" style="margin-top:8px;font-size:12px">Cargando catálogos…</p>
       </section>
-      <section v-if="pasoGen==='B'" class="card pad">
-        <div class="block-head"><div><span class="paso-badge">Paso B · hoja 12. Comunidades</span><span class="link-chip">{{ cabecalChip }}</span><h3 class="h4" style="margin:0">Comunidades del EDAN</h3></div><button type="button" class="btn btn-ghost btn-sm" @click="agregarComunidad">+ Agregar comunidad</button></div>
+
+      <section class="card pad" id="sec-comunidades">
+        <div class="block-head"><div><span class="paso-badge">Hoja 12 · Comunidades</span><span class="link-chip">{{ cabecalChip }}</span><h3 class="h4" style="margin:0">Comunidades del EDAN</h3></div><button type="button" class="btn btn-ghost btn-sm" @click="agregarComunidad">+ Agregar comunidad</button></div>
+        <p class="sub" style="margin:2px 0 10px;font-size:12.5px">Cada comunidad recibe un <b>ID</b> que vincula las hojas de detalle (4–11) con este EDAN.</p>
         <div class="table-wrap">
           <table class="tabla">
             <thead><tr><th class="num">ID</th><th>Localidad/Comunidad</th><th>Fecha evento</th><th>Población afectada</th><th>Familias afectadas</th><th>Familias damnificadas</th><th class="num">Reg. detalle</th><th></th></tr></thead>
@@ -111,14 +117,10 @@
             </tbody>
           </table>
         </div>
-        <div class="wz-actions">
-          <button type="button" class="btn btn-ghost" @click="irPaso('A')">← Atrás</button>
-          <span v-if="!comOk" class="wz-hint">Agrega al menos una comunidad con nombre</span>
-          <button type="button" class="btn btn-next" :disabled="!comOk" @click="irPaso('C')">Continuar · Detalle y subir <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg></button>
-        </div>
+        <p v-if="!comOk" class="wz-hint" style="margin-top:10px">Agrega al menos una comunidad con nombre (base para las hojas de detalle).</p>
       </section>
 
-      <section v-if="pasoGen==='C'" class="card pad">
+      <section v-if="comOk" class="card pad">
         <div class="block-head"><div><span class="paso-badge">Rastreo</span><h3 class="h4" style="margin:0">Mapa de vínculos · {{ gen.codigo_edan || 'EDAN sin código' }}</h3></div></div>
         <p class="sub" style="margin:2px 0 10px;font-size:12.5px">Así queda el archivo: cada hoja de detalle apunta a una comunidad por <b>Código EDAN + ID</b>.</p>
         <div class="table-wrap">
@@ -135,55 +137,59 @@
         <div v-if="filasSinComunidad" class="alert alert-warnx">Las filas de detalle sin comunidad asignada no se incluirán en el Excel.</div>
       </section>
 
-      <section v-if="pasoGen==='C'" class="card pad">
-        <div class="block-head">
+      <div class="card pad sec-intro" id="sec-detalle">
+        <div class="block-head" style="margin-bottom:0">
           <div>
-            <span class="paso-badge">Paso C · incisos 4 a 11</span><span class="link-chip">{{ cabecalChip }} + ID de comunidad</span>
+            <span class="paso-badge">Hojas 4 a 11 · incisos</span><span class="link-chip">{{ cabecalChip }} + ID de comunidad</span>
             <h3 class="h4" style="font-size:15px">Secciones del EDAN <span class="muted" style="font-weight:600">— cada una es opcional</span></h3>
-            <p class="sub" style="margin:4px 0 0;font-size:12.5px">Llena solo las secciones afectadas por el evento; las que queden vacías se generan en el Excel sin filas.</p>
+            <p class="sub" style="margin:4px 0 0;font-size:12.5px">Llena solo las secciones afectadas por el evento; las que queden vacías se generan en el Excel con encabezados (sin filas).</p>
           </div>
         </div>
-        <div class="secs">
-          <div v-for="sec in Object.keys(SHEETS_DEF)" :key="sec" class="sec-item" :class="{ abierta: secAbierta === sec, llena: secCount(sec) > 0 }">
-            <button type="button" class="sec-head" @click="secAbierta = secAbierta === sec ? null : sec">
-              <span class="sec-n">{{ secNum(sec) }}</span>
-              <span class="sec-name">{{ secTit(sec) }}</span>
-              <span class="sec-count" v-if="enlacesPorSeccion(sec)">{{ enlacesPorSeccion(sec) }} registro(s)</span>
-              <span class="sec-sin" v-else>sin datos · opcional</span>
-              <span class="sec-agg" @click.stop="aggSec(sec)">+ Agregar</span>
-              <svg class="sec-chev" :class="{ open: secAbierta === sec }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-            <div v-if="secAbierta === sec" class="sec-body">
-              <div v-for="(row, ri) in detalle[sec]" :key="sec + ri" class="sec-row">
-                <div class="sec-fields">
-                  <label v-for="f in uiFields(sec)" :key="f.h" class="field">
-                    <span>{{ f.h }}<em v-if="f.ui === 'localidad'"> *</em></span>
-                    <select v-if="f.ui === 'localidad'" v-model="row.__locIdx" class="input input-sm">
-                      <option value="">— comunidad —</option>
-                      <option v-for="c in comunidades.filter(x => String(x.localidad).trim())" :value="String(comunidades.indexOf(c))">{{ c.localidad }} · ID {{ comunidades.indexOf(c) + 1 }}</option>
-                    </select>
-                    <select v-else-if="f.ui === 'yn'" v-model="row[f.h]" class="input input-sm">
-                      <option value="">—</option><option>Sí</option><option>No</option>
-                    </select>
-                    <input v-else-if="f.ui === 'num'" v-model="row[f.h]" class="input input-sm" type="number" min="0" />
-                    <input v-else v-model="row[f.h]" class="input input-sm" />
-                  </label>
-                </div>
-                <button type="button" class="link-danger" @click="delSec(sec, ri)">Quitar</button>
-              </div>
-              <div v-if="!detalle[sec].length" class="sec-empty">Sin registros en esta hoja.</div>
+      </div>
+
+      <section v-for="sec in Object.keys(SHEETS_DEF)" :key="sec" class="card pad sec-card" :class="{ abierta: secAbierta === sec, llena: enlacesPorSeccion(sec) > 0 }">
+        <button type="button" class="sec-head sec-head-card" @click="secAbierta = secAbierta === sec ? null : sec">
+          <span class="sec-n">{{ secNum(sec) }}</span>
+          <div class="sec-head-main">
+            <span class="sec-name">{{ secTit(sec) }}</span>
+            <span class="sec-sheet">Hoja {{ sec }}</span>
+          </div>
+          <span class="sec-count" v-if="enlacesPorSeccion(sec)">{{ enlacesPorSeccion(sec) }} registro(s)</span>
+          <span class="sec-sin" v-else>sin datos · opcional</span>
+          <span class="sec-agg" @click.stop="aggSec(sec)">+ Agregar registro</span>
+          <svg class="sec-chev" :class="{ open: secAbierta === sec }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div v-if="secAbierta === sec" class="sec-body">
+          <div v-for="(row, ri) in detalle[sec]" :key="sec + ri" class="sec-row">
+            <div class="sec-fields">
+              <label v-for="f in uiFields(sec)" :key="f.h" class="field">
+                <span>{{ f.h }}<em v-if="f.ui === 'localidad'"> *</em></span>
+                <select v-if="f.ui === 'localidad'" v-model="row.__locIdx" class="input input-sm">
+                  <option value="">— comunidad —</option>
+                  <option v-for="c in comunidades.filter(x => String(x.localidad).trim())" :value="String(comunidades.indexOf(c))">{{ c.localidad }} · ID {{ comunidades.indexOf(c) + 1 }}</option>
+                </select>
+                <select v-else-if="f.ui === 'yn'" v-model="row[f.h]" class="input input-sm">
+                  <option value="">—</option><option>Sí</option><option>No</option>
+                </select>
+                <input v-else-if="f.ui === 'num'" v-model="row[f.h]" class="input input-sm" type="number" min="0" />
+                <input v-else v-model="row[f.h]" class="input input-sm" />
+              </label>
             </div>
+            <button type="button" class="link-danger" @click="delSec(sec, ri)">Quitar</button>
           </div>
+          <div v-if="!detalle[sec].length" class="sec-empty">Sin registros en esta hoja. Usa “+ Agregar registro” si esta sección fue afectada.</div>
         </div>
-        <div class="wz-actions final-actions">
-          <button type="button" class="btn btn-ghost" @click="irPaso('B')">← Atrás</button>
+      </section>
+
+      <div class="card pad">
+        <div class="form-actions">
           <button type="button" class="btn btn-import" :disabled="!genListo || cargando" @click="generarYSubir">
             <span v-if="cargando" class="spinner"></span>{{ cargando ? 'Procesando…' : 'Generar, completar y subir' }}
           </button>
           <button type="button" class="btn btn-ghost" :disabled="cargando" @click="guardarLocal">Solo descargar Excel</button>
+          <span class="wz-summary">El Excel tendrá las 13 hojas: cabezal + {{ locRows.length }} comunidad(es){{ totalDetalle ? ' y ' + totalDetalle + ' registro(s) en ' + secsConDatos + ' secciones' : '' }}. Las secciones sin datos se generan solo con encabezados.</span>
         </div>
-        <p class="wz-summary">El Excel tendrá las 13 hojas: cabezal + {{ locRows.length }} comunidad(es){{ totalDetalle ? ' y ' + totalDetalle + ' registro(s) en ' + secsConDatos + ' secciones' : '' }}. Las secciones sin datos se generan solo con encabezados.</p>
-      </section>
+      </div>
     </div>
 
     <!-- progreso -->
@@ -261,8 +267,10 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { apiV2 } from '../../api/config'
+import { catalogosService } from '../../api/catalogos'
+import type { Departamento, Municipio, Provincia, TipoEvento } from '../../types'
 import * as XLSX from 'xlsx'
 
 const modo = ref<'archivo' | 'generar'>('archivo')
@@ -545,7 +553,6 @@ const enlacesDe = (idx: number) => {
 const totalEnlaces = (idx: number) => Object.values(enlacesDe(idx)).reduce((a, b) => a + b, 0)
 const enlacesPorSeccion = (s: string) => (detalle.value[s] || []).filter((r: any) => String(r.__locIdx) !== '').length
 const filasSinComunidad = computed(() => Object.values(detalle.value).flat().filter((r: any) => String(r.__locIdx ?? '') === '' && Object.entries(r).some(([k, v]) => k !== '__locIdx' && String(v ?? '').trim() !== '')).length)
-const secCount = (s: string) => detalle.value[s].filter((r: any) => String(r.__locIdx ?? '') !== '' || Object.values(r).some(v => String(v ?? '').trim() !== '')).length
 function aggSec(s: string) {
   if (!comOk.value) { errorGen.value = 'Primero agrega al menos una comunidad (hoja 12. Comunidades)'; return }
   errorGen.value = ''
@@ -560,8 +567,44 @@ const comunidades = ref<any[]>([{ localidad: '', fecha_evento: '', poblacion_afe
 function agregarComunidad() { comunidades.value.push({ localidad: '', fecha_evento: '', poblacion_afectada: 0, familias_afectadas: 0, familias_damnificadas: 0 }) }
 const secNum = (s: string) => { const m = s.match(/^([\d.]+)/); return m ? m[1].replace(/\.$/, '') : '' }
 const secTit = (s: string) => s.replace(/^[\d.]+\s*/, '')
-const pasoGen = ref<'A' | 'B' | 'C'>('A')
-const pasoAOk = computed(() => { const g = gen.value; return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) })
+
+/* ───────── catálogos ───────── */
+const departamentos = ref<Departamento[]>([])
+const provincias = ref<Provincia[]>([])
+const municipios = ref<Municipio[]>([])
+const tiposEvento = ref<TipoEvento[]>([])
+const cargandoCatalogos = ref(false)
+const depSel = ref<number | ''>('')
+const provSel = ref<number | ''>('')
+const munSel = ref<number | ''>('')
+const tipoSel = ref<number | ''>('')
+
+async function cargarCatalogos() {
+  if (departamentos.value.length) return
+  cargandoCatalogos.value = true
+  try {
+    const [d, te] = await Promise.all([catalogosService.getDepartamentos(), catalogosService.getTiposEvento()])
+    departamentos.value = d
+    tiposEvento.value = te
+  } catch { /* silencioso: se puede escribir manual si falla */ }
+  finally { cargandoCatalogos.value = false }
+}
+watch(depSel, async (id) => {
+  provSel.value = ''; munSel.value = ''; provincias.value = []; municipios.value = []
+  gen.value.departamento = departamentos.value.find(x => x.id === id)?.nombre || ''
+  gen.value.provincia = ''; gen.value.municipio = ''
+  if (id) { try { provincias.value = await catalogosService.getProvincias(Number(id)) } catch { provincias.value = [] } }
+})
+watch(provSel, async (id) => {
+  munSel.value = ''; municipios.value = []
+  gen.value.provincia = provincias.value.find(x => x.id === id)?.nombre || ''
+  gen.value.municipio = ''
+  if (id && depSel.value) { try { municipios.value = await catalogosService.getMunicipios(Number(id), Number(depSel.value)) } catch { municipios.value = [] } }
+})
+watch(munSel, (id) => { gen.value.municipio = municipios.value.find(x => x.id === id)?.nombre || '' })
+watch(tipoSel, (id) => { gen.value.tipo_evento = tiposEvento.value.find(x => (x as any).id_tipo_evento === id || (x as any).id === id)?.nombre || '' })
+onMounted(() => { if (modo.value === 'generar') cargarCatalogos() })
+watch(modo, (m) => { if (m === 'generar') cargarCatalogos() })
 const secsConDatos = computed(() => Object.keys(SHEETS_DEF).filter(s => enlacesPorSeccion(s) > 0).length)
 const totalDetalle = computed(() => Object.keys(SHEETS_DEF).reduce((a, s) => a + enlacesPorSeccion(s), 0))
 const totales = computed(() => ({
@@ -569,12 +612,6 @@ const totales = computed(() => ({
   familias_afectadas: comunidades.value.reduce((a, c) => a + n(c.familias_afectadas), 0),
   familias_damnificadas: comunidades.value.reduce((a, c) => a + n(c.familias_damnificadas), 0),
 }))
-function irPaso(p: 'A' | 'B' | 'C') {
-  errorGen.value = ''
-  if ((p === 'B' || p === 'C') && !pasoAOk.value) { errorGen.value = 'Completa el cabezal: Código EDAN, departamento, provincia, municipio, tipo de evento y fecha'; pasoGen.value = 'A'; return }
-  if (p === 'C' && !comOk.value) { errorGen.value = 'Agrega al menos una comunidad con nombre'; pasoGen.value = 'B'; return }
-  pasoGen.value = p
-}
 const genListo = computed(() => {
   const g = gen.value
   return !!(g.codigo_edan && g.departamento && g.provincia && g.municipio && g.tipo_evento && g.fecha_evento) && comunidades.value.some(c => String(c.localidad).trim())
@@ -740,7 +777,13 @@ function guardarLocal() {
 .sec-item { border:1px solid #e6eaf1; border-radius:12px; overflow:hidden; background:#fff; }
 .sec-item.llena { border-color:#bfd9f5; }
 .sec-item.abierta { border-color:#1e3a5f; box-shadow:0 0 0 3px rgba(30,58,95,.06); }
+.sec-card { padding:14px 18px; }
+.sec-card.abierta { border-color:#bfd0e6; box-shadow:0 1px 4px rgba(15,23,42,.06); }
+.sec-card.llena .sec-n { background:#1e3a5f; color:#fff; }
 .sec-head { display:flex; align-items:center; gap:10px; width:100%; border:0; background:#fff; padding:12px 14px; cursor:pointer; font-size:13.5px; font-weight:700; color:#1f2937; }
+.sec-head-card { padding:4px 0; background:transparent; }
+.sec-head-main { display:flex; flex-direction:column; align-items:flex-start; gap:1px; }
+.sec-sheet { font-size:10.5px; font-weight:600; color:#94a3b8; }
 .sec-head:hover { background:#f8fafc; }
 .sec-n { min-width:30px; height:24px; padding:0 6px; border-radius:8px; background:#eef3f9; color:#1e3a5f; font-weight:800; font-size:12px; display:inline-flex; align-items:center; justify-content:center; flex:none; }
 .sec-item.llena .sec-n { background:#1e3a5f; color:#fff; }
