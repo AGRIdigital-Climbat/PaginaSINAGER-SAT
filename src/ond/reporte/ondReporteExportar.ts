@@ -9,6 +9,7 @@ export interface OndReporteOpciones {
   municipiosPorDepto: Array<{ id: number; nombre: string; total: number }>
   nombreArchivo?: string
   alcanceLabel?: string
+  edanes?: any[]
 }
 
 type DispEstado = 'reportado' | 'cero_reportado' | 'sin_registros' | 'no_disponible' | 'parcial'
@@ -25,6 +26,8 @@ const EVENTO_META: Record<EventoCodigo, { titulo: string; color: string; colorOs
 }
 
 let _alcanceLabel = ''
+let _depsCanon: Array<{ id: number; nombre: string }> = []
+let _edanesPorId = new Map<number, any>()
 
 function esc(s: any): string {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -463,7 +466,11 @@ function slideFallecidos(data: OndReporteAfectacionData): string {
       const fal = numVal(m, 'fallecidos')
       const des = numVal(m, 'desaparecidos')
       if ((fal && fal > 0) || (des && des > 0)) {
-        const obs = (m?.observaciones_impacto || []).flatMap((o: any) => Array.isArray(o?.observaciones) ? o.observaciones : []).filter(Boolean)
+        const obsItems = (m?.observaciones_impacto || [])
+        const obs = obsItems.flatMap((o: any) => Array.isArray(o?.observaciones) ? o.observaciones : []).filter(Boolean)
+        const edanId = Number(obsItems.find((o:any)=>Number(o?.id_edan)>0)?.id_edan || 0)
+        const edan = edanId ? _edanesPorId.get(edanId) : null
+        const fechaEv = edan?.fecha_evento || edan?.fecha_reporte || ''
         rows.push({
           municipio: m?.municipio?.nombre || m?.nombre || '-',
           departamento: m?.departamento?.nombre || '',
@@ -471,7 +478,8 @@ function slideFallecidos(data: OndReporteAfectacionData): string {
           fallecidos: fal ?? 0,
           desaparecidos: des ?? 0,
           causa: obs.join(' | '),
-          fecha: ''
+          fecha: fechaEv ? fmtFechaCorta(String(fechaEv).slice(0,10)) : '',
+          fechaRaw: fechaEv ? String(fechaEv).slice(0,10) : ''
         })
       }
     }
@@ -489,60 +497,200 @@ function slideFallecidos(data: OndReporteAfectacionData): string {
     }
   }
 
-  const conFecha = rows.filter(r => r.fecha)
-  const mesesDistintos = new Set(conFecha.map(r => String(r.fecha).slice(0,7))).size
-  // agrupación dinámica: por mes o año según densidad; si no hay fechas, por evento (si hay varios) o sin grupo
-  let modoGrupo: 'mes' | 'anio' | 'evento' | 'ninguno' = 'ninguno'
-  if (conFecha.length > 0) {
-    modoGrupo = (mesesDistintos > 12 || rows.length <= 6) ? 'anio' : 'mes'
-  } else {
-    const eventosDistintos = new Set(rows.map(r => r.evento)).size
-    modoGrupo = (rows.length > 6 && eventosDistintos > 1) ? 'evento' : 'ninguno'
-  }
-  const grupos = new Map<string, any[]>()
+  // Diseño B: tarjeta TOTAL destacada + rejilla de tarjetas por departamento
+  const totalMun = new Set(rows.map(r => r.municipio)).size
+  const totalEv = new Set(rows.map(r => r.evento)).size
+  const totalDep = new Set(rows.map(r => r.departamento)).size
+
+  // municipios por departamento (agregado municipio+evento)
+  const depMap = new Map<string, any>()
   for (const r of rows) {
-    let key = 'Todos'
-    if (modoGrupo === 'mes') key = r.fecha ? String(r.fecha).slice(0,7) : 'Sin fecha reportada'
-    else if (modoGrupo === 'anio') key = r.fecha ? String(r.fecha).slice(0,4) : 'Sin fecha reportada'
-    else if (modoGrupo === 'evento') key = r.evento || 'Sin evento'
-    if (!grupos.has(key)) grupos.set(key, [])
-    grupos.get(key)!.push(r)
+    const dep = r.departamento || 'Sin departamento'
+    if (!depMap.has(dep)) depMap.set(dep, { depto: dep, fallecidos: 0, desaparecidos: 0, mun: new Map<string, any>() })
+    const d = depMap.get(dep)!
+    d.fallecidos += n0(r.fallecidos)
+    d.desaparecidos += n0(r.desaparecidos)
+    const mk = normName(r.municipio)
+    if (!d.mun.has(mk)) d.mun.set(mk, { nombre: r.municipio, fallecidos: 0, desaparecidos: 0, causa: '' })
+    const m = d.mun.get(mk)!
+    m.fallecidos += n0(r.fallecidos)
+    m.desaparecidos += n0(r.desaparecidos)
+    if (!m.causa && r.causa) m.causa = String(r.causa).split('|')[0].trim()
   }
-  const labelGrupo = (key: string) => {
-    const m = key.match(/^(\d{4})-(\d{2})$/)
-    if (m) {
-      const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']
-      return `${meses[Number(m[2]) - 1] || m[2]} ${m[1]}`
+  const depsConData = [...depMap.values()]
+  const impacto = (x: any) => x.fallecidos + x.desaparecidos
+
+  // ── nivel de detalle segun los filtros padre ──
+  const filtros = (meta as any)?.filtros_aplicados || {}
+  const idsDep = new Set(((filtros.id_departamentos || []) as any[]).map((x: any) => Number(x)).filter(Boolean))
+  const idsProv = new Set(((filtros.id_provincias || []) as any[]).map((x: any) => Number(x)).filter(Boolean))
+  const idsMun = new Set(((filtros.id_municipios || []) as any[]).map((x: any) => Number(x)).filter(Boolean))
+  const modoMunicipios = idsMun.size > 0 || idsProv.size > 0 || idsDep.size > 0
+
+  const MAX_CELDAS = 9
+  const MAX_LISTA = 4
+
+  // celda genérica
+  const celda = (titulo: string, sub: string, f: number, d: number, items: Array<{label:string; extra?:string}>, restoTxt = '') => {
+    const vacia = f === 0 && d === 0 && !items.filter(i => i.extra && i.extra !== '0·0').length
+    const lis = items.slice(0, MAX_LISTA).map(x => `<li><span class="fd3-m-name">${esc(x.label)}</span><span class="fd3-m-nums">${x.extra ? `<b class="fd3-f">${esc(x.extra.split('·')[0].trim())}</b><b class="fd3-d">${esc(x.extra.split('·')[1] || '')}</b>` : ''}</span></li>`).join('')
+    return `<article class="fd3-card${vacia ? ' fd3-card-vacia' : ''}">
+      <div class="fd3-card-head">
+        <span class="fd3-depto">${esc(titulo)}${sub ? `<span class="fd3-sub">${esc(sub)}</span>` : ''}</span>
+        <span class="fd3-chip-n"><b class="fd3-f">${fmtNum(f)}</b>·<b class="fd3-d">${fmtNum(d)}</b></span>
+      </div>
+      ${vacia ? '<div class="fd3-vacia-note">Sin víctimas registradas en el período</div>' : `<ul class="fd3-muni-list">${lis}${restoTxt ? `<li class="fd3-resto"><span class="fd3-m-name">${esc(restoTxt)}</span></li>` : ''}</ul>`}
+    </article>`
+  }
+  const celdaOff = () => `<article class="fd3-card fd3-card-off"></article>`
+
+  let celdas: string[] = []
+  if (!modoMunicipios) {
+    // alcance nacional o varios departamentos: una celda por departamento (9 fijas)
+    let nombres: string[]
+    if (_depsCanon.length) nombres = _depsCanon.map(dc => dc.nombre).sort((a, b) => a.localeCompare(b, 'es'))
+    else nombres = depsConData.map(x => x.depto)
+    const arr = nombres.map(n => depMap.get(n) || { depto: n, fallecidos: 0, desaparecidos: 0, mun: new Map<string, any>() })
+    arr.sort((a, b) => impacto(b) - impacto(a))
+    for (const d of arr) {
+      const munArr = [...d.mun.values()].sort((a: any, b: any) => impacto(b) - impacto(a))
+      const items = munArr.map((m: any) => ({ label: m.nombre, extra: `${m.fallecidos || 0}·${m.desaparecidos || 0}` }))
+      const resto = munArr.length > MAX_LISTA ? `Otros ${munArr.length - MAX_LISTA} municipio(s)` : ''
+      celdas.push(celda(d.depto, '', d.fallecidos, d.desaparecidos, items, resto))
     }
-    return key
+    while (celdas.length < MAX_CELDAS) celdas.push(celdaOff())
+  } else {
+    // detalle municipal: universo real de municipios del filtro (por_municipio), victimas primero
+    const mMap = new Map<string, any>()
+    const ensureMun = (nombre: string, departamento: string) => {
+      const mk = normName(nombre)
+      if (!mMap.has(mk)) mMap.set(mk, { nombre, departamento, fallecidos: 0, desaparecidos: 0, eventos: new Map<string, {f: number; d: number}>() })
+      return mMap.get(mk)!
+    }
+    for (const codigo of EVENTO_MODULOS) {
+      const mod = (data?.modulos as any)?.[codigo]
+      if (!mod) continue
+      const eventoNombre = EVENTO_META[codigo].titulo
+      for (const m of (mod.por_municipio || [])) {
+        const nombre = m?.municipio?.nombre || m?.nombre || '-'
+        const dep = m?.departamento?.nombre || ''
+        const e = ensureMun(nombre, dep)
+        const ev = e.eventos.get(eventoNombre) || { f: 0, d: 0 }
+        ev.f += n0(m?.fallecidos); ev.d += n0(m?.desaparecidos)
+        e.eventos.set(eventoNombre, ev)
+      }
+    }
+    // víctimas del detalle (incluye causas)
+    for (const r of rows) {
+      const e = ensureMun(r.municipio, r.departamento)
+      e.fallecidos += n0(r.fallecidos)
+      e.desaparecidos += n0(r.desaparecidos)
+      if (r.causa && !e.causa) e.causa = String(r.causa).split('|')[0].trim()
+    }
+    const marr = [...mMap.values()].sort((a, b) => impacto(b) - impacto(a) || String(a.nombre).localeCompare(String(b.nombre), 'es'))
+    const conVictimas = marr.filter(m => impacto(m) > 0)
+    const sinVictimas = marr.filter(m => impacto(m) === 0)
+    // presupuesto de celdas: victimas; si no llegan a 8, completar con municipios del alcance (0·0)
+    let cupo = MAX_CELDAS - 1
+    const visibles = conVictimas.slice(0, cupo)
+    cupo -= visibles.length
+    const relleno = sinVictimas.slice(0, cupo)
+    const mostrados = [...visibles, ...relleno]
+    const omitidos = marr.filter(m => !mostrados.includes(m))
+    const restoF = omitidos.reduce((s, m) => s + m.fallecidos, 0)
+    const restoD = omitidos.reduce((s, m) => s + m.desaparecidos, 0)
+    for (const m of mostrados) {
+      const evs = [...m.eventos.entries()].filter(([, v]: any) => v.f > 0 || v.d > 0).map(([k, v]: any) => ({ label: k, extra: `${v.f}·${v.d}` }))
+      celdas.push(celda(m.nombre, m.departamento, m.fallecidos, m.desaparecidos, evs.length ? evs : [...m.eventos.keys()].map(k => ({ label: k, extra: '' }))))
+    }
+    if (omitidos.length) {
+      celdas.push(celda(`Otros municipios`, `${omitidos.length} en el alcance`, restoF, restoD, []))
+    }
+    while (celdas.length < MAX_CELDAS) celdas.push(celdaOff())
   }
-  const rowsHtml = rows.length ? [...grupos.entries()].map(([k, items]) => {
-    const head = (modoGrupo === 'ninguno') ? '' : `<tr class="fd-group-row"><td colspan="6"><strong>${esc(labelGrupo(k))}</strong> <span class="muted">(${items.length} registro(s))</span></td></tr>`
-    const body = items.map(r => `<tr>
-    <td class="muted">${esc(r.fecha || '-')}</td>
-    <td>${esc(r.municipio)}${r.departamento ? `<div class="muted small">${esc(r.departamento)}</div>` : ''}</td>
-    <td>${esc(r.evento)}</td>
-    <td class="num">${r.fallecidos ? fmtNum(r.fallecidos) : '-'}</td>
-    <td class="num">${r.desaparecidos ? fmtNum(r.desaparecidos) : '-'}</td>
-    <td>${r.causa ? esc(r.causa) : '<span class="muted">-</span>'}</td>
-  </tr>`).join('')
-    return head + body
-  }).join('') : `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">Sin registros de personas fallecidas o desaparecidas en los datos disponibles.</td></tr>`
+
+  const cardsHtml = celdas.join('')
+
+  // ── Desglose de víctimas (por evento y por mes) ──
+  const evF = new Map<string, number>()
+  const evD = new Map<string, number>()
+  const mes = new Map<string, { f: number; d: number }>()
+  const nombreCortoEvento = (ev: string) => String(ev || '')
+    .replace(', HELADAS Y GRANIZADAS', ', HEL. Y GRAN.')
+    .replace(' E INUNDACIONES', ' E INUND.')
+    .replace(' FORESTALES', '')
+  for (const r of rows) {
+    const ev = nombreCortoEvento(r.evento)
+    if (n0(r.fallecidos) > 0) evF.set(ev, (evF.get(ev) || 0) + n0(r.fallecidos))
+    if (n0(r.desaparecidos) > 0) evD.set(ev, (evD.get(ev) || 0) + n0(r.desaparecidos))
+    const mk = String(r.fechaRaw || r.fecha || '').slice(0, 7)
+    if (/^\d{4}-\d{2}$/.test(mk)) {
+      const cur = mes.get(mk) || { f: 0, d: 0 }
+      cur.f += n0(r.fallecidos); cur.d += n0(r.desaparecidos)
+      mes.set(mk, cur)
+    }
+  }
+  const MESES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
+  const lblMes = (k: string) => { const m = k.match(/^(\d{4})-(\d{2})$/); return m ? `${MESES_C[Number(m[2]) - 1] || m[2]} ${m[1].slice(2)}` : k }
+  const microBars = (m: Map<string, number>, cls: string, unit = 'evento(s)') => {
+    const all = [...m.entries()].sort((a, b) => b[1] - a[1])
+    const arr = all.slice(0, 3)
+    const resto = all.length - arr.length
+    const max = arr.length ? arr[0][1] : 1
+    if (!arr.length) return `<div class="fd3-ctx-row"><span class="muted">—</span><b>0</b></div>`
+    return arr.map(([k, v]) => `<div class="fd3-ctx-row">
+        <span>${esc(k)}</span>
+        <span class="fd3-ctx-side"><i class="fd3-mbar ${cls}" style="width:${Math.max(3, Math.round((v / max) * 34))}pt"></i><b>${fmtNum(v)}</b></span>
+      </div>`).join('')
+      + (resto > 0 ? `<div class="fd3-ctx-row fd3-ctx-resto"><span>+ ${resto} ${unit} más</span></div>` : '')
+  }
+  const mesArr = [...mes.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3)
+  const mesesTotal = mes.size
+  const mesHtml = mesArr.length
+    ? `<div class="fd3-ctx">
+        <div class="fd3-ctx-title">Víctimas por mes</div>
+        ${mesArr.map(([k, v]) => `<div class="fd3-ctx-row"><span>${esc(lblMes(k))}</span><span class="fd3-ctx-side"><b class="fd3-mini-f">${fmtNum(v.f)}</b><b class="fd3-mini-d">${fmtNum(v.d)}</b></span></div>`).join('')}
+        ${mesesTotal > 3 ? `<div class="fd3-ctx-row fd3-ctx-resto"><span>+ ${mesesTotal - 3} mes(es) anteriores</span></div>` : ''}
+      </div>`
+    : ''
+  const ctxHtml = `
+      <div class="fd3-ctx">
+        <div class="fd3-ctx-title">Fallecidas por evento</div>
+        ${microBars(evF, 'fd3-mbar-f')}
+      </div>
+      <div class="fd3-ctx">
+        <div class="fd3-ctx-title">Desaparecidas por evento</div>
+        ${microBars(evD, 'fd3-mbar-d')}
+      </div>
+      ${mesHtml}
+    `
 
   return `<section class="slide">
-    ${headSlide('#C63B36', 'FALLECIDOS Y DESAPARECIDOS', `<p>Personas fallecidas y desaparecidas registradas en eventos adversos.</p>`, meta, iconoSvg('personas'))}
-    <div class="slide-body fd-layout">
-      <div class="fd-kpis">
-        <div class="fd-kpi"><div class="fd-kpi-v">${esc(fallecidos)}</div><div class="fd-kpi-l">personas fallecidas</div></div>
-        <div class="fd-kpi"><div class="fd-kpi-v">${esc(desaparecidos)}</div><div class="fd-kpi-l">personas desaparecidas</div></div>
-        <div class="fd-kpi fd-kpi-sm"><div class="fd-kpi-v">${fmtNum(rows.length)}</div><div class="fd-kpi-l">registros con afectación</div></div>
-      </div>
-      <div class="fd-table-wrap">
-        <table class="tabla">
-          <thead><tr><th>Fecha</th><th>Municipio</th><th>Evento adverso</th><th class="num">Fallecidas</th><th class="num">Desaparecidas</th><th>Causa / observaciones</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </div>
+    ${headSlide('#C63B36', 'FALLECIDOS Y DESAPARECIDOS', `<p>Personas fallecidas y desaparecidas registradas en eventos adversos, distribuidas por departamento.</p>`, meta, iconoSvg('personas'))}
+    <div class="slide-body fd3-grid">
+      <aside class="fd3-total">
+        <div class="fd3-total-head">
+          <div class="fd3-total-kicker">Datos generales del reporte</div>
+          <div class="fd3-total-scope">${esc(_alcanceLabel && _alcanceLabel !== 'Nacional' ? _alcanceLabel.replace(/^[^:]+:\s*/, '') : 'Nacional')}</div>
+        </div>
+        <div class="fd3-hero">
+          <div class="fd3-hero-item f">
+            <div class="fd3-hero-n">${esc(fallecidos)}</div>
+            <div class="fd3-hero-l">personas fallecidas</div>
+          </div>
+          <div class="fd3-hero-item d">
+            <div class="fd3-hero-n">${esc(desaparecidos)}</div>
+            <div class="fd3-hero-l">personas desaparecidas</div>
+          </div>
+        </div>
+        ${ctxHtml}
+        <div class="fd3-mini">
+          <div><b>${fmtNum(totalMun)}</b><span>municipios</span></div>
+          <div><b>${fmtNum(totalEv)}</b><span>eventos</span></div>
+          <div><b>${fmtNum(totalDep)}</b><span>depart.</span></div>
+        </div>
+      </aside>
+      <div class="fd3-cards">${cardsHtml}</div>
     </div>
     ${pieSlide(meta)}
   </section>`
@@ -760,6 +908,12 @@ function baseUrl(): string {
 
 export function generarHtmlReporteOnd(data: OndReporteAfectacionData, opts: OndReporteOpciones): { html: string; nombreArchivo: string } {
   _alcanceLabel = opts.alcanceLabel || 'Nacional'
+  _depsCanon = (opts.municipiosPorDepto || []).map((d: any) => ({ id: Number(d.id || 0), nombre: String(d.nombre || '') })).filter(d => d.nombre)
+  _edanesPorId = new Map<number, any>()
+  for (const e of (opts.edanes || [])) {
+    const id = Number((e as any)?.id_edan ?? (e as any)?.id)
+    if (id) _edanesPorId.set(id, e)
+  }
   const meta = data?.meta || data?.general || {}
   const sel = new Set(opts.modulosSeleccionados || [])
   const variante = opts.variante || 'completo'
@@ -850,6 +1004,16 @@ function buildDocument(slidesHtml: string, nombre: string, base: string, _meta: 
 
   function autoFitSlides(){
     var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    // overflow real: body + cajas internas con altura fija (en PDF no hay scroll: se corta)
+    function slideOverflow(slide){
+      var sel = '.slide-body, .fd3-total, .fd3-card, .fd-list, .fd-table-wrap, .ev-card, .md-left, .md-right, .er-left, .er-mid, .er-right, .ed-left, .ed-right';
+      var max = 0;
+      slide.querySelectorAll(sel).forEach(function(el){
+        var o = Math.max(el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth);
+        if (o > max) max = o;
+      });
+      return max;
+    }
     slides.forEach(function(slide){
       // compactar KPIs vacíos
       slide.querySelectorAll('.kpi').forEach(function(k){
@@ -883,7 +1047,7 @@ function buildDocument(slidesHtml: string, nombre: string, base: string, _meta: 
       var s = 1;
       // si hay overflow, reducir
       for (var i=0; i<12; i++){
-        var over = body.scrollHeight - body.clientHeight > 6 || body.scrollWidth - body.clientWidth > 6;
+        var over = slideOverflow(slide) > 6;
         if (!over) break;
         s = Math.max(0.72, s - 0.04);
         slide.style.setProperty('--s', String(s));
@@ -891,7 +1055,7 @@ function buildDocument(slidesHtml: string, nombre: string, base: string, _meta: 
       // si sobra mucho espacio, agrandar
       for (var j=0; j<14; j++){
         var slack = body.clientHeight - body.scrollHeight;
-        var over2 = body.scrollHeight - body.clientHeight > 6;
+        var over2 = slideOverflow(slide) > 6;
         if (over2 || slack < body.clientHeight * 0.18) break;
         var next = Math.min(1.35, s + 0.03);
         if (next === s) break;
@@ -900,7 +1064,7 @@ function buildDocument(slidesHtml: string, nombre: string, base: string, _meta: 
       }
       // un paso atrás si el último agrandado causó overflow
       for (var k=0; k<8; k++){
-        var over3 = body.scrollHeight - body.clientHeight > 6;
+        var over3 = slideOverflow(slide) > 6;
         if (!over3 || s <= 0.72) break;
         s = Math.max(0.72, s - 0.02);
         slide.style.setProperty('--s', String(s));
@@ -1102,20 +1266,97 @@ function getCss(): string {
     .t-des { background: #fde8e7; color: #b91c1c; } .t-eme { background: #fff3d6; color: #92400e; }
 
     /* Page 3 */
-    .fd-layout { display: flex; flex-direction: column; gap: 12pt; height: 100%; flex: 1; min-height: 0; }
-    .fd-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10pt; }
-    .fd-kpi { padding: 12pt 14pt; border: 1px solid #f0e4e2; background: #fff8f7; border-radius: 10pt; display: flex; align-items: baseline; gap: 10pt; }
-    .fd-kpi-v { font-size: 34pt; font-weight: 800; color: #B91C1C; line-height: 1; min-width: 50pt; }
-    .fd-kpi-l { font-size: 9pt; color: #57534e; line-height: 1.2; }
-    .fd-kpi-sm .fd-kpi-v { font-size: 28pt; color: #57534e; }
-    .fd-table-wrap { overflow: visible; flex: 1; min-height: 0; border: 1px solid #ece7e2; border-radius: 8pt; background: #fff; }
-    .tabla { width: 100%; border-collapse: collapse; font-size: 8.2pt; }
-    .tabla th, .tabla td { padding: 8pt 8pt; border-bottom: 1px solid #e7e5e4; text-align: left; vertical-align: top; }
+    .fd-layout { display: flex; flex-direction: column; gap: 10pt; height: 100%; flex: 1; min-height: 0; }
+    .fd-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8pt; }
+    .fd-kpi { padding: 10pt 12pt; border: 1px solid #f0e4e2; background: #fff8f7; border-radius: 10pt; display: flex; align-items: baseline; gap: 10pt; }
+    .fd-kpi-main { background: #fff5f5; }
+    .fd-kpi-v { font-size: 28pt; font-weight: 800; color: #B91C1C; line-height: 1; display: block; min-width: 34pt; }
+    .fd-kpi-l { font-size: 8pt; color: #57534e; line-height: 1.2; display: block; }
+    .fd-kpi-sm .fd-kpi-v { font-size: 22pt; color: #44403c; }
+    .fd-main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 10pt; flex: 1; min-height: 0; align-items: start; }
+    .fd-table-panel { min-height: 0; }
+    .fd-table-wrap { overflow: visible; min-height: 0; border: 1px solid #d6d3d1; border-radius: 6pt; background: #fff; }
+    .fd-main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10pt; flex: 1; min-height: 0; align-items: stretch; }
+    .fd-col { display: flex; flex-direction: column; min-height: 0; }
+    .fd-sec-title { font-size: 9pt; font-weight: 800; color: #C63B36; margin: 2pt 0 6pt; text-transform: uppercase; letter-spacing: .03em; }
+    .fd-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7pt; flex: 1; min-height: 0; align-content: stretch; }
+    .fd-list .fd-card { height: 100%; }
+    .fd-card { border: 1px solid #f0e4e2; background: #fff8f7; border-radius: 8pt; padding: 8pt; display: flex; flex-direction: column; gap: 4pt; min-width: 0; }
+    .fd-card-top { display: flex; flex-direction: column; gap: 1pt; }
+    .fd-card-title { font-size: 10pt; font-weight: 800; color: #291F17; line-height: 1.1; }
+    .fd-card-depto { display: block; font-size: 7pt; color: #78716c; font-weight: 600; margin-top: 1pt; }
+    .fd-card-evento { font-size: 7pt; color: #C63B36; font-weight: 700; }
+    .fd-card-nums { display: flex; gap: 14pt; margin-top: 2pt; }
+    .fd-num-red { display: block; font-size: 18pt; font-weight: 800; color: #B91C1C; line-height: 1; }
+    .fd-num-amber { display: block; font-size: 18pt; font-weight: 800; color: #B45309; line-height: 1; }
+    .fd-num-lbl { font-size: 6.5pt; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+    .fd-card-obs { font-size: 7pt; color: #44403c; line-height: 1.35; border-top: 1px dotted #e7d6d2; padding-top: 5pt; margin-top: auto; }
+    .fd-card-meta { font-size: 6.5pt; color: #78716c; }
+    .fd-bars { display: flex; flex-direction: column; justify-content: flex-start; gap: 6pt; margin-bottom: 6pt; }
+    .fd-col > .fd-bars { flex: 1; min-height: 0; }
+    .fd-chips-block { margin-top: auto; padding-top: 4pt; }
+
+    .fd-bar-row { display: grid; grid-template-columns: 82pt 1fr 24pt; gap: 6pt; align-items: center; }
+    .fd-bar-name { font-size: 7.5pt; color: #44403c; line-height: 1.1; }
+    .fd-bar-track { height: 12pt; background: #f7ede8; border-radius: 2pt; overflow: hidden; }
+    .fd-bar-fill { height: 100%; background: #C63B36; border-radius: 2pt; }
+    .fd-bar-val { font-size: 7.5pt; font-weight: 800; color: #44403c; text-align: right; }
+    .fd-chips { display: flex; flex-wrap: wrap; gap: 5pt; }
+    .fd-chip { font-size: 7pt; padding: 3pt 7pt; border-radius: 999pt; background: #fff1ee; color: #9a3412; border: 1px solid #f7d4cb; }
+    .tabla { width: 100%; border-collapse: collapse; font-size: 8.2pt; border: 1px solid #d6d3d1; }
+    .tabla th, .tabla td { padding: 8pt 8pt; border: 1px solid #d6d3d1; text-align: left; vertical-align: top; }
     .tabla th { font-size: 7.5pt; color: #57534e; font-weight: 700; background: #fafaf9; }
     .tabla .num { text-align: right; white-space: nowrap; }
     .tabla-compacta th, .tabla-compacta td { padding: 4pt 4pt; font-size: 6.5pt; }
     .row-total td { background: #faf7f5; border-top: 1px solid #d6d3d1; }
     .fd-group-row td { background: #f8fafc; color: #334155; font-size: 8pt; padding-top: 7pt; padding-bottom: 7pt; border-bottom: 1px solid #dbe3ee; }
+    .fd-empty td { height: 18pt; color: transparent; }
+    .fd3-grid { display: grid; grid-template-columns: 165pt 1fr; gap: 12pt; height: 100%; min-height: 0; }
+    .fd3-total { border: 1px solid #eadfd9; background: #fff; border-radius: 10pt; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .fd3-total-head { background: linear-gradient(135deg, #C63B36, #97282F); color: #fff; padding: 10pt 12pt 11pt; }
+    .fd3-total-kicker { font-size: 6.3pt; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; opacity: .82; }
+    .fd3-total-scope { font-size: 15pt; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; margin-top: 3pt; line-height: 1.1; }
+    .fd3-hero { display: flex; flex-direction: column; gap: 6pt; padding: 9pt 12pt; flex: none; }
+    .fd3-hero-item { border-radius: 0 8pt 8pt 0; padding: 6pt 10pt; }
+    .fd3-hero-item.f { border-left: 3pt solid #B91C1C; background: #FDF1F0; }
+    .fd3-hero-item.d { border-left: 3pt solid #B45309; background: #FDF6EC; }
+    .fd3-hero-n { font-size: 28pt; font-weight: 800; line-height: 1; color: #B91C1C; }
+    .fd3-hero-item.d .fd3-hero-n { color: #B45309; }
+    .fd3-hero-l { font-size: 7.8pt; color: #57534e; margin-top: 3pt; }
+    .fd3-ctx { margin: 0 12pt 0; padding: 4pt 10pt 3pt; border: 1px solid #f3e2df; border-radius: 8pt; background: #fffdfc; }
+    .fd3-ctx-title { font-size: 6pt; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: #a8a29e; margin-bottom: 3pt; }
+    .fd3-ctx-row { display: flex; justify-content: space-between; align-items: center; gap: 6pt; font-size: 7.2pt; color: #57534e; padding: 3pt 0; }
+    .fd3-ctx-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fd3-ctx-side { display: inline-flex; align-items: center; gap: 4pt; flex: none; }
+    .fd3-ctx-row b { font-size: 9.5pt; color: #291F17; line-height: 1; min-width: 16pt; text-align: right; }
+    .fd3-ctx-resto span { font-size: 6.2pt; color: #a8a29e; font-style: italic; }
+    .fd3-mbar { display: inline-block; height: 5pt; border-radius: 3pt; }
+    .fd3-mbar-f { background: #E4918C; } .fd3-mbar-d { background: #E7B96F; }
+    .fd3-mini-f { color: #B91C1C !important; } .fd3-mini-d { color: #B45309 !important; }
+    
+    .fd3-mini { margin-top: auto; border-top: 1px solid #f3e2df; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6pt; padding: 7pt 12pt 8pt; background: #fffafa; }
+    .fd3-mini > div { background: #fff; border: 1px solid #f0dedb; border-radius: 6pt; padding: 7pt 4pt; text-align: center; }
+    .fd3-mini b { display: block; font-size: 13pt; color: #291F17; line-height: 1; }
+    .fd3-mini span { display: block; font-size: 5.8pt; color: #8a7f78; text-transform: uppercase; letter-spacing: .06em; margin-top: 3pt; }
+    .fd3-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8pt; min-height: 0; }
+    .fd3-card { border: 1px solid #eadfd9; border-radius: 8pt; padding: 8pt 9pt; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: #fff; }
+    .fd3-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6pt; border-bottom: 2px solid #C63B36; padding-bottom: 4pt; margin-bottom: 5pt; }
+    .fd3-depto { font-size: 9pt; font-weight: 800; color: #291F17; text-transform: uppercase; letter-spacing: .02em; }
+    .fd3-chip-n { font-size: 8.5pt; white-space: nowrap; }
+    .fd3-f { color: #B91C1C; } .fd3-d { color: #B45309; }
+    .fd3-chip-n b { font-weight: 800; } .fd3-chip-n { color: #94a3b8; }
+    .fd3-muni-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3pt; }
+    .fd3-muni-list li { display: block; font-size: 7.3pt; color: #44403c; line-height: 1.25; }
+    .fd3-m-name { color: #291F17; }
+    .fd3-m-nums { float: right; font-weight: 700; }
+    .fd3-m-nums b { margin-left: 5pt; font-size: 7.8pt; }
+    .fd3-m-obs { font-size: 6.2pt; color: #78716c; font-style: italic; clear: none; }
+    .fd3-resto .fd3-m-name { color: #78716c; font-style: italic; }
+    .fd3-card-vacia { opacity: .68; }
+    .fd3-card-vacia .fd3-card-head { border-bottom-color: #d6d3d1; }
+    .fd3-vacia-note { margin: auto 0; font-size: 6.8pt; color: #a8a29e; text-align: center; line-height: 1.3; }
+    .fd3-card-off { border: 1px dashed #e7e5e4; background: #fcfbfa; }
+    .fd3-sub { display: block; font-size: 6pt; font-weight: 600; color: #78716c; text-transform: none; letter-spacing: 0; }
 
     /* Event summary */
     .er-layout { display: grid; grid-template-columns: 1.05fr 1fr 0.95fr; gap: 10pt; height: 100%; flex: 1; min-height: 0; }
